@@ -573,14 +573,17 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     const rowNum = i + 2; // Excel row index (after header)
-    const code = String(r.bmc_code ?? r['Unit Code'] ?? '').trim().toUpperCase();
-    const unitId = unitByCode.get(code);
+    const code = String(r.bmc_code ?? r['Unit Code'] ?? r['unit_code'] ?? r['BMC Code'] ?? r['BMC'] ?? r['Unit'] ?? '').trim().toUpperCase();
+    let unitId = code ? unitByCode.get(code) : undefined;
+    if (!unitId && req.body.bmc_id) {
+      unitId = String(req.body.bmc_id);
+    }
     if (!unitId) {
-      errors.push({ row: rowNum, error: `Unknown unit code "${code}"` });
+      errors.push({ row: rowNum, error: `Unknown unit code "${code || 'empty'}"` });
       continue;
     }
 
-    const rawCell = r.date ?? r['Date'] ?? '';
+    const rawCell = r.date ?? r['Date'] ?? r['date'] ?? '';
     let isoDate = '';
     if (typeof rawCell === 'number' && Number.isFinite(rawCell)) {
       // Excel date serial (days since 1899-12-30)
@@ -598,16 +601,16 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
       continue;
     }
 
-    const shift = String(r.shift ?? r['Shift'] ?? '').trim().toUpperCase();
+    const shift = String(r.shift ?? r['Shift'] ?? r['shift'] ?? '').trim().toUpperCase();
     if (shift !== 'AM' && shift !== 'PM') {
       errors.push({ row: rowNum, error: `Invalid shift "${shift}" (use AM or PM)` });
       continue;
     }
 
-    const fat = Number(r.fat_pct ?? r['Fat %']);
-    const snf = Number(r.snf_pct ?? r['SNF %']);
-    const qty = Number(r.quantity_litres ?? r['Quantity (L)']);
-    const rej = Number(r.rejection_qty ?? r['Rejection (L)'] ?? 0) || 0;
+    const fat = Number(r.fat_pct ?? r['Fat %'] ?? r['Fat'] ?? r['fat']);
+    const snf = Number(r.snf_pct ?? r['SNF %'] ?? r['SNF'] ?? r['snf']);
+    const qty = Number(r.quantity_litres ?? r['Quantity (L)'] ?? r['Quantity'] ?? r['Qty'] ?? r['litres']);
+    const rej = Number(r.rejection_qty ?? r['Rejection (L)'] ?? r['Rejection'] ?? r['rejection'] ?? 0) || 0;
 
     if (!Number.isFinite(fat) || fat < settings.fat_min || fat > settings.fat_max) {
       errors.push({ row: rowNum, error: `Fat % out of range (${settings.fat_min}-${settings.fat_max})` });

@@ -157,3 +157,30 @@ test('4. AdminTeams page structure: top Add User button, entire team list table,
   assert.ok(teamsPageSrc.includes('TEAM_OPTIONS'), 'Team dropdown is driven by one TEAM_OPTIONS list');
   assert.ok(!teamsPageSrc.includes('setAddUserType'), 'No separate plant/BMC form toggle');
 });
+
+test('5. Daily Milk Entry in Admin & BMC: available in navigation, constant template download, bulk import and BMC selection', () => {
+  const layoutSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
+  const appSrc = fs.readFileSync(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
+  const milkEntrySrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/MilkEntry.tsx'), 'utf8');
+
+  // 1. Navigation and Routing for Admin and BMC
+  assert.ok(layoutSrc.includes("to: '/admin/milk-entry'"), 'Layout adminNav must include /admin/milk-entry');
+  assert.ok(appSrc.includes('path="/admin/milk-entry"'), 'App.tsx must register route for /admin/milk-entry');
+  assert.ok(appSrc.includes('path="/bmc/milk-entry"'), 'App.tsx must register route for /bmc/milk-entry');
+
+  // 2. Constant Template File download (.xlsx and .csv)
+  assert.ok(milkEntrySrc.includes('handleDownloadTemplate'), 'MilkEntry must have template download handler');
+  assert.ok(milkEntrySrc.includes('/export/milk/template'), 'MilkEntry must fetch constant template from /export/milk/template');
+  assert.ok(milkEntrySrc.includes('Download Template (.xlsx)'), 'MilkEntry must provide .xlsx template download button');
+  assert.ok(milkEntrySrc.includes('Download Template (.csv)'), 'MilkEntry must provide .csv template download button');
+
+  // 3. Import and Process File
+  assert.ok(milkEntrySrc.includes('handleImportFile'), 'MilkEntry must have file import handler');
+  assert.ok(milkEntrySrc.includes('/milk/bulk'), 'MilkEntry must submit imported file to /milk/bulk');
+  assert.ok(milkEntrySrc.includes('Import & Process File'), 'MilkEntry must provide Import & Process File button');
+
+  // 4. Source BMC selection and BMC column for Admin
+  assert.ok(milkEntrySrc.includes('Source BMC'), 'Modal must have Source BMC dropdown for admin');
+  assert.ok(milkEntrySrc.includes('Filter by BMC:'), 'Register header must have BMC filter for admin');
+  assert.ok(milkEntrySrc.includes('BMC / UNIT'), 'Register table must show BMC column for admin');
+});

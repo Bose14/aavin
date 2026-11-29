@@ -12,6 +12,7 @@ import {
   formatINR,
   formatLitres,
   getLocalTodayIso,
+  triggerBlobDownload,
 } from '../../lib/format';
 import {
   enqueueOfflineMilkEntry,
@@ -27,8 +28,15 @@ interface ExistingEntry {
   shift: 'AM' | 'PM';
 }
 
+interface BmcOption {
+  id: string;
+  name: string;
+  bmc_code: string;
+}
+
 interface RecentEntry {
   id: string;
+  bmc_id?: string;
   date: string;
   shift: 'AM' | 'PM';
   dispatch_date?: string | null;
@@ -39,6 +47,7 @@ interface RecentEntry {
   rate_per_litre: number;
   status?: string;
   is_locked?: boolean;
+  bmcs?: { name: string; bmc_code: string } | null;
 }
 
 interface RowInput {
@@ -107,7 +116,13 @@ export default function MilkEntry() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const isAdmin = profile?.role === 'admin';
   const bmcId = profile?.bmc_id ?? null;
+
+  // Admin BMC management
+  const [bmcs, setBmcs] = useState<BmcOption[]>([]);
+  const [selectedBmcFilter, setSelectedBmcFilter] = useState<string>('');
+  const [entryBmcId, setEntryBmcId] = useState<string>('');
 
   const [date, setDate] = useState(() => getLocalTodayIso());
   const [shift, setShift] = useState<'AM' | 'PM'>(() => (new Date().getHours() < 12 ? 'AM' : 'PM'));
@@ -131,6 +146,14 @@ export default function MilkEntry() {
   const [existingForSlot, setExistingForSlot] = useState<ExistingEntry | null>(null);
   const [offlineCount, setOfflineCount] = useState(() => listOfflineMilkEntries().length);
 
+  // Bulk Template Import State for Admin
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{
+    inserted: number;
+    skipped: number;
+    errors: Array<{ row: number; error: string }>;
+  } | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [savedBanner, setSavedBanner] = useState<{
@@ -139,6 +162,21 @@ export default function MilkEntry() {
     message: string;
     canUndo: boolean;
   } | null>(null);
+
+  // Load BMCs if admin
+  useEffect(() => {
+    if (isAdmin) {
+      api.get<BmcOption[]>('/bmcs')
+        .then(res => {
+          const list = res.data || [];
+          setBmcs(list);
+          if (list.length > 0 && !entryBmcId) {
+            setEntryBmcId(list[0].id);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isAdmin]);
 
   // Dispatch date follows the collection date until the operator changes it:
   // morning milk usually goes the same day, evening milk the next day.
@@ -160,29 +198,35 @@ export default function MilkEntry() {
     return () => window.removeEventListener('aavin-offline-queue-changed', refresh);
   }, []);
 
+  const activeBmcId = isAdmin ? (entryBmcId || (bmcs[0]?.id ?? undefined)) : (bmcId ?? undefined);
+
   // The rate chart that prices this BMC's milk on the entry date
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     let cancelled = false;
     setChart(undefined);
-    api.get<{ milk_type: string; chart: (RateChartGrid & { id: string }) | null }>('/rates/chart', { params: { date, bmc_id: bmcId ?? undefined } })
+    api.get<{ milk_type: string; chart: (RateChartGrid & { id: string }) | null }>('/rates/chart', { params: { date, bmc_id: activeBmcId } })
       .then(res => { if (!cancelled) { setMilkType(res.data.milk_type); setChart(res.data.chart); } })
       .catch(() => { if (!cancelled) setChart(null); });
     return () => { cancelled = true; };
-  }, [date, bmcId]);
+  }, [date, activeBmcId]);
 
   const fetchRecent = useCallback(async () => {
     try {
       const from = addDays(getLocalTodayIso(), -60);
       const to = addDays(getLocalTodayIso(), 2);
-      const res = await api.get<RecentEntry[]>('/milk', { params: { from, to } });
+      const params: Record<string, string> = { from, to };
+      if (isAdmin && selectedBmcFilter) {
+        params.bmc_id = selectedBmcFilter;
+      }
+      const res = await api.get<RecentEntry[]>('/milk', { params });
       setRecent(res.data || []);
     } catch {
       // the list is a convenience; the form still works without it
     } finally {
       setListLoading(false);
     }
-  }, []);
+  }, [isAdmin, selectedBmcFilter]);
 
   useEffect(() => {
     void fetchRecent();
@@ -201,6 +245,7 @@ export default function MilkEntry() {
       setEditingId(String(entry.id));
       setDate(entry.date);
       setShift(entry.shift);
+      if (entry.bmc_id) setEntryBmcId(entry.bmc_id);
       setDispatchTouched(true);
       setDispatchDate(entry.dispatch_date ?? entry.date);
       setTemperature(entry.temperature != null ? String(entry.temperature) : '');
@@ -223,14 +268,18 @@ export default function MilkEntry() {
       return;
     }
     let cancelled = false;
-    api.get<ExistingEntry[]>('/milk', { params: { from: date, to: date, shift } })
+    const params: Record<string, string> = { from: date, to: date, shift };
+    if (isAdmin && activeBmcId) {
+      params.bmc_id = activeBmcId;
+    }
+    api.get<ExistingEntry[]>('/milk', { params })
       .then(res => {
         if (cancelled) return;
         setExistingForSlot(res.data.find(r => r.date === date && r.shift === shift) ?? null);
       })
       .catch(() => { if (!cancelled) setExistingForSlot(null); });
     return () => { cancelled = true; };
-  }, [date, shift, editingId]);
+  }, [date, shift, editingId, isAdmin, activeBmcId]);
 
   // Calculations and checks for this shift's entry
   const calc = useMemo(() => evaluateRow(row, chart), [row, chart]);
@@ -261,7 +310,7 @@ export default function MilkEntry() {
     setError('');
     setLoading(true);
 
-    const payload = {
+    const payload: any = {
       date,
       shift,
       dispatch_date: dispatchDate || undefined,
@@ -270,6 +319,9 @@ export default function MilkEntry() {
       fat_pct: round2(calc.fat),
       snf_pct: round2(calc.snf),
     };
+    if (isAdmin && activeBmcId) {
+      payload.bmc_id = activeBmcId;
+    }
 
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine && !editingId) {
@@ -341,6 +393,46 @@ export default function MilkEntry() {
     if (res.failed.length > 0) setError(res.failed.map(f => f.error).join('; '));
   };
 
+  // Download constant template file for Admin bulk processing
+  const handleDownloadTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
+    const filename = format === 'csv' ? 'daily_milk_entry_template.csv' : 'daily_milk_entry_template.xlsx';
+    void triggerBlobDownload('/export/milk/template', { format }, filename);
+  };
+
+  // Import and process template file for daily milk entry
+  const handleImportFile = async (file: File | null) => {
+    if (!file) return;
+    setImporting(true);
+    setError('');
+    setImportResult(null);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+
+      const res = await api.post<{
+        inserted: number;
+        skipped: number;
+        errors: Array<{ row: number; error: string }>;
+      }>('/milk/bulk', {
+        fileBase64: base64,
+        bmc_id: selectedBmcFilter || entryBmcId || undefined,
+      });
+
+      setImportResult(res.data);
+      if (res.data.inserted > 0) {
+        void fetchRecent();
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.message || 'Failed to process import file');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const openCreate = () => {
     resetForNext(false);
     setError('');
@@ -351,7 +443,8 @@ export default function MilkEntry() {
     resetForNext(false);
     setError('');
     setShowModal(false);
-    if (searchParams.get('editId')) navigate('/bmc/milk-entry', { replace: true });
+    const basePath = isAdmin ? '/admin/milk-entry' : '/bmc/milk-entry';
+    if (searchParams.get('editId')) navigate(basePath, { replace: true });
   };
 
   const confirmDelete = async () => {
@@ -373,12 +466,17 @@ export default function MilkEntry() {
   const unitLabel = profile?.bmcs ? `${profile.bmcs.name} · ${profile.bmcs.bmc_code}` : null;
 
   const q = search.trim().toLowerCase();
-  const filteredRecent = recent.filter(r =>
-    !q ||
-    formatDateDDMMYYYY(r.date).includes(q) ||
-    r.date.includes(q) ||
-    (r.shift === 'AM' ? 'morning' : 'evening').includes(q),
-  );
+  const filteredRecent = recent.filter(r => {
+    const matchSearch =
+      !q ||
+      formatDateDDMMYYYY(r.date).includes(q) ||
+      r.date.includes(q) ||
+      (r.shift === 'AM' ? 'morning' : 'evening').includes(q) ||
+      (r.bmcs?.name && r.bmcs.name.toLowerCase().includes(q)) ||
+      (r.bmcs?.bmc_code && r.bmcs.bmc_code.toLowerCase().includes(q));
+    const matchBmc = !selectedBmcFilter || r.bmc_id === selectedBmcFilter;
+    return matchSearch && matchBmc;
+  });
 
   // Gate-screen look: slate sheet table, label-left forms, dark title bar
   const th = { padding: '10px 12px' } as const;
@@ -390,9 +488,20 @@ export default function MilkEntry() {
 
   return (
     <Page>
-      <PageHeader title={<>Milk Collection Entry (BMC Collection)</>} subtitle={<>{unitLabel && (
-            <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{unitLabel}</div>
-          )}</>}>
+      <PageHeader
+        title={<>Daily Milk Entry {isAdmin ? '(Admin Portal)' : '(BMC Collection)'}</>}
+        subtitle={<>
+          {isAdmin ? (
+            <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>
+              Dairy Central Administration · Import &amp; Record Daily Milk Collection for BMCs
+            </div>
+          ) : unitLabel && (
+            <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>
+              {unitLabel}
+            </div>
+          )}
+        </>}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           {offlineCount > 0 && (
             <>
@@ -426,23 +535,143 @@ export default function MilkEntry() {
         </div>
       )}
 
+      {/* Admin Constant Template File & Bulk Processing Section */}
+      {isAdmin && (
+        <div className="card" style={{ marginBottom: '1.25rem', padding: '1.25rem 1.5rem', background: '#f8fafc', border: '1.5px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '1.25rem' }}>📄</span>
+                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                  Constant Template File &amp; Daily Milk Import
+                </h3>
+              </div>
+              <p style={{ margin: '4px 0 0 0', fontSize: '0.84rem', color: '#64748b' }}>
+                Download the constant template file, fill in the daily milk collection entries for any BMC, and import to process automatically.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => handleDownloadTemplate('xlsx')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                📥 Download Template (.xlsx)
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => handleDownloadTemplate('csv')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                📥 Download Template (.csv)
+              </button>
+              <label
+                className="btn btn-primary btn-sm"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: importing ? 'not-allowed' : 'pointer',
+                  opacity: importing ? 0.7 : 1,
+                  margin: 0,
+                }}
+              >
+                {importing ? '⏳ Processing File…' : '📁 Import & Process File'}
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  style={{ display: 'none' }}
+                  disabled={importing}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    e.target.value = '';
+                    void handleImportFile(file);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+
+          {importResult && (
+            <div
+              className={importResult.skipped > 0 ? 'warning-banner' : 'success-banner'}
+              style={{ marginTop: '1rem', marginBottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}
+            >
+              <div>
+                <strong>Daily Milk Import Result:</strong> {importResult.inserted} entries successfully imported and processed!
+                {importResult.skipped > 0 && (
+                  <>
+                    <span style={{ marginLeft: 8 }}>({importResult.skipped} skipped)</span>
+                    <ul style={{ marginTop: 6, paddingLeft: 18, fontSize: '0.82rem' }}>
+                      {importResult.errors.slice(0, 8).map((er, i) => (
+                        <li key={i}>Row {er.row}: {er.error}</li>
+                      ))}
+                      {importResult.errors.length > 8 && (
+                        <li>...and {importResult.errors.length - 8} more errors</li>
+                      )}
+                    </ul>
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportResult(null)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: '1rem' }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div
         className="card card-body" style={{ minHeight: '350px' }}
       >
-        <div style={{ marginBottom: '0.75rem' }}>
+        <div style={{ marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
-            📋 BMC Milk Collection Register ({filteredRecent.length} Entries)
+            📋 {isAdmin ? 'Daily Milk Collection Register' : 'BMC Milk Collection Register'} ({filteredRecent.length} Entries)
           </h3>
+
+          {/* Admin BMC Selector Filter */}
+          {isAdmin && bmcs.length > 0 && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#475569' }}>🏢 Filter by BMC:</span>
+              <select
+                value={selectedBmcFilter}
+                onChange={(e) => setSelectedBmcFilter(e.target.value)}
+                style={{
+                  height: 32,
+                  padding: '2px 10px',
+                  border: '1.5px solid #cbd5e1',
+                  borderRadius: 6,
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  backgroundColor: '#ffffff',
+                }}
+              >
+                <option value="">All BMCs ({recent.length})</option>
+                {bmcs.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.bmc_code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#334155' }}>Search Entries:</span>
           <input
             type="text"
-            placeholder="Filter by date, Morning / Evening..."
+            placeholder={isAdmin ? "Filter by BMC name, code, date, Shift..." : "Filter by date, Morning / Evening..."}
             value={search}
             onChange={e => setSearch(e.target.value)}
-            style={{ width: 260, height: 32, padding: '4px 10px', border: '1px solid #cbd5e1', borderRadius: 4, fontSize: '0.85rem' }}
+            style={{ width: 280, height: 32, padding: '4px 10px', border: '1px solid #cbd5e1', borderRadius: 4, fontSize: '0.85rem' }}
           />
           {search && (
             <button type="button" onClick={() => setSearch('')} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '0.85rem' }}>
@@ -458,7 +687,9 @@ export default function MilkEntry() {
             <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
             <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>No milk entries yet</div>
             <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
-              Click “+ New Milk Entry” to record a morning or evening collection.
+              {isAdmin
+                ? 'Import entries using the constant template file or click “+ New Milk Entry” to add one manually.'
+                : 'Click “+ New Milk Entry” to record a morning or evening collection.'}
             </p>
           </div>
         ) : (
@@ -466,6 +697,7 @@ export default function MilkEntry() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                  {isAdmin && <th style={th}>BMC / UNIT</th>}
                   <th style={th}>COLLECTION DATE</th>
                   <th style={th}>SHIFT</th>
                   <th style={th}>DISPATCH DATE</th>
@@ -486,6 +718,16 @@ export default function MilkEntry() {
                     onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#f8fafc')}
                     onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#ffffff')}
                   >
+                    {isAdmin && (
+                      <td style={{ ...td, fontWeight: 700, color: 'var(--primary)' }}>
+                        {r.bmcs?.name || '—'}
+                        {r.bmcs?.bmc_code && (
+                          <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 500 }}>
+                            {r.bmcs.bmc_code}
+                          </span>
+                        )}
+                      </td>
+                    )}
                     <td style={{ ...td, fontWeight: 700, color: '#0f172a' }}>
                       <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
                         {formatDateDDMMYYYY(r.date)}
@@ -570,10 +812,25 @@ export default function MilkEntry() {
 
               <form onSubmit={handleSubmit}>
                 <div className="fl-row" style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <label style={rowLabel}>BMC</label>
-                  <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3, fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>
-                    {unitLabel ?? '—'}
-                  </span>
+                  <label style={rowLabel}>Source BMC {isAdmin && <span style={{ color: '#ef4444' }}>*</span>}</label>
+                  {isAdmin ? (
+                    <select
+                      value={entryBmcId}
+                      onChange={(e) => setEntryBmcId(e.target.value)}
+                      disabled={Boolean(editingId)}
+                      style={{ ...smallInput, width: 280, backgroundColor: '#ffffff', fontWeight: 600 }}
+                    >
+                      {bmcs.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.bmc_code})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3, fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>
+                      {unitLabel ?? '—'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="fl-row" style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>

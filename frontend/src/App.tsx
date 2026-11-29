@@ -71,6 +71,7 @@ export default function App() {
             {/* Admin portal */}
             <Route path="/admin" element={<Navigate to="/admin/tanker" replace />} />
             <Route path="/admin/tanker" element={<ProtectedRoute role="admin"><Layout><AdminTankerRecords /></Layout></ProtectedRoute>} />
+            <Route path="/admin/milk-entry" element={<ProtectedRoute role="admin"><Layout><MilkEntry /></Layout></ProtectedRoute>} />
             <Route path="/admin/dispatch" element={<ProtectedRoute role="admin"><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
             <Route path="/admin/reports" element={<ProtectedRoute role="admin"><Layout><AdminReports /></Layout></ProtectedRoute>} />
             <Route path="/admin/tankers" element={<ProtectedRoute role="admin"><Layout><AdminTankers /></Layout></ProtectedRoute>} />
@@ -93,7 +94,7 @@ export default function App() {
 
             {/* BMC portal */}
             <Route path="/bmc" element={<Navigate to="/bmc/milk-entry" replace />} />
-            <Route path="/bmc/milk-entry" element={<ProtectedRoute role="bmc"><Layout><MilkEntry /></Layout></ProtectedRoute>} />
+            <Route path="/bmc/milk-entry" element={<ProtectedRoute role={['bmc', 'admin']}><Layout><MilkEntry /></Layout></ProtectedRoute>} />
             <Route path="/bmc/analytics" element={<ProtectedRoute role="bmc"><Layout><UnitDashboard /></Layout></ProtectedRoute>} />
             <Route path="/bmc/records" element={<ProtectedRoute role="bmc"><Layout><UnitRecords /></Layout></ProtectedRoute>} />
             <Route path="/bmc/tanker" element={<Navigate to="/bmc/records" replace />} />
