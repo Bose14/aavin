@@ -117,6 +117,9 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
 
   // Sub-navigation tab: Quality Control Details vs CIP Sanitization vs Gate Pass
   const [qcSubTab, setQcSubTab] = useState<'qc' | 'cip' | 'gate-pass'>(activeView);
+  const [qcViewMode, setQcViewMode] = useState<'waiting' | 'completed'>('waiting');
+  const [isEditingStage, setIsEditingStage] = useState(false);
+  const [editReason, setEditReason] = useState('Data modification / correction');
 
   // Sync prop changes
   useEffect(() => {
@@ -361,6 +364,20 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
     });
   }, [tankers]);
 
+  // Completed groups for review and Admin edit/modify
+  const qcCompleted = useMemo(() => {
+    return tankers.filter(
+      (t) => t.stage_data?.qc_completed != null || t.journey?.completedStageKeys?.includes('qc_completed')
+    );
+  }, [tankers]);
+
+  const cipCompleted = useMemo(() => {
+    return tankers.filter(
+      (t) => (t.stage_data?.cip_completed != null || t.journey?.completedStageKeys?.includes('cip_completed')) &&
+             t.stage_data?.cip_completed?.cip_status !== 'unsatisfied' && t.stage_data?.cip_completed?.status !== 'rejected'
+    );
+  }, [tankers]);
+
   // Active tanker for modal form editing
   const activeTanker = useMemo(() => {
     if (selectedTankerId) {
@@ -549,9 +566,13 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
     userChemist,
   ]);
 
-  const openQcModal = (t: any) => {
+  const openQcModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
+    setIsEditingStage(isEdit);
+    if (isEdit) {
+      setEditReason('Correction of QC inspection parameters');
+    }
     const vNo = t.tanker_number || '';
     setQcVehicleNo(vNo);
     const resolvedDc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || t.stage_data?.gross_weight?.dc_number || t.stage_data?.vehicle_entered?.dc_number || '';
@@ -566,16 +587,41 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
         if (parsed.cellTests) setCellTests(parsed.cellTests);
       }
     } catch {}
+    if (isEdit && t.stage_data?.qc_completed) {
+      const qc = t.stage_data.qc_completed;
+      if (qc.remarks) setQcRemarks(qc.remarks);
+      if (qc.received_quality && Array.isArray(qc.received_quality)) {
+        setReceivedQualityList(qc.received_quality);
+      }
+    }
     setShowQcModal(true);
   };
 
-  const openCipModal = (t: any) => {
+  const openCipModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
+    setIsEditingStage(isEdit);
+    if (isEdit) {
+      setEditReason('Correction of CIP sanitization parameters');
+    }
     const vNo = t.tanker_number || '';
     setCipVehicleNo(vNo);
     const resolvedDc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || t.stage_data?.gross_weight?.dc_number || t.stage_data?.vehicle_entered?.dc_number || '';
     setCipDcNo(resolvedDc);
+    if (isEdit && t.stage_data?.cip_completed) {
+      const cip = t.stage_data.cip_completed;
+      if (cip.cip_operator || cip.operator_name) setCipOperator(cip.cip_operator || cip.operator_name);
+      if (cip.cip_date) setCipDate(cip.cip_date);
+      if (cip.cip_time) {
+        const parts = cip.cip_time.split(' ');
+        if (parts[0]) setCipTime(parts[0]);
+        if (parts[1]) setCipTimeAmPm(parts[1] as any);
+      }
+      if (cip.cip_clean_types) {
+        if (cip.cip_clean_types.automatic_test !== undefined) setCipAutomaticTest(Boolean(cip.cip_clean_types.automatic_test));
+        if (cip.cip_clean_types.manual_test !== undefined) setCipManualTest(Boolean(cip.cip_clean_types.manual_test));
+      }
+    }
     setShowCipModal(true);
   };
 
@@ -1176,19 +1222,32 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
     setError('');
     setSuccessMsg('');
     try {
-      await api.post(`/tanker/${activeTanker.id}/stages/${stageKey}`, payload);
-      if (stageKey === 'cip_completed' && payload.qc_inspection === 'UNSATISFIED') {
+      if (isEditingStage) {
+        await api.post(`/tanker/${activeTanker.id}/correct`, {
+          stage_name: stageKey,
+          changes: payload,
+          reason: editReason.trim() || 'Admin modification of QC data',
+        });
         setSuccessMsg(
           lang === 'ta'
-            ? 'CIP சுத்தம் அதிருப்தி என பதிவு செய்யப்பட்டது! டேங்கர் மீண்டும் கழுவுவதற்காக இறக்கும் குழுவுக்கு திருப்பி அனுப்பப்பட்டது.'
-            : 'CIP cleaning was marked UNSATISFIED. Tanker rejected and returned to Unloading / Cleaning team for re-washing!'
+            ? 'தகவல் வெற்றிகரமாக திருத்தப்பட்டு மாற்றப்பட்டது!'
+            : `Stage ${stageKey.replace('_', ' ').toUpperCase()} data modified and updated successfully!`
         );
       } else {
-        setSuccessMsg(
-          lang === 'ta'
-            ? `QC தகவல் வெற்றிகரமாக பதிவு செய்யப்பட்டது! அடுத்த பணிக்கு அனுப்பப்பட்டது.`
-            : `Stage ${stageKey.replace('_', ' ').toUpperCase()} recorded successfully!`
-        );
+        await api.post(`/tanker/${activeTanker.id}/stages/${stageKey}`, payload);
+        if (stageKey === 'cip_completed' && payload.qc_inspection === 'UNSATISFIED') {
+          setSuccessMsg(
+            lang === 'ta'
+              ? 'CIP சுத்தம் அதிருப்தி என பதிவு செய்யப்பட்டது! டேங்கர் மீண்டும் கழுவுவதற்காக இறக்கும் குழுவுக்கு திருப்பி அனுப்பப்பட்டது.'
+              : 'CIP cleaning was marked UNSATISFIED. Tanker rejected and returned to Unloading / Cleaning team for re-washing!'
+          );
+        } else {
+          setSuccessMsg(
+            lang === 'ta'
+              ? `QC தகவல் வெற்றிகரமாக பதிவு செய்யப்பட்டது! அடுத்த பணிக்கு அனுப்பப்பட்டது.`
+              : `Stage ${stageKey.replace('_', ' ').toUpperCase()} recorded successfully!`
+          );
+        }
       }
       if (stageKey === 'qc_completed') {
         try {
@@ -1199,6 +1258,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
       setShowQcModal(false);
       setShowCipModal(false);
       setShowRejectModal(false);
+      setIsEditingStage(false);
       await fetchTankers();
     } catch (err: any) {
       setError(err.response?.data?.error || err.message || 'Failed to submit QC stage');
@@ -1233,6 +1293,23 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
   const filteredCipWaiters = cipEligibleTankers.filter(matchesSearch);
   const filteredGatePassWaiters = gatePassWaiters.filter(matchesSearch);
   const filteredIssuedGatePasses = issuedGatePasses.filter(matchesSearch);
+
+  const filteredQcCompleted = qcCompleted.filter(matchesSearch);
+  const filteredCipCompleted = cipCompleted.filter(matchesSearch);
+
+  const currentQcWaitersCount =
+    qcSubTab === 'gate-pass'
+      ? filteredGatePassWaiters.length
+      : qcSubTab === 'cip'
+      ? filteredCipWaiters.length
+      : filteredQcWaiters.length;
+
+  const currentQcCompletedCount =
+    qcSubTab === 'gate-pass'
+      ? filteredIssuedGatePasses.length
+      : qcSubTab === 'cip'
+      ? filteredCipCompleted.length
+      : filteredQcCompleted.length;
 
   return (
     <Page>
@@ -1287,22 +1364,125 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
         </div>
 
         {/* Card Header & Title */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
               📋 {qcSubTab === 'gate-pass'
                 ? `Today's Gate Pass Register (${gatePassWaiters.length} Awaiting / ${issuedGatePasses.length} Issued)`
                 : qcSubTab === 'cip'
-                ? `Today's CIP Sanitization Register (${cipEligibleTankers.length} Vehicles)`
-                : `Today's QC Laboratory Register (${qcEligibleTankers.length} Vehicles)`}
+                ? `Today's CIP Sanitization Register (${qcViewMode === 'waiting' ? currentQcWaitersCount : currentQcCompletedCount} Vehicles)`
+                : `Today's QC Laboratory Register (${qcViewMode === 'waiting' ? currentQcWaitersCount : currentQcCompletedCount} Vehicles)`}
             </h3>
           </div>
+          {qcSubTab !== 'gate-pass' && (
+            <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
+              <button
+                type="button"
+                onClick={() => setQcViewMode('waiting')}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: qcViewMode === 'waiting' ? 'var(--white)' : 'transparent',
+                  color: qcViewMode === 'waiting' ? 'var(--primary-dark)' : 'var(--text-muted)',
+                  fontWeight: qcViewMode === 'waiting' ? 700 : 500,
+                  fontSize: '0.825rem',
+                  cursor: 'pointer',
+                  boxShadow: qcViewMode === 'waiting' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                }}
+              >
+                ⏳ Waiting Queue ({currentQcWaitersCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setQcViewMode('completed')}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: qcViewMode === 'completed' ? 'var(--white)' : 'transparent',
+                  color: qcViewMode === 'completed' ? 'var(--primary-dark)' : 'var(--text-muted)',
+                  fontWeight: qcViewMode === 'completed' ? 700 : 500,
+                  fontSize: '0.825rem',
+                  cursor: 'pointer',
+                  boxShadow: qcViewMode === 'completed' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                }}
+              >
+                ✏️ Completed / Modify Data ({currentQcCompletedCount})
+              </button>
+            </div>
+          )}
         </div>
 
         {/* SHEET 1: Vehicles Waiting for QC (Gross Weight Completed) */}
         {qcSubTab === 'qc' && (
           <div>
-            {filteredQcWaiters.length === 0 ? (
+            {qcViewMode === 'completed' ? (
+              filteredQcCompleted.length === 0 ? (
+                <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🔬</div>
+                  <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
+                    No completed QC inspection records found
+                  </div>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '10px 12px' }}>VEHICLE / TANKER NO</th>
+                        <th style={{ padding: '10px 12px' }}>DC # / DC NO</th>
+                        <th style={{ padding: '10px 12px' }}>RECEIVED FROM (BMC)</th>
+                        <th style={{ padding: '10px 12px' }}>QC STATUS</th>
+                        <th style={{ padding: '10px 12px' }}>FAT %</th>
+                        <th style={{ padding: '10px 12px' }}>SNF %</th>
+                        <th style={{ padding: '10px 12px' }}>INSPECTION TIME</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredQcCompleted.map((t) => {
+                        const dc = t.dc_number || t.stage_data?.dc_number || '—';
+                        const qcData = t.stage_data?.qc_completed || {};
+                        const isRej = t.journey?.isQcRejected || t.qc_status === 'rejected' || qcData.qc_status === 'rejected';
+                        const fat = qcData.received_fat_pct ?? t.received_fat_pct ?? '—';
+                        const snf = qcData.received_snf_pct ?? t.received_snf_pct ?? '—';
+                        const qcT = qcData.qc_time ? `${qcData.qc_date || ''} ${qcData.qc_time}` : (t.created_at ? new Date(t.created_at).toLocaleTimeString() : '—');
+                        return (
+                          <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                                {t.tanker_number}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
+                            <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
+                            <td style={{ padding: '10px 12px' }}>
+                              <span style={{ backgroundColor: isRej ? '#fee2e2' : '#dcfce7', color: isRej ? '#991b1b' : '#166534', padding: '2px 8px', borderRadius: 4, fontWeight: 700, fontSize: '0.75rem' }}>
+                                {isRej ? '⛔ REJECTED' : '✓ ACCEPTED'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: 600, color: '#0f172a' }}>{fat !== '—' ? `${Number(fat).toFixed(2)}%` : '—'}</td>
+                            <td style={{ padding: '10px 12px', fontWeight: 600, color: '#0f172a' }}>{snf !== '—' ? `${Number(snf).toFixed(2)}%` : '—'}</td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>{qcT}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={() => openQcModal(t, true)}
+                                className="btn btn-primary btn-sm"
+                                style={{ fontWeight: 700, padding: '4px 12px' }}
+                              >
+                                ✏️ Edit / Modify
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : filteredQcWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🔬</div>
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
@@ -1389,7 +1569,70 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
         {/* SHEET 2: Vehicles Waiting for CIP (Tare Weight Completed) */}
         {qcSubTab === 'cip' && (
           <div>
-            {filteredCipWaiters.length === 0 ? (
+            {qcViewMode === 'completed' ? (
+              filteredCipCompleted.length === 0 ? (
+                <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🧼</div>
+                  <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
+                    No completed CIP sanitization records found
+                  </div>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '10px 12px' }}>VEHICLE / TANKER NO</th>
+                        <th style={{ padding: '10px 12px' }}>DC # / DC NO</th>
+                        <th style={{ padding: '10px 12px' }}>RECEIVED FROM (BMC)</th>
+                        <th style={{ padding: '10px 12px' }}>WASH STATUS</th>
+                        <th style={{ padding: '10px 12px' }}>WASH TEMP</th>
+                        <th style={{ padding: '10px 12px' }}>WASH BAY & OPERATOR</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredCipCompleted.map((t) => {
+                        const dc = t.dc_number || t.stage_data?.dc_number || '—';
+                        const cip = t.stage_data?.cip_completed || {};
+                        const status = cip.qc_inspection || (cip.cip_status === 'pass' ? 'SATISFIED' : 'UNSATISFIED');
+                        const isSatisfied = status === 'SATISFIED' || cip.cip_status === 'pass';
+                        return (
+                          <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                                {t.tanker_number}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
+                            <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
+                            <td style={{ padding: '10px 12px' }}>
+                              <span style={{ backgroundColor: isSatisfied ? '#dcfce7' : '#fee2e2', color: isSatisfied ? '#166534' : '#991b1b', padding: '2px 8px', borderRadius: 4, fontWeight: 700, fontSize: '0.75rem' }}>
+                                {isSatisfied ? '✓ SATISFIED' : '⛔ UNSATISFIED'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>{cip.wash_temperature ? `${cip.wash_temperature}°C` : '—'}</td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>
+                              {cip.wash_bay_number || 'Bay 1'}{cip.operator_name ? ` · ${cip.operator_name}` : ''}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={() => openCipModal(t, true)}
+                                className="btn btn-primary btn-sm"
+                                style={{ fontWeight: 700, padding: '4px 12px' }}
+                              >
+                                ✏️ Edit / Modify
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : filteredCipWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🧼</div>
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
@@ -1771,7 +2014,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                 alignItems: 'center',
               }}
             >
-              <span>QUALITY CONTROL DETAILS</span>
+              <span>{isEditingStage ? '✏️ EDIT / MODIFY QUALITY CONTROL DETAILS' : 'QUALITY CONTROL DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowQcModal(false)}
@@ -1788,6 +2031,25 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                   void handleUpdateQc();
                 }}
               >
+                {isEditingStage && (
+                  <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                        <label style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 600 }}>Reason:</label>
+                        <input
+                          type="text"
+                          value={editReason}
+                          onChange={(e) => setEditReason(e.target.value)}
+                          placeholder="Reason for modifying QC data (required)"
+                          required
+                          style={{ flex: 1, height: '30px', padding: '2px 8px', fontSize: '0.825rem', border: '1px solid #86efac', borderRadius: 4 }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 3.1 Vehicle Details */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
@@ -2886,7 +3148,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                 alignItems: 'center',
               }}
             >
-              <span>CIP DETAILS</span>
+              <span>{isEditingStage ? '✏️ EDIT / MODIFY CIP DETAILS' : 'CIP DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowCipModal(false)}
@@ -2903,6 +3165,25 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                   void handleUpdateCip();
                 }}
               >
+                {isEditingStage && (
+                  <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                        <label style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 600 }}>Reason:</label>
+                        <input
+                          type="text"
+                          value={editReason}
+                          onChange={(e) => setEditReason(e.target.value)}
+                          placeholder="Reason for modifying CIP data (required)"
+                          required
+                          style={{ flex: 1, height: '30px', padding: '2px 8px', fontSize: '0.825rem', border: '1px solid #86efac', borderRadius: 4 }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 1. Vehicle No */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>

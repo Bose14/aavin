@@ -16,8 +16,18 @@ interface NavItem {
 
 const adminNav: NavItem[] = [
   { to: '/admin/tanker', labelKey: 'navTankerRecords', fallbackLabel: 'Tanker Records' },
+  { to: '/admin/dispatch', labelKey: 'navTankerDispatch', fallbackLabel: 'Milk Dispatch' },
   { to: '/admin/reports', fallbackLabel: 'Reports' },
   { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
+  {
+    to: '/admin/operations',
+    fallbackLabel: 'Plant Operations',
+    children: [
+      { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Gate Operations' },
+      { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Laboratory' },
+      { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Unloading Bay' },
+    ],
+  },
   {
     to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
     children: [
@@ -37,7 +47,6 @@ const adminNav: NavItem[] = [
 ];
 
 const unitNav: NavItem[] = [
-  { to: '/bmc/tanker', labelKey: 'navTankerDispatch', fallbackLabel: 'Tanker Dispatch' },
   { to: '/bmc/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Milk Entry' },
   { to: '/bmc/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
   { to: '/bmc/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },

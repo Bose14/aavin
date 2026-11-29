@@ -180,10 +180,10 @@ export default function UnitDashboard() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => navigate('/bmc/tanker')}
+            onClick={() => navigate('/bmc/records')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '34px', padding: '0 14px' }}
           >
-            <span>+</span> Dispatch Tanker
+            View Dispatches
           </button>
         </div>
       </PageHeader>
@@ -205,7 +205,7 @@ export default function UnitDashboard() {
               value={formatLitres(stock?.available_stock_qty ?? 0, 1)}
               positive={(stock?.available_stock_qty ?? 0) > 0}
               sub="Collected minus dispatched (all time)"
-              onClick={() => navigate('/bmc/tanker')}
+              onClick={() => navigate('/bmc/records')}
             />
             <StatCard
               label="Transit Loss"
@@ -219,8 +219,8 @@ export default function UnitDashboard() {
           <MilkVolumeChart
             data={data.daily_trend}
             title="Daily Milk Volume: Dispatched vs Received"
-            emptyActionLabel="Dispatch Tanker"
-            onEmptyAction={() => navigate('/bmc/tanker')}
+            emptyActionLabel="View Records"
+            onEmptyAction={() => navigate('/bmc/records')}
           />
 
           <DataTable

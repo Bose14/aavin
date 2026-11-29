@@ -3,6 +3,7 @@ import api from '../../lib/api';
 import { formatLitres } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../context/LanguageContext';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 export interface UnloadReceivedQuality {
@@ -22,6 +23,7 @@ export interface UnloadReceivedQuality {
 
 export default function UnloadingBay() {
   const { profile } = useAuth();
+  const { lang } = useTranslation();
   const [tankers, setTankers] = useState<any[]>([]);
   const [, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -33,6 +35,9 @@ export default function UnloadingBay() {
   // Dialog Modals
   const [showUnloadModal, setShowUnloadModal] = useState(false);
   const [showDcModal, setShowDcModal] = useState(false);
+  const [unloadViewMode, setUnloadViewMode] = useState<'waiting' | 'completed'>('waiting');
+  const [isEditingStage, setIsEditingStage] = useState(false);
+  const [editReason, setEditReason] = useState('Data modification / correction');
 
   // Ref to prevent background 30s poll from resetting open user input
   const lastLoadedTankerIdRef = useRef<string | null>(null);
@@ -164,6 +169,13 @@ export default function UnloadingBay() {
     });
   }, [tankers]);
 
+  // Completed unloading list for review and Admin edit/modify
+  const unloadCompleted = useMemo(() => {
+    return tankers.filter(
+      (t) => t.stage_data?.unloaded != null || t.journey?.completedStageKeys?.includes('unloaded')
+    );
+  }, [tankers]);
+
   const populateUnloadForm = (t: any) => {
     if (!t) return;
     setVehicleNo(t.tanker_number || '');
@@ -263,11 +275,24 @@ export default function UnloadingBay() {
         }))
       );
     }
+
+    if (t.stage_data?.unloaded) {
+      const u = t.stage_data.unloaded;
+      if (u.unloaded_to_silo || u.silo_or_bay) setUnloadedToSilo(u.unloaded_to_silo || u.silo_or_bay);
+      if (u.unload_operator_name) setUnloadOperatorName(u.unload_operator_name);
+      if (u.line_number) setLineNumber(u.line_number);
+      if (u.remarks) setRemarks(u.remarks);
+      if (u.is_npd_transfer != null) setIsNpdTransfer(u.is_npd_transfer ? 'Yes' : 'No');
+    }
   };
 
-  const openUnloadModal = (t: any) => {
+  const openUnloadModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
+    setIsEditingStage(isEdit);
+    if (isEdit) {
+      setEditReason('Correction of milk reception / unloading parameters');
+    }
     populateUnloadForm(t);
     setShowUnloadModal(true);
   };
@@ -328,9 +353,27 @@ export default function UnloadingBay() {
         received_from: receivedFromList,
       };
 
-      await api.post(`/tanker/${activeTanker.id}/stages/unloaded`, payload);
-      setSuccessMsg('Unloading Details updated successfully! Tanker moved to Weighbridge for Tare Weight.');
+      if (isEditingStage) {
+        await api.post(`/tanker/${activeTanker.id}/correct`, {
+          stage_name: 'unloaded',
+          changes: payload,
+          reason: editReason.trim() || 'Admin modification of unloading data',
+        });
+        setSuccessMsg(
+          lang === 'ta'
+            ? 'இறக்குதல் விவரங்கள் வெற்றிகரமாக திருத்தப்பட்டு மாற்றப்பட்டது!'
+            : 'Unloading details modified and updated successfully!'
+        );
+      } else {
+        await api.post(`/tanker/${activeTanker.id}/stages/unloaded`, payload);
+        setSuccessMsg(
+          lang === 'ta'
+            ? 'இறக்குதல் விவரங்கள் வெற்றிகரமாக பதிவு செய்யப்பட்டது!'
+            : 'Unloading Details updated successfully! Tanker moved to Weighbridge for Tare Weight.'
+        );
+      }
       setShowUnloadModal(false);
+      setIsEditingStage(false);
       await fetchTankers();
     } catch (err: any) {
       setError(err.response?.data?.error || err.message || 'Failed to update unloading details');
@@ -370,6 +413,7 @@ export default function UnloadingBay() {
   };
 
   const filteredUnloadWaiters = unloadEligibleTankers.filter(matchesSearch);
+  const filteredUnloadCompleted = unloadCompleted.filter(matchesSearch);
 
   return (
     <Page>
@@ -487,11 +531,47 @@ export default function UnloadingBay() {
         className="card card-body" style={{ minHeight: '350px' }}
       >
         {/* Card Header & Title */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
-              📋 Today's Unloading Bay Reception Register ({filteredUnloadWaiters.length} Vehicles)
+              📋 Today's Unloading Bay Reception Register ({unloadViewMode === 'waiting' ? filteredUnloadWaiters.length : filteredUnloadCompleted.length} Vehicles)
             </h3>
+          </div>
+          <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
+            <button
+              type="button"
+              onClick={() => setUnloadViewMode('waiting')}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '6px',
+                border: 'none',
+                background: unloadViewMode === 'waiting' ? 'var(--white)' : 'transparent',
+                color: unloadViewMode === 'waiting' ? 'var(--primary-dark)' : 'var(--text-muted)',
+                fontWeight: unloadViewMode === 'waiting' ? 700 : 500,
+                fontSize: '0.825rem',
+                cursor: 'pointer',
+                boxShadow: unloadViewMode === 'waiting' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              }}
+            >
+              ⏳ Ready for Unloading ({filteredUnloadWaiters.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setUnloadViewMode('completed')}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '6px',
+                border: 'none',
+                background: unloadViewMode === 'completed' ? 'var(--white)' : 'transparent',
+                color: unloadViewMode === 'completed' ? 'var(--primary-dark)' : 'var(--text-muted)',
+                fontWeight: unloadViewMode === 'completed' ? 700 : 500,
+                fontSize: '0.825rem',
+                cursor: 'pointer',
+                boxShadow: unloadViewMode === 'completed' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              }}
+            >
+              ✏️ Completed / Modify Data ({filteredUnloadCompleted.length})
+            </button>
           </div>
         </div>
 
@@ -527,7 +607,72 @@ export default function UnloadingBay() {
         </div>
 
         {/* VEHICLE SHEET: Vehicles Waiting for Unloading (QC Completed) */}
-        {filteredUnloadWaiters.length === 0 ? (
+        {unloadViewMode === 'completed' ? (
+          filteredUnloadCompleted.length === 0 ? (
+            <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
+              <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
+              <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
+                No completed milk unloading records found
+              </div>
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                    <th style={{ padding: '10px 12px' }}>VEHICLE / TANKER NO</th>
+                    <th style={{ padding: '10px 12px' }}>DC # / DC NO</th>
+                    <th style={{ padding: '10px 12px' }}>SOURCE CC / BMC</th>
+                    <th style={{ padding: '10px 12px' }}>UNLOADED SILO</th>
+                    <th style={{ padding: '10px 12px' }}>UNLOADED LITRES (L)</th>
+                    <th style={{ padding: '10px 12px' }}>OPERATOR &amp; LINE</th>
+                    <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUnloadCompleted.map((t) => {
+                    const dc = t.dc_number || t.stage_data?.dc_number || '—';
+                    const uData = t.stage_data?.unloaded || {};
+                    const silo = uData.unloaded_to_silo || uData.silo_or_bay || 'SILO-01';
+                    const litres = uData.unloaded_litres ?? t.received_litres ?? t.quantity_dispatched ?? 0;
+                    const op = uData.unload_operator_name || '—';
+                    const line = uData.line_number || 'Line 1';
+                    return (
+                      <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                          <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                            {t.tanker_number}
+                          </span>
+                        </td>
+                        <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
+                        <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
+                        <td style={{ padding: '10px 12px', color: '#475569' }}>
+                          <span style={{ backgroundColor: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: 4, fontWeight: 700, fontSize: '0.8rem' }}>
+                            {silo}
+                          </span>
+                        </td>
+                        <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                          {formatLitres(litres)}
+                        </td>
+                        <td style={{ padding: '10px 12px', color: '#475569' }}>{op} · {line}</td>
+                        <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            onClick={() => openUnloadModal(t, true)}
+                            className="btn btn-primary btn-sm"
+                            style={{ fontWeight: 700, padding: '4px 12px' }}
+                          >
+                            ✏️ Edit / Modify
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : filteredUnloadWaiters.length === 0 ? (
           <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
             <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
             <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
@@ -662,7 +807,7 @@ export default function UnloadingBay() {
                 alignItems: 'center',
               }}
             >
-              <span>UNLOADING DETAILS</span>
+              <span>{isEditingStage ? '✏️ EDIT / MODIFY UNLOADING DETAILS' : 'UNLOADING DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowUnloadModal(false)}
@@ -679,6 +824,25 @@ export default function UnloadingBay() {
                   void handleUpdateUnloading();
                 }}
               >
+                {isEditingStage && (
+                  <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                        <label style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 600 }}>Reason:</label>
+                        <input
+                          type="text"
+                          value={editReason}
+                          onChange={(e) => setEditReason(e.target.value)}
+                          placeholder="Reason for modifying unloading details (required)"
+                          required
+                          style={{ flex: 1, height: '30px', padding: '2px 8px', fontSize: '0.825rem', border: '1px solid #86efac', borderRadius: 4 }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 4.1 Vehicle Details */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>

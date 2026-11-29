@@ -71,6 +71,7 @@ export default function App() {
             {/* Admin portal */}
             <Route path="/admin" element={<Navigate to="/admin/tanker" replace />} />
             <Route path="/admin/tanker" element={<ProtectedRoute role="admin"><Layout><AdminTankerRecords /></Layout></ProtectedRoute>} />
+            <Route path="/admin/dispatch" element={<ProtectedRoute role="admin"><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
             <Route path="/admin/reports" element={<ProtectedRoute role="admin"><Layout><AdminReports /></Layout></ProtectedRoute>} />
             <Route path="/admin/tankers" element={<ProtectedRoute role="admin"><Layout><AdminTankers /></Layout></ProtectedRoute>} />
             <Route path="/admin/rates" element={<ProtectedRoute role="admin"><Layout><AdminRateChart /></Layout></ProtectedRoute>} />
@@ -86,13 +87,16 @@ export default function App() {
             <Route path="/admin/analytics" element={<ProtectedRoute role="admin"><Layout><AdminDashboard /></Layout></ProtectedRoute>} />
             <Route path="/admin/milk" element={<ProtectedRoute role="admin"><Layout><AdminMilkRecords /></Layout></ProtectedRoute>} />
             <Route path="/admin/settings" element={<ProtectedRoute role="admin"><Layout><AdminSettings /></Layout></ProtectedRoute>} />
+            <Route path="/admin/gate" element={<ProtectedRoute role="admin"><Layout><GateOperations activeView="receipt" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/qc" element={<ProtectedRoute role="admin"><Layout><QCLab activeView="qc" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/unloading" element={<ProtectedRoute role="admin"><Layout><UnloadingBay /></Layout></ProtectedRoute>} />
 
             {/* BMC portal */}
-            <Route path="/bmc" element={<Navigate to="/bmc/tanker" replace />} />
-            <Route path="/bmc/tanker" element={<ProtectedRoute role="bmc"><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
-            <Route path="/bmc/analytics" element={<ProtectedRoute role="bmc"><Layout><UnitDashboard /></Layout></ProtectedRoute>} />
+            <Route path="/bmc" element={<Navigate to="/bmc/milk-entry" replace />} />
             <Route path="/bmc/milk-entry" element={<ProtectedRoute role="bmc"><Layout><MilkEntry /></Layout></ProtectedRoute>} />
+            <Route path="/bmc/analytics" element={<ProtectedRoute role="bmc"><Layout><UnitDashboard /></Layout></ProtectedRoute>} />
             <Route path="/bmc/records" element={<ProtectedRoute role="bmc"><Layout><UnitRecords /></Layout></ProtectedRoute>} />
+            <Route path="/bmc/tanker" element={<Navigate to="/bmc/records" replace />} />
 
             {/* Plant Team Portals */}
             <Route path="/gate" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="receipt" /></Layout></ProtectedRoute>} />

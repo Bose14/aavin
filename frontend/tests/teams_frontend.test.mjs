@@ -60,7 +60,7 @@ test('1. Role-based redirect routing in frontend ProtectedRoute', () => {
   const protectedRoutePath = path.resolve(__dirname, '../src/components/ProtectedRoute.tsx');
   const { roleHome } = loadTsModule(protectedRoutePath);
 
-  assert.equal(roleHome('bmc'), '/bmc/tanker');
+  assert.equal(roleHome('bmc'), '/bmc/milk-entry');
   assert.equal(roleHome('admin'), '/admin/tanker');
   assert.equal(roleHome('gate'), '/gate');
   assert.equal(roleHome('GATE'), '/gate');
@@ -68,7 +68,7 @@ test('1. Role-based redirect routing in frontend ProtectedRoute', () => {
   assert.equal(roleHome('QC'), '/qc');
   assert.equal(roleHome('unloading'), '/unloading');
   assert.equal(roleHome('UNLOADING'), '/unloading');
-  assert.equal(roleHome('bmc'), '/bmc/tanker');
+  assert.equal(roleHome('bmc'), '/bmc/milk-entry');
 });
 
 test('2. StagePipeline renders team names & active user counts in stage chip tooltips', () => {
