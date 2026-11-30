@@ -479,10 +479,10 @@ export default function UnitRecords() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => navigate('/bmc/tanker')}
+            onClick={() => navigate('/bmc/milk-entry')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '34px', padding: '0 14px' }}
           >
-            <span>+</span> Dispatch Tanker
+            <span>+</span> Milk Entry
           </button>
         </div></PageHeader>
 
@@ -623,8 +623,8 @@ export default function UnitRecords() {
               return isRej ? 'row-danger' : '';
             }}
             emptyMessage={loading ? 'Loading…' : 'No tanker process records found for the selected filter.'}
-            emptyActionLabel="Dispatch Tanker"
-            onEmptyAction={() => navigate('/bmc/tanker')}
+            emptyActionLabel="Go to Milk Entry"
+            onEmptyAction={() => navigate('/bmc/milk-entry')}
             showTotalsRow
           />
         </div>

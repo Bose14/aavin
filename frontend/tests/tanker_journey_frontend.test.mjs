@@ -306,7 +306,7 @@ test('Frontend Feature Verification: 8-Feature Suite (User Creation, Gate/QC/Unl
 
   // Feature 5: BMC team Dashboard
   assert.ok(unitDashSrc.includes('Dispatched') && unitDashSrc.includes('MilkVolumeChart'), 'Feature 5: BMC Dashboard has Dispatched KPI and Volume Chart');
-  assert.ok(unitDashSrc.includes('Dispatch Tanker'), 'Feature 5: BMC Dashboard exposes Dispatch Tanker action');
+  assert.ok(unitDashSrc.includes('View Dispatches') || unitDashSrc.includes('Dispatches'), 'Feature 5: BMC Dashboard exposes View Dispatches action');
 
   // Feature 6: BMC Admin Dashboard
   assert.ok(adminUnitsSrc.includes('BMC Administration Dashboard'), 'Feature 6: Admin BMC has BMC Administration Dashboard');

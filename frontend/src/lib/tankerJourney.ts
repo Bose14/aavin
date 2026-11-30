@@ -56,7 +56,7 @@ export const STAGE_COLORS: Record<TripStatus | 'on_the_way', {
   vehicle_entered: { dot: '#64748b', badgeBg: '#f8fafc', badgeText: '#334155', border: '#94a3b8', label: 'Vehicle Entered' },
   gross_done: { dot: '#eab308', badgeBg: '#fef9c3', badgeText: '#854d0e', border: '#eab308', label: 'Gross Done' },
   qc_done: { dot: '#f97316', badgeBg: '#ffedd5', badgeText: '#9a3412', border: '#f97316', label: 'QC Done' },
-  unloaded: { dot: '#3b82f6', badgeBg: '#dbeafe', badgeText: '#1e40af', border: '#3b82f6', label: 'Unloaded' },
+  unloaded: { dot: '#258bd6', badgeBg: '#e8f4fc', badgeText: '#1b74b5', border: '#258bd6', label: 'Unloaded' },
   tare_done: { dot: '#d97706', badgeBg: '#fffbeb', badgeText: '#b45309', border: '#fde68a', label: 'Tare Done' },
   cip_done: { dot: '#06b6d4', badgeBg: '#cffafe', badgeText: '#155e75', border: '#06b6d4', label: 'CIP Done' },
   cip_unsatisfied: { dot: '#d97706', badgeBg: '#fef3c7', badgeText: '#92400e', border: '#f59e0b', label: 'CIP Unsatisfied' },

@@ -13,7 +13,7 @@ export function roleHome(role: string) {
   if (r === 'gate') return '/gate';
   if (r === 'qc') return '/qc';
   if (r === 'unloading') return '/unloading';
-  return '/bmc/tanker';
+  return '/bmc/milk-entry';
 }
 
 export default function ProtectedRoute({ children, role, allowPasswordChange = false }: Props) {

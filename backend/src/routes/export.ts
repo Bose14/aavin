@@ -65,8 +65,9 @@ interface ExportMilkRow {
   bmcs?: { name: string; bmc_code: string } | null;
 }
 
-// GET /export/milk/template — Excel template for Admin bulk upload
-router.get('/milk/template', async (_req, res) => {
+// GET /export/milk/template — Excel / CSV template for Admin bulk upload
+router.get('/milk/template', async (req, res) => {
+  const format = String(req.query.format || 'xlsx').toLowerCase();
   const sampleRows = [
     {
       'Unit Code': 'RNK-001',
@@ -78,15 +79,34 @@ router.get('/milk/template', async (_req, res) => {
       'Rejection (L)': 0,
       'Rejection Reason': '',
     },
+    {
+      'Unit Code': 'RNK-001',
+      'Date': formatDateDDMMYYYY(new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10)),
+      'Shift': 'PM',
+      'Fat %': 4.6,
+      'SNF %': 8.5,
+      'Quantity (L)': 310.0,
+      'Rejection (L)': 0,
+      'Rejection Reason': '',
+    },
   ];
 
   const wb = XLSX.book_new();
   const ws = XLSX.json_to_sheet(sampleRows);
   XLSX.book_append_sheet(wb, ws, 'Template');
+
+  if (format === 'csv') {
+    const csv = XLSX.sheet_to_csv(ws);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="daily_milk_entry_template.csv"');
+    res.send(csv);
+    return;
+  }
+
   const buf = await XLSX.writeXlsx(wb);
 
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', 'attachment; filename="milk_bulk_upload_template.xlsx"');
+  res.setHeader('Content-Disposition', 'attachment; filename="daily_milk_entry_template.xlsx"');
   res.send(buf);
 });
 

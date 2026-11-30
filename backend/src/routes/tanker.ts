@@ -1382,6 +1382,10 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
 
     // Keep the figures the reports read in step with the corrected stage
     const tripPatch: Record<string, unknown> = {};
+    if (stage_name === 'vehicle_entered') {
+      if (changes?.driver_name != null) tripPatch.driver_name = String(changes.driver_name);
+      if (changes?.driver_phone != null) tripPatch.driver_phone = String(changes.driver_phone);
+    }
     if (stage_name === 'gross_weight' && changes?.gross_weight_kg != null) {
       const gross = Number(changes.gross_weight_kg);
       tripPatch.gross_weight_kg = gross;
@@ -1398,6 +1402,9 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
     }
     if (stage_name === 'unloaded' && changes?.unloaded_litres != null) {
       tripPatch.received_litres = Number(changes.unloaded_litres);
+    }
+    if (stage_name === 'vehicle_exit') {
+      if (changes?.security_guard != null) tripPatch.security_guard = String(changes.security_guard);
     }
     await updateTrip(tripId, tripPatch, req.profile.dairy_unit_id);
     if (['gross_weight', 'tare_weight', 'qc_completed', 'unloaded'].includes(stage_name)) {

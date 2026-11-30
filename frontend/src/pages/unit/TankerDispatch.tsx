@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import TankerDetailsModal from '../../components/TankerDetailsModal';
 import api from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../context/LanguageContext';
 import { useDairyUnitSettings } from '../../hooks/useDairyUnitSettings';
 import {
@@ -66,6 +67,11 @@ interface StockSummary {
 }
 
 export default function TankerDispatch() {
+  const { profile } = useAuth();
+  const isAdmin = profile?.role === 'admin';
+  const [bmcs, setBmcs] = useState<any[]>([]);
+  const [selectedBmcId, setSelectedBmcId] = useState<string>(() => profile?.bmc_id || '');
+
   const [detailTripId, setDetailTripId] = useState<string | null>(null);
   const { t, lang } = useTranslation();
   const { settings } = useDairyUnitSettings();
@@ -79,6 +85,19 @@ export default function TankerDispatch() {
   // Registered Tankers with Cell Capacity Tracking
   const [registeredTankers, setRegisteredTankers] = useState<any[]>([]);
   const [selectedTanker, setSelectedTanker] = useState<any | null>(null);
+
+  // Fetch BMC list for Admin
+  useEffect(() => {
+    if (isAdmin) {
+      api.get('/bmcs').then((res) => {
+        const list = Array.isArray(res.data) ? res.data : (res.data?.bmcs || []);
+        setBmcs(list);
+        if (list.length > 0 && !selectedBmcId) {
+          setSelectedBmcId(list[0].id);
+        }
+      }).catch(() => {});
+    }
+  }, [isAdmin]);
 
   // Form State
   const [date, setDate] = useState(() => getLocalTodayIso());
@@ -111,9 +130,11 @@ export default function TankerDispatch() {
     setListLoading(true);
     setError('');
     try {
+      const effectiveBmcId = isAdmin ? (selectedBmcId || undefined) : undefined;
+      const stockParams = effectiveBmcId ? { bmc_id: effectiveBmcId } : undefined;
       const [dRes, sRes, rRes] = await Promise.all([
-        api.get<Dispatch[]>('/tanker'),
-        api.get<StockSummary>('/tanker/stock'),
+        api.get<Dispatch[]>('/tanker', { params: effectiveBmcId ? { bmc_id: effectiveBmcId } : undefined }),
+        api.get<StockSummary>('/tanker/stock', { params: stockParams }),
         api.get<any[]>('/tanker/registered'),
       ]);
       setDispatches(dRes.data);
@@ -124,7 +145,7 @@ export default function TankerDispatch() {
     } finally {
       setListLoading(false);
     }
-  }, []);
+  }, [isAdmin, selectedBmcId]);
 
   useEffect(() => {
     void fetchAll();
@@ -219,6 +240,11 @@ export default function TankerDispatch() {
       setError('Please select a registered Lorry / Tanker Number');
       return;
     }
+    const bmcIdToSubmit = isAdmin ? selectedBmcId : profile?.bmc_id;
+    if (isAdmin && !bmcIdToSubmit) {
+      setError('Please select a Source BMC for this dispatch');
+      return;
+    }
     if (!dcNumber.trim()) {
       setError('DC No (BMC Delivery Challan / Invoice No) is mandatory');
       return;
@@ -271,6 +297,7 @@ export default function TankerDispatch() {
 
       await api.post<Dispatch>('/tanker', {
         date,
+        bmc_id: bmcIdToSubmit || undefined,
         tanker_number: tankerNumber.trim().toUpperCase(),
         dc_number: dcNumber.trim().toUpperCase(),
         seal_number: outletSealNo.trim().toUpperCase(),
@@ -330,6 +357,21 @@ export default function TankerDispatch() {
         </div>
       ),
     },
+    ...(isAdmin
+      ? [
+          {
+            key: 'bmc',
+            header: 'Source BMC',
+            sortValue: (r: any) => r.bmcs?.name ?? '',
+            render: (r: any) => (
+              <div>
+                <span style={{ fontWeight: 600, color: '#1e293b' }}>{r.bmcs?.name || 'BMC'}</span>
+                {r.bmcs?.bmc_code && <span className="unit-code" style={{ marginLeft: 6 }}>{r.bmcs.bmc_code}</span>}
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'tanker',
       header: 'Lorry / DC No',
@@ -502,6 +544,35 @@ export default function TankerDispatch() {
           </button>
         </div></PageHeader>
 
+      {/* Admin BMC Selector */}
+      {isAdmin && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', padding: '10px 14px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
+            🏢 Viewing Dispatches &amp; Available Stock for:
+          </span>
+          <select
+            value={selectedBmcId}
+            onChange={(e) => setSelectedBmcId(e.target.value)}
+            style={{
+              padding: '6px 12px',
+              borderRadius: '6px',
+              border: '1.5px solid var(--primary)',
+              fontWeight: 700,
+              fontSize: '13px',
+              backgroundColor: '#f8fafc',
+              minWidth: '240px',
+            }}
+          >
+            <option value="">-- All BMCs --</option>
+            {bmcs.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.bmc_code || 'BMC'})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {/* BMC Stock Summary Banner */}
       {stock && (
         <div className="stats-grid" style={{ marginBottom: '16px' }}>
@@ -671,6 +742,37 @@ export default function TankerDispatch() {
                   <div style={{ fontSize: '12px', color: '#475569' }}>
                     Total Litres Collected {formatLitres(stock.collected_net_qty, 1)} − Dispatched {formatLitres(stock.dispatched_qty, 1)}
                   </div>
+                </div>
+              )}
+
+              {/* ADMIN: SOURCE BMC SELECTION */}
+              {isAdmin && (
+                <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', backgroundColor: '#f0f9ff', border: '1px solid #bae6fd' }}>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--primary-dark)', marginBottom: '6px' }}>
+                    🏢 SOURCE BULK MILK CHILLING CENTRE (BMC) *
+                  </label>
+                  <select
+                    value={selectedBmcId}
+                    onChange={(e) => setSelectedBmcId(e.target.value)}
+                    required
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: '1.5px solid var(--primary)',
+                      fontWeight: 700,
+                      fontSize: '14px',
+                      backgroundColor: '#ffffff',
+                      color: '#0f172a',
+                    }}
+                  >
+                    <option value="">-- Select Source BMC --</option>
+                    {bmcs.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.bmc_code || 'BMC'})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
 

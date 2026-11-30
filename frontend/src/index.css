@@ -245,7 +245,7 @@ input[type="checkbox"], input[type="radio"] {
 
 /* ── Badges ── */
 .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-.badge.AM { background: #dbeafe; color: #1d4ed8; }
+.badge.AM { background: var(--primary-light); color: var(--primary-dark); }
 .badge.PM { background: #fef9c3; color: #92400e; }
 
 /* ── Loading ── */

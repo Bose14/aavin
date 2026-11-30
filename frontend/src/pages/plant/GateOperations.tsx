@@ -182,6 +182,9 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
   // Sub-navigation tabs: receipt, gross, tare, exit
   const [gateSubTab, setGateSubTab] = useState<'receipt' | 'gross' | 'tare' | 'exit'>(activeView);
   const [searchQuery, setSearchQuery] = useState('');
+  const [gateViewMode, setGateViewMode] = useState<'waiting' | 'completed'>('waiting');
+  const [isEditingStage, setIsEditingStage] = useState(false);
+  const [editReason, setEditReason] = useState('Data modification / correction');
 
   // Dialog Box Modal controls
   const [showEntryModal, setShowEntryModal] = useState(false);
@@ -345,6 +348,31 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
         t.stage_data?.vehicle_exit != null || t.journey?.completedStageKeys?.includes('vehicle_exit');
       return ((cipDone && gatePassDone) || isQcRej) && !exitDone && t.journey?.tripStatus !== 'exited';
     });
+  }, [tankers]);
+
+  // Completed groups for each stage (for review and Admin edit/modify)
+  const receiptCompleted = useMemo(() => {
+    return tankers.filter(
+      (t) => t.stage_data?.vehicle_entered != null || t.journey?.completedStageKeys?.includes('vehicle_entered')
+    );
+  }, [tankers]);
+
+  const grossCompleted = useMemo(() => {
+    return tankers.filter(
+      (t) => t.stage_data?.gross_weight != null || t.journey?.completedStageKeys?.includes('gross_weight')
+    );
+  }, [tankers]);
+
+  const tareCompleted = useMemo(() => {
+    return tankers.filter(
+      (t) => t.stage_data?.tare_weight != null || t.journey?.completedStageKeys?.includes('tare_weight')
+    );
+  }, [tankers]);
+
+  const exitCompleted = useMemo(() => {
+    return tankers.filter(
+      (t) => t.stage_data?.vehicle_exit != null || t.journey?.completedStageKeys?.includes('vehicle_exit') || t.journey?.tripStatus === 'exited'
+    );
   }, [tankers]);
 
   // Active tanker for modal form editing
@@ -514,41 +542,68 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
   ]);
 
   // Modal open handlers with instantaneous, deterministic field population
-  const openEntryModal = (t: any) => {
+  const openEntryModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
+    setIsEditingStage(isEdit);
+    if (isEdit) {
+      setEditReason('Correction of vehicle entry details');
+    }
     setVehicleNo(t.tanker_number || '');
     setDriverName(t.driver_name || t.stage_data?.driver_name || t.stage_data?.vehicle_entered?.driver_name || '');
     const seal = t.seal_number || t.stage_data?.seal_number || t.stage_data?.outlet_seal_no || t.stage_data?.vehicle_entered?.seal_number || '';
     setOutletSealNo(seal);
     const dc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || t.stage_data?.vehicle_entered?.dc_number || t.journey?.dc_number || '';
     setDcNumber(dc || (seal ? `DC-${seal.replace(/\D/g, '')}` : ''));
-    setDispatchDate(t.date || getLocalTodayIso());
+    setDispatchDate(t.date || t.stage_data?.vehicle_entered?.dispatch_date || getLocalTodayIso());
     const parsedDisp = parseDispatchTime(
-      t.dispatch_time || t.stage_data?.dispatch_time,
-      t.dispatch_ampm || t.stage_data?.dispatch_ampm,
+      t.dispatch_time || t.stage_data?.dispatch_time || t.stage_data?.vehicle_entered?.dispatch_time,
+      t.dispatch_ampm || t.stage_data?.dispatch_ampm || t.stage_data?.vehicle_entered?.dispatch_ampm,
       t.created_at
     );
     setDispatchTime(parsedDisp.time);
     setDispatchAmPm(parsedDisp.ampm);
+    if (isEdit && t.stage_data?.vehicle_entered) {
+      const v = t.stage_data.vehicle_entered;
+      if (v.entry_date) setEntryDate(v.entry_date);
+      if (v.entry_time) {
+        const p = parseDispatchTime(v.entry_time, v.entry_ampm);
+        setEntryTime(p.time);
+        setEntryAmPm(p.ampm);
+      }
+    }
     setShowEntryModal(true);
   };
 
-  const openGrossModal = (t: any) => {
+  const openGrossModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
+    setIsEditingStage(isEdit);
+    if (isEdit) {
+      setEditReason('Correction of gross weight details');
+    }
     const vNo = t.tanker_number || '';
     setGrossVehicleNo(vNo);
     const dc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || t.stage_data?.vehicle_entered?.dc_number || '';
     setGrossDcNo(dc);
     const dispQty = t.quantity_dispatched ?? t.stage_data?.dispatch_qty ?? 0;
     setGrossDispatchQty(dispQty > 0 ? String(dispQty) : '');
+    if (isEdit && (t.stage_data?.gross_weight || t.gross_weight_kg)) {
+      const gw = t.stage_data?.gross_weight?.gross_weight_kg || t.gross_weight_kg;
+      setGrossWeightKg(gw ? String(gw) : '');
+    } else {
+      setGrossWeightKg('');
+    }
     setShowGrossModal(true);
   };
 
-  const openTareModal = (t: any) => {
+  const openTareModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
+    setIsEditingStage(isEdit);
+    if (isEdit) {
+      setEditReason('Correction of tare weight details');
+    }
     setTareVehicleNo(t.tanker_number || '');
     const dc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || t.stage_data?.vehicle_entered?.dc_number || t.journey?.dc_number || '';
     setTareDcNo(dc);
@@ -567,19 +622,32 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
     const day = String(d.getDate()).padStart(2, '0');
     const mon = String(d.getMonth() + 1).padStart(2, '0');
     setTareDate(`${day}/${mon}/${d.getFullYear()}`);
-    setTareWeightKg('');
+    if (isEdit && (t.stage_data?.tare_weight || t.tare_weight_kg)) {
+      const tw = t.stage_data?.tare_weight?.tare_weight_kg || t.tare_weight_kg;
+      setTareWeightKg(tw ? String(tw) : '');
+    } else {
+      setTareWeightKg('');
+    }
     setShowTareModal(true);
   };
 
-  const openExitModal = (t: any) => {
+  const openExitModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
+    setIsEditingStage(isEdit);
+    if (isEdit) {
+      setEditReason('Correction of vehicle exit details');
+    }
     const vNo = t.tanker_number || '';
     setExitVehicleNo(vNo);
     const dc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || t.stage_data?.vehicle_entered?.dc_number || t.journey?.dc_number || '';
     setExitDcNo(dc);
     setGatePassNo(vNo ? `GP-${vNo.slice(-4)}` : '');
-    setSecurityGuardName(profile?.full_name || 'Gate Security');
+    if (isEdit && t.stage_data?.vehicle_exit?.security_guard) {
+      setSecurityGuardName(t.stage_data.vehicle_exit.security_guard);
+    } else {
+      setSecurityGuardName(profile?.full_name || 'Gate Security');
+    }
     const nowTime = parseDispatchTime(undefined, undefined, undefined);
     setExitTime(nowTime.time);
     setExitAmPm(nowTime.ampm);
@@ -601,19 +669,30 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
     setError('');
     setSuccessMsg('');
     try {
-      await api.post(`/tanker/${activeTanker.id}/stages/${stageKey}`, payload);
-      setSuccessMsg(
-        lang === 'ta'
-          ? `${stageKey.replace('_', ' ').toUpperCase()} வெற்றிகரமாக பதிவு செய்யப்பட்டது!`
-          : `Stage ${stageKey.replace('_', ' ').toUpperCase()} recorded successfully!`
-      );
-      // Close open modal
+      if (isEditingStage) {
+        await api.post(`/tanker/${activeTanker.id}/correct`, {
+          stage_name: stageKey,
+          changes: payload,
+          reason: editReason.trim() || 'Admin modification of stage data',
+        });
+        setSuccessMsg(
+          lang === 'ta'
+            ? 'தகவல் வெற்றிகரமாக திருத்தப்பட்டு மாற்றப்பட்டது!'
+            : `Stage ${stageKey.replace('_', ' ').toUpperCase()} data modified and updated successfully!`
+        );
+      } else {
+        await api.post(`/tanker/${activeTanker.id}/stages/${stageKey}`, payload);
+        setSuccessMsg(
+          lang === 'ta'
+            ? 'தகவல் வெற்றிகரமாக பதிவு செய்யப்பட்டது! அடுத்த பணிக்கு அனுப்பப்பட்டது.'
+            : `Stage ${stageKey.replace('_', ' ').toUpperCase()} recorded successfully!`
+        );
+      }
       setShowEntryModal(false);
       setShowGrossModal(false);
       setShowTareModal(false);
       setShowExitModal(false);
-
-      // Reset forms
+      setIsEditingStage(false);
       setGrossWeightKg('');
       setWeighbridgeSlip('');
       setTareWeightKg('');
@@ -649,6 +728,29 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
   const filteredTareWaiters = tareWaiters.filter(matchesSearch);
   const filteredExitWaiters = exitWaiters.filter(matchesSearch);
 
+  const filteredReceiptCompleted = receiptCompleted.filter(matchesSearch);
+  const filteredGrossCompleted = grossCompleted.filter(matchesSearch);
+  const filteredTareCompleted = tareCompleted.filter(matchesSearch);
+  const filteredExitCompleted = exitCompleted.filter(matchesSearch);
+
+  const currentWaitersCount =
+    gateSubTab === 'receipt'
+      ? filteredReceiptWaiters.length
+      : gateSubTab === 'gross'
+      ? filteredGrossWaiters.length
+      : gateSubTab === 'tare'
+      ? filteredTareWaiters.length
+      : filteredExitWaiters.length;
+
+  const currentCompletedCount =
+    gateSubTab === 'receipt'
+      ? filteredReceiptCompleted.length
+      : gateSubTab === 'gross'
+      ? filteredGrossCompleted.length
+      : gateSubTab === 'tare'
+      ? filteredTareCompleted.length
+      : filteredExitCompleted.length;
+
   return (
     <Page>
       {/* 1. Header */}
@@ -673,11 +775,47 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
         className="card card-body" style={{ minHeight: '350px' }}
       >
         {/* Card Header & Title */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
-              📋 Today's Gate Vehicle Register ({gateSubTab === 'receipt' ? receiptWaiters.length : gateSubTab === 'gross' ? grossWaiters.length : gateSubTab === 'tare' ? tareWaiters.length : exitWaiters.length} Vehicles)
+              📋 Today's Gate Vehicle Register ({gateViewMode === 'waiting' ? currentWaitersCount : currentCompletedCount} Vehicles)
             </h3>
+          </div>
+          <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
+            <button
+              type="button"
+              onClick={() => setGateViewMode('waiting')}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '6px',
+                border: 'none',
+                background: gateViewMode === 'waiting' ? 'var(--white)' : 'transparent',
+                color: gateViewMode === 'waiting' ? 'var(--primary-dark)' : 'var(--text-muted)',
+                fontWeight: gateViewMode === 'waiting' ? 700 : 500,
+                fontSize: '0.825rem',
+                cursor: 'pointer',
+                boxShadow: gateViewMode === 'waiting' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              }}
+            >
+              ⏳ Waiting Queue ({currentWaitersCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setGateViewMode('completed')}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '6px',
+                border: 'none',
+                background: gateViewMode === 'completed' ? 'var(--white)' : 'transparent',
+                color: gateViewMode === 'completed' ? 'var(--primary-dark)' : 'var(--text-muted)',
+                fontWeight: gateViewMode === 'completed' ? 700 : 500,
+                fontSize: '0.825rem',
+                cursor: 'pointer',
+                boxShadow: gateViewMode === 'completed' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              }}
+            >
+              ✏️ Completed / Modify Data ({currentCompletedCount})
+            </button>
           </div>
         </div>
 
@@ -715,7 +853,67 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
         {/* SHEET 1: Milk Receipt Entry (Vehicles Processed from BMC) */}
         {gateSubTab === 'receipt' && (
           <div>
-            {filteredReceiptWaiters.length === 0 ? (
+            {gateViewMode === 'completed' ? (
+              filteredReceiptCompleted.length === 0 ? (
+                <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📋</div>
+                  <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
+                    No completed milk receipt entries found
+                  </div>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '10px 12px' }}>VEHICLE / TANKER NO</th>
+                        <th style={{ padding: '10px 12px' }}>DC NO</th>
+                        <th style={{ padding: '10px 12px' }}>SOURCE BMC</th>
+                        <th style={{ padding: '10px 12px' }}>DRIVER & PHONE</th>
+                        <th style={{ padding: '10px 12px' }}>OUTLET SEAL</th>
+                        <th style={{ padding: '10px 12px' }}>ENTRY TIME</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredReceiptCompleted.map((t) => {
+                        const dc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || '—';
+                        const vEntry = t.stage_data?.vehicle_entered;
+                        return (
+                          <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                                {t.tanker_number}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
+                            <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>
+                              <strong>{vEntry?.driver_name || t.driver_name || '—'}</strong>
+                              {(vEntry?.driver_phone || t.driver_phone) ? ` (${vEntry?.driver_phone || t.driver_phone})` : ''}
+                            </td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>{vEntry?.seal_number || t.seal_number || '—'}</td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>
+                              {vEntry?.entry_time ? `${vEntry.entry_time} ${vEntry.entry_ampm || ''}` : (t.created_at ? new Date(t.created_at).toLocaleTimeString() : '—')}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={() => openEntryModal(t, true)}
+                                className="btn btn-primary btn-sm"
+                                style={{ fontWeight: 700, padding: '4px 12px' }}
+                              >
+                                ✏️ Edit / Modify
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : filteredReceiptWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
@@ -801,7 +999,66 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
         {/* SHEET 2: Gross Weight Entry (Gate Entry completed) */}
         {gateSubTab === 'gross' && (
           <div>
-            {filteredGrossWaiters.length === 0 ? (
+            {gateViewMode === 'completed' ? (
+              filteredGrossCompleted.length === 0 ? (
+                <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📋</div>
+                  <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
+                    No completed gross weight entries found
+                  </div>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '10px 12px' }}>VEHICLE / TANKER NO</th>
+                        <th style={{ padding: '10px 12px' }}>DC NO</th>
+                        <th style={{ padding: '10px 12px' }}>SOURCE BMC</th>
+                        <th style={{ padding: '10px 12px' }}>GROSS WEIGHT (KG)</th>
+                        <th style={{ padding: '10px 12px' }}>WEIGHBRIDGE OPERATOR</th>
+                        <th style={{ padding: '10px 12px' }}>SLIP NO</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredGrossCompleted.map((t) => {
+                        const dc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.gross_weight?.dc_number || '—';
+                        const gw = t.stage_data?.gross_weight?.gross_weight_kg || t.gross_weight_kg || '—';
+                        const op = t.stage_data?.gross_weight?.operator_name || '—';
+                        const slip = t.stage_data?.gross_weight?.slip_no || '—';
+                        return (
+                          <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                                {t.tanker_number}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
+                            <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                              {gw !== '—' ? `${Number(gw).toLocaleString('en-IN')} kg` : '—'}
+                            </td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>{op}</td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>{slip}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={() => openGrossModal(t, true)}
+                                className="btn btn-primary btn-sm"
+                                style={{ fontWeight: 700, padding: '4px 12px' }}
+                              >
+                                ✏️ Edit / Modify
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : filteredGrossWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>⚖️</div>
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
@@ -888,7 +1145,64 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
         {/* SHEET 3: Tare Weight Entry (Unloading Done or QC Rejected) */}
         {gateSubTab === 'tare' && (
           <div>
-            {filteredTareWaiters.length === 0 ? (
+            {gateViewMode === 'completed' ? (
+              filteredTareCompleted.length === 0 ? (
+                <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📋</div>
+                  <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
+                    No completed tare weight entries found
+                  </div>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '10px 12px' }}>VEHICLE / TANKER NO</th>
+                        <th style={{ padding: '10px 12px' }}>DC NO</th>
+                        <th style={{ padding: '10px 12px' }}>SOURCE BMC</th>
+                        <th style={{ padding: '10px 12px' }}>GROSS WT</th>
+                        <th style={{ padding: '10px 12px' }}>TARE WT</th>
+                        <th style={{ padding: '10px 12px' }}>NET WT</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredTareCompleted.map((t) => {
+                        const dc = t.dc_number || t.stage_data?.dc_number || '—';
+                        const gross = t.stage_data?.gross_weight?.gross_weight_kg || t.gross_weight_kg || 0;
+                        const tare = t.stage_data?.tare_weight?.tare_weight_kg || t.tare_weight_kg || 0;
+                        const net = t.net_weight_kg || (gross && tare ? gross - tare : 0);
+                        return (
+                          <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                                {t.tanker_number}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
+                            <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>{gross ? `${Number(gross).toLocaleString('en-IN')} kg` : '—'}</td>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>{tare ? `${Number(tare).toLocaleString('en-IN')} kg` : '—'}</td>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--primary)' }}>{net ? `${Number(net).toLocaleString('en-IN')} kg` : '—'}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={() => openTareModal(t, true)}
+                                className="btn btn-primary btn-sm"
+                                style={{ fontWeight: 700, padding: '4px 12px' }}
+                              >
+                                ✏️ Edit / Modify
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : filteredTareWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>⚖️</div>
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
@@ -974,7 +1288,68 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
         {/* SHEET 4: Tanker Out (CIP Done or QC Rejected) */}
         {gateSubTab === 'exit' && (
           <div>
-            {filteredExitWaiters.length === 0 ? (
+            {gateViewMode === 'completed' ? (
+              filteredExitCompleted.length === 0 ? (
+                <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🚪</div>
+                  <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
+                    No completed gate exits found
+                  </div>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '10px 12px' }}>VEHICLE / TANKER NO</th>
+                        <th style={{ padding: '10px 12px' }}>DC NO</th>
+                        <th style={{ padding: '10px 12px' }}>SOURCE BMC</th>
+                        <th style={{ padding: '10px 12px' }}>GATE PASS NO</th>
+                        <th style={{ padding: '10px 12px' }}>SECURITY GUARD</th>
+                        <th style={{ padding: '10px 12px' }}>EXIT TIME</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredExitCompleted.map((t) => {
+                        const dc = t.dc_number || t.stage_data?.dc_number || '—';
+                        const gp = t.gate_pass?.gate_pass_no || t.stage_data?.gate_pass?.gate_pass_no || t.stage_data?.vehicle_exit?.gate_pass_no || '—';
+                        const guard = t.stage_data?.vehicle_exit?.security_guard || '—';
+                        const exitT = t.stage_data?.vehicle_exit?.exit_time ? `${t.stage_data.vehicle_exit.exit_time} ${t.stage_data.vehicle_exit.exit_ampm || ''}` : '—';
+                        return (
+                          <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                                {t.tanker_number}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
+                            <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>
+                              <span style={{ backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '2px 8px', borderRadius: 4, fontWeight: 700, fontSize: '0.75rem' }}>
+                                № {gp}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>{guard}</td>
+                            <td style={{ padding: '10px 12px', color: '#475569' }}>{exitT}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={() => openExitModal(t, true)}
+                                className="btn btn-primary btn-sm"
+                                style={{ fontWeight: 700, padding: '4px 12px' }}
+                              >
+                                ✏️ Edit / Modify
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : filteredExitWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🚪</div>
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
@@ -1109,10 +1484,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 alignItems: 'center',
               }}
             >
-              <span>VEHICLE ENTRY DETAILS</span>
+              <span>{isEditingStage ? '✏️ EDIT / MODIFY VEHICLE ENTRY DETAILS' : 'VEHICLE ENTRY DETAILS'}</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 500, color: '#cbd5e1' }}>
-                  Dairy Gate 1 Reception
+                  {isEditingStage ? 'Admin Modification Mode' : 'Dairy Gate 1 Reception'}
                 </span>
                 <button
                   type="button"
@@ -1155,6 +1530,25 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   });
                 }}
               >
+                {isEditingStage && (
+                  <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                        <label style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 600 }}>Reason:</label>
+                        <input
+                          type="text"
+                          value={editReason}
+                          onChange={(e) => setEditReason(e.target.value)}
+                          placeholder="Reason for modifying vehicle entry (required)"
+                          required
+                          style={{ flex: 1, height: '30px', padding: '2px 8px', fontSize: '0.825rem', border: '1px solid #86efac', borderRadius: 4 }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 1. Vehicle No */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
@@ -1484,7 +1878,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 alignItems: 'center',
               }}
             >
-              <span>VEHICLE GROSS WEIGHT DETAILS</span>
+              <span>{isEditingStage ? '✏️ EDIT / MODIFY VEHICLE GROSS WEIGHT DETAILS' : 'VEHICLE GROSS WEIGHT DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowGrossModal(false)}
@@ -1516,6 +1910,25 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   });
                 }}
               >
+                {isEditingStage && (
+                  <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                        <label style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 600 }}>Reason:</label>
+                        <input
+                          type="text"
+                          value={editReason}
+                          onChange={(e) => setEditReason(e.target.value)}
+                          placeholder="Reason for modifying gross weight (required)"
+                          required
+                          style={{ flex: 1, height: '30px', padding: '2px 8px', fontSize: '0.825rem', border: '1px solid #86efac', borderRadius: 4 }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 1. Vehicle No */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
@@ -1901,7 +2314,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 alignItems: 'center',
               }}
             >
-              <span>VEHICLE TARE WEIGHT DETAILS</span>
+              <span>{isEditingStage ? '✏️ EDIT / MODIFY VEHICLE TARE WEIGHT DETAILS' : 'VEHICLE TARE WEIGHT DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowTareModal(false)}
@@ -1932,6 +2345,25 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   });
                 }}
               >
+                {isEditingStage && (
+                  <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                        <label style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 600 }}>Reason:</label>
+                        <input
+                          type="text"
+                          value={editReason}
+                          onChange={(e) => setEditReason(e.target.value)}
+                          placeholder="Reason for modifying tare weight (required)"
+                          required
+                          style={{ flex: 1, height: '30px', padding: '2px 8px', fontSize: '0.825rem', border: '1px solid #86efac', borderRadius: 4 }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 1. Vehicle No */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
@@ -2263,7 +2695,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 alignItems: 'center',
               }}
             >
-              <span>VEHICLE OUT DETAILS</span>
+              <span>{isEditingStage ? '✏️ EDIT / MODIFY VEHICLE OUT DETAILS' : 'VEHICLE OUT DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowExitModal(false)}
@@ -2288,6 +2720,25 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   });
                 }}
               >
+                {isEditingStage && (
+                  <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                        <label style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 600 }}>Reason:</label>
+                        <input
+                          type="text"
+                          value={editReason}
+                          onChange={(e) => setEditReason(e.target.value)}
+                          placeholder="Reason for modifying vehicle exit (required)"
+                          required
+                          style={{ flex: 1, height: '30px', padding: '2px 8px', fontSize: '0.825rem', border: '1px solid #86efac', borderRadius: 4 }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 1. Vehicle No */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>

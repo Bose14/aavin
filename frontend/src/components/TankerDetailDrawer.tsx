@@ -15,6 +15,7 @@ export function TankerDetailDrawer({
   isOpen,
   onClose,
   trip,
+  isAdmin = false,
 }: TankerDetailDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
 
@@ -152,6 +153,15 @@ export function TankerDetailDrawer({
             </button>
           </div>
         </div>
+
+        {isAdmin && (
+          <div style={{ padding: '8px 20px', background: 'var(--primary-light)', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary-dark)', textTransform: 'uppercase' }}>Plant Operations:</span>
+            <a href="/gate" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', textDecoration: 'none', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px' }}>🚪 Gate Entry</a>
+            <a href="/qc" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', textDecoration: 'none', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px' }}>🔬 QC Lab</a>
+            <a href="/unloading" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', textDecoration: 'none', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px' }}>🥛 Unloading Bay</a>
+          </div>
+        )}
 
         {/* Auto Flags Notification Banner */}
         {journey.autoFlags && journey.autoFlags.length > 0 && (
