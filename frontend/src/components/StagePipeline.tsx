@@ -246,7 +246,7 @@ export function StagePipeline({
                   boxShadow: '0 2px 4px rgba(239,68,68,0.25)',
                 }}
               >
-                ⚠ {qcRejectedCount} QC Rejected
+                {qcRejectedCount} QC Rejected
               </span>
             </button>
           )}

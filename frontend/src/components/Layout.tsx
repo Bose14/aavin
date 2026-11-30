@@ -151,8 +151,13 @@ export default function Layout({ children }: { children: ReactNode }) {
           className="mobile-menu-btn"
           aria-label="Open menu"
           onClick={() => setDrawerOpen(o => !o)}
+          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
         >
-          ☰
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
         </button>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <img
@@ -170,7 +175,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               onClick={online && pendingCount > 0 ? () => void handleManualSync() : undefined}
               title={online && pendingCount > 0 ? 'Click to sync queued offline entries' : !online ? 'Device is offline' : syncMsg}
             >
-              {!online ? '⚡ Offline' : pendingCount > 0 ? `${pendingCount} queued` : '✓ Synced'}
+              {!online ? 'Offline' : pendingCount > 0 ? `${pendingCount} queued` : 'Synced'}
             </span>
           )}
           <div className="lang-toggle" role="group" aria-label="Language">

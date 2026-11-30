@@ -549,7 +549,7 @@ export default function TankerDispatch() {
       {canPickBmc && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', padding: '10px 14px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
           <span style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
-            🏢 Viewing Dispatches &amp; Available Stock for:
+            Viewing Dispatches &amp; Available Stock for:
           </span>
           <select
             value={selectedBmcId}
@@ -616,7 +616,7 @@ export default function TankerDispatch() {
           <span>{successMsg}</span>
         </div>
       )}
-      {warningMsg && <div className="warning-banner" style={{ marginBottom: '16px' }}><span>⚠ {warningMsg}</span></div>}
+      {warningMsg && <div className="warning-banner" style={{ marginBottom: '16px' }}><span>{warningMsg}</span></div>}
 
       {/* Recent Dispatches Table (Displayed on main BMC front face) */}
       <div className="card card-body">
@@ -750,7 +750,7 @@ export default function TankerDispatch() {
               {canPickBmc && (
                 <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', backgroundColor: '#f0f9ff', border: '1px solid #bae6fd' }}>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--primary-dark)', marginBottom: '6px' }}>
-                    🏢 SOURCE BULK MILK CHILLING CENTRE (BMC) *
+                    SOURCE BULK MILK CHILLING CENTRE (BMC) *
                   </label>
                   <select
                     value={selectedBmcId}
@@ -867,7 +867,7 @@ export default function TankerDispatch() {
 
                   {selectedTanker.filled_capacity > 0 && (
                     <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '4px', padding: '6px 10px', fontSize: '12px', color: 'var(--primary-dark)', marginTop: '6px' }}>
-                      ℹ <strong>Multi-BMC Route Active:</strong> This tanker has {(selectedTanker.filled_capacity || 0).toLocaleString('en-IN')} L of milk from prior BMC loading. You can fill remaining empty cell(s) up to {(selectedTanker.available_capacity || 0).toLocaleString('en-IN')} L under your BMC Delivery Challan (DC No).
+                      <strong>Multi-BMC Route Active:</strong> This tanker has {(selectedTanker.filled_capacity || 0).toLocaleString('en-IN')} L of milk from prior BMC loading. You can fill remaining empty cell(s) up to {(selectedTanker.available_capacity || 0).toLocaleString('en-IN')} L under your BMC Delivery Challan (DC No).
                     </div>
                   )}
                 </div>
@@ -1047,7 +1047,7 @@ export default function TankerDispatch() {
 
                         {isCellFull ? (
                           <div style={{ fontSize: '12px', color: '#64748b', fontStyle: 'italic', padding: '6px 0' }}>
-                            🔒 This cell is fully loaded by a prior BMC on this route. No additional milk volume can be filled here.
+                            This cell is fully loaded by a prior BMC on this route. No additional milk volume can be filled here.
                           </div>
                         ) : (
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>

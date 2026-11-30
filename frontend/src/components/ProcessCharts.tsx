@@ -186,7 +186,7 @@ function LossTooltip({
       <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid #f1f5f9', fontSize: '0.78rem' }}>
         Status:{' '}
         <strong style={{ color: isHealthy ? '#059669' : '#dc2626' }}>
-          {isHealthy ? `✓ Normal (≤ ${threshold}%)` : `⚠️ High Loss (> ${threshold}%)`}
+          {isHealthy ? `Normal (≤ ${threshold}%)` : `High Loss (> ${threshold}%)`}
         </strong>
       </div>
     </div>

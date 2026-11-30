@@ -1373,7 +1373,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
-              📋 {qcSubTab === 'gate-pass'
+              {qcSubTab === 'gate-pass'
                 ? `Today's Gate Pass Register (${gatePassWaiters.length} Awaiting / ${issuedGatePasses.length} Issued)`
                 : qcSubTab === 'cip'
                 ? `Today's CIP Sanitization Register (${qcViewMode === 'waiting' ? currentQcWaitersCount : currentQcCompletedCount} Vehicles)`
@@ -1397,7 +1397,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                   boxShadow: qcViewMode === 'waiting' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}
               >
-                ⏳ Waiting Queue ({currentQcWaitersCount})
+                Waiting Queue ({currentQcWaitersCount})
               </button>
               <button
                 type="button"
@@ -1414,7 +1414,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                   boxShadow: qcViewMode === 'completed' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}
               >
-                ✏️ Completed / Modify Data ({currentQcCompletedCount})
+                Completed / Modify Data ({currentQcCompletedCount})
               </button>
             </div>
           )}
@@ -1426,7 +1426,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
             {qcViewMode === 'completed' ? (
               filteredQcCompleted.length === 0 ? (
                 <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🔬</div>
+                  
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                     No completed QC inspection records found
                   </div>
@@ -1465,7 +1465,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                             <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
                             <td style={{ padding: '10px 12px' }}>
                               <span style={{ backgroundColor: isRej ? '#fee2e2' : '#dcfce7', color: isRej ? '#991b1b' : '#166534', padding: '2px 8px', borderRadius: 4, fontWeight: 700, fontSize: '0.75rem' }}>
-                                {isRej ? '⛔ REJECTED' : '✓ ACCEPTED'}
+                                {isRej ? 'REJECTED' : 'ACCEPTED'}
                               </span>
                             </td>
                             <td style={{ padding: '10px 12px', fontWeight: 600, color: '#0f172a' }}>{fat !== '—' ? `${Number(fat).toFixed(2)}%` : '—'}</td>
@@ -1478,7 +1478,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                                 className="btn btn-primary btn-sm"
                                 style={{ fontWeight: 700, padding: '4px 12px' }}
                               >
-                                ✏️ Edit / Modify
+                                Edit / Modify
                               </button>
                             </td>
                           </tr>
@@ -1490,7 +1490,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
               )
             ) : filteredQcWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🔬</div>
+                
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                   No vehicles currently waiting for QC Inspection
                 </div>
@@ -1559,7 +1559,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                               className="btn btn-primary btn-sm"
                               style={{ fontWeight: 700, padding: '4px 12px' }}
                             >
-                              🔬 Conduct QC
+                              Conduct QC
                             </button>
                           </td>
                         </tr>
@@ -1578,7 +1578,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
             {qcViewMode === 'completed' ? (
               filteredCipCompleted.length === 0 ? (
                 <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🧼</div>
+                  
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                     No completed CIP sanitization records found
                   </div>
@@ -1614,7 +1614,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                             <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
                             <td style={{ padding: '10px 12px' }}>
                               <span style={{ backgroundColor: isSatisfied ? '#dcfce7' : '#fee2e2', color: isSatisfied ? '#166534' : '#991b1b', padding: '2px 8px', borderRadius: 4, fontWeight: 700, fontSize: '0.75rem' }}>
-                                {isSatisfied ? '✓ SATISFIED' : '⛔ UNSATISFIED'}
+                                {isSatisfied ? 'SATISFIED' : 'UNSATISFIED'}
                               </span>
                             </td>
                             <td style={{ padding: '10px 12px', color: '#475569' }}>{cip.wash_temperature ? `${cip.wash_temperature}°C` : '—'}</td>
@@ -1628,7 +1628,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                                 className="btn btn-primary btn-sm"
                                 style={{ fontWeight: 700, padding: '4px 12px' }}
                               >
-                                ✏️ Edit / Modify
+                                Edit / Modify
                               </button>
                             </td>
                           </tr>
@@ -1640,7 +1640,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
               )
             ) : filteredCipWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🧼</div>
+                
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                   No vehicles currently waiting for CIP Sanitization
                 </div>
@@ -1701,7 +1701,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                               className="btn btn-primary btn-sm"
                               style={{ fontWeight: 700, padding: '4px 12px' }}
                             >
-                              🧼 CIP Inspection
+                              CIP Inspection
                             </button>
                           </td>
                         </tr>
@@ -1802,7 +1802,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                                 className="btn btn-primary btn-sm"
                                 style={{ fontWeight: 700, padding: '4px 12px' }}
                               >
-                                📋 Issue Gate Pass
+                                Issue Gate Pass
                               </button>
                             </td>
                           </tr>
@@ -1819,7 +1819,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
-                    📄 Issued Gate Passes Register ({filteredIssuedGatePasses.length})
+                    Issued Gate Passes Register ({filteredIssuedGatePasses.length})
                   </h4>
                   <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>
                     Official Gate Pass vouchers stored for tankers. Click "Print" to print the yellow receipt voucher.
@@ -1829,7 +1829,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
 
               {filteredIssuedGatePasses.length === 0 ? (
                 <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: 6, border: '1px dashed #cbd5e1' }}>
-                  <div style={{ fontSize: '2rem', marginBottom: '0.35rem' }}>📄</div>
+                  
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.95rem' }}>
                     No Gate Passes issued yet
                   </div>
@@ -1939,7 +1939,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                                   }}
                                   title="Print authentic yellow receipt voucher"
                                 >
-                                  🖨️ Print
+                                  Print
                                 </button>
                                 <button
                                   type="button"
@@ -1957,7 +1957,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                                   }}
                                   title="View or modify Gate Pass voucher"
                                 >
-                                  ✏️ View
+                                  View
                                 </button>
                               </div>
                             </td>
@@ -2019,7 +2019,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                 alignItems: 'center',
               }}
             >
-              <span>{isEditingStage ? '✏️ EDIT / MODIFY QUALITY CONTROL DETAILS' : 'QUALITY CONTROL DETAILS'}</span>
+              <span>{isEditingStage ? 'EDIT / MODIFY QUALITY CONTROL DETAILS' : 'QUALITY CONTROL DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowQcModal(false)}
@@ -2038,7 +2038,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
               >
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    
                     <div style={{ flex: 1 }}>
                       <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
@@ -2567,7 +2567,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                                 color: '#64748b',
                               }}
                             >
-                              <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem' }}>🧪</div>
+                              
                               <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '0.25rem', fontSize: '0.95rem' }}>
                                 No Test Category Selected for {activeCell}
                               </div>
@@ -2999,7 +2999,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                                   gap: '6px',
                                 }}
                               >
-                                💾 Save All Tests For {activeCell}
+                                Save All Tests For {activeCell}
                               </button>
                             </div>
                           </div>
@@ -3153,7 +3153,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                 alignItems: 'center',
               }}
             >
-              <span>{isEditingStage ? '✏️ EDIT / MODIFY CIP DETAILS' : 'CIP DETAILS'}</span>
+              <span>{isEditingStage ? 'EDIT / MODIFY CIP DETAILS' : 'CIP DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowCipModal(false)}
@@ -3172,7 +3172,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
               >
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    
                     <div style={{ flex: 1 }}>
                       <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
@@ -3466,7 +3466,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                 alignItems: 'center',
               }}
             >
-              <span>📋 AAVIN GATE PASS VOUCHER — (CIP COMPLETED VEHICLE)</span>
+              <span>AAVIN GATE PASS VOUCHER — (CIP COMPLETED VEHICLE)</span>
               <button
                 type="button"
                 onClick={() => setShowGatePassModal(false)}
@@ -3877,7 +3877,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                         }}
                         title="Print authentic yellow receipt voucher"
                       >
-                        <span>🖨️ Print</span>
+                        <span>Print</span>
                         {printingPass && <span style={{ fontSize: '11px' }}>(Opening...)</span>}
                       </button>
                     )}
@@ -3908,7 +3908,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                         boxShadow: '0 2px 4px rgba(22, 163, 74, 0.3)',
                       }}
                     >
-                      {submitting ? 'Issuing…' : '💾 Save & Issue Gate Pass'}
+                      {submitting ? 'Issuing…' : 'Save & Issue Gate Pass'}
                     </button>
                   </div>
                 </div>

@@ -426,7 +426,7 @@ export default function UnloadingBay() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <span style={{ fontSize: '20px' }}>🚫</span>
+            
             <strong style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               UNLOADING STRICTLY BLOCKED (QC REJECTED)
             </strong>
@@ -450,7 +450,7 @@ export default function UnloadingBay() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <span style={{ fontSize: '20px' }}>⚠️</span>
+            
             <strong style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               CIP CLEANING UNSATISFIED — RE-CLEANING REQUIRED ({cipUnsatisfiedTankers.length} VEHICLE{cipUnsatisfiedTankers.length > 1 ? 'S' : ''})
             </strong>
@@ -469,7 +469,7 @@ export default function UnloadingBay() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
-              📋 Today's Unloading Bay Reception Register ({unloadViewMode === 'waiting' ? filteredUnloadWaiters.length : filteredUnloadCompleted.length} Vehicles)
+              Today's Unloading Bay Reception Register ({unloadViewMode === 'waiting' ? filteredUnloadWaiters.length : filteredUnloadCompleted.length} Vehicles)
             </h3>
           </div>
           <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
@@ -488,7 +488,7 @@ export default function UnloadingBay() {
                 boxShadow: unloadViewMode === 'waiting' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
               }}
             >
-              ⏳ Ready for Unloading ({filteredUnloadWaiters.length})
+              Ready for Unloading ({filteredUnloadWaiters.length})
             </button>
             <button
               type="button"
@@ -505,7 +505,7 @@ export default function UnloadingBay() {
                 boxShadow: unloadViewMode === 'completed' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
               }}
             >
-              ✏️ Completed / Modify Data ({filteredUnloadCompleted.length})
+              Completed / Modify Data ({filteredUnloadCompleted.length})
             </button>
           </div>
         </div>
@@ -545,7 +545,7 @@ export default function UnloadingBay() {
         {unloadViewMode === 'completed' ? (
           filteredUnloadCompleted.length === 0 ? (
             <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-              <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
+              
               <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                 No completed milk unloading records found
               </div>
@@ -597,7 +597,7 @@ export default function UnloadingBay() {
                             className="btn btn-primary btn-sm"
                             style={{ fontWeight: 700, padding: '4px 12px' }}
                           >
-                            ✏️ Edit / Modify
+                            Edit / Modify
                           </button>
                         </td>
                       </tr>
@@ -609,7 +609,7 @@ export default function UnloadingBay() {
           )
         ) : filteredUnloadWaiters.length === 0 ? (
           <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
+            
             <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
               No vehicles currently waiting for Milk Unloading
             </div>
@@ -684,7 +684,7 @@ export default function UnloadingBay() {
                           className="btn btn-primary btn-sm"
                           style={{ fontWeight: 700, padding: '4px 12px' }}
                         >
-                          🥛 Unload Tanker
+                          Unload Tanker
                         </button>
                       </td>
                     </tr>
@@ -742,7 +742,7 @@ export default function UnloadingBay() {
                 alignItems: 'center',
               }}
             >
-              <span>{isEditingStage ? '✏️ EDIT / MODIFY UNLOADING DETAILS' : 'UNLOADING DETAILS'}</span>
+              <span>{isEditingStage ? 'EDIT / MODIFY UNLOADING DETAILS' : 'UNLOADING DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowUnloadModal(false)}
@@ -761,7 +761,7 @@ export default function UnloadingBay() {
               >
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    
                     <div style={{ flex: 1 }}>
                       <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>

@@ -542,7 +542,6 @@ export default function AdminTankerRecords() {
               }}
             >
               {mins} min
-              {isOver && <span style={{ marginLeft: '4px', fontSize: '10px', color: '#dc2626' }}>⚠️</span>}
             </span>
           );
         },
@@ -761,7 +760,7 @@ export default function AdminTankerRecords() {
             style={{ width: 'auto' }}
             title="Download the Milk ACK report for the selected dates"
           >
-            🥛 Milk ACK Report (.xlsx)
+            Milk ACK Report (.xlsx)
           </button>
         )}
         rows={loading ? [] : records}

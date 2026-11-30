@@ -786,7 +786,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
-              📋 Today's Gate Vehicle Register ({gateViewMode === 'waiting' ? currentWaitersCount : currentCompletedCount} Vehicles)
+              Today's Gate Vehicle Register ({gateViewMode === 'waiting' ? currentWaitersCount : currentCompletedCount} Vehicles)
             </h3>
           </div>
           <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
@@ -805,7 +805,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 boxShadow: gateViewMode === 'waiting' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
               }}
             >
-              ⏳ Waiting Queue ({currentWaitersCount})
+              Waiting Queue ({currentWaitersCount})
             </button>
             <button
               type="button"
@@ -822,7 +822,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 boxShadow: gateViewMode === 'completed' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
               }}
             >
-              ✏️ Completed / Modify Data ({currentCompletedCount})
+              Completed / Modify Data ({currentCompletedCount})
             </button>
           </div>
         </div>
@@ -864,7 +864,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
             {gateViewMode === 'completed' ? (
               filteredReceiptCompleted.length === 0 ? (
                 <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📋</div>
+                  
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                     No completed milk receipt entries found
                   </div>
@@ -911,7 +911,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                                 className="btn btn-primary btn-sm"
                                 style={{ fontWeight: 700, padding: '4px 12px' }}
                               >
-                                ✏️ Edit / Modify
+                                Edit / Modify
                               </button>
                             </td>
                           </tr>
@@ -923,7 +923,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
               )
             ) : filteredReceiptWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
+                
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                   No vehicles from BMC currently waiting for Milk Receipt Entry
                 </div>
@@ -991,7 +991,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                               className="btn btn-primary btn-sm"
                               style={{ fontWeight: 700, padding: '4px 12px' }}
                             >
-                              📝 Milk Receipt Entry
+                              Milk Receipt Entry
                             </button>
                           </td>
                         </tr>
@@ -1010,7 +1010,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
             {gateViewMode === 'completed' ? (
               filteredGrossCompleted.length === 0 ? (
                 <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📋</div>
+                  
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                     No completed gross weight entries found
                   </div>
@@ -1056,7 +1056,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                                 className="btn btn-primary btn-sm"
                                 style={{ fontWeight: 700, padding: '4px 12px' }}
                               >
-                                ✏️ Edit / Modify
+                                Edit / Modify
                               </button>
                             </td>
                           </tr>
@@ -1068,7 +1068,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
               )
             ) : filteredGrossWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>⚖️</div>
+                
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                   No vehicles currently waiting for Gross Weight Entry
                 </div>
@@ -1137,7 +1137,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                               className="btn btn-primary btn-sm"
                               style={{ fontWeight: 700, padding: '4px 12px' }}
                             >
-                              ⚖️ Gross Weight Entry
+                              Gross Weight Entry
                             </button>
                           </td>
                         </tr>
@@ -1156,7 +1156,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
             {gateViewMode === 'completed' ? (
               filteredTareCompleted.length === 0 ? (
                 <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📋</div>
+                  
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                     No completed tare weight entries found
                   </div>
@@ -1200,7 +1200,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                                 className="btn btn-primary btn-sm"
                                 style={{ fontWeight: 700, padding: '4px 12px' }}
                               >
-                                ✏️ Edit / Modify
+                                Edit / Modify
                               </button>
                             </td>
                           </tr>
@@ -1212,7 +1212,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
               )
             ) : filteredTareWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>⚖️</div>
+                
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                   No vehicles currently waiting for Tare Weight Entry
                 </div>
@@ -1267,7 +1267,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                           </td>
                           <td style={{ padding: '10px 12px' }}>
                             <span style={{ backgroundColor: isRej ? '#fee2e2' : '#dcfce7', color: isRej ? '#991b1b' : '#166534', padding: '2px 8px', borderRadius: 4, fontWeight: 600, fontSize: '0.75rem' }}>
-                              {isRej ? '⛔ QC Rejected (Direct Tare)' : '✓ Unloaded to Silo'}
+                              {isRej ? 'QC Rejected (Direct Tare)' : 'Unloaded to Silo'}
                             </span>
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'right' }}>
@@ -1280,7 +1280,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                               className="btn btn-primary btn-sm"
                               style={{ fontWeight: 700, padding: '4px 12px' }}
                             >
-                              ⚖️ Tare Weight Entry
+                              Tare Weight Entry
                             </button>
                           </td>
                         </tr>
@@ -1299,7 +1299,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
             {gateViewMode === 'completed' ? (
               filteredExitCompleted.length === 0 ? (
                 <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🚪</div>
+                  
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                     No completed gate exits found
                   </div>
@@ -1347,7 +1347,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                                 className="btn btn-primary btn-sm"
                                 style={{ fontWeight: 700, padding: '4px 12px' }}
                               >
-                                ✏️ Edit / Modify
+                                Edit / Modify
                               </button>
                             </td>
                           </tr>
@@ -1359,7 +1359,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
               )
             ) : filteredExitWaiters.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🚪</div>
+                
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                   No vehicles currently waiting for Gate Exit
                 </div>
@@ -1433,7 +1433,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                               className="btn btn-primary btn-sm"
                               style={{ fontWeight: 700, padding: '4px 12px' }}
                             >
-                              🚪 Tanker Out Entry
+                              Tanker Out Entry
                             </button>
                           </td>
                         </tr>
@@ -1492,7 +1492,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 alignItems: 'center',
               }}
             >
-              <span>{isEditingStage ? '✏️ EDIT / MODIFY VEHICLE ENTRY DETAILS' : 'VEHICLE ENTRY DETAILS'}</span>
+              <span>{isEditingStage ? 'EDIT / MODIFY VEHICLE ENTRY DETAILS' : 'VEHICLE ENTRY DETAILS'}</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 500, color: '#cbd5e1' }}>
                   {isEditingStage ? 'Admin Modification Mode' : 'Dairy Gate 1 Reception'}
@@ -1540,7 +1540,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
               >
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    
                     <div style={{ flex: 1 }}>
                       <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
@@ -1886,7 +1886,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 alignItems: 'center',
               }}
             >
-              <span>{isEditingStage ? '✏️ EDIT / MODIFY VEHICLE GROSS WEIGHT DETAILS' : 'VEHICLE GROSS WEIGHT DETAILS'}</span>
+              <span>{isEditingStage ? 'EDIT / MODIFY VEHICLE GROSS WEIGHT DETAILS' : 'VEHICLE GROSS WEIGHT DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowGrossModal(false)}
@@ -1920,7 +1920,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
               >
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    
                     <div style={{ flex: 1 }}>
                       <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
@@ -2322,7 +2322,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 alignItems: 'center',
               }}
             >
-              <span>{isEditingStage ? '✏️ EDIT / MODIFY VEHICLE TARE WEIGHT DETAILS' : 'VEHICLE TARE WEIGHT DETAILS'}</span>
+              <span>{isEditingStage ? 'EDIT / MODIFY VEHICLE TARE WEIGHT DETAILS' : 'VEHICLE TARE WEIGHT DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowTareModal(false)}
@@ -2355,7 +2355,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
               >
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    
                     <div style={{ flex: 1 }}>
                       <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
@@ -2703,7 +2703,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 alignItems: 'center',
               }}
             >
-              <span>{isEditingStage ? '✏️ EDIT / MODIFY VEHICLE OUT DETAILS' : 'VEHICLE OUT DETAILS'}</span>
+              <span>{isEditingStage ? 'EDIT / MODIFY VEHICLE OUT DETAILS' : 'VEHICLE OUT DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowExitModal(false)}
@@ -2730,7 +2730,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
               >
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    
                     <div style={{ flex: 1 }}>
                       <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
@@ -2799,7 +2799,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                         borderRadius: 3,
                       }}
                     />
-                    <span style={{ fontSize: '1.1rem', cursor: 'pointer' }} title="Calendar">📅</span>
+                    
                   </div>
                 </div>
 
@@ -2972,7 +2972,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   className="btn btn-secondary"
                   style={{ fontSize: '0.85rem', padding: '0.4rem 1rem' }}
                 >
-                  🖨️ Print Slip
+                  Print Slip
                 </button>
                 <button
                   type="button"
@@ -3069,7 +3069,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   className="btn btn-secondary"
                   style={{ fontSize: '0.85rem', padding: '0.4rem 1rem' }}
                 >
-                  🖨️ Print Slip
+                  Print Slip
                 </button>
                 <button
                   type="button"

@@ -112,7 +112,6 @@ export default function AdminSettings() {
         className="card card-body"
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <span style={{ fontSize: '20px' }}>🔒</span>
           <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
             {lang === 'ta' ? 'கடவுச்சொல் மாற்றம் (Change Password)' : 'Change Password'}
           </h2>
@@ -145,7 +144,6 @@ export default function AdminSettings() {
               gap: '8px',
             }}
           >
-            <span>✅</span>
             <span>{passwordSuccess}</span>
           </div>
         )}
@@ -191,7 +189,7 @@ export default function AdminSettings() {
                   }}
                   title={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? '🙈' : '👁️'}
+                  {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
             </div>
@@ -270,7 +268,6 @@ export default function AdminSettings() {
         className="card card-body"
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <span style={{ fontSize: '20px' }}>👤</span>
           <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
             {lang === 'ta' ? 'கணக்கு மற்றும் சுயவிவர விவரங்கள்' : 'Account & Profile Information'}
           </h2>
@@ -303,7 +300,6 @@ export default function AdminSettings() {
               gap: '8px',
             }}
           >
-            <span>✅</span>
             <span>{profileSuccess}</span>
           </div>
         )}
@@ -424,7 +420,6 @@ export default function AdminSettings() {
         className="card card-body"
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <span style={{ fontSize: '20px' }}>🌐</span>
           <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
             {lang === 'ta' ? 'கணினி விருப்பத்தேர்வுகள்' : 'System & Language Preferences'}
           </h2>
