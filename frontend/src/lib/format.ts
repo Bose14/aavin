@@ -66,7 +66,7 @@ export const DEFAULT_DAIRY_UNIT_SETTINGS: DairyUnitSettings = {
   fat_max: 8.5,
   fat_benchmark: 4.0,
   snf_min: 7.0,
-  snf_max: 9.0,
+  snf_max: 9.5,
   snf_benchmark: 8.2,
   rejection_warn_pct: 5.0,
   rejection_danger_pct: 10.0,

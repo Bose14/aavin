@@ -66,7 +66,7 @@ export const DEFAULT_ASSUMPTIONS = {
   fatMax: 8.5,
   fatBenchmark: 4.0,
   snfMin: 7.0,
-  snfMax: 9.0,
+  snfMax: 9.5,
   snfBenchmark: 8.2,
   rejectionWarnPct: 5.0,
   rejectionDangerPct: 10.0,

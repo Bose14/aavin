@@ -10,7 +10,7 @@ create table if not exists zone_settings (
   fat_max decimal(4,2) not null default 8.50,
   fat_benchmark decimal(4,2) not null default 4.00,
   snf_min decimal(4,2) not null default 7.00,
-  snf_max decimal(4,2) not null default 9.00,
+  snf_max decimal(4,2) not null default 9.50,
   snf_benchmark decimal(4,2) not null default 8.20,
   rejection_warn_pct decimal(5,2) not null default 5.00,
   rejection_danger_pct decimal(5,2) not null default 10.00,
