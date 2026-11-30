@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEditDeepLink } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -662,6 +663,13 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
   const calculatedTimeDiff = useMemo(() => {
     return computeTimeDifference(dispatchDate, dispatchTime, dispatchAmPm, entryDate, entryTime, entryAmPm);
   }, [dispatchDate, dispatchTime, dispatchAmPm, entryDate, entryTime, entryAmPm]);
+
+  useEditDeepLink(tankers, false, {
+    vehicle_entered: openEntryModal,
+    gross_weight: openGrossModal,
+    tare_weight: openTareModal,
+    vehicle_exit: openExitModal,
+  });
 
   const handleRecordStage = async (stageKey: string, payload: Record<string, any>) => {
     if (!activeTanker) return;

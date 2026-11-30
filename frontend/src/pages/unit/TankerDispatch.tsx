@@ -68,7 +68,8 @@ interface StockSummary {
 
 export default function TankerDispatch() {
   const { profile } = useAuth();
-  const isAdmin = profile?.role === 'admin';
+  // Admin and the gate team dispatch for any BMC: they pick the BMC, then see its available milk
+  const canPickBmc = profile?.role === 'admin' || profile?.role === 'gate';
   const [bmcs, setBmcs] = useState<any[]>([]);
   const [selectedBmcId, setSelectedBmcId] = useState<string>(() => profile?.bmc_id || '');
 
@@ -88,7 +89,7 @@ export default function TankerDispatch() {
 
   // Fetch BMC list for Admin
   useEffect(() => {
-    if (isAdmin) {
+    if (canPickBmc) {
       api.get('/bmcs').then((res) => {
         const list = Array.isArray(res.data) ? res.data : (res.data?.bmcs || []);
         setBmcs(list);
@@ -97,7 +98,7 @@ export default function TankerDispatch() {
         }
       }).catch(() => {});
     }
-  }, [isAdmin]);
+  }, [canPickBmc]);
 
   // Form State
   const [date, setDate] = useState(() => getLocalTodayIso());
@@ -130,7 +131,7 @@ export default function TankerDispatch() {
     setListLoading(true);
     setError('');
     try {
-      const effectiveBmcId = isAdmin ? (selectedBmcId || undefined) : undefined;
+      const effectiveBmcId = canPickBmc ? (selectedBmcId || undefined) : undefined;
       const stockParams = effectiveBmcId ? { bmc_id: effectiveBmcId } : undefined;
       const [dRes, sRes, rRes] = await Promise.all([
         api.get<Dispatch[]>('/tanker', { params: effectiveBmcId ? { bmc_id: effectiveBmcId } : undefined }),
@@ -145,7 +146,7 @@ export default function TankerDispatch() {
     } finally {
       setListLoading(false);
     }
-  }, [isAdmin, selectedBmcId]);
+  }, [canPickBmc, selectedBmcId]);
 
   useEffect(() => {
     void fetchAll();
@@ -240,8 +241,8 @@ export default function TankerDispatch() {
       setError('Please select a registered Lorry / Tanker Number');
       return;
     }
-    const bmcIdToSubmit = isAdmin ? selectedBmcId : profile?.bmc_id;
-    if (isAdmin && !bmcIdToSubmit) {
+    const bmcIdToSubmit = canPickBmc ? selectedBmcId : profile?.bmc_id;
+    if (canPickBmc && !bmcIdToSubmit) {
       setError('Please select a Source BMC for this dispatch');
       return;
     }
@@ -357,7 +358,7 @@ export default function TankerDispatch() {
         </div>
       ),
     },
-    ...(isAdmin
+    ...(canPickBmc
       ? [
           {
             key: 'bmc',
@@ -545,7 +546,7 @@ export default function TankerDispatch() {
         </div></PageHeader>
 
       {/* Admin BMC Selector */}
-      {isAdmin && (
+      {canPickBmc && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', padding: '10px 14px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
           <span style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
             🏢 Viewing Dispatches &amp; Available Stock for:
@@ -746,7 +747,7 @@ export default function TankerDispatch() {
               )}
 
               {/* ADMIN: SOURCE BMC SELECTION */}
-              {isAdmin && (
+              {canPickBmc && (
                 <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', backgroundColor: '#f0f9ff', border: '1px solid #bae6fd' }}>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--primary-dark)', marginBottom: '6px' }}>
                     🏢 SOURCE BULK MILK CHILLING CENTRE (BMC) *

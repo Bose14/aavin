@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEditDeepLink } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -320,6 +321,8 @@ export default function UnloadingBay() {
     });
   };
 
+  useEditDeepLink(tankers, false, { unloaded: openUnloadModal });
+
   const handleUpdateUnloading = async () => {
     if (!activeTanker) return;
 
@@ -348,7 +351,8 @@ export default function UnloadingBay() {
         },
         is_npd_transfer: isNpdTransfer === 'Yes',
         received_quality: receivedQualityList,
-        unloaded_litres: activeTanker.journey?.calculated?.net_litres || activeTanker.quantity_dispatched,
+        // When editing, the litres follow the weights and QC quality instead of the old figure
+        ...(isEditingStage ? {} : { unloaded_litres: activeTanker.journey?.calculated?.net_litres || activeTanker.quantity_dispatched }),
         dc_number: dcNumber,
         received_from: receivedFromList,
       };
