@@ -533,7 +533,7 @@ export default function TankerDispatch() {
               whiteSpace: 'normal',
             }}
           >
-            🚛 + Create Dispatch Entry
+            + Create Dispatch Entry
           </button>
           <button
             type="button"
@@ -641,7 +641,7 @@ export default function TankerDispatch() {
               cursor: 'pointer',
             }}
           >
-            🚛 + Create Dispatch Entry
+            + Create Dispatch Entry
           </button>
         </div>
         {listLoading ? (
@@ -695,7 +695,7 @@ export default function TankerDispatch() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '16px' }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>
-                  🚛 Tanker Lorry Dispatch Entry Form
+                  Tanker Lorry Dispatch Entry Form
                 </h2>
                 <span style={{ fontSize: '12px', color: '#64748b' }}>
                   Select registered tanker, check available cell capacity, and enter Delivery Challan (DC No) and compartment volumes.
@@ -1193,7 +1193,7 @@ export default function TankerDispatch() {
                     cursor: loading || totalCompartmentLitres <= 0 || exceedsStock ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  {loading ? 'Dispatching Tanker…' : '🚛 Confirm & Dispatch Tanker to Dairy Plant'}
+                  {loading ? 'Dispatching Tanker…' : 'Confirm & Dispatch Tanker to Dairy Plant'}
                 </button>
               </div>
             </form>

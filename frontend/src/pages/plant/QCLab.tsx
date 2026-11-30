@@ -1722,7 +1722,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
-                    🚚 Vehicles Awaiting Gate Pass ({filteredGatePassWaiters.length})
+                    Vehicles Awaiting Gate Pass ({filteredGatePassWaiters.length})
                   </h4>
                   <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>
                     Condition: Tankers that passed CIP inspection and require an authentic Gate Pass before exiting through the gate.
@@ -1732,7 +1732,6 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
 
               {filteredGatePassWaiters.length === 0 ? (
                 <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: 6, border: '1px dashed #cbd5e1' }}>
-                  <div style={{ fontSize: '2rem', marginBottom: '0.35rem' }}>🚚</div>
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.95rem' }}>
                     No vehicles currently waiting for Gate Pass
                   </div>
