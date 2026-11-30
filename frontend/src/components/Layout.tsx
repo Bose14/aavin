@@ -29,6 +29,7 @@ const adminNav: NavItem[] = [
       { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Inspection' },
       { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Unloading Queue' },
       { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weight Entry' },
+      { to: '/qc/cip', labelKey: 'navCipSanitization', fallbackLabel: 'CIP Sanitization' },
       { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'Gate Pass' },
       { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Tanker Out' },
     ],
