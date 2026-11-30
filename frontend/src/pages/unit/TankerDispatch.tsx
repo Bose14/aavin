@@ -68,6 +68,7 @@ interface StockSummary {
 
 export default function TankerDispatch() {
   const { profile } = useAuth();
+  const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
   // Admin and the gate team dispatch for any BMC: they pick the BMC, then see its available milk
   const canPickBmc = profile?.role === 'admin' || profile?.role === 'gate';
   const [bmcs, setBmcs] = useState<any[]>([]);
@@ -502,9 +503,11 @@ export default function TankerDispatch() {
           >
             Details
           </button>
-          <button type="button" onClick={() => setDeleteTarget(r)} className="btn-danger btn-sm">
-            Delete
-          </button>
+          {isAdmin && (
+            <button type="button" onClick={() => setDeleteTarget(r)} className="btn-danger btn-sm">
+              Delete
+            </button>
+          )}
         </div>
       ),
     },

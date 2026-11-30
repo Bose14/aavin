@@ -49,6 +49,12 @@ function loadTsModule(filePath) {
         }),
       };
     }
+    if (id.includes('LoadingSpinner')) {
+      return {
+        LoadingSpinner: () => null,
+        LoadingScreen: () => null,
+      };
+    }
     return require(id);
   };
   const fn = new Function('require', 'module', 'exports', compiled.outputText);
@@ -223,4 +229,28 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   assert.ok(appSrc.includes('path="/qc/cip"'), 'App.tsx must have /qc/cip');
   assert.ok(appSrc.includes('path="/gate/tanker-out"'), 'App.tsx must have /gate/tanker-out');
   assert.ok(appSrc.includes('path="/qc/gate-pass"'), 'App.tsx must have /qc/gate-pass');
+});
+
+test('7. Admin-only data modification: edit/modify/delete actions are restricted to admin across UI and API', () => {
+  const gateSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/GateOperations.tsx'), 'utf8');
+  const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
+  const unloadSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/UnloadingBay.tsx'), 'utf8');
+  const milkEntrySrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/MilkEntry.tsx'), 'utf8');
+  const dispatchSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/TankerDispatch.tsx'), 'utf8');
+  const milkRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/milk.ts'), 'utf8');
+  const tankerRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/tanker.ts'), 'utf8');
+
+  // Frontend UI guards
+  assert.ok(gateSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'GateOperations must derive isAdmin');
+  assert.ok(qcSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'QCLab must derive isAdmin');
+  assert.ok(unloadSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'UnloadingBay must derive isAdmin');
+  assert.ok(dispatchSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'TankerDispatch must derive isAdmin');
+  assert.ok(!milkEntrySrc.includes("if (!r.is_locked) loadForEdit"), 'MilkEntry row click must require isAdmin');
+  assert.ok(milkEntrySrc.includes("if (isAdmin && !r.is_locked) loadForEdit"), 'MilkEntry row click must check isAdmin');
+
+  // Backend route guards
+  assert.ok(milkRouteSrc.includes("router.patch('/:id', requireRole('admin')"), 'PATCH /milk/:id must be admin-only');
+  assert.ok(milkRouteSrc.includes("router.delete('/:id', requireRole('admin')"), 'DELETE /milk/:id must be admin-only');
+  assert.ok(tankerRouteSrc.includes("router.post('/:id/correct', requireRole('admin')"), 'POST /tanker/:id/correct must be admin-only');
+  assert.ok(tankerRouteSrc.includes("router.delete('/:id', requireRole('admin')"), 'DELETE /tanker/:id must be admin-only');
 });

@@ -24,6 +24,7 @@ export interface UnloadReceivedQuality {
 
 export default function UnloadingBay() {
   const { profile } = useAuth();
+  const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
   const { lang } = useTranslation();
   const [tankers, setTankers] = useState<any[]>([]);
   const [, setLoading] = useState(true);
@@ -561,7 +562,7 @@ export default function UnloadingBay() {
                     <th style={{ padding: '10px 12px' }}>UNLOADED SILO</th>
                     <th style={{ padding: '10px 12px' }}>UNLOADED LITRES (L)</th>
                     <th style={{ padding: '10px 12px' }}>OPERATOR &amp; LINE</th>
-                    <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                    {isAdmin && <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -590,16 +591,18 @@ export default function UnloadingBay() {
                           {formatLitres(litres)}
                         </td>
                         <td style={{ padding: '10px 12px', color: '#475569' }}>{op} · {line}</td>
-                        <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                          <button
-                            type="button"
-                            onClick={() => openUnloadModal(t, true)}
-                            className="btn btn-primary btn-sm"
-                            style={{ fontWeight: 700, padding: '4px 12px' }}
-                          >
-                            Edit / Modify
-                          </button>
-                        </td>
+                        {isAdmin && (
+                          <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              onClick={() => openUnloadModal(t, true)}
+                              className="btn btn-primary btn-sm"
+                              style={{ fontWeight: 700, padding: '4px 12px' }}
+                            >
+                              Edit / Modify
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

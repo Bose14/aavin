@@ -173,6 +173,7 @@ interface GateOperationsProps {
 export default function GateOperations({ activeView = 'receipt' }: GateOperationsProps) {
   const { lang } = useTranslation();
   const { profile } = useAuth();
+  const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
   const [tankers, setTankers] = useState<any[]>([]);
   const [, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -880,7 +881,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                         <th style={{ padding: '10px 12px' }}>DRIVER & PHONE</th>
                         <th style={{ padding: '10px 12px' }}>OUTLET SEAL</th>
                         <th style={{ padding: '10px 12px' }}>ENTRY TIME</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                        {isAdmin && <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -904,16 +905,18 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                             <td style={{ padding: '10px 12px', color: '#475569' }}>
                               {vEntry?.entry_time ? `${vEntry.entry_time} ${vEntry.entry_ampm || ''}` : (t.created_at ? new Date(t.created_at).toLocaleTimeString() : '—')}
                             </td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                              <button
-                                type="button"
-                                onClick={() => openEntryModal(t, true)}
-                                className="btn btn-primary btn-sm"
-                                style={{ fontWeight: 700, padding: '4px 12px' }}
-                              >
-                                Edit / Modify
-                              </button>
-                            </td>
+                            {isAdmin && (
+                              <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openEntryModal(t, true)}
+                                  className="btn btn-primary btn-sm"
+                                  style={{ fontWeight: 700, padding: '4px 12px' }}
+                                >
+                                  Edit / Modify
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
@@ -1026,7 +1029,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                         <th style={{ padding: '10px 12px' }}>GROSS WEIGHT (KG)</th>
                         <th style={{ padding: '10px 12px' }}>WEIGHBRIDGE OPERATOR</th>
                         <th style={{ padding: '10px 12px' }}>SLIP NO</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                        {isAdmin && <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -1049,16 +1052,18 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                             </td>
                             <td style={{ padding: '10px 12px', color: '#475569' }}>{op}</td>
                             <td style={{ padding: '10px 12px', color: '#475569' }}>{slip}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                              <button
-                                type="button"
-                                onClick={() => openGrossModal(t, true)}
-                                className="btn btn-primary btn-sm"
-                                style={{ fontWeight: 700, padding: '4px 12px' }}
-                              >
-                                Edit / Modify
-                              </button>
-                            </td>
+                            {isAdmin && (
+                              <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openGrossModal(t, true)}
+                                  className="btn btn-primary btn-sm"
+                                  style={{ fontWeight: 700, padding: '4px 12px' }}
+                                >
+                                  Edit / Modify
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
@@ -1172,7 +1177,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                         <th style={{ padding: '10px 12px' }}>GROSS WT</th>
                         <th style={{ padding: '10px 12px' }}>TARE WT</th>
                         <th style={{ padding: '10px 12px' }}>NET WT</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                        {isAdmin && <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -1193,16 +1198,18 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                             <td style={{ padding: '10px 12px', color: '#475569' }}>{gross ? `${Number(gross).toLocaleString('en-IN')} kg` : '—'}</td>
                             <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>{tare ? `${Number(tare).toLocaleString('en-IN')} kg` : '—'}</td>
                             <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--primary)' }}>{net ? `${Number(net).toLocaleString('en-IN')} kg` : '—'}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                              <button
-                                type="button"
-                                onClick={() => openTareModal(t, true)}
-                                className="btn btn-primary btn-sm"
-                                style={{ fontWeight: 700, padding: '4px 12px' }}
-                              >
-                                Edit / Modify
-                              </button>
-                            </td>
+                            {isAdmin && (
+                              <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openTareModal(t, true)}
+                                  className="btn btn-primary btn-sm"
+                                  style={{ fontWeight: 700, padding: '4px 12px' }}
+                                >
+                                  Edit / Modify
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
@@ -1315,7 +1322,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                         <th style={{ padding: '10px 12px' }}>GATE PASS NO</th>
                         <th style={{ padding: '10px 12px' }}>SECURITY GUARD</th>
                         <th style={{ padding: '10px 12px' }}>EXIT TIME</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                        {isAdmin && <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -1340,16 +1347,18 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                             </td>
                             <td style={{ padding: '10px 12px', color: '#475569' }}>{guard}</td>
                             <td style={{ padding: '10px 12px', color: '#475569' }}>{exitT}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                              <button
-                                type="button"
-                                onClick={() => openExitModal(t, true)}
-                                className="btn btn-primary btn-sm"
-                                style={{ fontWeight: 700, padding: '4px 12px' }}
-                              >
-                                Edit / Modify
-                              </button>
-                            </td>
+                            {isAdmin && (
+                              <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openExitModal(t, true)}
+                                  className="btn btn-primary btn-sm"
+                                  style={{ fontWeight: 700, padding: '4px 12px' }}
+                                >
+                                  Edit / Modify
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}

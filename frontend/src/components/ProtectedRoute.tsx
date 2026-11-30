@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { LoadingSpinner } from './LoadingSpinner';
 
 interface Props {
   children: React.ReactNode;
@@ -19,7 +20,13 @@ export function roleHome(role: string) {
 export default function ProtectedRoute({ children, role, allowPasswordChange = false }: Props) {
   const { user, profile, loading } = useAuth();
 
-  if (loading) return <div className="loading">Loading…</div>;
+  if (loading) {
+    return (
+      <div className="loading full-page">
+        <LoadingSpinner size="lg" label="Loading…" />
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
   if (!profile) return <Navigate to="/login" replace />;
 

@@ -248,8 +248,47 @@ input[type="checkbox"], input[type="radio"] {
 .badge.AM { background: var(--primary-light); color: var(--primary-dark); }
 .badge.PM { background: #fef9c3; color: #92400e; }
 
-/* ── Loading ── */
-.loading, .loading-text { display: flex; align-items: center; justify-content: center; min-height: 200px; color: var(--text-muted); }
+/* ── Loading & Radial Spoke Spinner ── */
+@keyframes aavin-spinner-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.aavin-spinner-svg {
+  display: block;
+  animation: aavin-spinner-spin 0.85s steps(12, end) infinite;
+  transform-origin: 24px 24px;
+}
+
+.aavin-spinner-svg.smooth {
+  animation: aavin-spinner-spin 0.9s linear infinite;
+}
+
+.aavin-loading-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  width: 100%;
+  background: var(--bg);
+}
+
+.loading, .loading-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  gap: 0.85rem;
+  color: var(--text-muted);
+}
+
+.loading.full-page {
+  min-height: 100vh;
+  width: 100%;
+  background: var(--bg);
+}
 
 /* ── Captcha ── */
 .captcha-wrap { display: flex; flex-direction: column; gap: 0.5rem; }

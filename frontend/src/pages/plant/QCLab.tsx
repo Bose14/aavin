@@ -185,6 +185,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
   const [receivedQualityList, setReceivedQualityList] = useState<QcReceivedQuality[]>([]);
 
   const { profile } = useAuth();
+  const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
   const userChemist = profile?.full_name || '';
   const lastLoadedTankerIdRef = useRef<string | null>(null);
 
@@ -1443,7 +1444,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                         <th style={{ padding: '10px 12px' }}>FAT %</th>
                         <th style={{ padding: '10px 12px' }}>SNF %</th>
                         <th style={{ padding: '10px 12px' }}>INSPECTION TIME</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                        {isAdmin && <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -1471,16 +1472,18 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                             <td style={{ padding: '10px 12px', fontWeight: 600, color: '#0f172a' }}>{fat !== '—' ? `${Number(fat).toFixed(2)}%` : '—'}</td>
                             <td style={{ padding: '10px 12px', fontWeight: 600, color: '#0f172a' }}>{snf !== '—' ? `${Number(snf).toFixed(2)}%` : '—'}</td>
                             <td style={{ padding: '10px 12px', color: '#475569' }}>{qcT}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                              <button
-                                type="button"
-                                onClick={() => openQcModal(t, true)}
-                                className="btn btn-primary btn-sm"
-                                style={{ fontWeight: 700, padding: '4px 12px' }}
-                              >
-                                Edit / Modify
-                              </button>
-                            </td>
+                            {isAdmin && (
+                              <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openQcModal(t, true)}
+                                  className="btn btn-primary btn-sm"
+                                  style={{ fontWeight: 700, padding: '4px 12px' }}
+                                >
+                                  Edit / Modify
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
@@ -1594,7 +1597,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                         <th style={{ padding: '10px 12px' }}>WASH STATUS</th>
                         <th style={{ padding: '10px 12px' }}>WASH TEMP</th>
                         <th style={{ padding: '10px 12px' }}>WASH BAY & OPERATOR</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+                        {isAdmin && <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -1621,16 +1624,18 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                             <td style={{ padding: '10px 12px', color: '#475569' }}>
                               {cip.wash_bay_number || 'Bay 1'}{cip.operator_name ? ` · ${cip.operator_name}` : ''}
                             </td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                              <button
-                                type="button"
-                                onClick={() => openCipModal(t, true)}
-                                className="btn btn-primary btn-sm"
-                                style={{ fontWeight: 700, padding: '4px 12px' }}
-                              >
-                                Edit / Modify
-                              </button>
-                            </td>
+                            {isAdmin && (
+                              <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openCipModal(t, true)}
+                                  className="btn btn-primary btn-sm"
+                                  style={{ fontWeight: 700, padding: '4px 12px' }}
+                                >
+                                  Edit / Modify
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
