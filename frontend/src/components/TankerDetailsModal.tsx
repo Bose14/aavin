@@ -1,8 +1,97 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../lib/format';
 import { ErrorBanner } from './UiPrimitives';
+
+const EDIT_PAGE: Record<string, string> = {
+  vehicle_entered: '/admin/gate',
+  gross_weight: '/admin/gate',
+  tare_weight: '/admin/gate',
+  vehicle_exit: '/admin/gate',
+  qc_completed: '/admin/qc',
+  cip_completed: '/admin/qc',
+  unloaded: '/admin/unloading',
+};
+
+const STAGE_FIELD_LABELS: Record<string, string> = {
+  tanker_number: 'Tanker Number',
+  dc_number: 'DC No.',
+  dc_no: 'DC No.',
+  driver_name: 'Driver Name',
+  driver_phone: 'Driver Phone',
+  seal_number: 'Seal No.',
+  entry_date: 'Entry Date',
+  entry_time: 'Entry Time',
+  entry_time_12h: 'Entry Time',
+  dispatch_date: 'Dispatch Date',
+  dispatch_time: 'Dispatch Time',
+  time_difference: 'Time Difference',
+  receiving_dairy: 'Receiving Dairy',
+  received_from: 'Received From (BMC)',
+  gross_weight_kg: 'Gross Weight (kg)',
+  tare_weight_kg: 'Tare Weight (kg)',
+  net_weight_kg: 'Net Weight (kg)',
+  weighbridge_slip_no: 'Weighbridge Slip No.',
+  tare_slip_no: 'Tare Slip No.',
+  gross_date: 'Gross Weight Date',
+  tare_date: 'Tare Weight Date',
+  tare_time: 'Tare Time',
+  number_of_cells: 'Number of Cells',
+  dispatch_quantity: 'Dispatch Quantity (L)',
+  qc_status: 'QC Status',
+  received_fat_pct: 'Received Fat %',
+  received_snf_pct: 'Received SNF %',
+  temperature: 'Temperature (°C)',
+  qc_date: 'QC Date',
+  qc_time: 'QC Time',
+  rejection_reason: 'Rejection Reason',
+  silo_or_bay: 'Receiving Silo / Bay',
+  unloaded_to_silo: 'Unloaded Silo',
+  unloaded_litres: 'Unloaded Litres (L)',
+  unloading_date: 'Unloading Date',
+  unloading_time: 'Unloading Time',
+  unload_operator_name: 'Unloading Operator',
+  line_number: 'Line Number',
+  dipstick_start_cm: 'Dipstick Start (cm)',
+  dipstick_end_cm: 'Dipstick End (cm)',
+  flowmeter_reading: 'Flowmeter Reading',
+  qc_inspection: 'CIP Inspection',
+  cip_status: 'CIP Status',
+  chemical_used: 'Chemical Used',
+  wash_temperature: 'Wash Temperature (°C)',
+  wash_bay_number: 'Wash Bay',
+  cip_date: 'CIP Date',
+  cip_time: 'CIP Time',
+  gate_pass_no: 'Gate Pass No.',
+  security_guard: 'Security Guard',
+  exit_date: 'Exit Date',
+  exit_time: 'Exit Time',
+  operator_name: 'Operator Name',
+  remarks: 'Remarks',
+};
+
+const SKIP_STAGE_KEYS = new Set([
+  'received_quality',
+  'dispatch_quality',
+  'unloading_cells',
+  'dc_details',
+  'test_types',
+  'test_categories',
+  'tests_completed',
+  'corrected_at',
+  'corrected_by',
+  'corrected_by_name',
+  'correction_reason',
+  'entry_ampm',
+  'dispatch_ampm',
+]);
+
+function formatStageFieldLabel(key: string): string {
+  if (STAGE_FIELD_LABELS[key]) return STAGE_FIELD_LABELS[key];
+  return key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 interface Figures { litres: number; fat_pct: number; snf_pct: number; sp_gr: number; kg: number; fat_kg: number; snf_kg: number }
 interface Diff { litres: number; fat_pct: number; snf_pct: number; kg: number; fat_kg: number; snf_kg: number }
@@ -64,13 +153,17 @@ function Comparison({ row }: { row: Row }) {
 
 export default function TankerDetailsModal({ tripId, onClose }: { tripId: string | null; onClose: () => void }) {
   const id = tripId;
+  const navigate = useNavigate();
   const { profile } = useAuth();
-  const isAdmin = profile?.role === 'admin';
+  const role = (profile?.role || '').toLowerCase();
+  const isAdmin = role === 'admin';
+  const isGate = role === 'gate';
 
   const [trip, setTrip] = useState<any | null>(null);
   const [detail, setDetail] = useState<DispatchAck | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [viewingStage, setViewingStage] = useState<any | null>(null);
 
   const load = async () => {
     if (!id) return;
@@ -95,10 +188,15 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
 
   useEffect(() => {
     if (!id) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (viewingStage) setViewingStage(null);
+        else onClose();
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [id, onClose]);
+  }, [id, onClose, viewingStage]);
 
   const steps: any[] = useMemo(() => trip?.journey?.timelineSteps ?? [], [trip]);
   const rows = detail?.rows ?? [];
@@ -172,13 +270,55 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                 const done = s.status === 'done';
                 const current = s.status === 'current';
                 const rejected = s.status === 'rejected';
+                const canAct = (isAdmin || isGate) && (done || rejected);
                 return (
-                  <div key={s.key} style={{ flex: '1 0 76px', textAlign: 'center', minWidth: 76 }}>
+                  <div key={s.key} style={{ flex: '1 0 92px', textAlign: 'center', minWidth: 92 }}>
                     <div style={{ width: 16, height: 16, borderRadius: '50%', margin: '0 auto', boxSizing: 'border-box', border: `2px solid ${rejected ? '#b91c1c' : done ? '#16a34a' : current ? '#d97706' : '#cbd5e1'}`, background: done ? '#dcfce7' : rejected ? '#fee2e2' : '#fff' }} />
                     <div style={{ fontSize: 11, marginTop: 6, color: '#0f172a', lineHeight: 1.3 }}>{s.title}</div>
                     <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
                       {done && s.done_at ? formatDateTimeDDMMYYYY(s.done_at) : current ? 'In progress' : rejected ? 'Rejected' : 'Pending'}
                     </div>
+                    {canAct && (
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => setViewingStage(s)}
+                          style={{
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 4,
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            color: '#334155',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          View
+                        </button>
+                        {isAdmin && EDIT_PAGE[s.key] && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              navigate(`${EDIT_PAGE[s.key]}?edit=${s.key}&trip=${encodeURIComponent(String(trip.id))}`);
+                            }}
+                            style={{
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              padding: '2px 7px',
+                              borderRadius: 4,
+                              border: '1px solid var(--primary)',
+                              background: 'var(--primary-light)',
+                              color: 'var(--primary-dark)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Modify
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -258,6 +398,142 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
           </div>
         </div>
       </div>
+
+      {viewingStage && trip && (() => {
+        const rawStageData: Record<string, any> = {
+          ...((trip.stage_data && typeof trip.stage_data === 'object' ? trip.stage_data[viewingStage.key] : null) || {}),
+          ...(viewingStage.data || {}),
+        };
+        const scalarEntries = Object.entries(rawStageData).filter(([k, v]) => {
+          if (SKIP_STAGE_KEYS.has(k)) return false;
+          if (v === null || v === undefined || v === '') return false;
+          if (typeof v === 'object') return false;
+          return true;
+        });
+        const qualityRows: any[] = Array.isArray(rawStageData.received_quality) ? rawStageData.received_quality : [];
+        const unloadingCells: any[] = Array.isArray(rawStageData.unloading_cells) ? rawStageData.unloading_cells : [];
+        const isRejected = viewingStage.status === 'rejected';
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${viewingStage.title} details`}
+            onClick={() => setViewingStage(null)}
+            style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 960, padding: '1rem' }}
+          >
+            <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 680, maxHeight: '88vh', overflowY: 'auto', backgroundColor: '#ffffff', borderRadius: 10, boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', border: '1px solid #e2e8f0' }}>
+              <div style={{ backgroundColor: 'var(--primary)', color: '#ffffff', padding: '0.75rem 1.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.95rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                    {viewingStage.title} · {trip.tanker_number}
+                  </span>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, backgroundColor: isRejected ? '#fee2e2' : '#dcfce7', color: isRejected ? '#991b1b' : '#166534' }}>
+                    {isRejected ? 'Rejected' : 'Completed'}
+                  </span>
+                </div>
+                <button type="button" aria-label="Close stage view" onClick={() => setViewingStage(null)} style={{ background: 'none', border: 'none', color: '#ffffff', fontSize: '1.15rem', cursor: 'pointer' }}>✕</button>
+              </div>
+
+              <div style={{ padding: '1.1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, padding: 12, background: '#f8fafc', borderRadius: 8, marginBottom: 14 }}>
+                  <Fact label="Recorded At" value={viewingStage.done_at ? formatDateTimeDDMMYYYY(viewingStage.done_at) : '—'} />
+                  <Fact label="Recorded By" value={viewingStage.done_by_name || rawStageData.operator_name || rawStageData.unload_operator_name || rawStageData.security_guard || '—'} />
+                  {scalarEntries.map(([k, v]) => (
+                    <Fact key={k} label={formatStageFieldLabel(k)} value={String(v)} />
+                  ))}
+                </div>
+
+                {qualityRows.length > 0 && (
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginBottom: 6 }}>Compartment Quality Details</div>
+                    <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                        <thead>
+                          <tr style={{ background: '#f1f5f9', color: '#475569', textAlign: 'left' }}>
+                            <th style={{ padding: '6px 8px' }}>Cell</th>
+                            <th style={{ padding: '6px 8px' }}>Fat %</th>
+                            <th style={{ padding: '6px 8px' }}>SNF %</th>
+                            <th style={{ padding: '6px 8px' }}>Temp (°C)</th>
+                            <th style={{ padding: '6px 8px' }}>MBRT</th>
+                            <th style={{ padding: '6px 8px' }}>Acidity</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {qualityRows.map((qr, idx) => (
+                            <tr key={idx} style={{ borderTop: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '6px 8px', fontWeight: 600 }}>{qr.cell || qr.cell_key || `Cell ${idx + 1}`}</td>
+                              <td style={{ padding: '6px 8px' }}>{qr.fat ?? '—'}</td>
+                              <td style={{ padding: '6px 8px' }}>{qr.snf ?? '—'}</td>
+                              <td style={{ padding: '6px 8px' }}>{qr.temperature ?? qr.temp ?? '—'}</td>
+                              <td style={{ padding: '6px 8px' }}>{qr.mbrt ?? '—'}</td>
+                              <td style={{ padding: '6px 8px' }}>{qr.acidity ?? '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {unloadingCells.length > 0 && (
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginBottom: 6 }}>Unloading Cells</div>
+                    <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                        <thead>
+                          <tr style={{ background: '#f1f5f9', color: '#475569', textAlign: 'left' }}>
+                            <th style={{ padding: '6px 8px' }}>Cell</th>
+                            <th style={{ padding: '6px 8px' }}>Silo / Bay</th>
+                            <th style={{ padding: '6px 8px' }}>Litres (L)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {unloadingCells.map((uc, idx) => (
+                            <tr key={idx} style={{ borderTop: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '6px 8px', fontWeight: 600 }}>{uc.cell || uc.cell_key || `Cell ${idx + 1}`}</td>
+                              <td style={{ padding: '6px 8px' }}>{uc.silo || uc.silo_or_bay || '—'}</td>
+                              <td style={{ padding: '6px 8px' }}>{uc.litres ?? uc.quantity_litres ?? '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {rawStageData.corrected_at && (
+                  <div style={{ padding: '8px 12px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, fontSize: 12, color: '#92400e', marginBottom: 14 }}>
+                    <strong>Last Modified:</strong> {formatDateTimeDDMMYYYY(rawStageData.corrected_at)}
+                    {rawStageData.corrected_by_name ? ` by ${rawStageData.corrected_by_name}` : ''}
+                    {rawStageData.correction_reason ? ` — Reason: ${rawStageData.correction_reason}` : ''}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
+                  {isAdmin && EDIT_PAGE[viewingStage.key] && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        const stageKey = viewingStage.key;
+                        setViewingStage(null);
+                        onClose();
+                        navigate(`${EDIT_PAGE[stageKey]}?edit=${stageKey}&trip=${encodeURIComponent(String(trip.id))}`);
+                      }}
+                    >
+                      Modify Stage
+                    </button>
+                  )}
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => setViewingStage(null)}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </>
   );
 }
