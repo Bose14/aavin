@@ -5,7 +5,7 @@ import { writeAuditLog } from './settingsStore';
 import { idLookup } from './ids';
 
 export const SHIFTS = ['Morning', 'Evening', 'General'] as const;
-export const TEAM_CODES = ['ADMIN', 'GATE', 'QC', 'UNLOADING', 'BMC'] as const;
+export const TEAM_CODES = ['ADMIN', 'GATE', 'QC', 'UNLOADING', 'BMC', 'PRODUCTION'] as const;
 export type TeamCode = (typeof TEAM_CODES)[number];
 
 export const USER_SELECT =
@@ -95,7 +95,7 @@ export async function createUserAccount(opts: {
   if (!isValidEmail(email)) return { ok: false, status: 400, error: 'Enter a valid email address' };
 
   const team = await resolveTeam({ team: body.team, team_id: body.team_id });
-  if (!team) return { ok: false, status: 400, error: 'A valid team is required (ADMIN, GATE, QC, UNLOADING or BMC)' };
+  if (!team) return { ok: false, status: 400, error: 'A valid team is required (ADMIN, GATE, QC, UNLOADING, PRODUCTION or BMC)' };
 
   let bmcId: string | null = null;
   if (team.code === 'BMC') {

@@ -9,8 +9,8 @@ export interface UserProfile {
   /** Public identifier, e.g. US00ASCF123 */
   id_token: string;
   /** Derived from the user's team */
-  role: 'admin' | 'bmc' | 'gate' | 'qc' | 'unloading';
-  team_code: 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC';
+  role: 'admin' | 'bmc' | 'gate' | 'qc' | 'unloading' | 'production';
+  team_code: 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC' | 'PRODUCTION';
   dairy_unit_id: string | null;
   bmc_id: string | null;
   full_name: string | null;
@@ -28,6 +28,7 @@ const ROLE_BY_TEAM: Record<string, UserProfile['role']> = {
   QC: 'qc',
   UNLOADING: 'unloading',
   BMC: 'bmc',
+  PRODUCTION: 'production',
 };
 
 type One<T> = T | T[] | null | undefined;

@@ -7,7 +7,7 @@ import type { DataColumn } from '../../components/DataTable';
 import { normalizeIndianPhone } from '../../lib/format';
 import { Page, PageHeader } from '../../components/PageLayout';
 
-type TeamCode = 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC';
+type TeamCode = 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC' | 'PRODUCTION';
 
 interface Unit {
   id: string;
@@ -20,6 +20,7 @@ const TEAM_OPTIONS: { code: TeamCode; label: string }[] = [
   { code: 'GATE', label: 'GATE — Vehicle Entry & Weighbridge' },
   { code: 'QC', label: 'QC — Quality Testing & CIP' },
   { code: 'UNLOADING', label: 'UNLOADING — Silo & Milk Reception' },
+  { code: 'PRODUCTION', label: 'PRODUCTION — Production Unit' },
   { code: 'BMC', label: 'BMC — Bulk Milk Cooler Staff' },
   { code: 'ADMIN', label: 'ADMIN — Administration' },
 ];
@@ -789,7 +790,7 @@ export default function AdminTeams() {
             { key: 'search', label: 'Search', type: 'text', value: searchQuery, onChange: setSearchQuery, placeholder: 'Name, ID (e.g. AV_IT_001), phone, email…' },
             { key: 'team', label: 'Team', type: 'select', value: filterTeam, onChange: setFilterTeam, options: [
               { value: '', label: 'All Teams (GATE, QC, UNLOAD)' }, { value: 'GATE', label: 'Gate Operations (GATE)' },
-              { value: 'QC', label: 'Quality Control (QC)' }, { value: 'UNLOADING', label: 'Milk Unloading (UNLOAD)' } ] },
+              { value: 'QC', label: 'Quality Control (QC)' }, { value: 'UNLOADING', label: 'Milk Unloading (UNLOAD)' }, { value: 'PRODUCTION', label: 'Production Unit (PRODUCTION)' } ] },
             { key: 'unit', label: 'BMC', type: 'select', value: filterUnit, onChange: setFilterUnit, hidden: units.length === 0,
               options: [{ value: '', label: 'All BMCs' }, ...units.map(u => ({ value: u.id, label: `BMC: ${u.name} (${u.bmc_code})` }))] },
             { key: 'shift', label: 'Shift', type: 'select', value: filterShift, onChange: setFilterShift, options: [

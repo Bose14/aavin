@@ -1,9 +1,9 @@
 import type { User } from '@supabase/supabase-js';
 
-export type TeamCode = 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC';
+export type TeamCode = 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC' | 'PRODUCTION';
 
 /** Role used by the API, derived from the user's team. */
-export type UserRole = 'admin' | 'gate' | 'qc' | 'unloading' | 'bmc';
+export type UserRole = 'admin' | 'gate' | 'qc' | 'unloading' | 'bmc' | 'production';
 
 export interface UserProfile {
   /** users.id (numeric, as a string) */

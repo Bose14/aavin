@@ -39,7 +39,7 @@ export interface CorrectionRequest {
 export interface TeamRow {
   id: string;
   id_token: string;
-  code: 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC';
+  code: 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC' | 'PRODUCTION';
   name: string;
   active: boolean;
   created_at?: string;

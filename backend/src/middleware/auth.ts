@@ -11,6 +11,7 @@ const ROLE_BY_TEAM: Record<string, UserProfile['role']> = {
   QC: 'qc',
   UNLOADING: 'unloading',
   BMC: 'bmc',
+  PRODUCTION: 'production',
 };
 
 async function loadProfile(authUserId: string) {

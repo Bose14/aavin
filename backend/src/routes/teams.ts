@@ -27,6 +27,7 @@ export const TEAM_DESCRIPTIONS: Record<string, string> = {
   GATE: 'Vehicle Entry, Gross Weight, Tare Weight, Vehicle Exit (Gate pass & weighbridge operations)',
   QC: 'QC Test, CIP Completed (Milk lab quality inspection, fat/SNF verification & tanker sanitization)',
   UNLOADING: 'Unloaded (Bay allocation, silo reception & unloading quantity tracking)',
+  PRODUCTION: 'Production unit (product stock ledgers and the daily milk and solids statement)',
 };
 
 /**
