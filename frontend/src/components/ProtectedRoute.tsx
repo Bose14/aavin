@@ -14,6 +14,7 @@ export function roleHome(role: string) {
   if (r === 'gate') return '/gate';
   if (r === 'qc') return '/qc';
   if (r === 'unloading') return '/unloading';
+  if (r === 'production') return '/production/statement';
   return '/bmc/milk-entry';
 }
 

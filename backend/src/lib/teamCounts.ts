@@ -4,7 +4,7 @@ import { supabase } from '../supabase';
  * Computes active user count per team in a dairy unit.
  */
 export async function computeActiveUsersPerTeam(dairyUnitId: string): Promise<Record<string, number>> {
-  const counts: Record<string, number> = { ADMIN: 0, GATE: 0, QC: 0, UNLOADING: 0, BMC: 0 };
+  const counts: Record<string, number> = { ADMIN: 0, GATE: 0, QC: 0, UNLOADING: 0, BMC: 0, PRODUCTION: 0 };
 
   const { data, error } = await supabase
     .from('users')

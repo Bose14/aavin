@@ -46,6 +46,13 @@ const adminNav: NavItem[] = [
       { to: '/admin/norms', fallbackLabel: 'Norms' },
     ],
   },
+  {
+    to: '/production/statement', fallbackLabel: 'Production Unit',
+    children: [
+      { to: '/production/statement', fallbackLabel: 'Daily Statement' },
+      { to: '/production/ledger', fallbackLabel: 'Product Ledgers' },
+    ],
+  },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
   { to: '/admin/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
@@ -72,6 +79,11 @@ const qcNav: NavItem[] = [
   { to: '/qc/cip', labelKey: 'navCipSanitization', fallbackLabel: 'CIP Sanitization' },
   { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'Gate Pass' },
   { to: '/qc/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
+];
+
+const productionNav: NavItem[] = [
+  { to: '/production/statement', fallbackLabel: 'Daily Statement' },
+  { to: '/production/ledger', fallbackLabel: 'Product Ledgers' },
 ];
 
 const unloadingNav: NavItem[] = [
@@ -124,6 +136,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     : userRole === 'gate' ? gateNav
     : userRole === 'qc' ? qcNav
     : userRole === 'unloading' ? unloadingNav
+    : userRole === 'production' ? productionNav
     : unitNav;
 
   const handleSignOut = async () => {
