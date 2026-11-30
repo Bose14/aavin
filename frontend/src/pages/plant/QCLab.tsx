@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEditDeepLink } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -1215,6 +1216,11 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
       chemical_used: cipAutomaticTest ? 'Automated CIP 5-Step Cycle' : 'Manual Caustic/Acid Sanitization',
     });
   };
+
+  useEditDeepLink(tankers, false, {
+    qc_completed: openQcModal,
+    cip_completed: openCipModal,
+  });
 
   const handleRecordStage = async (stageKey: string, payload: Record<string, any>) => {
     if (!activeTanker) return;

@@ -55,6 +55,7 @@ const unitNav: NavItem[] = [
 ];
 
 const gateNav: NavItem[] = [
+  { to: '/gate/dispatch', labelKey: 'navTankerDispatch', fallbackLabel: 'Tanker Dispatch' },
   { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Milk Receipt Entry' },
   { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
   { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weight Entry' },

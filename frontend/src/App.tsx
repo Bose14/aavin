@@ -101,6 +101,7 @@ export default function App() {
 
             {/* Plant Team Portals */}
             <Route path="/gate" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="receipt" /></Layout></ProtectedRoute>} />
+            <Route path="/gate/dispatch" element={<ProtectedRoute role={['gate', 'admin']}><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
             <Route path="/gate/gross-weight" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="gross" /></Layout></ProtectedRoute>} />
             <Route path="/gate/tare-weight" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="tare" /></Layout></ProtectedRoute>} />
             <Route path="/gate/tanker-out" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="exit" /></Layout></ProtectedRoute>} />

@@ -150,6 +150,7 @@ export default function MilkEntry() {
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<{
     inserted: number;
+    overridden?: number;
     skipped: number;
     errors: Array<{ row: number; error: string }>;
   } | null>(null);
@@ -415,6 +416,7 @@ export default function MilkEntry() {
 
       const res = await api.post<{
         inserted: number;
+        overridden?: number;
         skipped: number;
         errors: Array<{ row: number; error: string }>;
       }>('/milk/bulk', {
@@ -423,7 +425,7 @@ export default function MilkEntry() {
       });
 
       setImportResult(res.data);
-      if (res.data.inserted > 0) {
+      if (res.data.inserted > 0 || (res.data.overridden ?? 0) > 0) {
         void fetchRecent();
       }
     } catch (err: any) {
@@ -601,7 +603,7 @@ export default function MilkEntry() {
               style={{ marginTop: '1rem', marginBottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}
             >
               <div>
-                <strong>Daily Milk Import Result:</strong> {importResult.inserted} entries successfully imported and processed!
+                <strong>Daily Milk Import Result:</strong> {importResult.inserted} new {importResult.inserted === 1 ? 'entry' : 'entries'} added{(importResult.overridden ?? 0) > 0 ? `, ${importResult.overridden} existing ${importResult.overridden === 1 ? 'entry' : 'entries'} overridden with the imported values` : ''}.
                 {importResult.skipped > 0 && (
                   <>
                     <span style={{ marginLeft: 8 }}>({importResult.skipped} skipped)</span>
