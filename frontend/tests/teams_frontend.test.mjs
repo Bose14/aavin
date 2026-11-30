@@ -184,3 +184,39 @@ test('5. Daily Milk Entry in Admin & BMC: available in navigation, constant temp
   assert.ok(milkEntrySrc.includes('Filter by BMC:'), 'Register header must have BMC filter for admin');
   assert.ok(milkEntrySrc.includes('BMC / UNIT'), 'Register table must show BMC column for admin');
 });
+
+test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspection, gate pass and tanker out in the working flow', () => {
+  const layoutSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
+  const appSrc = fs.readFileSync(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
+
+  // Verify all 7 steps are present in the adminNav Plant Operations working flow
+  assert.ok(layoutSrc.includes("to: '/gate'"), 'Must include Milk Receipt Entry');
+  assert.ok(layoutSrc.includes("to: '/gate/gross-weight'"), 'Must include Gross Weight Entry');
+  assert.ok(layoutSrc.includes("to: '/qc'"), 'Must include QC Inspection');
+  assert.ok(layoutSrc.includes("to: '/unloading'"), 'Must include Unloading Queue');
+  assert.ok(layoutSrc.includes("to: '/gate/tare-weight'"), 'Must include Tare Weight Entry');
+  assert.ok(layoutSrc.includes("to: '/qc/gate-pass'"), 'Must include Gate Pass');
+  assert.ok(layoutSrc.includes("to: '/gate/tanker-out'"), 'Must include Tanker Out');
+
+  // Verify order in working flow: Receipt -> Gross -> QC -> Unload -> Tare -> Gate Pass -> Exit
+  const receiptIdx = layoutSrc.indexOf("to: '/gate'");
+  const grossIdx = layoutSrc.indexOf("to: '/gate/gross-weight'");
+  const qcIdx = layoutSrc.indexOf("to: '/qc'");
+  const unloadIdx = layoutSrc.indexOf("to: '/unloading'");
+  const tareIdx = layoutSrc.indexOf("to: '/gate/tare-weight'");
+  const gatePassIdx = layoutSrc.indexOf("to: '/qc/gate-pass'");
+  const tankerOutIdx = layoutSrc.indexOf("to: '/gate/tanker-out'");
+
+  assert.ok(receiptIdx < grossIdx, 'Milk Receipt Entry must precede Gross Weight Entry');
+  assert.ok(grossIdx < qcIdx, 'Gross Weight Entry must precede QC Inspection');
+  assert.ok(qcIdx < unloadIdx, 'QC Inspection must precede Unloading Queue');
+  assert.ok(unloadIdx < tareIdx, 'Unloading Queue must precede Tare Weight Entry');
+  assert.ok(tareIdx < gatePassIdx, 'Tare Weight Entry must precede Gate Pass');
+  assert.ok(gatePassIdx < tankerOutIdx, 'Gate Pass must precede Tanker Out');
+
+  // Verify routes in App.tsx
+  assert.ok(appSrc.includes('path="/gate/gross-weight"'), 'App.tsx must have /gate/gross-weight');
+  assert.ok(appSrc.includes('path="/gate/tare-weight"'), 'App.tsx must have /gate/tare-weight');
+  assert.ok(appSrc.includes('path="/gate/tanker-out"'), 'App.tsx must have /gate/tanker-out');
+  assert.ok(appSrc.includes('path="/qc/gate-pass"'), 'App.tsx must have /qc/gate-pass');
+});

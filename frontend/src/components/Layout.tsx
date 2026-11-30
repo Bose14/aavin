@@ -24,9 +24,13 @@ const adminNav: NavItem[] = [
     to: '/admin/operations',
     fallbackLabel: 'Plant Operations',
     children: [
-      { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Gate Operations' },
-      { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Laboratory' },
-      { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Unloading Bay' },
+      { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Milk Receipt Entry' },
+      { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
+      { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Inspection' },
+      { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Unloading Queue' },
+      { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weight Entry' },
+      { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'Gate Pass' },
+      { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Tanker Out' },
     ],
   },
   {
