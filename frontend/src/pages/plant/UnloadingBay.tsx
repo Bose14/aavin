@@ -386,25 +386,6 @@ export default function UnloadingBay() {
     }
   };
 
-  // KPI Calculations
-  const waitingForUnloadCount = unloadEligibleTankers.length;
-  const totalUnloadedLitresToday = tankers.reduce((sum, t) => {
-    const un = t.stage_data?.unloaded?.unloaded_litres ?? t.received_qty ?? 0;
-    return sum + Number(un || 0);
-  }, 0);
-
-  const activeSilosSet = new Set(
-    tankers
-      .map((t) => t.stage_data?.unloaded?.unloaded_to_silo || t.stage_data?.unloaded?.silo_or_bay)
-      .filter(Boolean)
-  );
-  const activeSilosCount = activeSilosSet.size || 2;
-  const activeSilosStr = Array.from(activeSilosSet).length > 0 ? Array.from(activeSilosSet).join(', ') : 'Silo-1, Silo-2';
-
-  const blockedCount = tankers.filter(
-    (t) => t.qc_status === 'rejected' || t.stage_data?.qc_completed?.qc_status === 'rejected' || t.journey?.tripStatus === 'qc_rejected'
-  ).length;
-
   // Search filter
   const matchesSearch = (t: any) => {
     if (!searchQuery.trim()) return true;
@@ -431,56 +412,6 @@ export default function UnloadingBay() {
           <button type="button" onClick={() => setSuccessMsg('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#166534' }}>✕</button>
         </div>
       )}
-
-      {/* 2. Unloading Bay KPI Counters */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '12px',
-          marginBottom: '1.25rem',
-        }}
-      >
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #fed7aa', borderLeft: '4px solid #f97316', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            Ready for Silo Reception (Waiting for Unload)
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#c2410c', marginTop: '2px' }}>
-            {waitingForUnloadCount}
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>QC accepted, ready at bay</div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #bbf7d0', borderLeft: '4px solid #16a34a', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            Total Milk Unloaded Today
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#15803d', marginTop: '2px' }}>
-            {formatLitres(totalUnloadedLitresToday)}
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>Pumped into plant raw silos</div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #bae6fd', borderLeft: '4px solid var(--primary)', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            Silos in Active Use
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--primary-dark)', marginTop: '2px' }}>
-            {activeSilosCount} <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748b' }}>({activeSilosStr})</span>
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>Receiving lines connected</div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #fecaca', borderLeft: '4px solid #dc2626', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            QC Rejections Blocked
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#b91c1c', marginTop: '2px' }}>
-            {blockedCount}
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>Blocked from unloading pumps</div>
-        </div>
-      </div>
 
       {/* QC Rejection Warning Banner if selected or detected */}
       {isQcRejected && (
