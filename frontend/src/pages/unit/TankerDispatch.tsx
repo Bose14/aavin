@@ -88,15 +88,12 @@ export default function TankerDispatch() {
   const [registeredTankers, setRegisteredTankers] = useState<any[]>([]);
   const [selectedTanker, setSelectedTanker] = useState<any | null>(null);
 
-  // Fetch BMC list for Admin
+  // Fetch BMC list for Admin / Gate (default remains "" = All BMCs)
   useEffect(() => {
     if (canPickBmc) {
       api.get('/bmcs').then((res) => {
         const list = Array.isArray(res.data) ? res.data : (res.data?.bmcs || []);
         setBmcs(list);
-        if (list.length > 0 && !selectedBmcId) {
-          setSelectedBmcId(list[0].id);
-        }
       }).catch(() => {});
     }
   }, [canPickBmc]);
