@@ -386,25 +386,6 @@ export default function UnloadingBay() {
     }
   };
 
-  // KPI Calculations
-  const waitingForUnloadCount = unloadEligibleTankers.length;
-  const totalUnloadedLitresToday = tankers.reduce((sum, t) => {
-    const un = t.stage_data?.unloaded?.unloaded_litres ?? t.received_qty ?? 0;
-    return sum + Number(un || 0);
-  }, 0);
-
-  const activeSilosSet = new Set(
-    tankers
-      .map((t) => t.stage_data?.unloaded?.unloaded_to_silo || t.stage_data?.unloaded?.silo_or_bay)
-      .filter(Boolean)
-  );
-  const activeSilosCount = activeSilosSet.size || 2;
-  const activeSilosStr = Array.from(activeSilosSet).length > 0 ? Array.from(activeSilosSet).join(', ') : 'Silo-1, Silo-2';
-
-  const blockedCount = tankers.filter(
-    (t) => t.qc_status === 'rejected' || t.stage_data?.qc_completed?.qc_status === 'rejected' || t.journey?.tripStatus === 'qc_rejected'
-  ).length;
-
   // Search filter
   const matchesSearch = (t: any) => {
     if (!searchQuery.trim()) return true;
@@ -432,56 +413,6 @@ export default function UnloadingBay() {
         </div>
       )}
 
-      {/* 2. Unloading Bay KPI Counters */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '12px',
-          marginBottom: '1.25rem',
-        }}
-      >
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #fed7aa', borderLeft: '4px solid #f97316', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            Ready for Silo Reception (Waiting for Unload)
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#c2410c', marginTop: '2px' }}>
-            {waitingForUnloadCount}
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>QC accepted, ready at bay</div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #bbf7d0', borderLeft: '4px solid #16a34a', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            Total Milk Unloaded Today
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#15803d', marginTop: '2px' }}>
-            {formatLitres(totalUnloadedLitresToday)}
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>Pumped into plant raw silos</div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #bae6fd', borderLeft: '4px solid var(--primary)', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            Silos in Active Use
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--primary-dark)', marginTop: '2px' }}>
-            {activeSilosCount} <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748b' }}>({activeSilosStr})</span>
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>Receiving lines connected</div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #fecaca', borderLeft: '4px solid #dc2626', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            QC Rejections Blocked
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#b91c1c', marginTop: '2px' }}>
-            {blockedCount}
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>Blocked from unloading pumps</div>
-        </div>
-      </div>
-
       {/* QC Rejection Warning Banner if selected or detected */}
       {isQcRejected && (
         <div
@@ -495,7 +426,7 @@ export default function UnloadingBay() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <span style={{ fontSize: '20px' }}>🚫</span>
+            
             <strong style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               UNLOADING STRICTLY BLOCKED (QC REJECTED)
             </strong>
@@ -519,7 +450,7 @@ export default function UnloadingBay() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <span style={{ fontSize: '20px' }}>⚠️</span>
+            
             <strong style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               CIP CLEANING UNSATISFIED — RE-CLEANING REQUIRED ({cipUnsatisfiedTankers.length} VEHICLE{cipUnsatisfiedTankers.length > 1 ? 'S' : ''})
             </strong>
@@ -538,7 +469,7 @@ export default function UnloadingBay() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
-              📋 Today's Unloading Bay Reception Register ({unloadViewMode === 'waiting' ? filteredUnloadWaiters.length : filteredUnloadCompleted.length} Vehicles)
+              Today's Unloading Bay Reception Register ({unloadViewMode === 'waiting' ? filteredUnloadWaiters.length : filteredUnloadCompleted.length} Vehicles)
             </h3>
           </div>
           <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
@@ -557,7 +488,7 @@ export default function UnloadingBay() {
                 boxShadow: unloadViewMode === 'waiting' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
               }}
             >
-              ⏳ Ready for Unloading ({filteredUnloadWaiters.length})
+              Ready for Unloading ({filteredUnloadWaiters.length})
             </button>
             <button
               type="button"
@@ -574,7 +505,7 @@ export default function UnloadingBay() {
                 boxShadow: unloadViewMode === 'completed' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
               }}
             >
-              ✏️ Completed / Modify Data ({filteredUnloadCompleted.length})
+              Completed / Modify Data ({filteredUnloadCompleted.length})
             </button>
           </div>
         </div>
@@ -614,7 +545,7 @@ export default function UnloadingBay() {
         {unloadViewMode === 'completed' ? (
           filteredUnloadCompleted.length === 0 ? (
             <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-              <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
+              
               <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
                 No completed milk unloading records found
               </div>
@@ -666,7 +597,7 @@ export default function UnloadingBay() {
                             className="btn btn-primary btn-sm"
                             style={{ fontWeight: 700, padding: '4px 12px' }}
                           >
-                            ✏️ Edit / Modify
+                            Edit / Modify
                           </button>
                         </td>
                       </tr>
@@ -678,7 +609,7 @@ export default function UnloadingBay() {
           )
         ) : filteredUnloadWaiters.length === 0 ? (
           <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
+            
             <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
               No vehicles currently waiting for Milk Unloading
             </div>
@@ -753,7 +684,7 @@ export default function UnloadingBay() {
                           className="btn btn-primary btn-sm"
                           style={{ fontWeight: 700, padding: '4px 12px' }}
                         >
-                          🥛 Unload Tanker
+                          Unload Tanker
                         </button>
                       </td>
                     </tr>
@@ -811,7 +742,7 @@ export default function UnloadingBay() {
                 alignItems: 'center',
               }}
             >
-              <span>{isEditingStage ? '✏️ EDIT / MODIFY UNLOADING DETAILS' : 'UNLOADING DETAILS'}</span>
+              <span>{isEditingStage ? 'EDIT / MODIFY UNLOADING DETAILS' : 'UNLOADING DETAILS'}</span>
               <button
                 type="button"
                 onClick={() => setShowUnloadModal(false)}
@@ -830,7 +761,7 @@ export default function UnloadingBay() {
               >
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>✏️</span>
+                    
                     <div style={{ flex: 1 }}>
                       <div style={{ color: '#166534', fontWeight: 700, fontSize: '0.85rem' }}>Admin Modification Mode</div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>

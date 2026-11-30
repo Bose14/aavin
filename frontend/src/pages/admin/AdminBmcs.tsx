@@ -449,7 +449,7 @@ export default function AdminBmcs() {
           <div style={{ minWidth: '240px' }}>
             <input
               type="search"
-              placeholder="🔍 Search BMC name, code, village…"
+              placeholder="Search BMC name, code, village…"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               style={{
@@ -470,7 +470,7 @@ export default function AdminBmcs() {
           <h2 style={{ margin: 0, fontSize: '16px' }}>All BMCs in Your Dairy Unit ({filteredUnits.length})</h2>
           {pendingTodayCount > 0 && (
             <span style={{ fontSize: '12px', color: '#d97706', fontWeight: 600 }}>
-              ⚠️ {pendingTodayCount} active BMC(s) have not submitted today's milk procurement
+              {pendingTodayCount} active BMC(s) have not submitted today's milk procurement
             </span>
           )}
         </div>

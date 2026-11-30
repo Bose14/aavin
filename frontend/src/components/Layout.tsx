@@ -24,16 +24,20 @@ const adminNav: NavItem[] = [
     to: '/admin/operations',
     fallbackLabel: 'Plant Operations',
     children: [
-      { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Gate Operations' },
-      { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Laboratory' },
-      { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Unloading Bay' },
+      { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Milk Receipt Entry' },
+      { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
+      { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Inspection' },
+      { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Unloading Queue' },
+      { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weight Entry' },
+      { to: '/qc/cip', labelKey: 'navCipSanitization', fallbackLabel: 'CIP Sanitization' },
+      { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'Gate Pass' },
+      { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Tanker Out' },
     ],
   },
   {
     to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
     children: [
       { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
-      { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Daily Milk Entry' },
       { to: '/admin/bmc-report', fallbackLabel: 'Detailed BMC Report' },
       { to: '/admin/bmc-receipts', fallbackLabel: 'BMC Receipts' },
       { to: '/admin/milk-ack', fallbackLabel: 'Milk Ack Report' },
@@ -146,8 +150,13 @@ export default function Layout({ children }: { children: ReactNode }) {
           className="mobile-menu-btn"
           aria-label="Open menu"
           onClick={() => setDrawerOpen(o => !o)}
+          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
         >
-          ☰
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
         </button>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <img
@@ -165,7 +174,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               onClick={online && pendingCount > 0 ? () => void handleManualSync() : undefined}
               title={online && pendingCount > 0 ? 'Click to sync queued offline entries' : !online ? 'Device is offline' : syncMsg}
             >
-              {!online ? '⚡ Offline' : pendingCount > 0 ? `${pendingCount} queued` : '✓ Synced'}
+              {!online ? 'Offline' : pendingCount > 0 ? `${pendingCount} queued` : 'Synced'}
             </span>
           )}
           <div className="lang-toggle" role="group" aria-label="Language">

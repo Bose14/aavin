@@ -89,7 +89,12 @@ export default function App() {
             <Route path="/admin/milk" element={<ProtectedRoute role="admin"><Layout><AdminMilkRecords /></Layout></ProtectedRoute>} />
             <Route path="/admin/settings" element={<ProtectedRoute role="admin"><Layout><AdminSettings /></Layout></ProtectedRoute>} />
             <Route path="/admin/gate" element={<ProtectedRoute role="admin"><Layout><GateOperations activeView="receipt" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/gate/gross-weight" element={<ProtectedRoute role="admin"><Layout><GateOperations activeView="gross" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/gate/tare-weight" element={<ProtectedRoute role="admin"><Layout><GateOperations activeView="tare" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/gate/tanker-out" element={<ProtectedRoute role="admin"><Layout><GateOperations activeView="exit" /></Layout></ProtectedRoute>} />
             <Route path="/admin/qc" element={<ProtectedRoute role="admin"><Layout><QCLab activeView="qc" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/qc/cip" element={<ProtectedRoute role="admin"><Layout><QCLab activeView="cip" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/qc/gate-pass" element={<ProtectedRoute role="admin"><Layout><QCLab activeView="gate-pass" /></Layout></ProtectedRoute>} />
             <Route path="/admin/unloading" element={<ProtectedRoute role="admin"><Layout><UnloadingBay /></Layout></ProtectedRoute>} />
 
             {/* BMC portal */}

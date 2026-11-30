@@ -94,12 +94,12 @@ function DateRangeFields({ r, idPrefix }: { r: DateRange; idPrefix: string }) {
   );
 }
 
-function ReportLayout({ icon, title, description, info, children }: { icon: string; title: string; description: string; info: ReactNode; children: ReactNode }) {
+function ReportLayout({ icon, title, description, info, children }: { icon?: ReactNode; title: string; description: string; info: ReactNode; children: ReactNode }) {
   return (
     <div className="rp-grid">
       <div className="card rp-report">
         <div className="rp-report-top">
-          <div className="rp-icon">{icon}</div>
+          {icon && <div className="rp-icon">{icon}</div>}
           <div>
             <h2>{title}</h2>
             <p>{description}</p>
@@ -137,7 +137,6 @@ function MilkAckReport() {
 
   return (
     <ReportLayout
-      icon="📊"
       title="Milk ACK Report"
       description="Milk disposal and acknowledgement statement as an Excel file. Date-wise is the MILK ACK sheet layout; the other views group the same entries."
       info={
@@ -229,7 +228,6 @@ function ReconciliationReport() {
 
   return (
     <ReportLayout
-      icon="📄"
       title="Quantity And Quality Reconciliation Report"
       description="What each BMC sent on every tanker, what the union received and what was acknowledged back to each BMC."
       info={

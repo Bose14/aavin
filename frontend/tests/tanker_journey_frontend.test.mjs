@@ -300,9 +300,8 @@ test('Frontend Feature Verification: 8-Feature Suite (User Creation, Gate/QC/Unl
   assert.ok(qcSrc.includes("Today's QC Laboratory Register"), 'Feature 3: QC Dashboard has QC Laboratory Register table');
 
   // Feature 4: Unload team Dashboard
-  assert.ok(unloadSrc.includes('Ready for Silo Reception'), 'Feature 4: Unload Dashboard has Ready for Silo Reception KPI card');
-  assert.ok(unloadSrc.includes('Total Milk Unloaded Today'), 'Feature 4: Unload Dashboard has Total Unloaded KPI card');
   assert.ok(unloadSrc.includes("Today's Unloading Bay Reception Register"), 'Feature 4: Unload Dashboard has Reception Register table');
+  assert.ok(!unloadSrc.includes('Ready for Silo Reception'), 'Feature 4: Unload Dashboard has removed redundant KPI cards');
 
   // Feature 5: BMC team Dashboard
   assert.ok(unitDashSrc.includes('Dispatched') && unitDashSrc.includes('MilkVolumeChart'), 'Feature 5: BMC Dashboard has Dispatched KPI and Volume Chart');

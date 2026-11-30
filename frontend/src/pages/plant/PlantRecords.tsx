@@ -127,7 +127,7 @@ export default function PlantRecords() {
                 ) : filteredTankers.length === 0 ? (
                   <tr>
                     <td colSpan={5} style={{ textAlign: 'center', padding: '3rem 1rem', color: '#64748b' }}>
-                      <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🥛</div>
+                      
                       <strong>{lang === 'ta' ? 'பதிவுகள் எதுவும் இல்லை' : 'No records found'}</strong>
                       <p style={{ fontSize: '0.82rem', marginTop: '0.25rem' }}>
                         {lang === 'ta' ? 'தேர்ந்தெடுக்கப்பட்ட வடிகட்டிகளுக்கு பதிவுகள் இல்லை' : 'No processed tankers matching current filter'}

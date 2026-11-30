@@ -173,7 +173,7 @@ export function TankerDetailDrawer({
                   onClick={() => navigate(`${EDIT_PAGE[s.key]}?edit=${s.key}&trip=${encodeURIComponent(String(trip.id))}`)}
                   style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px', cursor: 'pointer' }}
                 >
-                  ✏️ {s.title}
+                  {s.title}
                 </button>
               ))}
             </div>
@@ -196,7 +196,6 @@ export function TankerDetailDrawer({
                   marginBottom: '2px',
                 }}
               >
-                <span>⚠️</span>
                 <span>{flag.label}: {flag.description}</span>
               </div>
             ))}
@@ -228,7 +227,6 @@ export function TankerDetailDrawer({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <div style={{ fontSize: '13px', fontWeight: 800, color: '#166534', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>🥛</span>
                     <span>Lorry Compartment Details ({compartments.length} Compartments)</span>
                   </div>
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#15803d' }}>

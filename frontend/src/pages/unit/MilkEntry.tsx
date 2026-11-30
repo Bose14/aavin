@@ -543,7 +543,7 @@ export default function MilkEntry() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '1.25rem' }}>📄</span>
+                
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
                   Constant Template File &amp; Daily Milk Import
                 </h3>
@@ -560,7 +560,7 @@ export default function MilkEntry() {
                 onClick={() => handleDownloadTemplate('xlsx')}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                📥 Download Template (.xlsx)
+                Download Template (.xlsx)
               </button>
               <button
                 type="button"
@@ -568,7 +568,7 @@ export default function MilkEntry() {
                 onClick={() => handleDownloadTemplate('csv')}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                📥 Download Template (.csv)
+                Download Template (.csv)
               </button>
               <label
                 className="btn btn-primary btn-sm"
@@ -581,7 +581,7 @@ export default function MilkEntry() {
                   margin: 0,
                 }}
               >
-                {importing ? '⏳ Processing File…' : '📁 Import & Process File'}
+                {importing ? 'Processing File…' : 'Import & Process File'}
                 <input
                   type="file"
                   accept=".xlsx,.xls,.csv"
@@ -635,13 +635,13 @@ export default function MilkEntry() {
       >
         <div style={{ marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
-            📋 {isAdmin ? 'Daily Milk Collection Register' : 'BMC Milk Collection Register'} ({filteredRecent.length} Entries)
+            {isAdmin ? 'Daily Milk Collection Register' : 'BMC Milk Collection Register'} ({filteredRecent.length} Entries)
           </h3>
 
           {/* Admin BMC Selector Filter */}
           {isAdmin && bmcs.length > 0 && (
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#475569' }}>🏢 Filter by BMC:</span>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#475569' }}>Filter by BMC:</span>
               <select
                 value={selectedBmcFilter}
                 onChange={(e) => setSelectedBmcFilter(e.target.value)}
@@ -686,7 +686,7 @@ export default function MilkEntry() {
           <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>Loading entries…</div>
         ) : filteredRecent.length === 0 ? (
           <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🥛</div>
+            
             <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>No milk entries yet</div>
             <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
               {isAdmin
@@ -752,7 +752,7 @@ export default function MilkEntry() {
                         className="btn btn-primary btn-sm"
                         style={{ fontWeight: 700, padding: '4px 12px', marginRight: 6 }}
                       >
-                        📝 Edit
+                        Edit
                       </button>
                       <button
                         type="button"

@@ -499,7 +499,7 @@ export default function AdminTeams() {
                 color: '#166534',
               }}
             >
-              🏢 {u.bmc?.name ? `BMC: ${u.bmc.name}` : 'BMC Staff'}
+              {u.bmc?.name ? `BMC: ${u.bmc.name}` : 'BMC Staff'}
             </span>
           );
         }
@@ -518,7 +518,7 @@ export default function AdminTeams() {
               color: '#334155',
             }}
           >
-            🛡️ Admin
+            Admin
           </span>
         );
       },
@@ -530,7 +530,7 @@ export default function AdminTeams() {
       render: (u) =>
         u.shift ? (
           <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#334155' }}>
-            {u.shift === 'Morning' ? '🌅 Morning' : u.shift === 'Evening' ? '🌇 Evening' : '🕒 General'}
+            {u.shift === 'Morning' ? 'Morning' : u.shift === 'Evening' ? 'Evening' : 'General'}
           </span>
         ) : (
           <span style={{ color: '#94a3b8' }}>—</span>
@@ -564,9 +564,9 @@ export default function AdminTeams() {
             className="btn btn-secondary btn-sm"
             onClick={() => openEditModal(u)}
             title="Edit user details"
-            style={{ width: '30px', height: '30px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem' }}
+            style={{ width: 'auto', minWidth: '32px', height: '30px', padding: '0 8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.78rem' }}
           >
-            ✏️
+            Edit
           </button>
 
           {/* Change team */}
@@ -592,9 +592,9 @@ export default function AdminTeams() {
               setResetError('');
             }}
             title="Reset Password"
-            style={{ width: '30px', height: '30px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem' }}
+            style={{ width: 'auto', minWidth: '32px', height: '30px', padding: '0 8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.78rem' }}
           >
-            🔑
+            Reset
           </button>
 
           {/* Toggle Active Status */}
@@ -645,7 +645,7 @@ export default function AdminTeams() {
               width: 'auto',
             }}
           >
-            ➕ {lang === 'ta' ? 'பயனர் சேர் (Add User)' : 'Add User'}
+            + {lang === 'ta' ? 'பயனர் சேர் (Add User)' : 'Add User'}
           </button>
         </div></PageHeader>
 
@@ -659,7 +659,6 @@ export default function AdminTeams() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.95rem' }}>
-                <span>✅</span>
                 <span>User Created Successfully!</span>
               </div>
               <div style={{ marginTop: '0.4rem', fontSize: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '1.25rem' }}>
@@ -934,7 +933,7 @@ export default function AdminTeams() {
                     className="btn-secondary"
                     style={{ padding: '0 0.85rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
                   >
-                    {showPassword ? '🙈 Hide' : '👁️ Show'}
+                    {showPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
                 <span style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '3px', display: 'block' }}>
@@ -1117,7 +1116,7 @@ export default function AdminTeams() {
                     className="btn-primary btn-sm"
                     onClick={() => copyToClipboard(resetTempPwd, 'reset')}
                   >
-                    {copiedKey === 'reset' ? 'Copied! ✓' : '📋 Copy'}
+                    {copiedKey === 'reset' ? 'Copied! ✓' : 'Copy'}
                   </button>
                 </div>
               </div>
