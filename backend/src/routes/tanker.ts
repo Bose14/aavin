@@ -1,3 +1,4 @@
+import { planCorrection } from '../lib/stageCorrection';
 import { Router } from 'express';
 import * as XLSX from '../lib/spreadsheet';
 import { requireRole } from '../middleware/requireRole';
@@ -686,7 +687,7 @@ router.get('/:id/dispatch-ack', async (req, res) => {
 });
 
 // POST /tanker — a BMC loads milk onto a tanker (starts the tanker's trip, or adds to the open one)
-router.post('/', requireRole('admin', 'bmc'), async (req, res) => {
+router.post('/', requireRole('admin', 'gate'), async (req, res) => {
   try {
     const body = req.body as Record<string, any>;
     const { date, tanker_number, seal_number, dispatch_time, destination: _destination } = body;
@@ -1366,9 +1367,22 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
     }
     const oldData = targetStage.stage_data;
 
+    const plan = planCorrection({
+      stage_name,
+      changes: changes || {},
+      stage: targetStage as any,
+      trip: trip as Record<string, unknown>,
+      stages: found.stages as any,
+    });
+    if (plan.error) {
+      res.status(400).json({ error: plan.error });
+      return;
+    }
+
     const mergedData = {
       ...(oldData || {}),
       ...(changes || {}),
+      ...plan.stageData,
       corrected_at: new Date().toISOString(),
       corrected_by: req.user.id,
       corrected_by_name: actorName(req, 'Admin'),
@@ -1377,41 +1391,13 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
 
     const updatedStage = await updateStageData(tripId, stage_name, {
       data: mergedData,
-      status: (changes?.status as any) || undefined,
+      status: plan.stageStatus ?? ((changes?.status as any) || undefined),
     }, req.profile.dairy_unit_id);
 
     // Keep the figures the reports read in step with the corrected stage
-    const tripPatch: Record<string, unknown> = {};
-    if (stage_name === 'vehicle_entered') {
-      if (changes?.driver_name != null) tripPatch.driver_name = String(changes.driver_name);
-      if (changes?.driver_phone != null) tripPatch.driver_phone = String(changes.driver_phone);
-    }
-    if (stage_name === 'gross_weight' && changes?.gross_weight_kg != null) {
-      const gross = Number(changes.gross_weight_kg);
-      tripPatch.gross_weight_kg = gross;
-      if (trip.tare_weight_kg != null) tripPatch.net_weight_kg = +(gross - Number(trip.tare_weight_kg)).toFixed(2);
-    }
-    if (stage_name === 'tare_weight' && changes?.tare_weight_kg != null) {
-      const tare = Number(changes.tare_weight_kg);
-      tripPatch.tare_weight_kg = tare;
-      if (trip.gross_weight_kg != null) tripPatch.net_weight_kg = +(Number(trip.gross_weight_kg) - tare).toFixed(2);
-    }
-    if (stage_name === 'qc_completed') {
-      if (changes?.received_fat_pct != null) tripPatch.received_fat_pct = Number(changes.received_fat_pct);
-      if (changes?.received_snf_pct != null) tripPatch.received_snf_pct = Number(changes.received_snf_pct);
-    }
-    if (stage_name === 'unloaded' && changes?.unloaded_litres != null) {
-      tripPatch.received_litres = Number(changes.unloaded_litres);
-    }
-    if (stage_name === 'vehicle_exit') {
-      if (changes?.security_guard != null) tripPatch.security_guard = String(changes.security_guard);
-    }
-    await updateTrip(tripId, tripPatch, req.profile.dairy_unit_id);
-    if (['gross_weight', 'tare_weight', 'qc_completed', 'unloaded'].includes(stage_name)) {
-      // A typed correction of the unloaded litres is respected; weights and QC quality re-derive the litres
-      if (!(stage_name === 'unloaded' && changes?.unloaded_litres != null)) await applyWeightBasedLitres(tripId, req.profile.dairy_unit_id);
-      await refreshAcknowledgements(tripId);
-    }
+    await updateTrip(tripId, plan.tripPatch, req.profile.dairy_unit_id);
+    if (plan.rederiveLitres) await applyWeightBasedLitres(tripId, req.profile.dairy_unit_id);
+    if (plan.refreshAck) await refreshAcknowledgements(tripId);
 
     await writeAuditLog({
       dairy_unit_id: dairyUnitId,

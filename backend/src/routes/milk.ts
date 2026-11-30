@@ -1,3 +1,4 @@
+import { expandBulkRows } from '../lib/milkBulk';
 import { fetchAllPages } from '../lib/paging';
 import { Router } from 'express';
 import { readFirstSheetRows } from '../lib/spreadsheet';
@@ -554,6 +555,11 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
     res.status(400).json({ error: 'No rows provided for bulk upload' });
     return;
   }
+  const sheetRows = expandBulkRows(rows);
+  if (sheetRows.length === 0) {
+    res.status(400).json({ error: 'The file has no milk quantities filled in.' });
+    return;
+  }
 
   const dairyUnitId = req.profile.dairy_unit_id;
   const [unitsRes, settings, rateHistory] = await Promise.all([
@@ -568,11 +574,11 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
   }
 
   let inserted = 0;
+  let overridden = 0;
   const errors: Array<{ row: number; error: string }> = [];
 
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    const rowNum = i + 2; // Excel row index (after header)
+  for (const r of sheetRows) {
+    const rowNum = r.__row; // sheet row (after the header)
     const code = String(r.bmc_code ?? r['Unit Code'] ?? r['unit_code'] ?? r['BMC Code'] ?? r['BMC'] ?? r['Unit'] ?? '').trim().toUpperCase();
     let unitId = code ? unitByCode.get(code) : undefined;
     if (!unitId && req.body.bmc_id) {
@@ -633,11 +639,17 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
     const rate = priced.rate;
     const sellingRateApplied = getEffectiveSellingRate(isoDate, rateHistory);
 
-    let { error } = await supabase.from('milk_entries').insert({
-      bmc_id: unitId,
-      dairy_unit_id: dairyUnitId,
-      date: isoDate,
-      shift,
+    // An entry already made for this BMC, date and shift is overridden by the imported values
+    const { data: existing } = await supabase
+      .from('milk_entries')
+      .select('id, fat_pct, snf_pct, quantity_litres, rejection_qty')
+      .eq('bmc_id', unitId)
+      .eq('dairy_unit_id', dairyUnitId)
+      .eq('date', isoDate)
+      .eq('shift', shift)
+      .maybeSingle();
+
+    const values = {
       fat_pct: +fat.toFixed(2),
       snf_pct: +snf.toFixed(2),
       quantity_litres: +qty.toFixed(2),
@@ -645,6 +657,38 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
       rejection_reason: rej > 0 ? String(r.rejection_reason ?? r['Rejection Reason'] ?? 'Other') : null,
       rate_per_litre: rate,
       selling_rate_applied: sellingRateApplied,
+    };
+
+    if (existing) {
+      const { error: upErr } = await supabase
+        .from('milk_entries')
+        .update({ ...values, updated_by: req.user.id })
+        .eq('id', existing.id)
+        .eq('dairy_unit_id', dairyUnitId);
+      if (upErr) {
+        errors.push({ row: rowNum, error: upErr.code === 'P0001' ? upErr.message : 'Could not override the existing entry' });
+        continue;
+      }
+      await writeAuditLog({
+        dairy_unit_id: dairyUnitId,
+        bmc_id: String(unitId),
+        entity_type: 'milk_entry',
+        entity_id: String(existing.id),
+        action: 'bulk_import_override',
+        changes: { date: isoDate, shift, old: existing, new: values },
+        actor_id: req.user.id,
+        actor_name: req.profile.full_name ?? req.user.email ?? 'Admin',
+      });
+      overridden += 1;
+      continue;
+    }
+
+    let { error } = await supabase.from('milk_entries').insert({
+      bmc_id: unitId,
+      dairy_unit_id: dairyUnitId,
+      date: isoDate,
+      shift,
+      ...values,
       status: 'submitted',
       created_by: req.user.id,
     });
@@ -655,10 +699,10 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
         dairy_unit_id: dairyUnitId,
         date: isoDate,
         shift,
-        fat_pct: +fat.toFixed(2),
-        snf_pct: +snf.toFixed(2),
-        quantity_litres: +qty.toFixed(2),
-        rejection_qty: +rej.toFixed(2),
+        fat_pct: values.fat_pct,
+        snf_pct: values.snf_pct,
+        quantity_litres: values.quantity_litres,
+        rejection_qty: values.rejection_qty,
         rate_per_litre: rate,
         created_by: req.user.id,
       });
@@ -672,7 +716,7 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
     }
   }
 
-  res.json({ inserted, skipped: errors.length, errors });
+  res.json({ inserted, overridden, skipped: errors.length, errors });
 });
 
 // DELETE /milk/:id — unit can delete within lock window (used for 5-min Undo); admin anytime

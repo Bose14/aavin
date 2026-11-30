@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { DerivedTankerJourney } from '../lib/tankerJourney';
 import { TankerTimeline } from './TankerTimeline';
 import { formatDateDDMMYYYY, formatLitres } from '../lib/format';
@@ -18,6 +19,7 @@ export function TankerDetailDrawer({
   isAdmin = false,
 }: TankerDetailDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   // Close on Escape & handle Focus trap
   useEffect(() => {
@@ -154,14 +156,29 @@ export function TankerDetailDrawer({
           </div>
         </div>
 
-        {isAdmin && (
-          <div style={{ padding: '8px 20px', background: 'var(--primary-light)', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary-dark)', textTransform: 'uppercase' }}>Plant Operations:</span>
-            <a href="/gate" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', textDecoration: 'none', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px' }}>🚪 Gate Entry</a>
-            <a href="/qc" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', textDecoration: 'none', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px' }}>🔬 QC Lab</a>
-            <a href="/unloading" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', textDecoration: 'none', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px' }}>🥛 Unloading Bay</a>
-          </div>
-        )}
+        {isAdmin && (() => {
+          const EDIT_PAGE: Record<string, string> = {
+            vehicle_entered: '/admin/gate', gross_weight: '/admin/gate', tare_weight: '/admin/gate', vehicle_exit: '/admin/gate',
+            qc_completed: '/admin/qc', cip_completed: '/admin/qc', unloaded: '/admin/unloading',
+          };
+          const editable = (journey.timelineSteps || []).filter((s) => (s.status === 'done' || s.status === 'rejected') && EDIT_PAGE[s.key]);
+          if (editable.length === 0) return null;
+          return (
+            <div style={{ padding: '8px 20px', background: 'var(--primary-light)', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary-dark)', textTransform: 'uppercase' }}>Edit a stage:</span>
+              {editable.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => navigate(`${EDIT_PAGE[s.key]}?edit=${s.key}&trip=${encodeURIComponent(String(trip.id))}`)}
+                  style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px', cursor: 'pointer' }}
+                >
+                  ✏️ {s.title}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
 
         {/* Auto Flags Notification Banner */}
         {journey.autoFlags && journey.autoFlags.length > 0 && (
