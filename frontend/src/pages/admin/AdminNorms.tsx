@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
+import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Norm { id: number; effective_from: string; kg_per_tanker: number; pct: number }
@@ -87,7 +88,11 @@ export default function AdminNorms() {
         New norms apply to reports from the effective date onwards; earlier dates keep the norms they had. Saving on a date that already has norms replaces them.
       </p>
 
-      {loading ? <p style={{ color: 'var(--text-muted)' }}>Loading…</p> : (
+      {loading ? (
+        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}>
+          <LoadingSpinner size="md" label="Loading…" />
+        </div>
+      ) : (
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--white)', maxWidth: 560 }}>
           <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.85rem' }}>
             <thead>

@@ -49,6 +49,12 @@ function loadTsModule(filePath) {
         }),
       };
     }
+    if (id.includes('LoadingSpinner')) {
+      return {
+        LoadingSpinner: () => null,
+        LoadingScreen: () => null,
+      };
+    }
     return require(id);
   };
   const fn = new Function('require', 'module', 'exports', compiled.outputText);

@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../context/LanguageContext';
+export { LoadingSpinner, LoadingScreen } from './LoadingSpinner';
+export type { LoadingSpinnerProps } from './LoadingSpinner';
 
 export function InfoTooltip({ text, label = 'More info' }: { text: string; label?: string }) {
   const btnRef = useRef<HTMLButtonElement>(null);

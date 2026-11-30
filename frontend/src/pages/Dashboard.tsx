@@ -1,6 +1,7 @@
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 
 export default function Dashboard() {
   const { user, loading, signOut } = useAuth();
@@ -10,7 +11,13 @@ export default function Dashboard() {
     if (!loading && !user) navigate('/login');
   }, [user, loading, navigate]);
 
-  if (loading) return <div className="loading">Loading…</div>;
+  if (loading) {
+    return (
+      <div className="loading full-page">
+        <LoadingSpinner size="lg" label="Loading…" />
+      </div>
+    );
+  }
 
   return (
     <div className="dashboard">

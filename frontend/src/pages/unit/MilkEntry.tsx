@@ -20,6 +20,7 @@ import {
   syncOfflineMilkEntries,
 } from '../../lib/offlineQueue';
 import { ConfirmDialog, StatusBadge } from '../../components/UiPrimitives';
+import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface ExistingEntry {
@@ -683,7 +684,9 @@ export default function MilkEntry() {
         </div>
 
         {listLoading ? (
-          <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>Loading entries…</div>
+          <div style={{ padding: '3rem 1rem', display: 'flex', justifyContent: 'center' }}>
+            <LoadingSpinner size="lg" label="Loading entries…" />
+          </div>
         ) : filteredRecent.length === 0 ? (
           <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
             
