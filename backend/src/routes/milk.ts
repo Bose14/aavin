@@ -336,8 +336,8 @@ router.post('/', requireRole('admin', 'bmc'), validateBody(milkEntrySchema), asy
   res.status(201).json(data);
 });
 
-// PATCH /milk/:id — edit entry (within edit_lock_hours for unit staff; anytime for admin) + audit diff
-router.patch('/:id', requireRole('admin', 'bmc'), validateBody(milkEntrySchema), async (req, res) => {
+// PATCH /milk/:id — edit entry (admin only) + audit diff
+router.patch('/:id', requireRole('admin'), validateBody(milkEntrySchema), async (req, res) => {
   const entryId = String(req.params.id);
   const dairyUnitId = req.profile.dairy_unit_id;
 
@@ -719,8 +719,8 @@ router.post('/bulk', requireRole('admin'), async (req, res) => {
   res.json({ inserted, overridden, skipped: errors.length, errors });
 });
 
-// DELETE /milk/:id — unit can delete within lock window (used for 5-min Undo); admin anytime
-router.delete('/:id', requireRole('admin', 'bmc'), async (req, res) => {
+// DELETE /milk/:id — admin only
+router.delete('/:id', requireRole('admin'), async (req, res) => {
   const entryId = String(req.params.id);
   const { data: existing } = await supabase
     .from('milk_entries')

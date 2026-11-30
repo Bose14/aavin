@@ -1611,8 +1611,8 @@ router.patch('/:id/receive', requireRole('admin'), async (req, res) => {
   }
 });
 
-// DELETE /tanker/:id — admin removes a trip; a BMC removes its own loadings while the tanker is still loading
-router.delete('/:id', requireRole('admin', 'bmc'), async (req, res) => {
+// DELETE /tanker/:id — admin only removes a trip
+router.delete('/:id', requireRole('admin'), async (req, res) => {
   try {
     const result = await deleteTrip(
       req.profile.dairy_unit_id,

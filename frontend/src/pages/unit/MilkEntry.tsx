@@ -527,7 +527,7 @@ export default function MilkEntry() {
         <div className={savedBanner.offline ? 'warning-banner' : 'success-banner'} style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <span><strong>{savedBanner.offline ? t('pendingSync') : savedBanner.message}</strong></span>
           <span style={{ display: 'flex', gap: '0.5rem' }}>
-            {savedBanner.id && savedBanner.canUndo && (
+            {isAdmin && savedBanner.id && savedBanner.canUndo && (
               <>
                 <button type="button" className="btn-secondary btn-sm" onClick={() => loadForEdit(savedBanner.id!)}>{t('editEntry')}</button>
                 <button type="button" className="btn-danger btn-sm" onClick={handleUndo}>{t('undoSave')}</button>
@@ -711,15 +711,15 @@ export default function MilkEntry() {
                   <th style={th}>RATE</th>
                   <th style={th}>AMOUNT</th>
                   <th style={th}>STATUS</th>
-                  <th style={{ ...th, textAlign: 'right' }}>ACTION</th>
+                  {isAdmin && <th style={{ ...th, textAlign: 'right' }}>ACTION</th>}
                 </tr>
               </thead>
               <tbody>
                 {filteredRecent.map(r => (
                   <tr
                     key={r.id}
-                    onClick={() => { if (!r.is_locked) loadForEdit(r.id); }}
-                    style={{ borderBottom: '1px solid #f1f5f9', cursor: r.is_locked ? 'default' : 'pointer', backgroundColor: '#ffffff' }}
+                    onClick={() => { if (isAdmin && !r.is_locked) loadForEdit(r.id); }}
+                    style={{ borderBottom: '1px solid #f1f5f9', cursor: isAdmin && !r.is_locked ? 'pointer' : 'default', backgroundColor: '#ffffff' }}
                     onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#f8fafc')}
                     onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#ffffff')}
                   >
@@ -747,25 +747,27 @@ export default function MilkEntry() {
                     <td style={td}>
                       <StatusBadge tone={r.status === 'verified' ? 'green' : 'amber'}>{r.status === 'verified' ? 'Verified' : 'Submitted'}</StatusBadge>
                     </td>
-                    <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <button
-                        type="button"
-                        disabled={Boolean(r.is_locked)}
-                        onClick={e => { e.stopPropagation(); loadForEdit(r.id); }}
-                        className="btn btn-primary btn-sm"
-                        style={{ fontWeight: 700, padding: '4px 12px', marginRight: 6 }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        disabled={Boolean(r.is_locked)}
-                        onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
-                        className="btn-danger btn-sm"
-                      >
-                        Delete
-                      </button>
-                    </td>
+                    {isAdmin && (
+                      <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button
+                          type="button"
+                          disabled={Boolean(r.is_locked)}
+                          onClick={e => { e.stopPropagation(); loadForEdit(r.id); }}
+                          className="btn btn-primary btn-sm"
+                          style={{ fontWeight: 700, padding: '4px 12px', marginRight: 6 }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(r.is_locked)}
+                          onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
+                          className="btn-danger btn-sm"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -807,11 +809,13 @@ export default function MilkEntry() {
               {existingForSlot && (
                 <div className="warning-banner" role="alert" style={{ marginBottom: '1rem' }}>
                   <span>
-                    A {shift === 'AM' ? 'Morning (AM)' : 'Evening (PM)'} entry for <strong>{formatDateDDMMYYYY(date)}</strong> already exists. Edit it?
+                    A {shift === 'AM' ? 'Morning (AM)' : 'Evening (PM)'} entry for <strong>{formatDateDDMMYYYY(date)}</strong> already exists.{isAdmin ? ' Edit it?' : ' Only Admin can modify existing entries.'}
                   </span>
-                  <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => loadForEdit(existingForSlot.id)}>
-                    {t('editEntry')}
-                  </button>
+                  {isAdmin && (
+                    <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => loadForEdit(existingForSlot.id)}>
+                      {t('editEntry')}
+                    </button>
+                  )}
                 </div>
               )}
 
