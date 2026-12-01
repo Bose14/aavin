@@ -879,16 +879,6 @@ router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
       res.status(404).json({ error: `Tanker ${plan.tanker_number} is not registered for this dairy unit` });
       return;
     }
-    const cellKeys = new Set(tanker.cells.map((c) => c.cell_key));
-    for (const line of plan.lines) {
-      for (const l of line.loadings) {
-        if (!cellKeys.has(l.cell_key)) {
-          res.status(400).json({ error: `Tanker ${tanker.vehicle_number} has no ${l.cell_key} cell` });
-          return;
-        }
-      }
-    }
-
     const userName = actorName(req, 'Staff');
     const tripId = await receiveTankerNote({
       tankerId: tanker.id,
