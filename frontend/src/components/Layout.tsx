@@ -46,13 +46,6 @@ const adminNav: NavItem[] = [
       { to: '/admin/norms', fallbackLabel: 'Norms' },
     ],
   },
-  {
-    to: '/production/statement', fallbackLabel: 'Production Unit',
-    children: [
-      { to: '/production/statement', fallbackLabel: 'Daily Statement' },
-      { to: '/production/ledger', fallbackLabel: 'Product Ledgers' },
-    ],
-  },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
   { to: '/admin/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
