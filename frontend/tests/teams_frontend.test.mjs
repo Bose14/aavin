@@ -195,7 +195,8 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   const layoutSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
   const appSrc = fs.readFileSync(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
 
-  // Verify all 8 steps are present in the adminNav Plant Operations working flow
+  // Verify all 9 steps are present in the adminNav Plant Operations working flow
+  assert.ok(layoutSrc.includes("to: '/gate/dispatch'"), 'Must include Tanker Dispatch');
   assert.ok(layoutSrc.includes("to: '/gate'"), 'Must include Milk Receipt Entry');
   assert.ok(layoutSrc.includes("to: '/gate/gross-weight'"), 'Must include Gross Weight Entry');
   assert.ok(layoutSrc.includes("to: '/qc'"), 'Must include QC Inspection');
@@ -205,7 +206,8 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   assert.ok(layoutSrc.includes("to: '/qc/gate-pass'"), 'Must include Gate Pass');
   assert.ok(layoutSrc.includes("to: '/gate/tanker-out'"), 'Must include Tanker Out');
 
-  // Verify order in working flow: Receipt -> Gross -> QC -> Unload -> Tare -> CIP -> Gate Pass -> Exit
+  // Verify order in working flow: Dispatch -> Receipt -> Gross -> QC -> Unload -> Tare -> CIP -> Gate Pass -> Exit
+  const dispatchIdx = layoutSrc.indexOf("to: '/gate/dispatch'");
   const receiptIdx = layoutSrc.indexOf("to: '/gate'");
   const grossIdx = layoutSrc.indexOf("to: '/gate/gross-weight'");
   const qcIdx = layoutSrc.indexOf("to: '/qc'");
@@ -215,6 +217,7 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   const gatePassIdx = layoutSrc.indexOf("to: '/qc/gate-pass'");
   const tankerOutIdx = layoutSrc.indexOf("to: '/gate/tanker-out'");
 
+  assert.ok(dispatchIdx < receiptIdx, 'Tanker Dispatch must precede Milk Receipt Entry');
   assert.ok(receiptIdx < grossIdx, 'Milk Receipt Entry must precede Gross Weight Entry');
   assert.ok(grossIdx < qcIdx, 'Gross Weight Entry must precede QC Inspection');
   assert.ok(qcIdx < unloadIdx, 'QC Inspection must precede Unloading Queue');
