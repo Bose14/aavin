@@ -82,6 +82,8 @@ const qcNav: NavItem[] = [
 const productionNav: NavItem[] = [
   { to: '/production/statement', fallbackLabel: 'Daily Statement' },
   { to: '/production/ledger', fallbackLabel: 'Product Ledgers' },
+  { to: '/production/receipt-register', fallbackLabel: 'Milk Receipt Register' },
+  { to: '/production/bmc-loss', fallbackLabel: 'BMC-wise Receipt & Loss' },
 ];
 
 const unloadingNav: NavItem[] = [

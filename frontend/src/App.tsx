@@ -31,6 +31,8 @@ import AdminTransfers from './pages/admin/AdminTransfers';
 import AdminStockNow from './pages/admin/AdminStockNow';
 import ProductionStatement from './pages/production/ProductionStatement';
 import ProductionLedger from './pages/production/ProductionLedger';
+import ProductionReceiptRegister from './pages/production/ProductionReceiptRegister';
+import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
 import AdminNorms from './pages/admin/AdminNorms';
 import UnitDashboard from './pages/unit/UnitDashboard';
 import MilkEntry from './pages/unit/MilkEntry';
@@ -75,6 +77,9 @@ export default function App() {
             <Route path="/production" element={<Navigate to="/production/statement" replace />} />
             <Route path="/production/statement" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionStatement /></Layout></ProtectedRoute>} />
             <Route path="/production/ledger" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionLedger /></Layout></ProtectedRoute>} />
+            {/* Production team only (not admin) */}
+            <Route path="/production/receipt-register" element={<ProtectedRoute role="production"><Layout><ProductionReceiptRegister /></Layout></ProtectedRoute>} />
+            <Route path="/production/bmc-loss" element={<ProtectedRoute role="production"><Layout><ProductionBmcLoss /></Layout></ProtectedRoute>} />
 
             <Route path="/admin/transfers" element={<ProtectedRoute role="admin"><Layout><AdminTransfers /></Layout></ProtectedRoute>} />
             <Route path="/admin/stock" element={<ProtectedRoute role="admin"><Layout><AdminStockNow /></Layout></ProtectedRoute>} />
