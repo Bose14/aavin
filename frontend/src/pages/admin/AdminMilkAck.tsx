@@ -6,9 +6,14 @@ import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, spanDays } from '../../lib/reportPeriods';
+import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, periodRange, previousMonth, spanDays } from '../../lib/reportPeriods';
+import type { PeriodKey } from '../../lib/reportPeriods';
 
-type DateRangePreset = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'custom';
+type DateRangePreset = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month';
+type Selection =
+  | { mode: 'period'; period: Exclude<PeriodKey, 'custom'> }
+  | { mode: 'preset'; preset: DateRangePreset }
+  | { mode: 'custom' };
 
 const DATE_RANGE_PRESETS: Array<{ key: DateRangePreset; label: string }> = [
   { key: 'today', label: 'Today' },
@@ -17,7 +22,6 @@ const DATE_RANGE_PRESETS: Array<{ key: DateRangePreset; label: string }> = [
   { key: 'last_week', label: 'Last week' },
   { key: 'this_month', label: 'This month' },
   { key: 'last_month', label: 'Last month' },
-  { key: 'custom', label: 'Custom' },
 ];
 
 const shiftIsoDate = (iso: string, days: number) => {
@@ -26,7 +30,7 @@ const shiftIsoDate = (iso: string, days: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-function presetDateRange(today: string, preset: Exclude<DateRangePreset, 'custom'>): { from: string; to: string } {
+function presetDateRange(today: string, preset: DateRangePreset): { from: string; to: string } {
   if (preset === 'today') return { from: today, to: today };
   if (preset === 'yesterday') {
     const y = shiftIsoDate(today, -1);
@@ -80,18 +84,20 @@ const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminMilkAck() {
   const today = getLocalTodayIso();
-  const [preset, setPreset] = useState<DateRangePreset>('today');
-  const [customFrom, setCustomFrom] = useState(today);
-  const [customTo, setCustomTo] = useState(today);
+  const [month, setMonth] = useState(() => previousMonth(today));
+  const [selection, setSelection] = useState<Selection>({ mode: 'period', period: '1-10' });
+  const [customFrom, setCustomFrom] = useState(`${previousMonth(today)}-01`);
+  const [customTo, setCustomTo] = useState(`${previousMonth(today)}-10`);
   const [days, setDays] = useState<AckDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
-  const range = useMemo(
-    () => (preset === 'custom' ? { from: customFrom, to: customTo } : presetDateRange(today, preset)),
-    [preset, today, customFrom, customTo],
-  );
+  const range = useMemo(() => {
+    if (selection.mode === 'custom') return { from: customFrom, to: customTo };
+    if (selection.mode === 'preset') return presetDateRange(today, selection.preset);
+    return periodRange(month, selection.period);
+  }, [selection, month, today, customFrom, customTo]);
   const span = spanDays(range.from, range.to);
   const invalid = !range.from || !range.to || range.from > range.to;
   const tooLongToView = !invalid && span > MAX_VIEW_DAYS;
@@ -183,24 +189,33 @@ export default function AdminMilkAck() {
       <PageHeader title="Milk Ack Report" subtitle="What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms." />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0 8px' }}>
-        <div style={{ display: 'grid', gap: 6 }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-            DATE RANGE
-          </span>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            {DATE_RANGE_PRESETS.map((p) => (
-              <button key={p.key} type="button" className={`rp-chip${preset === p.key ? ' active' : ''}`} onClick={() => setPreset(p.key)}>
-                {p.label}
-              </button>
-            ))}
-            {preset === 'custom' && (
-              <>
-                <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label="From" />
-                <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
-              </>
-            )}
-          </div>
-        </div>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          Month
+          <input
+            type="month"
+            value={month}
+            max={today.slice(0, 7)}
+            onChange={(e) => {
+              if (!e.target.value) return;
+              setMonth(e.target.value);
+              if (selection.mode !== 'period') setSelection({ mode: 'period', period: '1-10' });
+            }}
+            style={input}
+          />
+        </label>
+        {PERIODS.map((p) => {
+          const active = selection.mode === 'period' && selection.period === p.key;
+          return (
+            <button
+              key={p.key}
+              type="button"
+              className={`rp-chip${active ? ' active' : ''}`}
+              onClick={() => setSelection({ mode: 'period', period: p.key as Exclude<PeriodKey, 'custom'> })}
+            >
+              {p.label}
+            </button>
+          );
+        })}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <button
             type="button"
@@ -218,6 +233,40 @@ export default function AdminMilkAck() {
           >
             {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
           </button>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gap: 6, margin: '4px 0 8px' }}>
+        <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+          DATE RANGE
+        </span>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {DATE_RANGE_PRESETS.map((p) => {
+            const active = selection.mode === 'preset' && selection.preset === p.key;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                className={`rp-chip${active ? ' active' : ''}`}
+                onClick={() => setSelection({ mode: 'preset', preset: p.key })}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className={`rp-chip${selection.mode === 'custom' ? ' active' : ''}`}
+            onClick={() => setSelection({ mode: 'custom' })}
+          >
+            Custom
+          </button>
+          {selection.mode === 'custom' && (
+            <>
+              <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label="From" />
+              <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
+            </>
+          )}
         </div>
       </div>
       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
