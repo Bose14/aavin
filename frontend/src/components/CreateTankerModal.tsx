@@ -159,8 +159,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess }: Props)
         </div>
 
         <form onSubmit={handleSubmit} style={{ padding: '1rem 1.25rem 1.25rem' }}>
-          <div style={{ color: '#ef4444', fontSize: '0.8rem', marginBottom: '0.75rem' }}>*</div>
-
           {error && (
             <div style={{ backgroundColor: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: 6, padding: '8px 12px', fontSize: '0.85rem', marginBottom: '1rem' }}>
               {error}
