@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import api from '../../lib/api';
 import { formatDateDDMMYYYY, triggerBlobDownload } from '../../lib/format';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -264,8 +264,9 @@ const TABS = [
   { id: 'recon', label: 'Reconciliation Report' },
 ] as const;
 
-export default function AdminReports() {
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('ack');
+export default function AdminReports({ defaultTab = 'ack' }: { defaultTab?: (typeof TABS)[number]['id'] }) {
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>(defaultTab);
+  useEffect(() => { setTab(defaultTab); }, [defaultTab]);
   return (
     <Page>
       <PageHeader title={<>Milk Bill Union Reports</>} />

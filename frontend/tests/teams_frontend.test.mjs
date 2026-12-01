@@ -285,4 +285,11 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
   const loginSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/Login.tsx'), 'utf8');
   assert.ok(layoutSrc.includes('Azhizen Solutions (OPC) Private Limited'), 'Layout must include Azhizen copyright footer');
   assert.ok(loginSrc.includes('Azhizen Solutions (OPC) Private Limited'), 'Login must include Azhizen copyright footer');
+
+  // Reports dropdown and standalone Norms nav item
+  assert.ok(layoutSrc.includes("to: '/admin/reports/ack'"), 'Reports must include Milk ACK Report');
+  assert.ok(layoutSrc.includes("to: '/admin/reports/recon'"), 'Reports must include Reconciliation Report');
+  assert.ok(layoutSrc.indexOf("to: '/admin/milk-ack'") < layoutSrc.indexOf("to: '/admin/tankers'"), 'Milk Ack Report must be under Reports above Tankers');
+  assert.ok(layoutSrc.indexOf("to: '/admin/dmr-report'") < layoutSrc.indexOf("to: '/admin/tankers'"), 'DMR Report must be under Reports above Tankers');
+  assert.ok(layoutSrc.indexOf("to: '/admin/norms'") > layoutSrc.indexOf("to: '/admin/bmc-dmr'"), 'Norms must be a separate item below BMCs');
 });

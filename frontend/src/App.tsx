@@ -86,6 +86,8 @@ export default function App() {
             <Route path="/admin/milk-entry" element={<ProtectedRoute role="admin"><Layout><MilkEntry /></Layout></ProtectedRoute>} />
             <Route path="/admin/dispatch" element={<ProtectedRoute role="admin"><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
             <Route path="/admin/reports" element={<ProtectedRoute role="admin"><Layout><AdminReports /></Layout></ProtectedRoute>} />
+            <Route path="/admin/reports/ack" element={<ProtectedRoute role="admin"><Layout><AdminReports defaultTab="ack" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/reports/recon" element={<ProtectedRoute role="admin"><Layout><AdminReports defaultTab="recon" /></Layout></ProtectedRoute>} />
             <Route path="/admin/tankers" element={<ProtectedRoute role="admin"><Layout><AdminTankers /></Layout></ProtectedRoute>} />
             <Route path="/admin/rates" element={<ProtectedRoute role="admin"><Layout><AdminRateChart /></Layout></ProtectedRoute>} />
             <Route path="/admin/milk-ack" element={<ProtectedRoute role="admin"><Layout><AdminMilkAck /></Layout></ProtectedRoute>} />
