@@ -409,6 +409,9 @@ export interface LoadingRow {
   dc_number: string;
   outlet_seal_no: string | null;
   cell_seal_no: string | null;
+  valve_seal_no?: string | null;
+  advice_no?: string | null;
+  cob?: string | null;
   shift: string | null;
   milk_type: string | null;
   quantity_litres: number | string;
@@ -488,6 +491,9 @@ export function buildCompartments(cells: TankerCell[], loadings: LoadingRow[]) {
         fat_pct: weighted(rows, 'fat_pct'),
         snf_pct: weighted(rows, 'snf_pct'),
         seal_number: last.cell_seal_no,
+        valve_seal_no: last.valve_seal_no ?? null,
+        advice_no: last.advice_no ?? null,
+        cob: last.cob ?? null,
         milk_type: milkTypeToLabel(last.milk_type),
         temperature: num(last.temperature),
         bmc_id: String(last.bmc_id),
@@ -802,6 +808,71 @@ export async function dispatchToTanker(input: DispatchInput): Promise<string> {
   return String(data);
 }
 
+export interface ReceiptNoteInput {
+  tankerId: string;
+  dcNumber: string;
+  routeName: string | null;
+  driverName: string;
+  driverPhone: string | null;
+  tripDate: string;
+  dispatchTimeText: string | null;
+  enteredAt: string;
+  outletSealNo: string;
+  milkType: string | null;
+  lines: Array<{
+    bmc_id: string;
+    advice_no: string | null;
+    loadings: Array<{
+      cell_key: string;
+      quantity_litres: number;
+      fat_pct: number | null;
+      snf_pct: number | null;
+      temperature: number | null;
+      cob: string | null;
+      manhole_seal_no: string | null;
+      valve_seal_no: string | null;
+    }>;
+  }>;
+  stageData: Record<string, unknown>;
+  userId?: string | null;
+  userName?: string | null;
+  clientRequestId?: string | null;
+}
+
+/** Creates the trip, every BMC's loadings and the gate entry of one despatch note in a single database call. */
+export async function receiveTankerNote(input: ReceiptNoteInput): Promise<string> {
+  const payload = {
+    tanker_id: input.tankerId,
+    dc_number: input.dcNumber,
+    route_name: input.routeName,
+    driver_name: input.driverName,
+    driver_phone: input.driverPhone,
+    trip_date: input.tripDate,
+    dispatch_time_text: input.dispatchTimeText,
+    dispatch_at: istTimestamp(input.tripDate, input.dispatchTimeText),
+    shift: shiftFromTime(input.dispatchTimeText),
+    entered_at: input.enteredAt,
+    outlet_seal_no: input.outletSealNo,
+    milk_type: input.milkType ? milkTypeToCode(input.milkType) : null,
+    lines: input.lines.map((l) => ({
+      bmc_id: l.bmc_id,
+      advice_no: l.advice_no,
+      loadings: l.loadings.map((x) => ({ ...x })),
+    })),
+    stage_data: input.stageData,
+    created_by: input.userId ?? null,
+    done_by_name: input.userName ?? null,
+    client_request_id: input.clientRequestId ?? null,
+  };
+  const { data, error } = await supabase.rpc('receive_tanker_note', { p: payload });
+  if (error) {
+    if (error.code === 'P0001') throw new DispatchError(error.message, 400);
+    if (error.code === '23505') throw new DispatchError('This DC number is already recorded', 409);
+    throw new Error(error.message);
+  }
+  return String(data);
+}
+
 export interface StageWrite {
   tripId: string;
   stageKey: TankerStageKey | string;
@@ -943,7 +1014,15 @@ export async function correctTripLoadings(
   }
 }
 
-export interface DispatchEdit { key: string; qty: number; fat: number; snf: number; temp: number | null }
+export interface DispatchEdit {
+  key: string; qty: number; fat: number; snf: number; temp: number | null;
+  /** Only the fields that were typed are changed. */
+  cob?: 'Negative' | 'Positive' | null;
+  manhole_seal?: string | null;
+  valve_seal?: string | null;
+  /** The BMC's advice number on the note: applies to every cell that BMC loaded on this DC. */
+  advice_no?: string | null;
+}
 
 /**
  * Corrections to what each BMC loaded into each cell (litres, fat, SNF, temperature). `key` is the
@@ -965,9 +1044,20 @@ export async function correctDispatchQuality(tripId: string, dairyUnitId: string
       const share = last ? left : round2(old > 0 ? (e.qty * Number(r.quantity_litres)) / old : e.qty / group.length);
       left = round2(left - share);
       const { error: upErr } = await supabase.from('trip_loadings')
-        .update({ quantity_litres: share, fat_pct: e.fat, snf_pct: e.snf, ...(e.temp != null ? { temperature: e.temp } : {}) })
+        .update({
+          quantity_litres: share, fat_pct: e.fat, snf_pct: e.snf,
+          ...(e.temp != null ? { temperature: e.temp } : {}),
+          ...(e.cob !== undefined ? { cob: e.cob } : {}),
+          ...(e.manhole_seal !== undefined ? { cell_seal_no: e.manhole_seal } : {}),
+          ...(e.valve_seal !== undefined ? { valve_seal_no: e.valve_seal } : {}),
+        })
         .eq('id', r.id);
       if (upErr) throw new Error(upErr.message);
+    }
+    if (e.advice_no !== undefined) {
+      const { error: adErr } = await supabase.from('trip_loadings').update({ advice_no: e.advice_no })
+        .eq('trip_id', tripId).eq('bmc_id', group[0].bmc_id).eq('dc_number', group[0].dc_number);
+      if (adErr) throw new Error(adErr.message);
     }
   }
   const { data: all, error: sumErr } = await supabase.from('trip_loadings').select('quantity_litres').eq('trip_id', tripId);
