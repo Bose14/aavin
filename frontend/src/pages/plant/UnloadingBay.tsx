@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
+import { Locked } from '../../components/Locked';
 import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres } from '../../lib/format';
@@ -784,6 +785,7 @@ export default function UnloadingBay({ embedded }: { embedded?: EmbeddedEdit } =
                   </div>
                 )}
                 {/* 4.1 Vehicle Details */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -799,6 +801,7 @@ export default function UnloadingBay({ embedded }: { embedded?: EmbeddedEdit } =
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '4px' }}>
