@@ -5,6 +5,8 @@ import { ensureAcknowledgements } from './ack';
 import { buildAckDays } from './milkAck';
 import { loadNormsFor } from './normStore';
 import type { AckDay, AckInput, AckRow } from './milkAck';
+import { listTransfers } from './transferStore';
+import { transfersToAckInputs } from './transferAck';
 
 const one = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
 const num = (v: unknown) => (v == null ? 0 : Number(v));
@@ -77,8 +79,11 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
       ack: ackMap.get(`${l.trip_id}|${l.bmc_id}|${l.dc_number}`) ?? null,
     };
   });
-  liveRows.sort((a, b) => a.date.localeCompare(b.date) || a.route.localeCompare(b.route) || (a.code ?? 0) - (b.code ?? 0));
+  // CC to CC dispatches from our dairy sit in the same statement, marked '(CC TO CC)'
+  const ccToCc = transfersToAckInputs((await listTransfers(dairyUnitId, { from, to })) as never);
   const liveDates = new Set(liveRows.map((r) => r.date));
+  liveRows.push(...ccToCc);
+  liveRows.sort((a, b) => a.date.localeCompare(b.date) || a.route.localeCompare(b.route) || (a.code ?? 0) - (b.code ?? 0));
 
   const historyRows: AckInput[] = (history.data ?? [])
     .filter((h) => !liveDates.has(String(h.ack_date)))

@@ -290,3 +290,9 @@ test('Production reports are for the production team only, not admin', () => {
   assert.ok(!adminNav.includes('receipt-register') && !adminNav.includes('bmc-loss'), 'admin menu has no production reports');
   assert.ok(layout.slice(layout.indexOf('const productionNav')).includes('/production/receipt-register'), 'production menu has the register');
 });
+
+test('Tanker records has a CC to CC tab listing the transfers', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  assert.ok(read('pages/admin/AdminTankerRecords.tsx').includes('<CcToCcRecords'), 'tab renders CcToCcRecords');
+  assert.ok(read('components/CcToCcRecords.tsx').includes("'/transfers'"), 'reads the transfers API');
+});
