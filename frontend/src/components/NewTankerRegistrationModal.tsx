@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import api from '../lib/api';
+import SearchSelect from './SearchSelect';
+import { toOptions } from '../lib/searchOptions';
 
 export interface RegisteredTankerData {
   id?: string;
@@ -452,16 +454,13 @@ export default function NewTankerRegistrationModal({ isOpen = true, onClose, onS
             <label style={{ width: 200, fontWeight: 600, color: '#1e293b', fontSize: '0.88rem' }}>
               11. Destination {destinations.length > 0 && <span style={{ color: '#ef4444' }}>*</span>}
             </label>
-            <select
-              value={destinationId}
-              onChange={(e) => setDestinationId(e.target.value)}
-              style={{ width: 250, height: 28, padding: '2px 8px', border: '1px solid #94a3b8', borderRadius: 3 }}
-            >
-              <option value="">{destinations.length === 0 ? 'No destinations set up' : 'Select destination…'}</option>
-              {destinations.map((d) => (
-                <option key={d.id} value={d.id}>{d.code} – {d.name}</option>
-              ))}
-            </select>
+            <SearchSelect
+              value={String(destinationId ?? '')}
+              onChange={setDestinationId}
+              style={{ width: 250 }}
+              placeholder={destinations.length === 0 ? 'No destinations set up' : 'Select destination…'}
+              options={toOptions(destinations, (d) => String(d.id), (d) => `${d.code} – ${d.name}`, 'Select destination…')}
+            />
           </div>
 
           {/* 12. Route BMCs */}

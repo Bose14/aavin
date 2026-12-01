@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
+import SearchSelect from './SearchSelect';
+import { toOptions } from '../lib/searchOptions';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Destination { id: string; code: string; name: string }
@@ -116,14 +118,12 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
       <div style={grid}>
         <div><label style={label}>Serial no (DC no) *</label><input style={input} value={f.dc_number} onChange={(e) => set('dc_number', e.target.value)} required placeholder="e.g. 190" /></div>
         <div><label style={label}>Destination CC / dairy *</label>
-          <select style={input} value={f.destination_id} onChange={(e) => set('destination_id', e.target.value)} required>
-            {destinations.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}
-          </select>
+          <SearchSelect value={f.destination_id} onChange={(v) => set('destination_id', v)} required placeholder="Select destination…"
+            options={toOptions(destinations, (d) => String(d.id), (d) => `${d.name} (${d.code})`)} />
         </div>
         <div><label style={label}>Product *</label>
-          <select style={input} value={f.product_id} onChange={(e) => set('product_id', e.target.value)} required>
-            {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>)}
-          </select>
+          <SearchSelect value={f.product_id} onChange={(v) => set('product_id', v)} required placeholder="Select product…"
+            options={toOptions(products, (p) => String(p.id), (p) => `${p.name} (${p.unit})`)} />
         </div>
         <div><label style={label}>Date of despatch *</label><input style={input} type="date" value={f.transfer_date} onChange={(e) => set('transfer_date', e.target.value)} required /></div>
         <div><label style={label}>Time of despatch *</label><input style={input} type="datetime-local" value={f.sent_at} onChange={(e) => set('sent_at', e.target.value)} required /></div>
@@ -134,10 +134,8 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
       <div style={section}>Tanker</div>
       <div style={grid}>
         <div><label style={label}>Tanker number *</label>
-          <select style={input} value={f.vehicle_number} onChange={(e) => chooseTanker(e.target.value)} required>
-            <option value="">Select a registered tanker</option>
-            {tankers.map((t) => <option key={t.id} value={t.vehicle_number}>{t.vehicle_number}</option>)}
-          </select>
+          <SearchSelect value={f.vehicle_number} onChange={chooseTanker} required placeholder="Select a registered tanker"
+            options={toOptions(tankers, (t) => t.vehicle_number, (t) => t.vehicle_number)} />
           {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found.</div>}
         </div>
         <div><label style={label}>Transport contractor / union</label><input style={input} value={f.transporter} onChange={(e) => set('transporter', e.target.value)} /></div>

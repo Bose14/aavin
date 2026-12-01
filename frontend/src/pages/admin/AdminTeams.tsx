@@ -6,6 +6,8 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { normalizeIndianPhone } from '../../lib/format';
 import { Page, PageHeader } from '../../components/PageLayout';
+import SearchSelect from '../../components/SearchSelect';
+import { toOptions } from '../../lib/searchOptions';
 
 type TeamCode = 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC' | 'PRODUCTION';
 
@@ -895,13 +897,7 @@ export default function AdminTeams() {
                   {units.length === 0 ? (
                     <p style={{ fontSize: '0.84rem', color: '#94a3b8', margin: 0 }}>No BMCs found. Add a BMC first.</p>
                   ) : (
-                    <select value={addUnitId} onChange={(e) => setAddUnitId(e.target.value)} required>
-                      {units.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name} ({u.bmc_code})
-                        </option>
-                      ))}
-                    </select>
+                    <SearchSelect value={addUnitId} onChange={setAddUnitId} required options={toOptions(units, (u) => String(u.id), (u) => `${u.name} (${u.bmc_code})`)} />
                   )}
                 </div>
               )}
@@ -974,13 +970,7 @@ export default function AdminTeams() {
               {editTarget.team?.code === 'BMC' && units.length > 0 && (
                 <div className="form-group">
                   <label>Assign to BMC</label>
-                  <select value={editUnitId} onChange={(e) => setEditUnitId(e.target.value)}>
-                    {units.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.bmc_code})
-                      </option>
-                    ))}
-                  </select>
+                  <SearchSelect value={editUnitId} onChange={setEditUnitId} options={toOptions(units, (u) => String(u.id), (u) => `${u.name} (${u.bmc_code})`)} />
                 </div>
               )}
 
@@ -1053,11 +1043,7 @@ export default function AdminTeams() {
               {newTeam === 'BMC' && (
                 <div className="form-group">
                   <label>BMC</label>
-                  <select value={moveUnitId} onChange={(e) => setMoveUnitId(e.target.value)}>
-                    {units.map((u) => (
-                      <option key={u.id} value={u.id}>{u.name} ({u.bmc_code})</option>
-                    ))}
-                  </select>
+                  <SearchSelect value={moveUnitId} onChange={setMoveUnitId} options={toOptions(units, (u) => String(u.id), (u) => `${u.name} (${u.bmc_code})`)} />
                 </div>
               )}
 
