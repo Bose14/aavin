@@ -114,6 +114,7 @@ export interface StockNowRow {
 }
 
 /** What the dairy holds of each product today (from its ledger) and what has left but is not yet acknowledged. */
+const STOCK_FROM = '2020-01-01';
 export async function loadStockNow(dairyUnitId: string, today: string): Promise<StockNowRow[]> {
   const products = await listProducts(dairyUnitId);
   const { data, error } = await supabase.from('dairy_transfers').select('product_id, sent_qty')
@@ -121,13 +122,15 @@ export async function loadStockNow(dairyUnitId: string, today: string): Promise<
   if (error) throw new Error(error.message);
   const transit = new Map<number, number>();
   for (const r of data ?? []) transit.set(r.product_id, (transit.get(r.product_id) ?? 0) + Number(r.sent_qty));
+  // Only the milk held in the dairy is shown for now. With no opening balance set, the stock counts from zero:
+  // accepted BMC receipts minus what was sent to other dairies and what was entered as disposals.
   const rows: StockNowRow[] = [];
-  for (const p of products) {
-    const ledger = await loadLedger(dairyUnitId, p, today, today);
+  for (const p of products.filter((x) => x.code === 'WHOLE_MILK')) {
+    const ledger = await loadLedger(dairyUnitId, p, STOCK_FROM, today);
     const last = ledger.days[ledger.days.length - 1];
     rows.push({
       product_id: p.id, code: p.code, name: p.name, unit: p.unit,
-      in_stock: ledger.opening && last ? last.cb : null, opening_set: !!ledger.opening,
+      in_stock: last ? last.cb : 0, opening_set: !!ledger.opening,
       in_transit: Math.round((transit.get(p.id) ?? 0) * 1000) / 1000, as_of: today,
     });
   }

@@ -7,7 +7,6 @@ import { Page, PageHeader } from '../../components/PageLayout';
 interface Row { product_id: number; code: string; name: string; unit: string; in_stock: number | null; opening_set: boolean; in_transit: number }
 
 const n = (v: number | null, dp = 0) => (v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: 3 }));
-const cell = { padding: '4px 10px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const };
 
 export default function AdminStockNow() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -30,35 +29,25 @@ export default function AdminStockNow() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const shown = rows.filter((r) => r.opening_set || r.in_transit > 0);
-  const missing = rows.length - shown.length;
+  const milk = rows[0];
 
   return (
     <Page>
-      <PageHeader title="Stock Now" subtitle={`What the dairy holds of each product${asOf ? ` as of ${asOf.slice(8, 10)}/${asOf.slice(5, 7)}/${asOf.slice(0, 4)}` : ''}, from the product ledgers, and what has been sent out but not yet acknowledged by the other dairy.`} />
+      <PageHeader title="Stock Now" subtitle={`Milk available in the dairy${asOf ? ` as of ${asOf.slice(8, 10)}/${asOf.slice(5, 7)}/${asOf.slice(0, 4)}` : ''}: accepted milk received, minus what has been sent to other dairies.`} />
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (
         <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label="Loading…" /></div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ borderCollapse: 'collapse', fontSize: '0.9rem' }}>
-            <thead>
-              <tr>{['Product', 'In stock', 'In transit (not yet acknowledged)', 'Unit'].map((h, i) => (
-                <th key={h} style={{ ...cell, textAlign: i === 0 || i === 3 ? 'left' : 'right', fontWeight: 600, background: 'var(--surface-2, #f1f5f9)' }}>{h}</th>))}</tr>
-            </thead>
-            <tbody>
-              {shown.length === 0 && <tr><td colSpan={4} style={{ ...cell, color: 'var(--text-muted)' }}>No product has an opening balance yet. Set one on the Product Ledgers page to start tracking its stock.</td></tr>}
-              {shown.map((r) => (
-                <tr key={r.product_id}>
-                  <td style={cell}>{r.name}</td>
-                  <td style={{ ...cell, textAlign: 'right', fontWeight: 700, color: r.in_stock != null && r.in_stock < 0 ? 'var(--danger)' : undefined }}>{r.opening_set ? n(r.in_stock) : 'Not set up'}</td>
-                  <td style={{ ...cell, textAlign: 'right' }}>{r.in_transit ? n(r.in_transit) : '—'}</td>
-                  <td style={cell}>{r.unit}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {missing > 0 && <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{missing} products with no opening balance are not shown.</p>}
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+          <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '1rem 1.5rem', minWidth: 220 }}>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Milk available in dairy</div>
+            <div style={{ fontSize: '1.8rem', fontWeight: 700, color: milk && (milk.in_stock ?? 0) < 0 ? 'var(--danger)' : undefined }}>{n(milk?.in_stock ?? 0)} <span style={{ fontSize: '1rem', fontWeight: 500 }}>{milk?.unit ?? 'L'}</span></div>
+            {milk && !milk.opening_set && <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 4 }}>No opening balance set, counted from zero.</div>}
+          </div>
+          <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '1rem 1.5rem', minWidth: 220 }}>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Sent, not yet acknowledged</div>
+            <div style={{ fontSize: '1.8rem', fontWeight: 700 }}>{n(milk?.in_transit ?? 0)} <span style={{ fontSize: '1rem', fontWeight: 500 }}>{milk?.unit ?? 'L'}</span></div>
+          </div>
         </div>
       )}
     </Page>
