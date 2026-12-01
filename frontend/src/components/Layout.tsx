@@ -22,7 +22,7 @@ const adminNav: NavItem[] = [
     children: [
       { to: '/admin/milk-ack', fallbackLabel: 'Milk Ack Report' },
       { to: '/admin/dmr-report', fallbackLabel: 'DMR Report' },
-      { to: '/admin/reports/ack', fallbackLabel: 'Milk ACK Report' },
+      { to: '/admin/reports/ack', fallbackLabel: 'Milk ACK (Analytical) Report' },
       { to: '/admin/reports/recon', fallbackLabel: 'Reconciliation Report' },
     ],
   },

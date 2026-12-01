@@ -287,7 +287,8 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
   assert.ok(loginSrc.includes('Azhizen Solutions (OPC) Private Limited'), 'Login must include Azhizen copyright footer');
 
   // Reports dropdown and standalone Norms nav item
-  assert.ok(layoutSrc.includes("to: '/admin/reports/ack'"), 'Reports must include Milk ACK Report');
+  assert.ok(layoutSrc.includes("to: '/admin/reports/ack'"), 'Reports must include Milk ACK (Analytical) Report');
+  assert.ok(layoutSrc.includes('Milk ACK (Analytical) Report'), 'Reports nav must label second Milk ACK report as Milk ACK (Analytical) Report');
   assert.ok(layoutSrc.includes("to: '/admin/reports/recon'"), 'Reports must include Reconciliation Report');
   assert.ok(layoutSrc.indexOf("to: '/admin/milk-ack'") < layoutSrc.indexOf("to: '/admin/tankers'"), 'Milk Ack Report must be under Reports above Tankers');
   assert.ok(layoutSrc.indexOf("to: '/admin/dmr-report'") < layoutSrc.indexOf("to: '/admin/tankers'"), 'DMR Report must be under Reports above Tankers');
@@ -297,7 +298,14 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
   const adminReportsSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminReports.tsx'), 'utf8');
   assert.ok(!adminReportsSrc.includes('rp-tabs'), 'AdminReports must not render tab switcher');
   assert.ok(!adminReportsSrc.includes('Milk Bill Union Reports'), 'AdminReports must not render Milk Bill Union Reports header');
+  assert.ok(adminReportsSrc.includes('Milk ACK (Analytical) Report'), 'AdminReports must title page Milk ACK (Analytical) Report');
   assert.ok(adminReportsSrc.includes('Download PDF'), 'AdminReports must include Download PDF');
+
+  // AdminMilkAck: DATE RANGE quick presets
+  const adminMilkAckSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminMilkAck.tsx'), 'utf8');
+  for (const label of ['DATE RANGE', 'Today', 'Yesterday', 'This week', 'Last week', 'This month', 'Last month', 'Custom']) {
+    assert.ok(adminMilkAckSrc.includes(label), `AdminMilkAck must include ${label}`);
+  }
   for (const rel of [
     '../src/pages/admin/AdminMilkAck.tsx',
     '../src/pages/admin/AdminDmrReport.tsx',

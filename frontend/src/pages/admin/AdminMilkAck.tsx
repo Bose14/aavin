@@ -6,8 +6,52 @@ import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, periodRange, previousMonth, spanDays } from '../../lib/reportPeriods';
-import type { PeriodKey } from '../../lib/reportPeriods';
+import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, spanDays } from '../../lib/reportPeriods';
+
+type DateRangePreset = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'custom';
+
+const DATE_RANGE_PRESETS: Array<{ key: DateRangePreset; label: string }> = [
+  { key: 'today', label: 'Today' },
+  { key: 'yesterday', label: 'Yesterday' },
+  { key: 'this_week', label: 'This week' },
+  { key: 'last_week', label: 'Last week' },
+  { key: 'this_month', label: 'This month' },
+  { key: 'last_month', label: 'Last month' },
+  { key: 'custom', label: 'Custom' },
+];
+
+const shiftIsoDate = (iso: string, days: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+function presetDateRange(today: string, preset: Exclude<DateRangePreset, 'custom'>): { from: string; to: string } {
+  if (preset === 'today') return { from: today, to: today };
+  if (preset === 'yesterday') {
+    const y = shiftIsoDate(today, -1);
+    return { from: y, to: y };
+  }
+  if (preset === 'this_week') {
+    const d = new Date(`${today}T00:00:00Z`);
+    const sinceMonday = (d.getUTCDay() + 6) % 7;
+    return { from: shiftIsoDate(today, -sinceMonday), to: today };
+  }
+  if (preset === 'last_week') {
+    const d = new Date(`${today}T00:00:00Z`);
+    const sinceMonday = (d.getUTCDay() + 6) % 7;
+    const thisMonday = shiftIsoDate(today, -sinceMonday);
+    return { from: shiftIsoDate(thisMonday, -7), to: shiftIsoDate(thisMonday, -1) };
+  }
+  if (preset === 'this_month') {
+    return { from: `${today.slice(0, 7)}-01`, to: today };
+  }
+  const [y, m] = today.slice(0, 7).split('-').map(Number);
+  const firstOfThisMonth = new Date(Date.UTC(y, m - 1, 1));
+  const lastOfPrevMonth = new Date(firstOfThisMonth.getTime() - 86_400_000);
+  const prevYm = lastOfPrevMonth.toISOString().slice(0, 7);
+  return { from: `${prevYm}-01`, to: lastOfPrevMonth.toISOString().slice(0, 10) };
+}
 
 interface AckRow {
   is_total: boolean;
@@ -36,18 +80,17 @@ const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminMilkAck() {
   const today = getLocalTodayIso();
-  const [month, setMonth] = useState(() => previousMonth(today));
-  const [period, setPeriod] = useState<PeriodKey>('1-10');
-  const [customFrom, setCustomFrom] = useState(`${previousMonth(today)}-01`);
-  const [customTo, setCustomTo] = useState(`${previousMonth(today)}-10`);
+  const [preset, setPreset] = useState<DateRangePreset>('today');
+  const [customFrom, setCustomFrom] = useState(today);
+  const [customTo, setCustomTo] = useState(today);
   const [days, setDays] = useState<AckDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
   const range = useMemo(
-    () => (period === 'custom' ? { from: customFrom, to: customTo } : periodRange(month, period)),
-    [period, month, customFrom, customTo],
+    () => (preset === 'custom' ? { from: customFrom, to: customTo } : presetDateRange(today, preset)),
+    [preset, today, customFrom, customTo],
   );
   const span = spanDays(range.from, range.to);
   const invalid = !range.from || !range.to || range.from > range.to;
@@ -140,20 +183,24 @@ export default function AdminMilkAck() {
       <PageHeader title="Milk Ack Report" subtitle="What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms." />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0 8px' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          Month
-          <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} style={input} />
-        </label>
-        {PERIODS.map((p) => (
-          <button key={p.key} type="button" className={`rp-chip${period === p.key ? ' active' : ''}`} onClick={() => setPeriod(p.key)}>{p.label}</button>
-        ))}
-        <button type="button" className={`rp-chip${period === 'custom' ? ' active' : ''}`} onClick={() => setPeriod('custom')}>Custom</button>
-        {period === 'custom' && (
-          <>
-            <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label="From" />
-            <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
-          </>
-        )}
+        <div style={{ display: 'grid', gap: 6 }}>
+          <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+            DATE RANGE
+          </span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            {DATE_RANGE_PRESETS.map((p) => (
+              <button key={p.key} type="button" className={`rp-chip${preset === p.key ? ' active' : ''}`} onClick={() => setPreset(p.key)}>
+                {p.label}
+              </button>
+            ))}
+            {preset === 'custom' && (
+              <>
+                <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label="From" />
+                <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
+              </>
+            )}
+          </div>
+        </div>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <button
             type="button"

@@ -79,11 +79,11 @@ function MilkAckReportPage() {
         }
       }
       downloadTableAsPdf({
-        title: `Milk ACK Report (${group.toUpperCase()}-WISE)`,
+        title: `Milk ACK (Analytical) Report (${group.toUpperCase()}-WISE)`,
         subtitle: `Period: ${formatDateDDMMYYYY(from)} to ${formatDateDDMMYYYY(to)}`,
         headers: ['Date', 'Tanker', 'DC No', 'BMC', 'Cell', 'Sent (L)', 'S.Fat%', 'S.SNF%', 'Ack (L)', 'A.Fat%', 'A.SNF%'],
         rows: flatRows,
-        filename: `Milk_ACK_${from}_to_${to}.pdf`,
+        filename: `Milk_ACK_Analytical_${from}_to_${to}.pdf`,
       });
     } catch {
       setError('Could not generate the PDF report. Please try again.');
@@ -95,7 +95,7 @@ function MilkAckReportPage() {
   return (
     <Page>
       <PageHeader
-        title="Milk ACK Report"
+        title="Milk ACK (Analytical) Report"
         subtitle="Milk disposal and acknowledgement statement. Select a date range and grouping to download Excel or PDF."
       />
 
