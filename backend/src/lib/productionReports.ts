@@ -17,6 +17,9 @@ export interface RegisterRow {
   diff_qty: number | null; diff_fat_kg: number | null; diff_snf_kg: number | null;
 }
 
+/** Name to show: CC to CC lines carry no name on the statement, so they are named by where they went. */
+const labelOf = (r: AckRow) => r.name || (r.kind === 'CC' ? `CC TO CC - ${r.dest}` : '');
+
 /** Each invoice line of each day (the daily total rows are left out). */
 export function buildReceiptRegister(days: AckDay[]): RegisterRow[] {
   const out: RegisterRow[] = [];
@@ -24,7 +27,7 @@ export function buildReceiptRegister(days: AckDay[]): RegisterRow[] {
     for (const r of d.rows) {
       if (r.is_total) continue;
       out.push({
-        date: r.date, shift: r.shift, invoice_no: r.inv_no, source_code: r.code, source: r.name, tanker: r.tanker, milk_type: r.milk_type,
+        date: r.date, shift: r.shift, invoice_no: r.inv_no, source_code: r.code, source: labelOf(r), tanker: r.tanker, milk_type: r.milk_type,
         inv_qty: r.qty, inv_fat_pct: r.fat, inv_snf_pct: r.snf, inv_fat_kg: r.kg_fat, inv_snf_kg: r.kg_snf,
         acked: r.acked,
         ack_qty: r.ack_qty, ack_fat_pct: r.ack_fat, ack_snf_pct: r.ack_snf, ack_fat_kg: r.ack_kg_fat, ack_snf_kg: r.ack_kg_snf,
@@ -56,8 +59,8 @@ export function buildBmcLoss(days: AckDay[]): { rows: BmcLossRow[]; total: BmcLo
   for (const d of days) {
     for (const r of d.rows as AckRow[]) {
       if (r.is_total) continue;
-      const key = `${r.code ?? ''}|${r.name}`;
-      const a = by.get(key) ?? blank(r.code, r.name, r.kind);
+      const key = `${r.code ?? ''}|${labelOf(r)}`;
+      const a = by.get(key) ?? blank(r.code, labelOf(r), r.kind);
       a.loads += 1;
       a.iq += r.qty; a.if += r.kg_fat; a.is += r.kg_snf;
       if (r.acked && r.ack_qty != null) {
