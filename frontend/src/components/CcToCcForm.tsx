@@ -4,6 +4,7 @@ import { getLocalTodayIso } from '../lib/format';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Destination { id: string; code: string; name: string }
+interface TankerOption { id: string | number; vehicle_number: string; driver_name?: string | null; driver_phone?: string | null; total_capacity?: number }
 interface CellRow { cell: string; qty: string; fat: string; snf: string; cob: '' | 'Negative' | 'Positive'; temp: string; mbrt: string; seal: string }
 
 const CELL_LABEL: Record<string, string> = { FC: 'Front (FC)', MC: 'Middle (MC)', BC: 'Rear (RC)' };
@@ -30,6 +31,7 @@ const iso = (v: string) => (v ? new Date(v).toISOString() : undefined);
 export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void; onSuccess: (message: string) => void }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
+  const [tankers, setTankers] = useState<TankerOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -40,13 +42,19 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
   });
   const [rows, setRows] = useState<CellRow[]>([blankRow('FC')]);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
+  // choosing a registered tanker fills the driver it last had
+  const chooseTanker = (value: string) => {
+    const t = tankers.find((x) => x.vehicle_number === value);
+    setF((x) => ({ ...x, vehicle_number: value, driver_name: x.driver_name || t?.driver_name || '', driver_phone: x.driver_phone || t?.driver_phone || '' }));
+  };
   const setRow = (r: number, patch: Partial<CellRow>) => setRows((rs) => rs.map((x, k) => (k === r ? { ...x, ...patch } : x)));
 
   useEffect(() => {
     let alive = true;
-    api.get<{ products: Product[]; destinations: Destination[] }>('/transfers/options')
-      .then((r) => {
+    Promise.all([api.get<{ products: Product[]; destinations: Destination[] }>('/transfers/options'), api.get<TankerOption[]>('/tanker/registered')])
+      .then(([r, t]) => {
         if (!alive) return;
+        setTankers(Array.isArray(t.data) ? t.data : []);
         setProducts(r.data.products);
         setDestinations(r.data.destinations);
         setF((x) => ({
@@ -125,7 +133,13 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
 
       <div style={section}>Tanker</div>
       <div style={grid}>
-        <div><label style={label}>Tanker number *</label><input style={input} value={f.vehicle_number} onChange={(e) => set('vehicle_number', e.target.value)} required placeholder="e.g. TN34U7258" /></div>
+        <div><label style={label}>Tanker number *</label>
+          <select style={input} value={f.vehicle_number} onChange={(e) => chooseTanker(e.target.value)} required>
+            <option value="">Select a registered tanker</option>
+            {tankers.map((t) => <option key={t.id} value={t.vehicle_number}>{t.vehicle_number}</option>)}
+          </select>
+          {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found.</div>}
+        </div>
         <div><label style={label}>Transport contractor / union</label><input style={input} value={f.transporter} onChange={(e) => set('transporter', e.target.value)} /></div>
         <div><label style={label}>Approved / Alternate</label>
           <select style={input} value={f.vehicle_status} onChange={(e) => set('vehicle_status', e.target.value)}><option value="">—</option><option>Approved</option><option>Alternate</option></select>

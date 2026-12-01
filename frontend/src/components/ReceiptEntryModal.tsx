@@ -226,9 +226,11 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div>
                   <label style={label}>Tanker number *</label>
-                  <input style={input} list="receipt-tankers" value={vehicle} onChange={(e) => chooseVehicle(e.target.value)} required placeholder="e.g. TN46V6682" />
-                  <datalist id="receipt-tankers">{tankers.map((t) => <option key={t.id} value={t.vehicle_number} />)}</datalist>
-                  {vehicle && !tanker && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>Not a registered tanker.</div>}
+                  <select style={input} value={tanker?.vehicle_number ?? ''} onChange={(e) => chooseVehicle(e.target.value)} required>
+                    <option value="">Select a registered tanker</option>
+                    {tankers.map((t) => <option key={t.id} value={t.vehicle_number}>{t.vehicle_number}{t.is_at_plant ? ' (at plant)' : ''}</option>)}
+                  </select>
+                  {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found. Register the tanker first.</div>}
                   {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>Capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
                 </div>
                 <div><label style={label}>Driver name *</label><input style={input} value={driverName} onChange={(e) => setDriverName(e.target.value)} required /></div>
