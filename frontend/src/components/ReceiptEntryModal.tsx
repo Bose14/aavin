@@ -16,12 +16,15 @@ interface TankerOption {
 interface BmcOption { id: string; name: string; bmc_code: string; is_active?: boolean }
 
 interface CellForm { qty: string; fat: string; snf: string; temp: string; cob: '' | 'Negative' | 'Positive'; manhole: string; valve: string }
-interface LineForm { bmc_id: string; advice_no: string; cells: Record<string, CellForm> }
+interface CellRow extends CellForm { cell: string }
+interface LineForm { bmc_id: string; advice_no: string; rows: CellRow[] }
 
 const CELL_LABEL: Record<string, string> = { FC: 'Front (FC)', MC: 'Middle (MC)', BC: 'Rear (RC)' };
+const ALL_CELLS = ['FC', 'MC', 'BC'];
 const MILK_TYPES = ['Raw Cow Milk', 'Skim Separated Milk'];
 const blankCell = (): CellForm => ({ qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' });
-const blankLine = (): LineForm => ({ bmc_id: '', advice_no: '', cells: {} });
+const blankRow = (cell: string): CellRow => ({ cell, ...blankCell() });
+const blankLine = (): LineForm => ({ bmc_id: '', advice_no: '', rows: [blankRow('FC')] });
 
 /** "14:05" -> "02:05 PM" */
 function to12h(value: string): string {
@@ -101,7 +104,6 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
     const key = vehicle.toUpperCase().replace(/[^A-Z0-9]/g, '');
     return key ? tankers.find((t) => t.vehicle_number.toUpperCase().replace(/[^A-Z0-9]/g, '') === key) ?? null : null;
   }, [vehicle, tankers]);
-  const cellKeys = useMemo(() => (tanker?.cells?.length ? tanker.cells.map((c) => c.cell_key) : ['FC']), [tanker]);
 
   // choosing a registered tanker fills the driver it last had
   const chooseVehicle = (value: string) => {
@@ -115,23 +117,30 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
   };
 
   const setLine = (i: number, patch: Partial<LineForm>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  const setCell = (i: number, key: string, patch: Partial<CellForm>) =>
-    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, cells: { ...l.cells, [key]: { ...(l.cells[key] ?? blankCell()), ...patch } } } : l)));
+  const setRow = (i: number, r: number, patch: Partial<CellRow>) =>
+    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, ...patch } : x)) } : l)));
+  const addRow = (i: number) =>
+    setLines((ls) => ls.map((l, j) => {
+      if (j !== i) return l;
+      const next = ALL_CELLS.find((c) => !l.rows.some((x) => x.cell === c));
+      return next ? { ...l, rows: [...l.rows, blankRow(next)] } : l;
+    }));
+  const removeRow = (i: number, r: number) =>
+    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.filter((_, k) => k !== r) } : l)));
 
   const totals = useMemo(() => {
     let litres = 0; let fat = 0; let snf = 0; let fb = 0; let sb = 0;
     for (const l of lines) {
-      for (const k of cellKeys) {
-        const c = l.cells[k];
-        const q = Number(c?.qty);
-        if (!c || !Number.isFinite(q) || q <= 0) continue;
+      for (const c of l.rows) {
+        const q = Number(c.qty);
+        if (!Number.isFinite(q) || q <= 0) continue;
         litres += q;
         if (c.fat !== '') { fat += q * Number(c.fat); fb += q; }
         if (c.snf !== '') { snf += q * Number(c.snf); sb += q; }
       }
     }
     return { litres, fat: fb ? fat / fb : null, snf: sb ? snf / sb : null };
-  }, [lines, cellKeys]);
+  }, [lines]);
 
   const overCapacity = !!tanker && tanker.total_capacity > 0 && totals.litres > tanker.total_capacity;
 
@@ -158,15 +167,12 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
       lines: lines.map((l) => ({
         bmc_id: l.bmc_id,
         advice_no: l.advice_no,
-        cells: cellKeys
-          .filter((k) => Number(l.cells[k]?.qty) > 0)
-          .map((k) => {
-            const c = l.cells[k];
-            return {
-              cell_key: k, quantity_litres: c.qty, fat_pct: c.fat, snf_pct: c.snf, temperature: c.temp,
-              cob: c.cob, manhole_seal_no: c.manhole, valve_seal_no: c.valve,
-            };
-          }),
+        cells: l.rows
+          .filter((c) => Number(c.qty) > 0)
+          .map((c) => ({
+            cell_key: c.cell, quantity_litres: c.qty, fat_pct: c.fat, snf_pct: c.snf, temperature: c.temp,
+            cob: c.cob, manhole_seal_no: c.manhole, valve_seal_no: c.valve,
+          })),
       })),
     };
     setSubmitting(true);
@@ -223,7 +229,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
                   <input style={input} list="receipt-tankers" value={vehicle} onChange={(e) => chooseVehicle(e.target.value)} required placeholder="e.g. TN46V6682" />
                   <datalist id="receipt-tankers">{tankers.map((t) => <option key={t.id} value={t.vehicle_number} />)}</datalist>
                   {vehicle && !tanker && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>Not a registered tanker.</div>}
-                  {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>{cellKeys.length} cell{cellKeys.length > 1 ? 's' : ''}, capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
+                  {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>Capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
                 </div>
                 <div><label style={label}>Driver name *</label><input style={input} value={driverName} onChange={(e) => setDriverName(e.target.value)} required /></div>
                 <div><label style={label}>Driver mobile</label><input style={input} value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} inputMode="tel" /></div>
@@ -249,26 +255,29 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
                   <div style={{ overflowX: 'auto', marginTop: 8 }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                       <thead><tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left' }}>
-                        {['Cell', 'Milk (Litres)', 'Fat %', 'SNF %', 'Temp °C', 'COB', 'Manhole seal', 'Valve seal'].map((h) => <th key={h} style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>{h}</th>)}
+                        {['Cell', 'Milk (Litres)', 'Fat %', 'SNF %', 'Temp °C', 'COB', 'Manhole seal', 'Valve seal', ''].map((h) => <th key={h} style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>{h}</th>)}
                       </tr></thead>
                       <tbody>
-                        {cellKeys.map((k) => {
-                          const c = line.cells[k] ?? blankCell();
-                          return (
-                            <tr key={k} style={{ borderTop: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '4px 6px', fontWeight: 700, whiteSpace: 'nowrap' }}>{CELL_LABEL[k] ?? k}</td>
-                              <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} type="number" min="0" step="0.01" value={c.qty} onChange={(e) => setCell(i, k, { qty: e.target.value })} placeholder="—" /></td>
-                              <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="15" step="0.01" value={c.fat} onChange={(e) => setCell(i, k, { fat: e.target.value })} /></td>
-                              <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="15" step="0.01" value={c.snf} onChange={(e) => setCell(i, k, { snf: e.target.value })} /></td>
-                              <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="100" step="0.1" value={c.temp} onChange={(e) => setCell(i, k, { temp: e.target.value })} /></td>
-                              <td style={{ padding: 3 }}><select style={{ ...input, width: 100 }} value={c.cob} onChange={(e) => setCell(i, k, { cob: e.target.value as CellForm['cob'] })}><option value="">—</option><option>Negative</option><option>Positive</option></select></td>
-                              <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} value={c.manhole} onChange={(e) => setCell(i, k, { manhole: e.target.value })} /></td>
-                              <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} value={c.valve} onChange={(e) => setCell(i, k, { valve: e.target.value })} /></td>
-                            </tr>
-                          );
-                        })}
+                        {line.rows.map((c, r) => (
+                          <tr key={r} style={{ borderTop: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: 3 }}>
+                              <select style={{ ...input, minWidth: 120, fontWeight: 700 }} value={c.cell} onChange={(e) => setRow(i, r, { cell: e.target.value })}>
+                                {ALL_CELLS.map((k) => <option key={k} value={k} disabled={k !== c.cell && line.rows.some((x) => x.cell === k)}>{CELL_LABEL[k]}</option>)}
+                              </select>
+                            </td>
+                            <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} type="number" min="0" step="0.01" value={c.qty} onChange={(e) => setRow(i, r, { qty: e.target.value })} placeholder="—" /></td>
+                            <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="15" step="0.01" value={c.fat} onChange={(e) => setRow(i, r, { fat: e.target.value })} /></td>
+                            <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="15" step="0.01" value={c.snf} onChange={(e) => setRow(i, r, { snf: e.target.value })} /></td>
+                            <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="100" step="0.1" value={c.temp} onChange={(e) => setRow(i, r, { temp: e.target.value })} /></td>
+                            <td style={{ padding: 3 }}><select style={{ ...input, width: 100 }} value={c.cob} onChange={(e) => setRow(i, r, { cob: e.target.value as CellForm['cob'] })}><option value="">—</option><option>Negative</option><option>Positive</option></select></td>
+                            <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} value={c.manhole} onChange={(e) => setRow(i, r, { manhole: e.target.value })} /></td>
+                            <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} value={c.valve} onChange={(e) => setRow(i, r, { valve: e.target.value })} /></td>
+                            <td style={{ padding: 3 }}>{line.rows.length > 1 && <button type="button" className="btn-secondary btn-sm" onClick={() => removeRow(i, r)} aria-label="Remove cell">✕</button>}</td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
+                    {line.rows.length < ALL_CELLS.length && <button type="button" className="btn-secondary btn-sm" style={{ marginTop: 6 }} onClick={() => addRow(i)}>+ Add cell</button>}
                   </div>
                 </div>
               ))}
