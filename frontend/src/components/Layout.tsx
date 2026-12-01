@@ -303,7 +303,13 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="main-content">{children}</main>
+      <main className="main-content">
+        <div style={{ flex: '1 0 auto' }}>{children}</div>
+        <footer className="app-footer">
+          <span>© 2026 Azhizen Solutions (OPC) Private Limited. All Rights Reserved.</span>
+          <span>Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong></span>
+        </footer>
+      </main>
     </div>
   );
 }

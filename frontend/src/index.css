@@ -151,7 +151,22 @@ input[type="checkbox"], input[type="radio"] {
 .role-badge { font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-weight: 600; text-transform: uppercase; }
 .role-badge.admin { background: #fef3c7; color: #92400e; }
 .role-badge.unit { background: var(--primary-light); color: var(--primary-dark); }
-.main-content { margin-left: var(--sidebar-w); flex: 1; min-width: 0; max-width: 100%; min-height: 100vh; overflow-x: hidden; }
+.main-content { margin-left: var(--sidebar-w); flex: 1; min-width: 0; max-width: 100%; min-height: 100vh; overflow-x: hidden; display: flex; flex-direction: column; }
+
+.app-footer {
+  margin-top: auto;
+  padding: 0.85rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--white);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem 1.25rem;
+}
 
 /* ── Page ── */
 .page { width: 100%; padding: 1.75rem 2rem; max-width: 1400px; margin: 0 auto; }
