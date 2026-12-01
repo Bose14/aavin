@@ -156,6 +156,9 @@ input[type="checkbox"], input[type="radio"] {
 /* ── Page ── */
 .page { width: 100%; padding: 1.75rem 2rem; max-width: 1400px; margin: 0 auto; }
 .page--narrow { max-width: 880px; }
+/* A plant page shown only for its edit form, as an overlay on the tanker details */
+.page--embedded-edit { padding: 0; max-width: none; margin: 0; }
+.page--embedded-edit > *:not([role='dialog']) { display: none; }
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
 .page-header > div:first-child { min-width: 0; flex: 1 1 260px; }
 .page-header h1 { font-size: 1.55rem; line-height: 1.25; font-weight: 700; color: #0f172a; margin: 0; }
