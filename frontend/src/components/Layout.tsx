@@ -46,6 +46,13 @@ const adminNav: NavItem[] = [
       { to: '/admin/norms', fallbackLabel: 'Norms' },
     ],
   },
+  {
+    to: '/admin/stock', fallbackLabel: 'Stock & Transfers',
+    children: [
+      { to: '/admin/stock', fallbackLabel: 'Stock Now' },
+      { to: '/admin/transfers', fallbackLabel: 'Transfers to Other Dairies' },
+    ],
+  },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
   { to: '/admin/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
