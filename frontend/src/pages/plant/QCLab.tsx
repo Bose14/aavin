@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
 import { Locked } from '../../components/Locked';
+import { stageMoment } from '../../lib/stageMoment';
 import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
@@ -591,6 +592,10 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
         if (parsed.cellTests) setCellTests(parsed.cellTests);
       }
     } catch {}
+    if (isEdit) {
+      const m = stageMoment(t, 'qc_completed', 'qc_date', 'qc_time');
+      if (m) { setQcDate(m.date); setQcTime(m.time); setQcTimeAmPm(m.ampm); }
+    }
     if (isEdit && t.stage_data?.qc_completed) {
       const qc = t.stage_data.qc_completed;
       if (qc.remarks) setQcRemarks(qc.remarks);
@@ -615,12 +620,8 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
     if (isEdit && t.stage_data?.cip_completed) {
       const cip = t.stage_data.cip_completed;
       if (cip.cip_operator || cip.operator_name) setCipOperator(cip.cip_operator || cip.operator_name);
-      if (cip.cip_date) setCipDate(cip.cip_date);
-      if (cip.cip_time) {
-        const parts = cip.cip_time.split(' ');
-        if (parts[0]) setCipTime(parts[0]);
-        if (parts[1]) setCipTimeAmPm(parts[1] as any);
-      }
+      const cm = stageMoment(t, 'cip_completed', 'cip_date', 'cip_time');
+      if (cm) { setCipDate(cm.date); setCipTime(cm.time); setCipTimeAmPm(cm.ampm); }
       if (cip.cip_clean_types) {
         if (cip.cip_clean_types.automatic_test !== undefined) setCipAutomaticTest(Boolean(cip.cip_clean_types.automatic_test));
         if (cip.cip_clean_types.manual_test !== undefined) setCipManualTest(Boolean(cip.cip_clean_types.manual_test));

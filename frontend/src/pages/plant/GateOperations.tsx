@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
 import { Locked } from '../../components/Locked';
+import { stageMoment } from '../../lib/stageMoment';
 import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
@@ -598,6 +599,10 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
     } else {
       setGrossWeightKg('');
     }
+    if (isEdit) {
+      const m = stageMoment(t, 'gross_weight', 'gross_date', 'entry_time');
+      if (m) { setGrossDate(m.date); setGrossEntryTime(m.time); setGrossEntryAmPm(m.ampm); }
+    }
     setShowGrossModal(true);
   };
 
@@ -626,6 +631,10 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
     const day = String(d.getDate()).padStart(2, '0');
     const mon = String(d.getMonth() + 1).padStart(2, '0');
     setTareDate(`${day}/${mon}/${d.getFullYear()}`);
+    if (isEdit) {
+      const m = stageMoment(t, 'tare_weight', 'tare_date', 'tare_time');
+      if (m) { setTareDate(m.date); setTareTime(m.time); setTareAmPm(m.ampm); }
+    }
     if (isEdit && (t.stage_data?.tare_weight || t.tare_weight_kg)) {
       const tw = t.stage_data?.tare_weight?.tare_weight_kg || t.tare_weight_kg;
       setTareWeightKg(tw ? String(tw) : '');
@@ -659,6 +668,10 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
     const day = String(d.getDate()).padStart(2, '0');
     const mon = String(d.getMonth() + 1).padStart(2, '0');
     setExitDate(`${day}/${mon}/${d.getFullYear()}`);
+    if (isEdit) {
+      const m = stageMoment(t, 'vehicle_exit', 'exit_date', 'exit_time');
+      if (m) { setExitDate(m.date); setExitTime(m.time); setExitAmPm(m.ampm); }
+    }
     setShowExitModal(true);
   };
 
