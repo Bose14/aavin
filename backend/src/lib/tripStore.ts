@@ -409,6 +409,9 @@ export interface LoadingRow {
   dc_number: string;
   outlet_seal_no: string | null;
   cell_seal_no: string | null;
+  valve_seal_no?: string | null;
+  advice_no?: string | null;
+  cob?: string | null;
   shift: string | null;
   milk_type: string | null;
   quantity_litres: number | string;
@@ -488,6 +491,9 @@ export function buildCompartments(cells: TankerCell[], loadings: LoadingRow[]) {
         fat_pct: weighted(rows, 'fat_pct'),
         snf_pct: weighted(rows, 'snf_pct'),
         seal_number: last.cell_seal_no,
+        valve_seal_no: last.valve_seal_no ?? null,
+        advice_no: last.advice_no ?? null,
+        cob: last.cob ?? null,
         milk_type: milkTypeToLabel(last.milk_type),
         temperature: num(last.temperature),
         bmc_id: String(last.bmc_id),
@@ -797,6 +803,71 @@ export async function dispatchToTanker(input: DispatchInput): Promise<string> {
     if (error.code === '23505') {
       throw new DispatchError('This DC number is already recorded for that cell on this trip', 409);
     }
+    throw new Error(error.message);
+  }
+  return String(data);
+}
+
+export interface ReceiptNoteInput {
+  tankerId: string;
+  dcNumber: string;
+  routeName: string | null;
+  driverName: string;
+  driverPhone: string | null;
+  tripDate: string;
+  dispatchTimeText: string;
+  enteredAt: string;
+  outletSealNo: string;
+  milkType: string | null;
+  lines: Array<{
+    bmc_id: string;
+    advice_no: string | null;
+    loadings: Array<{
+      cell_key: string;
+      quantity_litres: number;
+      fat_pct: number | null;
+      snf_pct: number | null;
+      temperature: number | null;
+      cob: string | null;
+      manhole_seal_no: string | null;
+      valve_seal_no: string | null;
+    }>;
+  }>;
+  stageData: Record<string, unknown>;
+  userId?: string | null;
+  userName?: string | null;
+  clientRequestId?: string | null;
+}
+
+/** Creates the trip, every BMC's loadings and the gate entry of one despatch note in a single database call. */
+export async function receiveTankerNote(input: ReceiptNoteInput): Promise<string> {
+  const payload = {
+    tanker_id: input.tankerId,
+    dc_number: input.dcNumber,
+    route_name: input.routeName,
+    driver_name: input.driverName,
+    driver_phone: input.driverPhone,
+    trip_date: input.tripDate,
+    dispatch_time_text: input.dispatchTimeText,
+    dispatch_at: istTimestamp(input.tripDate, input.dispatchTimeText),
+    shift: shiftFromTime(input.dispatchTimeText),
+    entered_at: input.enteredAt,
+    outlet_seal_no: input.outletSealNo,
+    milk_type: input.milkType ? milkTypeToCode(input.milkType) : null,
+    lines: input.lines.map((l) => ({
+      bmc_id: l.bmc_id,
+      advice_no: l.advice_no,
+      loadings: l.loadings.map((x) => ({ ...x })),
+    })),
+    stage_data: input.stageData,
+    created_by: input.userId ?? null,
+    done_by_name: input.userName ?? null,
+    client_request_id: input.clientRequestId ?? null,
+  };
+  const { data, error } = await supabase.rpc('receive_tanker_note', { p: payload });
+  if (error) {
+    if (error.code === 'P0001') throw new DispatchError(error.message, 400);
+    if (error.code === '23505') throw new DispatchError('This DC number is already recorded', 409);
     throw new Error(error.message);
   }
   return String(data);

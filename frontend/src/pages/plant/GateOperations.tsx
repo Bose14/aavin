@@ -6,6 +6,7 @@ import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
+import ReceiptEntryModal from '../../components/ReceiptEntryModal';
 import { useTranslation } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -195,6 +196,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
 
   // Dialog Box Modal controls
   const [showEntryModal, setShowEntryModal] = useState(false);
+  const [showReceiptForm, setShowReceiptForm] = useState(false);
   const [showGrossModal, setShowGrossModal] = useState(false);
   const [showTareModal, setShowTareModal] = useState(false);
   const [showExitModal, setShowExitModal] = useState(false);
@@ -816,6 +818,11 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
               Today's Gate Vehicle Register ({gateViewMode === 'waiting' ? currentWaitersCount : currentCompletedCount} Vehicles)
             </h3>
           </div>
+          {gateSubTab === 'receipt' && !embedded && (
+            <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setShowReceiptForm(true)}>
+              + New Milk Receipt Entry
+            </button>
+          )}
           <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
             <button
               type="button"
@@ -954,10 +961,10 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
-                  No vehicles from BMC currently waiting for Milk Receipt Entry
+                  No tankers waiting. Use “+ New Milk Receipt Entry” when a tanker arrives with its despatch note
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
-                  Tankers dispatched from BMC collection units will appear in this vehicle sheet automatically.
+                  The despatch note is typed in once, and the tanker then moves straight on to Gross Weight.
                 </p>
               </div>
             ) : (
@@ -3146,6 +3153,12 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
             </div>
           </div>
         </div>
+      )}
+      {showReceiptForm && (
+        <ReceiptEntryModal
+          onClose={() => setShowReceiptForm(false)}
+          onSuccess={(msg) => { setSuccessMsg(msg); setGateViewMode('completed'); void fetchTankers(true); }}
+        />
       )}
     </Page>
   );

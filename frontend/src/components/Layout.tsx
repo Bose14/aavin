@@ -22,7 +22,6 @@ const adminNav: NavItem[] = [
     to: '/admin/operations',
     fallbackLabel: 'Plant Operations',
     children: [
-      { to: '/gate/dispatch', labelKey: 'navTankerDispatch', fallbackLabel: 'Tanker Dispatch' },
       { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Daily Milk Entry' },
       { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Milk Receipt Entry' },
       { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
@@ -66,7 +65,6 @@ const unitNav: NavItem[] = [
 ];
 
 const gateNav: NavItem[] = [
-  { to: '/gate/dispatch', labelKey: 'navTankerDispatch', fallbackLabel: 'Tanker Dispatch' },
   { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Milk Receipt Entry' },
   { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
   { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weight Entry' },

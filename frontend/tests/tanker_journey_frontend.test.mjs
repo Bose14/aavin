@@ -251,20 +251,21 @@ test('Frontend Plant Teams & Admin DC No integration (Gate, QC, Unloading, Admin
   assert.ok(drawerSrc.includes('DC No:'), 'Admin tanker detail drawer header displays DC No');
 });
 
-test('Frontend BMC Dispatch Form: Lorry num, driver name, and compartment details with instant admin reflection', () => {
-  const dispatchSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/TankerDispatch.tsx'), 'utf8');
+test('Frontend Milk Receipt Entry form: despatch note with tanker, driver, BMC lines, cells and COB', () => {
+  const dispatchSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/ReceiptEntryModal.tsx'), 'utf8');
   const drawerSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/TankerDetailDrawer.tsx'), 'utf8');
   const recordsSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankerRecords.tsx'), 'utf8');
   const adminTankersSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankers.tsx'), 'utf8');
 
-  // 1. TankerDispatch & Admin Tanker form inputs
-  assert.ok(dispatchSrc.includes('Tanker') || dispatchSrc.includes('Lorry'), 'BMC dispatch has Tanker / Lorry selection');
+  // 1. One form for the despatch note and the gate entry
+  assert.ok(dispatchSrc.includes('Tanker number'), 'Receipt entry has Tanker selection');
+  assert.ok(dispatchSrc.includes('Driver name') && dispatchSrc.includes('Driver mobile'), 'Receipt entry captures driver name and mobile');
+  assert.ok(dispatchSrc.includes('DC No (serial no)'), 'Receipt entry has the DC No (note serial no)');
+  assert.ok(dispatchSrc.includes('Advice no'), 'Receipt entry has an advice no per BMC line');
+  assert.ok(dispatchSrc.includes('COB') && dispatchSrc.includes('Manhole seal') && dispatchSrc.includes('Valve seal'), 'Receipt entry has COB and seal numbers per cell');
+  assert.ok(dispatchSrc.includes('Milk (Litres)'), 'Receipt entry has the litres per cell');
+  assert.ok(dispatchSrc.includes('/tanker/receipt'), 'Receipt entry posts to the single receipt endpoint');
   assert.ok(adminTankersSrc.includes('driver_name') || adminTankersSrc.includes('Driver Name') || dispatchSrc.includes('driver'), 'Tanker system captures Driver Name');
-  assert.ok(dispatchSrc.includes('dcNumber') || dispatchSrc.includes('DC No') || dispatchSrc.includes('DC #'), 'BMC dispatch has DC No input');
-  assert.ok(dispatchSrc.includes('COMPARTMENT') || dispatchSrc.includes('Compartment'), 'BMC dispatch has Compartment Details section');
-  assert.ok(dispatchSrc.includes('Quantity') || dispatchSrc.includes('quantity'), 'BMC dispatch has Compartment Quantity field');
-  assert.ok(!dispatchSrc.includes('Dipstick Level (cm)'), 'BMC dispatch has Dipstick field removed per requirements');
-  assert.ok(dispatchSrc.includes('outletSealNo') || dispatchSrc.includes('seal_number'), 'BMC dispatch has Seal No field');
 
   // 2. TankerDetailDrawer displays Lorry Compartment Details breakdown
   assert.ok(drawerSrc.includes('Lorry Compartment Details'), 'Drawer has Lorry Compartment Details section');

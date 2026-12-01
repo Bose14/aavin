@@ -34,7 +34,6 @@ import ProductionLedger from './pages/production/ProductionLedger';
 import AdminNorms from './pages/admin/AdminNorms';
 import UnitDashboard from './pages/unit/UnitDashboard';
 import MilkEntry from './pages/unit/MilkEntry';
-import TankerDispatch from './pages/unit/TankerDispatch';
 import UnitRecords from './pages/unit/UnitRecords';
 
 import GateOperations from './pages/plant/GateOperations';
@@ -84,7 +83,7 @@ export default function App() {
             <Route path="/admin" element={<Navigate to="/admin/tanker" replace />} />
             <Route path="/admin/tanker" element={<ProtectedRoute role="admin"><Layout><AdminTankerRecords /></Layout></ProtectedRoute>} />
             <Route path="/admin/milk-entry" element={<ProtectedRoute role="admin"><Layout><MilkEntry /></Layout></ProtectedRoute>} />
-            <Route path="/admin/dispatch" element={<ProtectedRoute role="admin"><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
+            <Route path="/admin/dispatch" element={<Navigate to="/gate" replace />} />
             <Route path="/admin/reports" element={<ProtectedRoute role="admin"><Layout><AdminReports /></Layout></ProtectedRoute>} />
             <Route path="/admin/tankers" element={<ProtectedRoute role="admin"><Layout><AdminTankers /></Layout></ProtectedRoute>} />
             <Route path="/admin/rates" element={<ProtectedRoute role="admin"><Layout><AdminRateChart /></Layout></ProtectedRoute>} />
@@ -118,7 +117,7 @@ export default function App() {
 
             {/* Plant Team Portals */}
             <Route path="/gate" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="receipt" /></Layout></ProtectedRoute>} />
-            <Route path="/gate/dispatch" element={<ProtectedRoute role={['gate', 'admin']}><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
+            <Route path="/gate/dispatch" element={<Navigate to="/gate" replace />} />
             <Route path="/gate/gross-weight" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="gross" /></Layout></ProtectedRoute>} />
             <Route path="/gate/tare-weight" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="tare" /></Layout></ProtectedRoute>} />
             <Route path="/gate/tanker-out" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="exit" /></Layout></ProtectedRoute>} />
