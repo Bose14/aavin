@@ -363,7 +363,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
               <Fact label="Fat %" value={avgFat != null ? num(avgFat, 2) : null} />
               <Fact label="SNF %" value={avgSnf != null ? num(avgSnf, 3) : null} />
               <Fact label="Route" value={detail?.route_name} />
-              <Fact label="Driver" value={detail?.driver_name || trip.driver_name} />
+              <Fact label="Driver" value={trip.driver_name || detail?.driver_name} />
               <Fact label="Dispatched" value={`${formatDateDDMMYYYY(trip.date)}${trip.dispatch_time ? `, ${trip.dispatch_time}` : ''}`} />
               <Fact label="Union / destination" value={trip.destination} />
             </div>

@@ -38,19 +38,13 @@ const adminNav: NavItem[] = [
     to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
     children: [
       { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
+      { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Daily Milk Entry' },
       { to: '/admin/bmc-report', fallbackLabel: 'Detailed BMC Report' },
       { to: '/admin/bmc-receipts', fallbackLabel: 'BMC Receipts' },
       { to: '/admin/milk-ack', fallbackLabel: 'Milk Ack Report' },
       { to: '/admin/dmr-report', fallbackLabel: 'DMR Report' },
       { to: '/admin/bmc-dmr', fallbackLabel: 'BMC DMR Loss Report' },
       { to: '/admin/norms', fallbackLabel: 'Norms' },
-    ],
-  },
-  {
-    to: '/production/statement', fallbackLabel: 'Production Unit',
-    children: [
-      { to: '/production/statement', fallbackLabel: 'Daily Statement' },
-      { to: '/production/ledger', fallbackLabel: 'Product Ledgers' },
     ],
   },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },

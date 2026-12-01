@@ -36,6 +36,10 @@ import {
   updateStageData,
   updateTrip,
   listDestinations,
+  CorrectionError,
+  correctTripLoadings,
+  correctDispatchQuality,
+  istTimestamp,
 } from '../lib/tripStore';
 import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
 import type { LegacyTripRow } from '../lib/tripStore';
@@ -50,6 +54,10 @@ router.use(authMiddleware);
 function sendError(res: import('express').Response, err: unknown) {
   if (err instanceof DispatchError) {
     res.status(err.status).json({ error: err.message });
+    return;
+  }
+  if (err instanceof CorrectionError) {
+    res.status(400).json({ error: err.message });
     return;
   }
   console.error('[tanker]', err);
@@ -662,7 +670,7 @@ router.get('/:id/dispatch-ack', async (req, res) => {
       : { data: [], error: null };
     if (bErr) throw new Error(bErr.message);
     const bmcs = new Map((bmcRows ?? []).map((b) => [String(b.id), { name: String(b.name), code: b.bmc_code ?? null }]));
-    const { data: tripRow } = await supabase.from('tanker_trips').select('tanker_id').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle();
+    const { data: tripRow } = await supabase.from('tanker_trips').select('tanker_id, driver_name').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle();
     const { data: tankerRow } = tripRow?.tanker_id
       ? await supabase.from('tankers').select('route_name, driver_name').eq('id', tripRow.tanker_id).maybeSingle()
       : { data: null };
@@ -677,7 +685,8 @@ router.get('/:id/dispatch-ack', async (req, res) => {
       net_weight_kg: found.row.net_weight_kg ?? null,
       silo: unloaded.silo_or_bay ?? unloaded.unloaded_to_silo ?? null,
       route_name: tankerRow?.route_name ?? null,
-      driver_name: tankerRow?.driver_name ?? null,
+      // The driver recorded on this trip (editable) wins over the tanker's default driver.
+      driver_name: (tripRow?.driver_name as string | null) || tankerRow?.driver_name || null,
       acknowledged: (acks ?? []).length > 0,
       rows: buildDispatchAckRows(loadings ?? [], acks ?? [], bmcs, receivedQuality),
     });
@@ -1379,6 +1388,13 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
       return;
     }
 
+    // Values kept on the BMC loading rows (seal, dispatch time, DC number) first: it can refuse the change
+    await correctTripLoadings(tripId, String(trip.date ?? ''), { ...plan.loadingPatch, dcNumber: plan.dcNumber });
+    if (plan.dispatchEdits) await correctDispatchQuality(tripId, dairyUnitId, plan.dispatchEdits);
+    const doneAtIso = plan.doneAt ? istTimestamp(plan.doneAt.date, plan.doneAt.time) : undefined;
+    if (doneAtIso && stage_name === 'vehicle_entered') plan.tripPatch.entered_at = doneAtIso;
+    if (doneAtIso && stage_name === 'vehicle_exit') plan.tripPatch.exited_at = doneAtIso;
+
     const mergedData = {
       ...(oldData || {}),
       ...(changes || {}),
@@ -1392,6 +1408,7 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
     const updatedStage = await updateStageData(tripId, stage_name, {
       data: mergedData,
       status: plan.stageStatus ?? ((changes?.status as any) || undefined),
+      doneAt: doneAtIso,
     }, req.profile.dairy_unit_id);
 
     // Keep the figures the reports read in step with the corrected stage

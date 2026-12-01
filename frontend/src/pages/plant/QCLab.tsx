@@ -1,5 +1,8 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useEditDeepLink } from '../../lib/useEditDeepLink';
+import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
+import { Locked } from '../../components/Locked';
+import { stageMoment } from '../../lib/stageMoment';
+import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -106,7 +109,7 @@ export interface QCLabProps {
   activeView?: 'qc' | 'cip' | 'gate-pass';
 }
 
-export default function QCLab({ activeView = 'qc' }: QCLabProps) {
+export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { embedded?: EmbeddedEdit }) {
   const { lang } = useTranslation();
   const [tankers, setTankers] = useState<any[]>([]);
   const [, setLoading] = useState(true);
@@ -589,6 +592,10 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
         if (parsed.cellTests) setCellTests(parsed.cellTests);
       }
     } catch {}
+    if (isEdit) {
+      const m = stageMoment(t, 'qc_completed', 'qc_date', 'qc_time');
+      if (m) { setQcDate(m.date); setQcTime(m.time); setQcTimeAmPm(m.ampm); }
+    }
     if (isEdit && t.stage_data?.qc_completed) {
       const qc = t.stage_data.qc_completed;
       if (qc.remarks) setQcRemarks(qc.remarks);
@@ -613,12 +620,8 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
     if (isEdit && t.stage_data?.cip_completed) {
       const cip = t.stage_data.cip_completed;
       if (cip.cip_operator || cip.operator_name) setCipOperator(cip.cip_operator || cip.operator_name);
-      if (cip.cip_date) setCipDate(cip.cip_date);
-      if (cip.cip_time) {
-        const parts = cip.cip_time.split(' ');
-        if (parts[0]) setCipTime(parts[0]);
-        if (parts[1]) setCipTimeAmPm(parts[1] as any);
-      }
+      const cm = stageMoment(t, 'cip_completed', 'cip_date', 'cip_time');
+      if (cm) { setCipDate(cm.date); setCipTime(cm.time); setCipTimeAmPm(cm.ampm); }
       if (cip.cip_clean_types) {
         if (cip.cip_clean_types.automatic_test !== undefined) setCipAutomaticTest(Boolean(cip.cip_clean_types.automatic_test));
         if (cip.cip_clean_types.manual_test !== undefined) setCipManualTest(Boolean(cip.cip_clean_types.manual_test));
@@ -1218,10 +1221,11 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
     });
   };
 
+  useEmbeddedDone(showQcModal || showCipModal, embedded);
   useEditDeepLink(tankers, false, {
     qc_completed: openQcModal,
     cip_completed: openCipModal,
-  });
+  }, embedded);
 
   const handleRecordStage = async (stageKey: string, payload: Record<string, any>) => {
     if (!activeTanker) return;
@@ -1319,7 +1323,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
       : filteredQcCompleted.length;
 
   return (
-    <Page>
+    <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={qcSubTab === 'gate-pass'
               ? (lang === 'ta' ? 'வாயில் அனுமதிச் சீட்டு (Gate Pass Details)' : 'Gate Pass Issuance (After CIP)')
@@ -2061,6 +2065,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                   </div>
                 )}
                 {/* 3.1 Vehicle Details */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -2076,6 +2081,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '4px' }}>
@@ -2185,6 +2191,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                 </div>
 
                 {/* 3.2 Dispatch Quality */}
+                <Locked when={isEditingStage}>
                 <div style={{ marginTop: '1.5rem', marginBottom: '1.25rem' }}>
                   <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#475569', marginBottom: '0.5rem' }}>
                     Dispatch Quality
@@ -2284,6 +2291,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                     ))}
                   </div>
                 </div>
+                </Locked>
 
                 {/* 3.3 Received Quality */}
                 <div style={{ marginTop: '1.5rem', marginBottom: '1.25rem' }}>
@@ -3195,6 +3203,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                   </div>
                 )}
                 {/* 1. Vehicle No */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -3210,8 +3219,10 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 {/* 2. Received From */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '4px' }}>
                     Received From :
@@ -3237,8 +3248,10 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                     ))}
                   </div>
                 </div>
+                </Locked>
 
                 {/* 3. DC NO */}
+                <Locked when={isEditingStage && String(activeTanker?.dc_number || '').includes(',')}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     DC NO: <span style={{ color: '#ef4444' }}>*</span>
@@ -3251,8 +3264,10 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                     style={{ width: 150, height: 28, padding: '2px 8px', border: '1px solid #94a3b8', borderRadius: 3 }}
                   />
                 </div>
+                </Locked>
 
                 {/* 4. Dispatch Date */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Dispatch Date
@@ -3264,8 +3279,10 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                     style={{ width: 150, height: 28, padding: '2px 8px', border: '1px solid #94a3b8', borderRadius: 3 }}
                   />
                 </div>
+                </Locked>
 
                 {/* 5. Dispatch Time(HHMM)[12 hour format] */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Dispatch Time(HHMM)[12 hour format]
@@ -3287,6 +3304,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
                     </select>
                   </div>
                 </div>
+                </Locked>
 
                 {/* 6. CIP Date */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>

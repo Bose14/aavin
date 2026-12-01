@@ -55,7 +55,65 @@ test('CIP result updates the trip, but not after the tanker has left', async () 
 
 test('entry and exit details are copied to the trip', async () => {
   const e = await plan('vehicle_entered', { driver_name: ' Ravi ', seal_number: 'S9', dc_number: 'DC-1' }, { stage_name: 'vehicle_entered', status: 'done' });
-  assert.deepEqual(e.tripPatch, { driver_name: 'Ravi', seal_number: 'S9', dc_number: 'DC-1' });
+  assert.deepEqual(e.tripPatch, { driver_name: 'Ravi' });
+  assert.equal(e.loadingPatch.outlet_seal_no, 'S9');
+  assert.equal(e.dcNumber, 'DC-1');
   const x = await plan('vehicle_exit', { security_guard: 'Mani' }, { stage_name: 'vehicle_exit', status: 'done' });
   assert.equal(x.tripPatch.security_guard, 'Mani');
+});
+
+const entered = { stage_name: 'vehicle_entered', status: 'done' };
+
+test('vehicle entry edits reach the trip and the BMC loading rows', async () => {
+  const p = await plan('vehicle_entered', {
+    driver_name: ' Murugan ', driver_phone: '98', outlet_seal_no: 'ab12', dc_number: 'DC-9',
+    dispatch_date: '2026-12-01', dispatch_time: '10:30 PM', entry_date: '2026-12-02', entry_time: '01:15 AM',
+  }, entered, { date: '2026-12-01', dc_number: 'DC-1' });
+  assert.equal(p.error, undefined);
+  assert.equal(p.tripPatch.driver_name, 'Murugan');
+  assert.equal(p.tripPatch.driver_phone, '98');
+  assert.equal(p.loadingPatch.outlet_seal_no, 'AB12');
+  assert.equal(p.loadingPatch.dispatch_time_text, '10:30 PM');
+  assert.equal(p.dcNumber, 'DC-9');
+  assert.deepEqual(p.doneAt, { date: '2026-12-02', time: '01:15 AM' });
+  assert.equal(p.stageData.seal_number, 'AB12');
+});
+
+test('an unchanged DC number is left alone and a changed dispatch date is refused', async () => {
+  const same = await plan('vehicle_entered', { dc_number: 'DC-1' }, entered, { date: '2026-12-01', dc_number: 'DC-1' });
+  assert.equal(same.dcNumber, undefined);
+  const moved = await plan('vehicle_entered', { dispatch_date: '2026-12-05' }, entered, { date: '2026-12-01' });
+  assert.match(moved.error, /dispatch date/i);
+});
+
+test('vehicle exit edits update the gate pass number and exit moment', async () => {
+  const p = await plan('vehicle_exit', { gate_pass_number: '000123', exit_date: '2026-12-02', exit_time: '02:00 PM' }, { stage_name: 'vehicle_exit', status: 'done' });
+  assert.equal(p.tripPatch.gate_pass_no, '000123');
+  assert.deepEqual(p.doneAt, { date: '2026-12-02', time: '02:00 PM' });
+});
+
+test('the date and time typed on any stage form move the stage to that moment', async () => {
+  const tare = await plan('tare_weight', { tare_weight_kg: 5000, tare_date: '03/12/2026', tare_time: '09:05 AM' }, { stage_name: 'tare_weight', status: 'done' }, { gross_weight_kg: 18000 });
+  assert.deepEqual(tare.doneAt, { date: '2026-12-03', time: '09:05 AM' });
+  const qc = await plan('qc_completed', { received_fat_pct: 4.2, received_snf_pct: 8.3, qc_date: '2026-12-03', qc_time: '10:00 PM' }, { stage_name: 'qc_completed', status: 'done' });
+  assert.deepEqual(qc.doneAt, { date: '2026-12-03', time: '10:00 PM' });
+  const none = await plan('tare_weight', { tare_weight_kg: 5000 }, { stage_name: 'tare_weight', status: 'done' }, { gross_weight_kg: 18000 });
+  assert.equal(none.doneAt, undefined);
+  const bad = await plan('vehicle_exit', { exit_date: '31/02/2026', exit_time: '01:00 PM' }, { stage_name: 'vehicle_exit', status: 'done' });
+  assert.match(bad.error, /date/i);
+});
+
+test('gross weight edit carries the corrected dispatch litres, fat and SNF per BMC row', async () => {
+  const stage = { stage_name: 'gross_weight', status: 'done' };
+  const ok = await plan('gross_weight', {
+    gross_weight_kg: 20000,
+    quality_breakdown: [{ key: 'FC|7|DC-1', qty: '5000', fat: '4.3', snf: '8.4', temp: '4.5' }, { id: 'x', qty: '1' }],
+  }, stage, { tare_weight_kg: 8000 });
+  assert.equal(ok.error, undefined);
+  assert.deepEqual(ok.dispatchEdits, [{ key: 'FC|7|DC-1', qty: 5000, fat: 4.3, snf: 8.4, temp: 4.5 }]);
+  assert.ok(ok.refreshAck);
+  const bad = await plan('gross_weight', { gross_weight_kg: 20000, quality_breakdown: [{ key: 'FC|7|DC-1', qty: '0', fat: '4', snf: '8' }] }, stage, { tare_weight_kg: 8000 });
+  assert.match(bad.error, /litres/);
+  const badFat = await plan('gross_weight', { gross_weight_kg: 20000, quality_breakdown: [{ key: 'FC|7|DC-1', qty: '10', fat: '40', snf: '8' }] }, stage, { tare_weight_kg: 8000 });
+  assert.match(badFat.error, /fat/i);
 });

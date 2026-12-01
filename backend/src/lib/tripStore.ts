@@ -397,6 +397,7 @@ export function buildCompartments(cells: TankerCell[], loadings: LoadingRow[]) {
           cell.cell_key === 'BC'
             ? order.length === 3 ? 'Rear Compartment (Comp 3)' : 'Rear Compartment (Comp 2)'
             : CELL_NAMES[cell.cell_key],
+        key: `${cell.cell_key}|${last.bmc_id}|${last.dc_number}`,
         cell_key: cell.cell_key,
         cell: cell.cell_key,
         quantity_litres: round2(rows.reduce((s, r) => s + Number(r.quantity_litres), 0)),
@@ -755,7 +756,7 @@ export async function recordStage(w: StageWrite): Promise<StageRow> {
 export async function updateStageData(
   tripId: string,
   stageKey: TankerStageKey,
-  patch: { data: Record<string, unknown>; status?: 'done' | 'rejected' | 'skipped' },
+  patch: { data: Record<string, unknown>; status?: 'done' | 'rejected' | 'skipped'; doneAt?: string },
   dairyUnitId: string,
 ): Promise<StageRow | null> {
   if (!(await tripInUnit(tripId, dairyUnitId))) return null;
@@ -772,7 +773,7 @@ export async function updateStageData(
   if (!target) return null;
   const { data, error: upErr } = await supabase
     .from('trip_stages')
-    .update({ data: patch.data, ...(patch.status ? { status: patch.status } : {}) })
+    .update({ data: patch.data, ...(patch.status ? { status: patch.status } : {}), ...(patch.doneAt ? { done_at: patch.doneAt } : {}) })
     .eq('id', target.id)
     .select('*')
     .single();
@@ -817,6 +818,80 @@ export async function updateTrip(tripId: string, fields: Record<string, unknown>
     }
     throw new Error(error.message);
   }
+}
+
+/** Thrown when a correction cannot be applied as asked (shown to the admin as a 400). */
+export class CorrectionError extends Error {}
+
+/**
+ * Corrections to what the BMCs loaded: the outlet seal (all loading rows), the dispatch time (the first
+ * loading row, the one the forms show) and the DC number (loading and acknowledgement rows).
+ */
+export async function correctTripLoadings(
+  tripId: string,
+  tripDate: string,
+  patch: { outlet_seal_no?: string; dispatch_time_text?: string; dcNumber?: string },
+): Promise<void> {
+  if (patch.outlet_seal_no == null && patch.dispatch_time_text == null && patch.dcNumber == null) return;
+  const { data, error } = await supabase.from('trip_loadings').select('id, dc_number, dispatch_at').eq('trip_id', tripId).order('dispatch_at').order('id');
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  if (rows.length === 0) return;
+  const dcs = [...new Set(rows.map((r) => String(r.dc_number ?? '').trim()).filter(Boolean))];
+  if (patch.dcNumber != null && dcs.length > 1) {
+    throw new CorrectionError('This tanker carries several DC numbers (one per BMC dispatch), so one DC number cannot be typed over them all. Correct the DC number from the BMC dispatch.');
+  }
+  if (patch.outlet_seal_no != null || patch.dcNumber != null) {
+    const set: Record<string, unknown> = {};
+    if (patch.outlet_seal_no != null) set.outlet_seal_no = patch.outlet_seal_no;
+    if (patch.dcNumber != null) set.dc_number = patch.dcNumber;
+    const { error: e } = await supabase.from('trip_loadings').update(set).eq('trip_id', tripId);
+    if (e) throw new Error(e.message);
+  }
+  if (patch.dcNumber != null && dcs[0]) {
+    const { error: e } = await supabase.from('trip_acknowledgements').update({ dc_number: patch.dcNumber }).eq('trip_id', tripId).eq('dc_number', dcs[0]);
+    if (e) throw new Error(e.message);
+  }
+  if (patch.dispatch_time_text != null) {
+    const { error: e } = await supabase.from('trip_loadings')
+      .update({ dispatch_time_text: patch.dispatch_time_text, dispatch_at: istTimestamp(tripDate, patch.dispatch_time_text) })
+      .eq('id', rows[0].id);
+    if (e) throw new Error(e.message);
+  }
+}
+
+export interface DispatchEdit { key: string; qty: number; fat: number; snf: number; temp: number | null }
+
+/**
+ * Corrections to what each BMC loaded into each cell (litres, fat, SNF, temperature). `key` is the
+ * compartment key `cell|bmc|dc`. When a BMC loaded a cell in several goes, the new total is shared out
+ * in proportion to the earlier loads and the fat / SNF apply to all of them.
+ */
+export async function correctDispatchQuality(tripId: string, dairyUnitId: string, edits: DispatchEdit[]): Promise<void> {
+  if (edits.length === 0) return;
+  const { data, error } = await supabase.from('trip_loadings').select('id, bmc_id, dc_number, cell_key, quantity_litres').eq('trip_id', tripId).order('id');
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  for (const e of edits) {
+    const group = rows.filter((r) => `${r.cell_key}|${r.bmc_id}|${r.dc_number}` === e.key);
+    if (group.length === 0) throw new CorrectionError('A dispatch row no longer matches this tanker. Close the form and open it again.');
+    const old = group.reduce((s, r) => s + Number(r.quantity_litres), 0);
+    let left = round2(e.qty);
+    for (const [i, r] of group.entries()) {
+      const last = i === group.length - 1;
+      const share = last ? left : round2(old > 0 ? (e.qty * Number(r.quantity_litres)) / old : e.qty / group.length);
+      left = round2(left - share);
+      const { error: upErr } = await supabase.from('trip_loadings')
+        .update({ quantity_litres: share, fat_pct: e.fat, snf_pct: e.snf, ...(e.temp != null ? { temperature: e.temp } : {}) })
+        .eq('id', r.id);
+      if (upErr) throw new Error(upErr.message);
+    }
+  }
+  const { data: all, error: sumErr } = await supabase.from('trip_loadings').select('quantity_litres').eq('trip_id', tripId);
+  if (sumErr) throw new Error(sumErr.message);
+  const total = round2((all ?? []).reduce((s, r) => s + Number(r.quantity_litres), 0));
+  const { error: tErr } = await supabase.from('tanker_trips').update({ loaded_litres: total }).eq('id', tripId).eq('dairy_unit_id', dairyUnitId);
+  if (tErr) throw new Error(tErr.message);
 }
 
 /** Admin removes a whole trip; a BMC removes only its own loadings while the trip is still loading. */

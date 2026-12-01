@@ -1,5 +1,8 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useEditDeepLink } from '../../lib/useEditDeepLink';
+import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
+import { Locked } from '../../components/Locked';
+import { stageMoment } from '../../lib/stageMoment';
+import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -22,7 +25,7 @@ export interface UnloadReceivedQuality {
   milkType: string;
 }
 
-export default function UnloadingBay() {
+export default function UnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) {
   const { profile } = useAuth();
   const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
   const { lang } = useTranslation();
@@ -296,6 +299,10 @@ export default function UnloadingBay() {
       setEditReason('Correction of milk reception / unloading parameters');
     }
     populateUnloadForm(t);
+    if (isEdit) {
+      const m = stageMoment(t, 'unloaded', 'unloading_date', 'unloading_time');
+      if (m) { setUnloadingDate(m.date); setUnloadingTime(m.time); setUnloadingAmPm(m.ampm); }
+    }
     setShowUnloadModal(true);
   };
 
@@ -322,7 +329,8 @@ export default function UnloadingBay() {
     });
   };
 
-  useEditDeepLink(tankers, false, { unloaded: openUnloadModal });
+  useEmbeddedDone(showUnloadModal, embedded);
+  useEditDeepLink(tankers, false, { unloaded: openUnloadModal }, embedded);
 
   const handleUpdateUnloading = async () => {
     if (!activeTanker) return;
@@ -402,7 +410,7 @@ export default function UnloadingBay() {
   const filteredUnloadCompleted = unloadCompleted.filter(matchesSearch);
 
   return (
-    <Page>
+    <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={<>Milk Unloading Bay &amp; Silo Intake</>} />
 
@@ -782,6 +790,7 @@ export default function UnloadingBay() {
                   </div>
                 )}
                 {/* 4.1 Vehicle Details */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -797,6 +806,7 @@ export default function UnloadingBay() {
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '4px' }}>

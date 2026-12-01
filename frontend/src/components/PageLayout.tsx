@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
 /** Standard page wrapper: same padding, max width and spacing on every screen. */
-export function Page({ children, width = 'standard' }: { children: ReactNode; width?: 'standard' | 'narrow' }) {
-  return <div className={`page${width === 'narrow' ? ' page--narrow' : ''}`}>{children}</div>;
+export function Page({ children, width = 'standard', embedded = false }: { children: ReactNode; width?: 'standard' | 'narrow'; embedded?: boolean }) {
+  return <div className={`page${width === 'narrow' ? ' page--narrow' : ''}${embedded ? ' page--embedded-edit' : ''}`}>{children}</div>;
 }
 
 /** Standard page header: one title style, optional subtitle, actions on the right. */

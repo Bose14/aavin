@@ -1,5 +1,8 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useEditDeepLink } from '../../lib/useEditDeepLink';
+import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
+import { Locked } from '../../components/Locked';
+import { stageMoment } from '../../lib/stageMoment';
+import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -9,6 +12,8 @@ import { Page, PageHeader } from '../../components/PageLayout';
 
 export interface GrossQualityRow {
   id: string;
+  /** cell|bmc|dc of the BMC loading this row stands for (used when correcting the dispatch figures) */
+  key?: string;
   cell: string; // 'FC' | 'MC' | 'BC'
   bmc: string;
   fat: string;
@@ -170,7 +175,7 @@ interface GateOperationsProps {
   activeView?: 'receipt' | 'gross' | 'tare' | 'exit';
 }
 
-export default function GateOperations({ activeView = 'receipt' }: GateOperationsProps) {
+export default function GateOperations({ activeView = 'receipt', embedded }: GateOperationsProps & { embedded?: EmbeddedEdit }) {
   const { lang } = useTranslation();
   const { profile } = useAuth();
   const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
@@ -481,6 +486,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
 
         initialRows.push({
           id: `comp_${idx}`,
+          key: c.key,
           cell: cellLabel,
           bmc: (c.bmc_name || activeTanker.bmcs?.name || activeTanker.unit_name || '').toUpperCase(),
           fat: String(c.fat_pct ?? c.fat ?? activeTanker.dispatch_fat_pct ?? ''),
@@ -596,6 +602,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
     } else {
       setGrossWeightKg('');
     }
+    if (isEdit) {
+      const m = stageMoment(t, 'gross_weight', 'gross_date', 'entry_time');
+      if (m) { setGrossDate(m.date); setGrossEntryTime(m.time); setGrossEntryAmPm(m.ampm); }
+    }
     setShowGrossModal(true);
   };
 
@@ -624,6 +634,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
     const day = String(d.getDate()).padStart(2, '0');
     const mon = String(d.getMonth() + 1).padStart(2, '0');
     setTareDate(`${day}/${mon}/${d.getFullYear()}`);
+    if (isEdit) {
+      const m = stageMoment(t, 'tare_weight', 'tare_date', 'tare_time');
+      if (m) { setTareDate(m.date); setTareTime(m.time); setTareAmPm(m.ampm); }
+    }
     if (isEdit && (t.stage_data?.tare_weight || t.tare_weight_kg)) {
       const tw = t.stage_data?.tare_weight?.tare_weight_kg || t.tare_weight_kg;
       setTareWeightKg(tw ? String(tw) : '');
@@ -657,6 +671,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
     const day = String(d.getDate()).padStart(2, '0');
     const mon = String(d.getMonth() + 1).padStart(2, '0');
     setExitDate(`${day}/${mon}/${d.getFullYear()}`);
+    if (isEdit) {
+      const m = stageMoment(t, 'vehicle_exit', 'exit_date', 'exit_time');
+      if (m) { setExitDate(m.date); setExitTime(m.time); setExitAmPm(m.ampm); }
+    }
     setShowExitModal(true);
   };
 
@@ -665,12 +683,20 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
     return computeTimeDifference(dispatchDate, dispatchTime, dispatchAmPm, entryDate, entryTime, entryAmPm);
   }, [dispatchDate, dispatchTime, dispatchAmPm, entryDate, entryTime, entryAmPm]);
 
+  // While correcting, the dispatch quantity follows the litres of the rows below it
+  useEffect(() => {
+    if (!isEditingStage || !showGrossModal || grossQualityRows.length === 0) return;
+    const total = grossQualityRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+    setGrossDispatchQty(total > 0 ? String(Math.round(total * 100) / 100) : '');
+  }, [isEditingStage, showGrossModal, grossQualityRows]);
+
+  useEmbeddedDone(showEntryModal || showGrossModal || showTareModal || showExitModal, embedded);
   useEditDeepLink(tankers, false, {
     vehicle_entered: openEntryModal,
     gross_weight: openGrossModal,
     tare_weight: openTareModal,
     vehicle_exit: openExitModal,
-  });
+  }, embedded);
 
   const handleRecordStage = async (stageKey: string, payload: Record<string, any>) => {
     if (!activeTanker) return;
@@ -761,7 +787,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
       : filteredExitCompleted.length;
 
   return (
-    <Page>
+    <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={gateSubTab === 'receipt'
               ? (lang === 'ta' ? 'பால் வரவு பதிவு (Milk Receipt Entry)' : 'Milk Receipt Entry (Gate Reception)')
@@ -1682,6 +1708,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 </div>
 
                 {/* 5. Dispatch Date */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Dispatch Date
@@ -1699,6 +1726,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     }}
                   />
                 </div>
+                </Locked>
 
                 {/* 6. Dispatch Time(HHMM)(12 hour format) */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
@@ -1760,6 +1788,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 </div>
 
                 {/* 8. DC No */}
+                <Locked when={isEditingStage && String(activeTanker?.dc_number || '').includes(',')}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     DC No <span style={{ color: '#ef4444' }}>*</span>
@@ -1780,6 +1809,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     }}
                   />
                 </div>
+                </Locked>
 
                 {/* 9. Outlet Seal No */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
@@ -1947,6 +1977,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   </div>
                 )}
                 {/* 1. Vehicle No */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -1980,8 +2011,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 {/* 2. Received From */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '4px' }}>
                     Received From :
@@ -2007,8 +2040,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     ))}
                   </div>
                 </div>
+                </Locked>
 
                 {/* 3. DC NO */}
+                <Locked when={isEditingStage && String(activeTanker?.dc_number || '').includes(',')}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     DC NO: <span style={{ color: '#ef4444' }}>*</span>
@@ -2027,6 +2062,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     }}
                   />
                 </div>
+                </Locked>
 
                 {/* 4. Number of Cells */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
@@ -2107,6 +2143,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 </div>
 
                 {/* 7. Dispatch Quantity(Ltrs) */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Dispatch Quantity(Ltrs)
@@ -2124,6 +2161,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     }}
                   />
                 </div>
+                </Locked>
 
                 {/* 8. Gross Weight(Kgs) */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -2187,6 +2225,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                                 <input
                                   type="text"
                                   value={row.bmc}
+                                  disabled={isEditingStage}
                                   onChange={(e) => updateQualityRow(row.id, 'bmc', e.target.value)}
                                   style={{ width: 140, height: 26, padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2 }}
                                 />
@@ -2238,6 +2277,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                                 <input
                                   type="text"
                                   value={row.dcNo}
+                                  disabled={isEditingStage}
                                   onChange={(e) => updateQualityRow(row.id, 'dcNo', e.target.value)}
                                   style={{ width: 75, height: 26, padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2 }}
                                 />
@@ -2382,6 +2422,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   </div>
                 )}
                 {/* 1. Vehicle No */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -2414,8 +2455,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 {/* 2. Received From */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '3px' }}>
                     Received From :
@@ -2441,8 +2484,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     ))}
                   </div>
                 </div>
+                </Locked>
 
                 {/* 3. DC NO */}
+                <Locked when={isEditingStage && String(activeTanker?.dc_number || '').includes(',')}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     DC NO: <span style={{ color: '#ef4444' }}>*</span>
@@ -2461,8 +2506,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     }}
                   />
                 </div>
+                </Locked>
 
                 {/* 4. Dispatch Weight(Kgs) */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Dispatch Weight(Kgs)
@@ -2482,6 +2529,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     }}
                   />
                 </div>
+                </Locked>
 
                 {/* 5. Gross Weight(Kgs) */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
@@ -2757,6 +2805,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   </div>
                 )}
                 {/* 1. Vehicle No */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -2789,6 +2838,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 {/* 2. Exit Date */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
@@ -2849,6 +2899,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                 </div>
 
                 {/* 4. Received From */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '3px' }}>
                     Received From :
@@ -2874,8 +2925,10 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                     ))}
                   </div>
                 </div>
+                </Locked>
 
                 {/* 5. DC NO */}
+                <Locked when={isEditingStage && String(activeTanker?.dc_number || '').includes(',')}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.25rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     DC NO: <span style={{ color: '#ef4444' }}>*</span>
@@ -2896,6 +2949,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
                   {/* Keep test-compatible identifier */}
                   <span style={{ display: 'none' }}>TANKER OUT DETAILS Gate Pass Number Security Guard Name</span>
                 </div>
+                </Locked>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0' }}>
                   <button
