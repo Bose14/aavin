@@ -243,23 +243,21 @@ test('UI primitives & DataTable render empty state CTA, sticky table & totals ro
   );
   assert.ok(badgeHtml.includes('status-pill green'));
 
-  // 12-spoke radial LoadingSpinner matching user specifications & brand color palette
+  // Aavin x Azhizen collaboration LoadingSpinner (no visible loading text)
   const { LoadingSpinner, LoadingScreen } = loadTsModule('components/LoadingSpinner.tsx');
   const spinnerHtml = renderToStaticMarkup(
     React.createElement(LoadingSpinner, { size: 'lg', color: 'primary', label: 'Loading…' }),
   );
-  assert.ok(spinnerHtml.includes('aavin-spinner-svg'), 'Must render SVG spinner');
-  assert.ok(spinnerHtml.includes('var(--primary, #258bd6)'), 'Must use Aavin primary blue color');
-  assert.ok(spinnerHtml.includes('Loading…'), 'Must render label');
-  const spokeCount = (spinnerHtml.match(/<line/g) || []).length;
-  assert.equal(spokeCount, 12, 'Must render exactly 12 radial spokes');
+  assert.ok(spinnerHtml.includes('aavin-collab-loader'), 'Must render Aavin x Azhizen loader');
+  assert.ok(spinnerHtml.includes('/aavin-loader-logo.webp'), 'Must render Aavin logo');
+  assert.ok(spinnerHtml.includes('/azhizen-logo.png'), 'Must render Azhizen logo');
+  assert.ok(!spinnerHtml.includes('aavin-spinner-label'), 'Must not render visible loading text');
 
   const screenHtml = renderToStaticMarkup(
     React.createElement(LoadingScreen, { message: 'Loading operational data…', color: 'accent' }),
   );
   assert.ok(screenHtml.includes('aavin-loading-screen'), 'Must render loading screen');
-  assert.ok(screenHtml.includes('var(--accent, #70b423)'), 'Must support accent green color');
-  assert.ok(screenHtml.includes('Loading operational data…'), 'Must render custom message');
+  assert.ok(!screenHtml.includes('aavin-spinner-label'), 'Must not render visible loading text on screen');
 
   const profitChartHtml = renderToStaticMarkup(
     React.createElement(DailyProfitLossChart, {
