@@ -1,6 +1,7 @@
 /**
- * CC to CC dispatches (dairy transfers of milk) as Milk ACK statement lines: what we sent against what the other
- * CC reported back. Only products counted in litres are milk; butter, SMP and the like are not part of this statement.
+ * CC to CC dispatches (dairy transfers of milk) as Milk ACK statement lines, laid out as on the printed statement:
+ * kind CC, no route, our dairy's code, no name, the destination in DEST, the DC no as the invoice no; what we sent
+ * against what the other CC reported back. Only products counted in litres are milk; butter, SMP and the like are not part of this statement.
  */
 import type { AckInput } from './milkAck';
 
@@ -18,25 +19,21 @@ export function ackMilkType(productCode: string): string {
   return productCode.replace(/_/g, ' ').slice(0, 8);
 }
 
-/** MOR before noon (Indian time), EVE after; the transfer date's shift when the time is unknown. */
-export function ackShift(sentAt: string | null): string {
-  if (!sentAt) return 'MOR';
-  const hour = new Date(new Date(sentAt).getTime() + 5.5 * 3600 * 1000).getUTCHours();
-  return hour < 12 ? 'MOR' : 'EVE';
-}
+/** The statement's code for our own dairy as the sender of a CC to CC dispatch (as on the printed statement). */
+export const OWN_DAIRY_CC_CODE = 1;
 
 export function transfersToAckInputs(transfers: TransferForAck[]): AckInput[] {
   return transfers
     .filter((t) => t.unit === 'L' && t.sent_qty > 0)
     .map((t) => ({
       date: t.transfer_date,
-      shift: ackShift(t.sent_at),
+      shift: '',
       kind: 'CC',
       route: '',
       milk_type: ackMilkType(t.product_code),
       team: '',
-      code: null,
-      name: `${t.destination_name.toUpperCase()} (CC TO CC)`,
+      code: OWN_DAIRY_CC_CODE,
+      name: '',
       dest: t.destination_code,
       tanker: t.vehicle_number,
       inv_no: t.dc_number ?? '',
