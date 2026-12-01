@@ -251,15 +251,53 @@ input[type="checkbox"], input[type="radio"] {
 .badge.AM { background: var(--primary-light); color: var(--primary-dark); }
 .badge.PM { background: #fef9c3; color: #92400e; }
 
-/* ── Loading & Aavin x Azhizen Collab Loader ── */
-@keyframes aavin-collab-pulse {
-  0%, 100% {
-    opacity: 0.78;
-    transform: scale(0.97);
+/* ── Loading & Aavin x Azhizen Collab Loader (Slide-In & Lockup Handshake) ── */
+@keyframes aavin-slide-left {
+  0% {
+    opacity: 0.2;
+    transform: translateX(-22px);
   }
-  50% {
+  35%, 75% {
     opacity: 1;
-    transform: scale(1.03);
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0.2;
+    transform: translateX(-22px);
+  }
+}
+
+@keyframes aavin-slide-right {
+  0% {
+    opacity: 0.2;
+    transform: translateX(22px);
+  }
+  35%, 75% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0.2;
+    transform: translateX(22px);
+  }
+}
+
+@keyframes aavin-lockup-x {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.65);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  48%, 75% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.2;
+    transform: scale(0.65);
   }
 }
 
@@ -273,15 +311,15 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 .aavin-collab-logo-left {
-  animation: aavin-collab-pulse 1.6s ease-in-out infinite;
+  animation: aavin-slide-left 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .aavin-collab-x {
-  animation: aavin-collab-pulse 1.6s ease-in-out 0.2s infinite;
+  animation: aavin-lockup-x 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .aavin-collab-logo-right {
-  animation: aavin-collab-pulse 1.6s ease-in-out 0.4s infinite;
+  animation: aavin-slide-right 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .aavin-collab-bar-track {
