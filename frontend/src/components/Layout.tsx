@@ -16,7 +16,6 @@ interface NavItem {
 
 const adminNav: NavItem[] = [
   { to: '/admin/tanker', labelKey: 'navTankerRecords', fallbackLabel: 'Tanker Records' },
-  { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Daily Milk Entry' },
   { to: '/admin/reports', fallbackLabel: 'Reports' },
   { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
   {
@@ -24,6 +23,7 @@ const adminNav: NavItem[] = [
     fallbackLabel: 'Plant Operations',
     children: [
       { to: '/gate/dispatch', labelKey: 'navTankerDispatch', fallbackLabel: 'Tanker Dispatch' },
+      { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Daily Milk Entry' },
       { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Milk Receipt Entry' },
       { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
       { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Inspection' },
@@ -38,7 +38,6 @@ const adminNav: NavItem[] = [
     to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
     children: [
       { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
-      { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Daily Milk Entry' },
       { to: '/admin/bmc-report', fallbackLabel: 'Detailed BMC Report' },
       { to: '/admin/bmc-receipts', fallbackLabel: 'BMC Receipts' },
       { to: '/admin/milk-ack', fallbackLabel: 'Milk Ack Report' },
