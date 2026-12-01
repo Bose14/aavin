@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -90,6 +91,50 @@ export default function AdminMilkAck() {
 
   const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 
+  const downloadPdf = async () => {
+    setBusy('pdf');
+    setError('');
+    try {
+      const ackDays = !tooLongToView && days.length > 0
+        ? days
+        : ((await cachedGet<{ days: AckDay[] }>('/receipts/ack', { from: range.from, to: range.to })).data.days ?? []);
+      const rows = ackDays.flatMap((d) =>
+        d.rows.map((r) => [
+          r.is_total ? `TOTAL ${ddmmyyyy(d.date)}` : r.shift,
+          r.route,
+          r.code ?? '',
+          r.name,
+          r.tanker,
+          r.inv_no,
+          fmt(r.qty),
+          fmt(r.fat, 1),
+          fmt(r.snf, 2),
+          fmt(r.kg, 1),
+          r.acked ? fmt(r.ack_qty) : '',
+          r.acked ? fmt(r.ack_fat, 1) : '',
+          r.acked ? fmt(r.ack_snf, 2) : '',
+          r.acked ? fmt(r.ack_kg, 1) : '',
+          fmt(r.qty_diff),
+          fmt(r.diff_fat_kg, 2),
+          fmt(r.diff_snf_kg, 2),
+          fmt(r.loss_fat, 2),
+          fmt(r.loss_snf, 2),
+        ]),
+      );
+      downloadTableAsPdf({
+        title: 'Milk Ack Report',
+        subtitle: `Period: ${ddmmyyyy(range.from)} to ${ddmmyyyy(range.to)}`,
+        headers: HEAD,
+        rows,
+        filename: `Milk_Ack_${range.from}_to_${range.to}.pdf`,
+      });
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not download the file.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
   return (
     <Page>
       <PageHeader title="Milk Ack Report" subtitle="What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms." />
@@ -109,15 +154,24 @@ export default function AdminMilkAck() {
             <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
           </>
         )}
-        <button
-          type="button"
-          className="rp-pdf"
-          style={{ marginLeft: 'auto' }}
-          disabled={!!busy || invalid || tooLongToDownload}
-          onClick={() => void download('current', range.from, range.to)}
-        >
-          {busy === 'current' ? 'Preparing…' : 'Download Excel'}
-        </button>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            className="rp-pdf"
+            disabled={!!busy || invalid || tooLongToDownload}
+            onClick={() => void download('current', range.from, range.to)}
+          >
+            {busy === 'current' ? 'Preparing…' : 'Download Excel'}
+          </button>
+          <button
+            type="button"
+            className="rp-pdf"
+            disabled={!!busy || invalid || tooLongToDownload}
+            onClick={() => void downloadPdf()}
+          >
+            {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
+          </button>
+        </div>
       </div>
       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
         Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).

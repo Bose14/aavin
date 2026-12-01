@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -63,6 +64,48 @@ export default function ProductionStatement() {
   const showStock = days.some((d) => d.whole_milk_ob != null);
   const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 
+  const downloadPdf = () => {
+    const headers = [
+      'Date',
+      'Loads',
+      'Milk received (L)',
+      'Fat %',
+      'SNF %',
+      'Fat (kg)',
+      'SNF (kg)',
+      ...(showStock ? ['Whole milk O/B (L)', 'Whole milk C/B (L)'] : []),
+    ];
+    const rows = [
+      ...days.map((d) => [
+        ddmm(d.date),
+        d.trips || '',
+        d.litres ? fmt(d.litres) : '',
+        d.litres ? fmt(d.fat_pct, 2) : '',
+        d.litres ? fmt(d.snf_pct, 2) : '',
+        d.litres ? fmt(d.kg_fat, 1) : '',
+        d.litres ? fmt(d.kg_snf, 1) : '',
+        ...(showStock ? [fmt(d.whole_milk_ob), fmt(d.whole_milk_cb)] : []),
+      ]),
+      [
+        'Total',
+        total.trips,
+        fmt(total.litres),
+        fmt(pct(total.kg_fat), 2),
+        fmt(pct(total.kg_snf), 2),
+        fmt(total.kg_fat, 1),
+        fmt(total.kg_snf, 1),
+        ...(showStock ? ['', ''] : []),
+      ],
+    ];
+    downloadTableAsPdf({
+      title: 'Daily Production Statement',
+      subtitle: `Month: ${month}`,
+      headers,
+      rows,
+      filename: `Daily_Statement_${month}.pdf`,
+    });
+  };
+
   return (
     <Page>
       <PageHeader title="Daily Milk & Solids Statement" subtitle="Milk received from the BMCs each day with its fat and SNF. Filled in automatically from accepted tanker loads." />
@@ -72,6 +115,7 @@ export default function ProductionStatement() {
           <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} style={input} />
         </label>
         <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download Excel'}</button>
+        <button type="button" className="rp-pdf" disabled={busy || loading || days.length === 0} onClick={downloadPdf}>Download PDF</button>
       </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (

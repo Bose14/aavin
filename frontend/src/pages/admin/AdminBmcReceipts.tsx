@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -96,6 +97,67 @@ export default function AdminBmcReceipts() {
 
   const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 
+  const downloadPdf = async () => {
+    setDownloading(true);
+    setError('');
+    try {
+      const receiptDays = !tooLongToView && days.length > 0
+        ? days
+        : ((await cachedGet<{ days: ReceiptDay[] }>('/receipts/bmc', { from, to })).data.days ?? []);
+      const rows = receiptDays.flatMap((d) => [
+        ...d.rows.map((r) => [
+          r.sno ?? '',
+          ddmmyyyy(d.date),
+          r.team,
+          r.cc_code ?? '',
+          r.name,
+          nf(r.capacity),
+          nf(r.ob),
+          nf(r.am),
+          nf(r.pm),
+          nf(r.total),
+          nf(r.to_send),
+          nf(r.cb),
+          nf(r.loaded),
+          nf(r.act_cb),
+          nf(r.diff),
+          `${r.util}%`,
+          r.flag,
+        ]),
+        [
+          '',
+          `Total ${ddmmyyyy(d.date)}`,
+          '',
+          '',
+          d.total.name || 'Total',
+          nf(d.total.capacity),
+          nf(d.total.ob),
+          nf(d.total.am),
+          nf(d.total.pm),
+          nf(d.total.total),
+          nf(d.total.to_send),
+          nf(d.total.cb),
+          nf(d.total.loaded),
+          nf(d.total.act_cb),
+          nf(d.total.diff),
+          `${d.total.util}%`,
+          d.total.flag,
+        ],
+      ]);
+      downloadTableAsPdf({
+        title: 'BMC Receipts & Dispatch Report',
+        subtitle: `Period: ${ddmmyyyy(from)} to ${ddmmyyyy(to)}`,
+        headers: HEAD,
+        rows,
+        filename: `BMC_Receipts_${from}_to_${to}.pdf`,
+      });
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not download the file.'));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <Page>
       <PageHeader title="BMC Receipts" subtitle="Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day." />
@@ -111,6 +173,9 @@ export default function AdminBmcReceipts() {
         </label>
         <button type="button" className="rp-pdf" onClick={download} disabled={invalid || downloading || tooLongToDownload}>
           {downloading ? 'Preparing…' : 'Download Excel'}
+        </button>
+        <button type="button" className="rp-pdf" onClick={() => void downloadPdf()} disabled={invalid || downloading || tooLongToDownload}>
+          {downloading ? 'Preparing…' : 'Download PDF'}
         </button>
         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Downloads can cover up to a year. The table below shows up to 31 days.</span>
       </div>

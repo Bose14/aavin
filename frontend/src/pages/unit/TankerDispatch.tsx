@@ -543,6 +543,14 @@ export default function TankerDispatch() {
           >
             {t('exportXlsx')}
           </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => void triggerBlobDownload('/tanker/export/pdf', {}, 'tanker_dispatches.pdf')}
+            style={{ fontSize: '13px', padding: '6px 12px' }}
+          >
+            Download PDF
+          </button>
         </div></PageHeader>
 
       {/* Admin BMC Selector */}
