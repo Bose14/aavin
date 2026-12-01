@@ -94,6 +94,8 @@ export default function AdminTankerRecords() {
   const [detailTripId, setDetailTripId] = useState<string | null>(null);
   // Records and stats data
   const [records, setRecords] = useState<any[]>([]);
+  // CC to CC dispatches (dairy transfers) shown among the tanker rows on the All tab
+  const [ccRows, setCcRows] = useState<any[]>([]);
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
   const [teamUserCounts, setTeamUserCounts] = useState<Record<string, number>>({});
@@ -223,6 +225,11 @@ export default function AdminTankerRecords() {
         if (toDate) params.to = toDate;
         if (searchQuery.trim()) params.search = searchQuery.trim();
 
+        // CC to CC dispatches for the same period; they have no gate/QC journey, so only the All tab and no filters that need one
+        const wantCc = activeTab === 'all' && !selectedStageChip && !selectedUnitId && !waitingTeamFilter;
+        const ccPromise = wantCc
+          ? api.get<any[]>('/transfers', { params: { from: fromDate || undefined, to: toDate || undefined } }).then((r) => r.data).catch(() => [] as any[])
+          : Promise.resolve([] as any[]);
         const [tResSettled, sResSettled] = await Promise.allSettled([
           api.get<any[]>('/tanker', { params }),
           api.get<StatsResponse>('/tanker/stats', {
@@ -233,6 +240,12 @@ export default function AdminTankerRecords() {
             },
           }),
         ]);
+
+        const q = searchQuery.trim().toLowerCase();
+        const cc = (await ccPromise)
+          .map((t: any) => ({ ...t, id: `cc-${t.id}`, is_transfer: true, date: t.transfer_date }))
+          .filter((t: any) => !q || [t.vehicle_number, t.dc_number, t.driver_name, t.destination_name].some((v) => String(v ?? '').toLowerCase().includes(q)));
+        setCcRows(cc);
 
         if (tResSettled.status === 'fulfilled') {
           const data = tResSettled.value.data || [];
@@ -328,6 +341,7 @@ export default function AdminTankerRecords() {
   };
 
   const handleOpenDrawer = (trip: any) => {
+    if (trip.is_transfer) return; // CC to CC entries are edited on the Transfers page
     setDetailTripId(String(trip.id));
   };
 
@@ -632,8 +646,43 @@ export default function AdminTankerRecords() {
       });
     }
 
-    return cols;
+    // CC to CC rows have no journey: show their own details in the matching columns and a dash elsewhere
+    const STATUS_TEXT: Record<string, string> = { in_transit: 'In transit', received: 'Received', rejected: 'Rejected' };
+    const ccCell = (key: string, r: any) => {
+      switch (key) {
+        case 'date':
+          return (
+            <div style={{ borderLeft: '4px solid #7c3aed', paddingLeft: 8 }}>
+              <div style={{ fontWeight: 700 }}>{String(r.transfer_date).slice(8, 10)}/{String(r.transfer_date).slice(5, 7)}/{String(r.transfer_date).slice(0, 4)}</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{r.sent_at ? new Date(r.sent_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : ''}</div>
+            </div>
+          );
+        case 'bmc':
+          return <div><div style={{ fontWeight: 700 }}>To {r.destination_name}</div><div style={{ fontSize: '0.75rem', color: '#64748b' }}>{r.product_name}</div></div>;
+        case 'tanker':
+          return <div><div style={{ fontWeight: 700 }}>{r.vehicle_number}</div><div style={{ fontSize: '0.75rem', color: '#64748b' }}>DC {r.dc_number ?? '—'}</div></div>;
+        case 'driver':
+          return r.driver_name || '—';
+        case 'dispatched':
+          return `${Number(r.sent_qty).toLocaleString('en-IN')} ${r.unit}`;
+        case 'stage':
+          return <span style={{ background: '#ede9fe', color: '#5b21b6', fontWeight: 700, borderRadius: 4, padding: '2px 8px', fontSize: '0.78rem' }}>CC to CC · {STATUS_TEXT[r.status] ?? r.status}</span>;
+        case 'received':
+          return r.received_qty != null ? `${Number(r.received_qty).toLocaleString('en-IN')} ${r.unit}` : '—';
+        case 'transit_loss':
+          return r.variance?.qty_diff != null ? Number(r.variance.qty_diff).toLocaleString('en-IN', { maximumFractionDigits: 1 }) : '—';
+        default:
+          return '—';
+      }
+    };
+    return cols.map((c) => ({ ...c, render: (r: any) => (r.is_transfer ? ccCell(c.key, r) : c.render(r)) }));
   }, [visibleColumns]);
+
+  // Tanker rows and CC to CC rows together, newest date first
+  const tableRows = useMemo(
+    () => (ccRows.length ? [...ccRows, ...records].sort((a, b) => String(b.date).localeCompare(String(a.date))) : records),
+    [ccRows, records],
+  );
 
   return (
     <Page>
@@ -780,7 +829,7 @@ export default function AdminTankerRecords() {
             Milk ACK Report (.xlsx)
           </button>
         )}
-        rows={loading ? [] : records}
+        rows={loading ? [] : tableRows}
         columns={columns}
         getRowKey={(r) => r.id}
         searchable={false}
