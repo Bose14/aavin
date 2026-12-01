@@ -243,7 +243,7 @@ test('UI primitives & DataTable render empty state CTA, sticky table & totals ro
   );
   assert.ok(badgeHtml.includes('status-pill green'));
 
-  // Aavin x Azhizen collaboration LoadingSpinner
+  // Aavin x Azhizen collaboration LoadingSpinner (no visible loading text)
   const { LoadingSpinner, LoadingScreen } = loadTsModule('components/LoadingSpinner.tsx');
   const spinnerHtml = renderToStaticMarkup(
     React.createElement(LoadingSpinner, { size: 'lg', color: 'primary', label: 'Loading…' }),
@@ -251,13 +251,13 @@ test('UI primitives & DataTable render empty state CTA, sticky table & totals ro
   assert.ok(spinnerHtml.includes('aavin-collab-loader'), 'Must render Aavin x Azhizen loader');
   assert.ok(spinnerHtml.includes('/aavin-loader-logo.webp'), 'Must render Aavin logo');
   assert.ok(spinnerHtml.includes('/azhizen-logo.png'), 'Must render Azhizen logo');
-  assert.ok(spinnerHtml.includes('Loading…'), 'Must render label');
+  assert.ok(!spinnerHtml.includes('aavin-spinner-label'), 'Must not render visible loading text');
 
   const screenHtml = renderToStaticMarkup(
     React.createElement(LoadingScreen, { message: 'Loading operational data…', color: 'accent' }),
   );
   assert.ok(screenHtml.includes('aavin-loading-screen'), 'Must render loading screen');
-  assert.ok(screenHtml.includes('Loading operational data…'), 'Must render custom message');
+  assert.ok(!screenHtml.includes('aavin-spinner-label'), 'Must not render visible loading text on screen');
 
   const profitChartHtml = renderToStaticMarkup(
     React.createElement(DailyProfitLossChart, {

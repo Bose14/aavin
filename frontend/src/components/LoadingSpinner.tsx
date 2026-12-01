@@ -104,47 +104,18 @@ export function LoadingSpinner({
     </div>
   );
 
-  if (!label) {
-    return (
-      <span
-        className={`aavin-spinner-container ${className}`.trim()}
-        style={{
-          display: inline ? 'inline-flex' : 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          ...style,
-        }}
-      >
-        {lockup}
-      </span>
-    );
-  }
-
   return (
-    <div
-      className={`aavin-spinner-container ${inline ? 'inline' : 'vertical'} ${className}`.trim()}
+    <span
+      className={`aavin-spinner-container ${className}`.trim()}
       style={{
         display: inline ? 'inline-flex' : 'flex',
-        flexDirection: inline ? 'row' : 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: inline ? '0.65rem' : '0.75rem',
         ...style,
       }}
     >
       {lockup}
-      <span
-        className="aavin-spinner-label"
-        style={{
-          fontSize: logoHeight <= 24 ? '0.8rem' : '0.88rem',
-          fontWeight: 500,
-          color: 'var(--text-muted, #64748b)',
-          letterSpacing: '0.015em',
-        }}
-      >
-        {label}
-      </span>
-    </div>
+    </span>
   );
 }
 
