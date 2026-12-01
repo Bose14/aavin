@@ -279,4 +279,10 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
   assert.ok(createModalSrc.includes('[1, 2, 3]'), 'No.of Cells must have 1, 2, 3');
   assert.ok(createModalSrc.includes("'/tanker/create'"), 'CreateTankerModal must post to /tanker/create');
   assert.ok(tankerRouteSrc.includes("router.post('/create', requireRole('admin')"), 'Backend must expose admin-only POST /tanker/create');
+
+  // Copyright footer in Layout and Login
+  const layoutSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
+  const loginSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/Login.tsx'), 'utf8');
+  assert.ok(layoutSrc.includes('Azhizen Solutions (OPC) Private Limited'), 'Layout must include Azhizen copyright footer');
+  assert.ok(loginSrc.includes('Azhizen Solutions (OPC) Private Limited'), 'Login must include Azhizen copyright footer');
 });

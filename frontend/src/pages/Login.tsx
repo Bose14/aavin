@@ -76,9 +76,8 @@ export default function Login() {
           </button>
         </form>
       </div>
-      <footer style={{ textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-        <div>© 2026 Azhizen Solutions (OPC) Private Limited. All Rights Reserved.</div>
-        <div>Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong></div>
+      <footer style={{ color: 'var(--text-muted)', fontSize: '0.78rem', textAlign: 'center' }}>
+        Designed and Developed by <strong style={{ color: 'var(--text)' }}>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
       </footer>
     </div>
   );
