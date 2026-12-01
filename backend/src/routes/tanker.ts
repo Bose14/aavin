@@ -38,6 +38,7 @@ import {
   listDestinations,
   CorrectionError,
   correctTripLoadings,
+  correctDispatchQuality,
   istTimestamp,
 } from '../lib/tripStore';
 import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
@@ -1389,6 +1390,7 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
 
     // Values kept on the BMC loading rows (seal, dispatch time, DC number) first: it can refuse the change
     await correctTripLoadings(tripId, String(trip.date ?? ''), { ...plan.loadingPatch, dcNumber: plan.dcNumber });
+    if (plan.dispatchEdits) await correctDispatchQuality(tripId, dairyUnitId, plan.dispatchEdits);
     const doneAtIso = plan.doneAt ? istTimestamp(plan.doneAt.date, plan.doneAt.time) : undefined;
     if (doneAtIso && stage_name === 'vehicle_entered') plan.tripPatch.entered_at = doneAtIso;
     if (doneAtIso && stage_name === 'vehicle_exit') plan.tripPatch.exited_at = doneAtIso;

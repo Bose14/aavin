@@ -397,6 +397,7 @@ export function buildCompartments(cells: TankerCell[], loadings: LoadingRow[]) {
           cell.cell_key === 'BC'
             ? order.length === 3 ? 'Rear Compartment (Comp 3)' : 'Rear Compartment (Comp 2)'
             : CELL_NAMES[cell.cell_key],
+        key: `${cell.cell_key}|${last.bmc_id}|${last.dc_number}`,
         cell_key: cell.cell_key,
         cell: cell.cell_key,
         quantity_litres: round2(rows.reduce((s, r) => s + Number(r.quantity_litres), 0)),
@@ -857,6 +858,40 @@ export async function correctTripLoadings(
       .eq('id', rows[0].id);
     if (e) throw new Error(e.message);
   }
+}
+
+export interface DispatchEdit { key: string; qty: number; fat: number; snf: number; temp: number | null }
+
+/**
+ * Corrections to what each BMC loaded into each cell (litres, fat, SNF, temperature). `key` is the
+ * compartment key `cell|bmc|dc`. When a BMC loaded a cell in several goes, the new total is shared out
+ * in proportion to the earlier loads and the fat / SNF apply to all of them.
+ */
+export async function correctDispatchQuality(tripId: string, dairyUnitId: string, edits: DispatchEdit[]): Promise<void> {
+  if (edits.length === 0) return;
+  const { data, error } = await supabase.from('trip_loadings').select('id, bmc_id, dc_number, cell_key, quantity_litres').eq('trip_id', tripId).order('id');
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  for (const e of edits) {
+    const group = rows.filter((r) => `${r.cell_key}|${r.bmc_id}|${r.dc_number}` === e.key);
+    if (group.length === 0) throw new CorrectionError('A dispatch row no longer matches this tanker. Close the form and open it again.');
+    const old = group.reduce((s, r) => s + Number(r.quantity_litres), 0);
+    let left = round2(e.qty);
+    for (const [i, r] of group.entries()) {
+      const last = i === group.length - 1;
+      const share = last ? left : round2(old > 0 ? (e.qty * Number(r.quantity_litres)) / old : e.qty / group.length);
+      left = round2(left - share);
+      const { error: upErr } = await supabase.from('trip_loadings')
+        .update({ quantity_litres: share, fat_pct: e.fat, snf_pct: e.snf, ...(e.temp != null ? { temperature: e.temp } : {}) })
+        .eq('id', r.id);
+      if (upErr) throw new Error(upErr.message);
+    }
+  }
+  const { data: all, error: sumErr } = await supabase.from('trip_loadings').select('quantity_litres').eq('trip_id', tripId);
+  if (sumErr) throw new Error(sumErr.message);
+  const total = round2((all ?? []).reduce((s, r) => s + Number(r.quantity_litres), 0));
+  const { error: tErr } = await supabase.from('tanker_trips').update({ loaded_litres: total }).eq('id', tripId).eq('dairy_unit_id', dairyUnitId);
+  if (tErr) throw new Error(tErr.message);
 }
 
 /** Admin removes a whole trip; a BMC removes only its own loadings while the trip is still loading. */
