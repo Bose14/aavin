@@ -805,7 +805,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
     <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={gateSubTab === 'receipt'
-              ? (lang === 'ta' ? 'பால் வரவு பதிவு (Milk Receipt Entry)' : 'Milk Receipt Entry (Gate Reception)')
+              ? (lang === 'ta' ? 'டேங்கர் அனுப்புகை படிவம் (Tanker Dispatch Form)' : 'Tanker Dispatch Form')
               : gateSubTab === 'gross'
               ? (lang === 'ta' ? 'மொத்த எடை பதிவு (Gross Weight Entry)' : 'Vehicle Gross Weight Entry (Weighbridge)')
               : gateSubTab === 'tare'
@@ -833,7 +833,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
           </div>
           {gateSubTab === 'receipt' && !embedded && (
             <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setShowReceiptForm(true)}>
-              + New Milk Receipt Entry
+              + New Tanker Dispatch Form
             </button>
           )}
           <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
@@ -974,7 +974,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
-                  No tankers waiting. Use “+ New Milk Receipt Entry” when a tanker arrives with its despatch note
+                  No tankers waiting. Use “+ New Tanker Dispatch Form” when a tanker arrives with its despatch note
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
                   The despatch note is typed in once, and the tanker then moves straight on to Gross Weight.
@@ -1040,7 +1040,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                               className="btn btn-primary btn-sm"
                               style={{ fontWeight: 700, padding: '4px 12px' }}
                             >
-                              Milk Receipt Entry
+                              Tanker Dispatch Form
                             </button>
                           </td>
                         </tr>
@@ -1124,7 +1124,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                   No vehicles currently waiting for Gross Weight Entry
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
-                  Vehicles that complete Milk Receipt Entry at Gate 1 will appear in this sheet for gross weighing.
+                  Vehicles that complete the Tanker Dispatch Form at Gate 1 will appear in this sheet for gross weighing.
                 </p>
               </div>
             ) : (
