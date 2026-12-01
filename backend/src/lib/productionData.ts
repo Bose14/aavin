@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { supabase } from '../supabase';
 import { chunk, fetchAllPages } from './paging';
+import { loadSentByDate } from './transferStore';
 import {
   buildLedger, addDays, summariseReceipts,
   type BmcReceiptDay, type LedgerDay, type LedgerEntry, type LedgerHead, type LedgerOpening,
@@ -62,11 +63,16 @@ export async function loadLedger(dairyUnitId: string, product: ProductRow, from:
     if (error) throw new Error(error.message);
     for (const e of data ?? []) entries.push({ head_id: e.head_id, entry_date: String(e.entry_date), qty: Number(e.qty) });
   }
-  // Automatic columns (whole milk receipt) come from the app, not from typed entries.
+  // Automatic columns come from the app, not from typed entries.
   const auto = heads.filter((h) => h.source === 'bmc_receipts');
   if (auto.length) {
     const rec = await loadBmcReceipts(dairyUnitId, lo, to);
     for (const [date, r] of rec) entries.push({ head_id: auto[0].id, entry_date: date, qty: r.litres });
+  }
+  const out = heads.find((h) => h.source === 'transfers_out');
+  if (out) {
+    const sent = await loadSentByDate(dairyUnitId, product.id, to);
+    for (const [date, qty] of sent) entries.push({ head_id: out.id, entry_date: date, qty });
   }
   const days = buildLedger({ heads, entries: entries.filter((e) => e.entry_date <= to), opening, from, to });
   return { product, heads, opening, days };
