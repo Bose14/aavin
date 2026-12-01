@@ -55,7 +55,39 @@ test('CIP result updates the trip, but not after the tanker has left', async () 
 
 test('entry and exit details are copied to the trip', async () => {
   const e = await plan('vehicle_entered', { driver_name: ' Ravi ', seal_number: 'S9', dc_number: 'DC-1' }, { stage_name: 'vehicle_entered', status: 'done' });
-  assert.deepEqual(e.tripPatch, { driver_name: 'Ravi', seal_number: 'S9', dc_number: 'DC-1' });
+  assert.deepEqual(e.tripPatch, { driver_name: 'Ravi' });
+  assert.equal(e.loadingPatch.outlet_seal_no, 'S9');
+  assert.equal(e.dcNumber, 'DC-1');
   const x = await plan('vehicle_exit', { security_guard: 'Mani' }, { stage_name: 'vehicle_exit', status: 'done' });
   assert.equal(x.tripPatch.security_guard, 'Mani');
+});
+
+const entered = { stage_name: 'vehicle_entered', status: 'done' };
+
+test('vehicle entry edits reach the trip and the BMC loading rows', async () => {
+  const p = await plan('vehicle_entered', {
+    driver_name: ' Murugan ', driver_phone: '98', outlet_seal_no: 'ab12', dc_number: 'DC-9',
+    dispatch_date: '2026-12-01', dispatch_time: '10:30 PM', entry_date: '2026-12-02', entry_time: '01:15 AM',
+  }, entered, { date: '2026-12-01', dc_number: 'DC-1' });
+  assert.equal(p.error, undefined);
+  assert.equal(p.tripPatch.driver_name, 'Murugan');
+  assert.equal(p.tripPatch.driver_phone, '98');
+  assert.equal(p.loadingPatch.outlet_seal_no, 'AB12');
+  assert.equal(p.loadingPatch.dispatch_time_text, '10:30 PM');
+  assert.equal(p.dcNumber, 'DC-9');
+  assert.deepEqual(p.enteredAt, { date: '2026-12-02', time: '01:15 AM' });
+  assert.equal(p.stageData.seal_number, 'AB12');
+});
+
+test('an unchanged DC number is left alone and a changed dispatch date is refused', async () => {
+  const same = await plan('vehicle_entered', { dc_number: 'DC-1' }, entered, { date: '2026-12-01', dc_number: 'DC-1' });
+  assert.equal(same.dcNumber, undefined);
+  const moved = await plan('vehicle_entered', { dispatch_date: '2026-12-05' }, entered, { date: '2026-12-01' });
+  assert.match(moved.error, /dispatch date/i);
+});
+
+test('vehicle exit edits update the gate pass number and exit moment', async () => {
+  const p = await plan('vehicle_exit', { gate_pass_number: '000123', exit_date: '2026-12-02', exit_time: '02:00 PM' }, { stage_name: 'vehicle_exit', status: 'done' });
+  assert.equal(p.tripPatch.gate_pass_no, '000123');
+  assert.deepEqual(p.exitedAt, { date: '2026-12-02', time: '02:00 PM' });
 });

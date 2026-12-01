@@ -36,6 +36,9 @@ import {
   updateStageData,
   updateTrip,
   listDestinations,
+  CorrectionError,
+  correctTripLoadings,
+  istTimestamp,
 } from '../lib/tripStore';
 import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
 import type { LegacyTripRow } from '../lib/tripStore';
@@ -50,6 +53,10 @@ router.use(authMiddleware);
 function sendError(res: import('express').Response, err: unknown) {
   if (err instanceof DispatchError) {
     res.status(err.status).json({ error: err.message });
+    return;
+  }
+  if (err instanceof CorrectionError) {
+    res.status(400).json({ error: err.message });
     return;
   }
   console.error('[tanker]', err);
@@ -1379,6 +1386,11 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
       res.status(400).json({ error: plan.error });
       return;
     }
+
+    // Values kept on the BMC loading rows (seal, dispatch time, DC number) first: it can refuse the change
+    await correctTripLoadings(tripId, String(trip.date ?? ''), { ...plan.loadingPatch, dcNumber: plan.dcNumber });
+    if (plan.enteredAt) plan.tripPatch.entered_at = istTimestamp(plan.enteredAt.date, plan.enteredAt.time);
+    if (plan.exitedAt) plan.tripPatch.exited_at = istTimestamp(plan.exitedAt.date, plan.exitedAt.time);
 
     const mergedData = {
       ...(oldData || {}),
