@@ -12,6 +12,8 @@ import { Page, PageHeader } from '../../components/PageLayout';
 
 export interface GrossQualityRow {
   id: string;
+  /** cell|bmc|dc of the BMC loading this row stands for (used when correcting the dispatch figures) */
+  key?: string;
   cell: string; // 'FC' | 'MC' | 'BC'
   bmc: string;
   fat: string;
@@ -484,6 +486,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
 
         initialRows.push({
           id: `comp_${idx}`,
+          key: c.key,
           cell: cellLabel,
           bmc: (c.bmc_name || activeTanker.bmcs?.name || activeTanker.unit_name || '').toUpperCase(),
           fat: String(c.fat_pct ?? c.fat ?? activeTanker.dispatch_fat_pct ?? ''),
@@ -679,6 +682,13 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
   const calculatedTimeDiff = useMemo(() => {
     return computeTimeDifference(dispatchDate, dispatchTime, dispatchAmPm, entryDate, entryTime, entryAmPm);
   }, [dispatchDate, dispatchTime, dispatchAmPm, entryDate, entryTime, entryAmPm]);
+
+  // While correcting, the dispatch quantity follows the litres of the rows below it
+  useEffect(() => {
+    if (!isEditingStage || !showGrossModal || grossQualityRows.length === 0) return;
+    const total = grossQualityRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+    setGrossDispatchQty(total > 0 ? String(Math.round(total * 100) / 100) : '');
+  }, [isEditingStage, showGrossModal, grossQualityRows]);
 
   useEmbeddedDone(showEntryModal || showGrossModal || showTareModal || showExitModal, embedded);
   useEditDeepLink(tankers, false, {
@@ -2180,7 +2190,6 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                 </div>
 
                 {/* Dispatch Quality Section */}
-                <Locked when={isEditingStage}>
                 <div style={{ marginTop: '1.5rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
                   <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#334155', marginBottom: '0.75rem' }}>
                     Dispatch Quality
@@ -2216,6 +2225,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                                 <input
                                   type="text"
                                   value={row.bmc}
+                                  disabled={isEditingStage}
                                   onChange={(e) => updateQualityRow(row.id, 'bmc', e.target.value)}
                                   style={{ width: 140, height: 26, padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2 }}
                                 />
@@ -2267,6 +2277,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                                 <input
                                   type="text"
                                   value={row.dcNo}
+                                  disabled={isEditingStage}
                                   onChange={(e) => updateQualityRow(row.id, 'dcNo', e.target.value)}
                                   style={{ width: 75, height: 26, padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2 }}
                                 />
@@ -2278,7 +2289,6 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                     })}
                   </div>
                 </div>
-                </Locked>
 
                 {/* Action Buttons matching photo */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '10px', marginTop: '1.5rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0' }}>

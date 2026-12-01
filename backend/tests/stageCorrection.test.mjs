@@ -102,3 +102,18 @@ test('the date and time typed on any stage form move the stage to that moment', 
   const bad = await plan('vehicle_exit', { exit_date: '31/02/2026', exit_time: '01:00 PM' }, { stage_name: 'vehicle_exit', status: 'done' });
   assert.match(bad.error, /date/i);
 });
+
+test('gross weight edit carries the corrected dispatch litres, fat and SNF per BMC row', async () => {
+  const stage = { stage_name: 'gross_weight', status: 'done' };
+  const ok = await plan('gross_weight', {
+    gross_weight_kg: 20000,
+    quality_breakdown: [{ key: 'FC|7|DC-1', qty: '5000', fat: '4.3', snf: '8.4', temp: '4.5' }, { id: 'x', qty: '1' }],
+  }, stage, { tare_weight_kg: 8000 });
+  assert.equal(ok.error, undefined);
+  assert.deepEqual(ok.dispatchEdits, [{ key: 'FC|7|DC-1', qty: 5000, fat: 4.3, snf: 8.4, temp: 4.5 }]);
+  assert.ok(ok.refreshAck);
+  const bad = await plan('gross_weight', { gross_weight_kg: 20000, quality_breakdown: [{ key: 'FC|7|DC-1', qty: '0', fat: '4', snf: '8' }] }, stage, { tare_weight_kg: 8000 });
+  assert.match(bad.error, /litres/);
+  const badFat = await plan('gross_weight', { gross_weight_kg: 20000, quality_breakdown: [{ key: 'FC|7|DC-1', qty: '10', fat: '40', snf: '8' }] }, stage, { tare_weight_kg: 8000 });
+  assert.match(badFat.error, /fat/i);
+});

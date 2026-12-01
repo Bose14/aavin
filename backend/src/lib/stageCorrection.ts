@@ -23,6 +23,8 @@ export interface CorrectionPlan {
   loadingPatch: { outlet_seal_no?: string; dispatch_time_text?: string };
   /** New DC number (the trip's loading and acknowledgement rows carry it). */
   dcNumber?: string;
+  /** New litres / fat / SNF / temperature of what each BMC loaded into each cell (gross weight form). */
+  dispatchEdits?: Array<{ key: string; qty: number; fat: number; snf: number; temp: number | null }>;
   /** The date and time typed on the stage's form (ISO date + "hh:mm AM"): the moment the stage is shown as done at. */
   doneAt?: { date: string; time: string };
 }
@@ -99,6 +101,21 @@ export function planCorrection(input: {
   const moment = stageMomentFromChanges(stage_name, changes);
   if (moment.error) return fail(moment.error);
   if (moment.doneAt) plan.doneAt = moment.doneAt;
+
+  if (stage_name === 'gross_weight' && Array.isArray(changes.quality_breakdown)) {
+    const edits: NonNullable<CorrectionPlan['dispatchEdits']> = [];
+    for (const r of changes.quality_breakdown as Array<Record<string, unknown>>) {
+      if (!r || !has(r.key)) continue;
+      const qty = Number(r.qty); const fat = Number(r.fat); const snf = Number(r.snf);
+      const temp = has(r.temp) ? Number(r.temp) : null;
+      if (!Number.isFinite(qty) || qty <= 0) return fail('Enter valid dispatch litres for every row.');
+      if (!Number.isFinite(fat) || fat <= 0 || fat > 15) return fail('Enter a valid dispatch fat % for every row.');
+      if (!Number.isFinite(snf) || snf <= 0 || snf > 15) return fail('Enter a valid dispatch SNF % for every row.');
+      if (temp != null && !Number.isFinite(temp)) return fail('Enter a valid temperature.');
+      edits.push({ key: text(r.key), qty, fat, snf, temp });
+    }
+    if (edits.length) { plan.dispatchEdits = edits; plan.refreshAck = true; }
+  }
 
   // A changed DC number applies to the trip's loading rows whatever stage form it was typed on
   if (has(changes.dc_number) && text(changes.dc_number) !== text(trip.dc_number ?? '')) {
