@@ -763,6 +763,7 @@ export default function AdminTankerRecords() {
             Milk ACK Report (.xlsx)
           </button>
         )}
+        loading={loading}
         rows={loading ? [] : records}
         columns={columns}
         getRowKey={(r) => r.id}

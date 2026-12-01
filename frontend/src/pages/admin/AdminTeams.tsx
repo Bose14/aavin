@@ -807,6 +807,7 @@ export default function AdminTeams() {
             setFilterStatus('all');
             setSearchQuery('');
           }}
+          loading={loadingUsers}
           rows={loadingUsers ? [] : filteredUsers}
           columns={userColumns}
           getRowKey={(u) => u.id}

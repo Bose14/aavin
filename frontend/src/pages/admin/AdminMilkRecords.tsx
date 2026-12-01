@@ -516,6 +516,7 @@ export default function AdminMilkRecords() {
               { key: 'from', label: 'From', type: 'date', value: from, onChange: setFrom },
               { key: 'to', label: 'To', type: 'date', value: to, onChange: setTo },
             ]}
+            loading={loading}
             rows={loading ? [] : filteredRecords}
             columns={columns}
             getRowKey={r => r.id}

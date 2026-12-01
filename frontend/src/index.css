@@ -348,6 +348,15 @@ input[type="checkbox"], input[type="radio"] {
   background: var(--bg);
 }
 
+.aavin-page-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: calc(100vh - 180px);
+  padding: 2rem 1rem;
+}
+
 .loading, .loading-text {
   display: flex;
   flex-direction: column;

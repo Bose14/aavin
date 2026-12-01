@@ -14,7 +14,7 @@ import {
 } from '../../lib/format';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
-import { ConfirmDialog, ErrorBanner, StatusBadge, TableSkeleton } from '../../components/UiPrimitives';
+import { ConfirmDialog, ErrorBanner, PageLoader, StatusBadge } from '../../components/UiPrimitives';
 import { TankerTimeline } from '../../components/TankerTimeline';
 import { TankerDetailDrawer } from '../../components/TankerDetailDrawer';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -645,7 +645,7 @@ export default function TankerDispatch() {
           </button>
         </div>
         {listLoading ? (
-          <TableSkeleton rows={4} cols={7} />
+          <PageLoader />
         ) : (
           <DataTable
             rows={dispatches}

@@ -156,6 +156,7 @@ export default function AdminTankers() {
 
       <DataTable
         filters={[{ key: 'search', label: 'Search', type: 'text', value: search, onChange: setSearch, placeholder: 'Vehicle, driver, BMC…' }]}
+        loading={loading}
         rows={loading ? [] : shown}
         columns={columns}
         getRowKey={(r) => r.id}

@@ -3,7 +3,7 @@ import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, periodRange, previousMonth, spanDays } from '../../lib/reportPeriods';
 import type { PeriodKey } from '../../lib/reportPeriods';
@@ -132,11 +132,7 @@ export default function AdminBmcDmr() {
       {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
       {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>Choose at most a year (366 days) at a time.</p>}
       {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>This range is longer than 31 days, so the table is not shown. Use Download Excel above.</p>}
-      {loading && (
-        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}>
-          <LoadingSpinner size="md" label="Loading…" />
-        </div>
-      )}
+      {loading && <PageLoader />}
       {!loading && !error && !invalid && !tooLongToView && report && report.rows.length === 0 && (
         <p style={{ color: 'var(--text-muted)' }}>No BMC dispatches for {ddmmyyyy(range.from)} – {ddmmyyyy(range.to)}.</p>
       )}

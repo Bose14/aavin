@@ -114,6 +114,7 @@ export default function AdminBmcReport() {
       {(
         <DataTable
           filters={filters}
+          loading={loading}
           rows={loading ? [] : rows}
           columns={columns}
           getRowKey={r => r.id}

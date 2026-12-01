@@ -119,6 +119,14 @@ export function LoadingSpinner({
   );
 }
 
+export function PageLoader({ size = 'lg' }: { size?: 'sm' | 'md' | 'lg' | 'xl' | number }) {
+  return (
+    <div className="aavin-page-loader">
+      <LoadingSpinner size={size} />
+    </div>
+  );
+}
+
 export function LoadingScreen({
   message = 'Loading…',
   size = 'lg',

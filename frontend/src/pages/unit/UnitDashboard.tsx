@@ -7,7 +7,7 @@ import { formatDateDDMMYYYY, formatLitres, getLocalTodayIso } from '../../lib/fo
 import { StatCard } from '../../components/StatCard';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
-import { ErrorBanner, StatsGridSkeleton, TableSkeleton } from '../../components/UiPrimitives';
+import { ErrorBanner, PageLoader } from '../../components/UiPrimitives';
 import { MilkVolumeChart } from '../../components/ProcessCharts';
 import { Page, PageHeader } from '../../components/PageLayout';
 
@@ -191,10 +191,7 @@ export default function UnitDashboard() {
       {error && <ErrorBanner message={error} onRetry={fetchData} />}
 
       {loading ? (
-        <>
-          <StatsGridSkeleton count={4} />
-          <TableSkeleton rows={4} cols={5} />
-        </>
+        <PageLoader />
       ) : data ? (
         <>
           <div className="stats-grid">

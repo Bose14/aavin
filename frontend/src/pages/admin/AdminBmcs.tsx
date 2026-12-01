@@ -5,7 +5,7 @@ import { useDairyUnitSettings } from '../../hooks/useDairyUnitSettings';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
-import { ConfirmDialog, ErrorBanner, StatusBadge, TableSkeleton } from '../../components/UiPrimitives';
+import { ConfirmDialog, ErrorBanner, PageLoader, StatusBadge } from '../../components/UiPrimitives';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Unit {
@@ -475,7 +475,7 @@ export default function AdminBmcs() {
           )}
         </div>
         {loadingList ? (
-          <TableSkeleton rows={4} cols={7} />
+          <PageLoader />
         ) : (
           <DataTable
             rows={filteredUnits}
