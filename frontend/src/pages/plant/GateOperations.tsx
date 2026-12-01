@@ -22,6 +22,11 @@ export interface GrossQualityRow {
   temp: string;
   qty: string;
   dcNo: string;
+  /** from the BMC's despatch note; sent on a correction so they can be changed */
+  cob?: string;
+  manhole_seal?: string;
+  valve_seal?: string;
+  advice_no?: string;
 }
 
 function computeTimeDifference(
@@ -221,6 +226,8 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
   const [dispatchTime, setDispatchTime] = useState('09:00');
   const [dispatchAmPm, setDispatchAmPm] = useState<'AM' | 'PM'>('AM');
   const [dcNumber, setDcNumber] = useState('');
+  const [vehicleStatus, setVehicleStatus] = useState('');
+  const [delayReason, setDelayReason] = useState('');
   const [outletSealNo, setOutletSealNo] = useState('');
 
   // Step 2: Gross Weight states (Matching Aavin IDMS Gross Weight Entry photo)
@@ -496,6 +503,10 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
           temp: String(c.temperature ?? c.temp ?? '4.0'),
           qty: String(c.quantity_litres ?? c.qty ?? (dispQty > 0 ? Math.round(dispQty / comps.length) : '')),
           dcNo: c.dc_number || resolvedDc || '',
+          cob: c.cob ?? '',
+          manhole_seal: c.seal_number ?? '',
+          valve_seal: c.valve_seal_no ?? '',
+          advice_no: c.advice_no ?? '',
         });
       });
     } else {
@@ -560,6 +571,8 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
       setEditReason('Correction of vehicle entry details');
     }
     setVehicleNo(t.tanker_number || '');
+    setVehicleStatus(t.stage_data?.vehicle_entered?.vehicle_status || '');
+    setDelayReason(t.stage_data?.vehicle_entered?.delay_reason || '');
     setDriverName(t.driver_name || t.stage_data?.driver_name || t.stage_data?.vehicle_entered?.driver_name || '');
     const seal = t.seal_number || t.stage_data?.seal_number || t.stage_data?.outlet_seal_no || t.stage_data?.vehicle_entered?.seal_number || '';
     setOutletSealNo(seal);
@@ -1577,6 +1590,8 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                     outlet_seal_no: outletSealNo.trim(),
                     receiving_dairy: 'NAMAKKAL DAIRY',
                     seal_verified: true,
+                    vehicle_status: vehicleStatus || null,
+                    delay_reason: delayReason.trim() || null,
                   });
                 }}
               >
@@ -1792,6 +1807,18 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                       color: '#0f172a',
                     }}
                   />
+                </div>
+
+                {/* Approved / alternate vehicle and the reason for any delay, as on the despatch note */}
+                <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
+                  <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>Approved / Alternate vehicle</label>
+                  <select value={vehicleStatus} onChange={(e) => setVehicleStatus(e.target.value)} style={{ height: 28, border: '1px solid #cbd5e1', borderRadius: 3 }}>
+                    <option value="">—</option><option value="Approved">Approved</option><option value="Alternate">Alternate</option>
+                  </select>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
+                  <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>Reason for delay (if any)</label>
+                  <input type="text" value={delayReason} onChange={(e) => setDelayReason(e.target.value)} style={{ width: 300, height: 28, padding: '2px 8px', border: '1px solid #cbd5e1', borderRadius: 3 }} />
                 </div>
 
                 {/* 8. DC No */}
@@ -2289,6 +2316,33 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                                   style={{ width: 75, height: 26, padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2 }}
                                 />
                               </div>
+
+                              {isEditingStage && (
+                                <>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                    <span style={{ color: '#475569' }}>Advice No</span>
+                                    <input type="text" value={row.advice_no ?? ''} onChange={(e) => updateQualityRow(row.id, 'advice_no', e.target.value)}
+                                      style={{ width: 75, height: 26, padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2 }} />
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                    <span style={{ color: '#475569' }}>COB</span>
+                                    <select value={row.cob ?? ''} onChange={(e) => updateQualityRow(row.id, 'cob', e.target.value)}
+                                      style={{ height: 26, border: '1px solid #94a3b8', borderRadius: 2 }}>
+                                      <option value="">—</option><option value="Negative">Negative</option><option value="Positive">Positive</option>
+                                    </select>
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                    <span style={{ color: '#475569' }}>Manhole seal</span>
+                                    <input type="text" value={row.manhole_seal ?? ''} onChange={(e) => updateQualityRow(row.id, 'manhole_seal', e.target.value)}
+                                      style={{ width: 85, height: 26, padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2 }} />
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                    <span style={{ color: '#475569' }}>Valve seal</span>
+                                    <input type="text" value={row.valve_seal ?? ''} onChange={(e) => updateQualityRow(row.id, 'valve_seal', e.target.value)}
+                                      style={{ width: 85, height: 26, padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2 }} />
+                                  </div>
+                                </>
+                              )}
                             </div>
                           ))}
                         </div>

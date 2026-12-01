@@ -24,7 +24,10 @@ export interface CorrectionPlan {
   /** New DC number (the trip's loading and acknowledgement rows carry it). */
   dcNumber?: string;
   /** New litres / fat / SNF / temperature of what each BMC loaded into each cell (gross weight form). */
-  dispatchEdits?: Array<{ key: string; qty: number; fat: number; snf: number; temp: number | null }>;
+  dispatchEdits?: Array<{
+    key: string; qty: number; fat: number; snf: number; temp: number | null;
+    cob?: 'Negative' | 'Positive' | null; manhole_seal?: string | null; valve_seal?: string | null; advice_no?: string | null;
+  }>;
   /** The date and time typed on the stage's form (ISO date + "hh:mm AM"): the moment the stage is shown as done at. */
   doneAt?: { date: string; time: string };
 }
@@ -112,7 +115,16 @@ export function planCorrection(input: {
       if (!Number.isFinite(fat) || fat <= 0 || fat > 15) return fail('Enter a valid dispatch fat % for every row.');
       if (!Number.isFinite(snf) || snf <= 0 || snf > 15) return fail('Enter a valid dispatch SNF % for every row.');
       if (temp != null && !Number.isFinite(temp)) return fail('Enter a valid temperature.');
-      edits.push({ key: text(r.key), qty, fat, snf, temp });
+      const edit: NonNullable<CorrectionPlan['dispatchEdits']>[number] = { key: text(r.key), qty, fat, snf, temp };
+      if (r.cob !== undefined) {
+        const cob = has(r.cob) ? text(r.cob) : '';
+        if (cob && cob !== 'Negative' && cob !== 'Positive') return fail('COB must be Negative or Positive.');
+        edit.cob = (cob || null) as 'Negative' | 'Positive' | null;
+      }
+      if (r.manhole_seal !== undefined) edit.manhole_seal = has(r.manhole_seal) ? text(r.manhole_seal).toUpperCase() : null;
+      if (r.valve_seal !== undefined) edit.valve_seal = has(r.valve_seal) ? text(r.valve_seal).toUpperCase() : null;
+      if (r.advice_no !== undefined) edit.advice_no = has(r.advice_no) ? text(r.advice_no).toUpperCase() : null;
+      edits.push(edit);
     }
     if (edits.length) { plan.dispatchEdits = edits; plan.refreshAck = true; }
   }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
+import { useAuth } from '../context/AuthContext';
+import CcToCcForm from './CcToCcForm';
 
 interface TankerOption {
   id: string;
@@ -53,6 +55,10 @@ interface Props {
 
 /** One form for a BMC despatch note: the gate (or admin) copies it from the paper note when the tanker arrives. */
 export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
+  const { profile } = useAuth();
+  const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
+  // BMC to CC: milk arriving from BMCs. CC to CC (admin only): milk sent out to another CC / dairy.
+  const [movement, setMovement] = useState<'bmc' | 'cc'>('bmc');
   const [tankers, setTankers] = useState<TankerOption[]>([]);
   const [bmcs, setBmcs] = useState<BmcOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,11 +70,13 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('');
   const [dispatchDate, setDispatchDate] = useState(() => getLocalTodayIso());
-  const [dispatchTime, setDispatchTime] = useState('06:00');
+  const [dispatchTime, setDispatchTime] = useState('');
   const [entryDate, setEntryDate] = useState(() => getLocalTodayIso());
   const [entryTime, setEntryTime] = useState(nowTime);
   const [outletSeal, setOutletSeal] = useState('');
   const [milkType, setMilkType] = useState(MILK_TYPES[0]);
+  const [vehicleStatus, setVehicleStatus] = useState('');
+  const [delayReason, setDelayReason] = useState('');
   const [lines, setLines] = useState<LineForm[]>([blankLine()]);
 
   useEffect(() => {
@@ -95,12 +103,16 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
   }, [vehicle, tankers]);
   const cellKeys = useMemo(() => (tanker?.cells?.length ? tanker.cells.map((c) => c.cell_key) : ['FC']), [tanker]);
 
-  // choosing the tanker fills the driver it last had
-  useEffect(() => {
-    if (!tanker) return;
-    setDriverName((v) => v || tanker.driver_name || '');
-    setDriverPhone((v) => v || tanker.driver_phone || '');
-  }, [tanker]);
+  // choosing a registered tanker fills the driver it last had
+  const chooseVehicle = (value: string) => {
+    setVehicle(value);
+    const key = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const t = key ? tankers.find((x) => x.vehicle_number.toUpperCase().replace(/[^A-Z0-9]/g, '') === key) : null;
+    if (t) {
+      setDriverName((v) => v || t.driver_name || '');
+      setDriverPhone((v) => v || t.driver_phone || '');
+    }
+  };
 
   const setLine = (i: number, patch: Partial<LineForm>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const setCell = (i: number, key: string, patch: Partial<CellForm>) =>
@@ -139,6 +151,8 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
       entry_time: to12h(entryTime),
       outlet_seal_no: outletSeal,
       milk_type: milkType,
+      vehicle_status: vehicleStatus,
+      delay_reason: delayReason,
       route_name: bmcs.find((b) => b.id === lines[0]?.bmc_id)?.name ?? '',
       client_request_id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       lines: lines.map((l) => ({
@@ -175,6 +189,19 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.1rem', cursor: 'pointer' }}>✕</button>
         </div>
 
+        {isAdmin && (
+          <div style={{ display: 'flex', gap: 6, padding: '0.75rem 1.5rem 0', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginRight: 6 }}>Movement:</span>
+            {([['bmc', 'BMC to CC (milk received)'], ['cc', 'CC to CC (sent to another CC)']] as const).map(([k, text]) => (
+              <button key={k} type="button" onClick={() => setMovement(k)}
+                style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '4px 12px', fontSize: '0.82rem', cursor: 'pointer', fontWeight: movement === k ? 700 : 500,
+                  background: movement === k ? 'var(--primary)' : '#fff', color: movement === k ? '#fff' : '#475569' }}>{text}</button>
+            ))}
+          </div>
+        )}
+        {movement === 'cc' && isAdmin ? (
+          <div style={{ padding: '1rem 1.5rem 1.25rem' }}><CcToCcForm onClose={onClose} onSuccess={onSuccess} /></div>
+        ) : (
         <form onSubmit={submit} style={{ padding: '1rem 1.5rem 1.25rem' }}>
           {error && <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: 4, marginBottom: '0.75rem', fontSize: '0.85rem' }}>{error}</div>}
           {loading ? <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading…</div> : (
@@ -183,7 +210,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div><label style={label}>DC No (serial no) *</label><input style={input} value={dcNumber} onChange={(e) => setDcNumber(e.target.value)} required placeholder="e.g. 008081" /></div>
                 <div><label style={label}>Dispatch date *</label><input style={input} type="date" value={dispatchDate} onChange={(e) => setDispatchDate(e.target.value)} required /></div>
-                <div><label style={label}>Dispatch time *</label><input style={input} type="time" value={dispatchTime} onChange={(e) => setDispatchTime(e.target.value)} required /></div>
+                <div><label style={label}>Dispatch time</label><input style={input} type="time" value={dispatchTime} onChange={(e) => setDispatchTime(e.target.value)} /></div>
                 <div><label style={label}>Type of milk</label>
                   <select style={input} value={milkType} onChange={(e) => setMilkType(e.target.value)}>{MILK_TYPES.map((m) => <option key={m}>{m}</option>)}</select>
                 </div>
@@ -193,7 +220,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div>
                   <label style={label}>Tanker number *</label>
-                  <input style={input} list="receipt-tankers" value={vehicle} onChange={(e) => setVehicle(e.target.value)} required placeholder="e.g. TN46V6682" />
+                  <input style={input} list="receipt-tankers" value={vehicle} onChange={(e) => chooseVehicle(e.target.value)} required placeholder="e.g. TN46V6682" />
                   <datalist id="receipt-tankers">{tankers.map((t) => <option key={t.id} value={t.vehicle_number} />)}</datalist>
                   {vehicle && !tanker && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>Not a registered tanker.</div>}
                   {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>{cellKeys.length} cell{cellKeys.length > 1 ? 's' : ''}, capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
@@ -201,6 +228,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
                 <div><label style={label}>Driver name *</label><input style={input} value={driverName} onChange={(e) => setDriverName(e.target.value)} required /></div>
                 <div><label style={label}>Driver mobile</label><input style={input} value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} inputMode="tel" /></div>
                 <div><label style={label}>Outlet seal no *</label><input style={input} value={outletSeal} onChange={(e) => setOutletSeal(e.target.value)} required /></div>
+                <div><label style={label}>Approved / Alternate vehicle</label>
+                  <select style={input} value={vehicleStatus} onChange={(e) => setVehicleStatus(e.target.value)}><option value="">—</option><option>Approved</option><option>Alternate</option></select>
+                </div>
               </div>
 
               <div style={section}>Milk despatch details of BMCs</div>
@@ -248,6 +278,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div><label style={label}>Entry date *</label><input style={input} type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} required /></div>
                 <div><label style={label}>Entry time *</label><input style={input} type="time" value={entryTime} onChange={(e) => setEntryTime(e.target.value)} required /></div>
+                <div><label style={label}>Reason for delay (if any)</label><input style={input} value={delayReason} onChange={(e) => setDelayReason(e.target.value)} /></div>
                 <div><label style={label}>Time between dispatch and entry (HH.MM)</label><input style={{ ...input, background: '#f1f5f9' }} readOnly value={diffText(dispatchDate, dispatchTime, entryDate, entryTime)} /></div>
               </div>
 
@@ -265,6 +296,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
             </>
           )}
         </form>
+        )}
       </div>
     </div>
   );

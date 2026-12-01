@@ -33,6 +33,8 @@ export interface ReceiptBody {
   dispatch_time?: unknown;
   entry_date?: unknown;
   entry_time?: unknown;
+  vehicle_status?: unknown;
+  delay_reason?: unknown;
   outlet_seal_no?: unknown;
   milk_type?: unknown;
   lines?: unknown;
@@ -63,11 +65,14 @@ export interface ReceiptPlan {
   driver_name: string;
   driver_phone: string | null;
   dispatch_date: string;
+  /** Empty when the note does not show a dispatch time */
   dispatch_time: string;
   entry_date: string;
   entry_time: string;
   outlet_seal_no: string;
   milk_type: string | null;
+  vehicle_status: 'Approved' | 'Alternate' | null;
+  delay_reason: string | null;
   lines: ReceiptLine[];
   total_litres: number;
   weighted_fat: number | null;
@@ -103,7 +108,7 @@ export function planReceipt(body: ReceiptBody): { error?: string; plan?: Receipt
   if (!DATE_RE.test(entryDate)) return { error: 'Entry date is required' };
   const dispatchTime = text(body.dispatch_time);
   const entryTime = text(body.entry_time);
-  if (!TIME_RE.test(dispatchTime)) return { error: 'Dispatch time is required (for example 09:30 AM)' };
+  if (dispatchTime && !TIME_RE.test(dispatchTime)) return { error: 'Dispatch time must look like 09:30 AM' };
   if (!TIME_RE.test(entryTime)) return { error: 'Entry time is required (for example 02:15 PM)' };
 
   if (!Array.isArray(body.lines) || body.lines.length === 0) return { error: 'Add at least one BMC line' };
@@ -170,6 +175,8 @@ export function planReceipt(body: ReceiptBody): { error?: string; plan?: Receipt
       entry_time: entryTime.toUpperCase(),
       outlet_seal_no: seal,
       milk_type: text(body.milk_type) || null,
+      vehicle_status: (['Approved', 'Alternate'].includes(text(body.vehicle_status)) ? text(body.vehicle_status) : null) as ReceiptPlan['vehicle_status'],
+      delay_reason: text(body.delay_reason) || null,
       lines,
       total_litres: round2(total),
       weighted_fat: fatBase > 0 ? Math.round((fatLitres / fatBase) * 100) / 100 : null,

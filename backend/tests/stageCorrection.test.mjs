@@ -117,3 +117,18 @@ test('gross weight edit carries the corrected dispatch litres, fat and SNF per B
   const badFat = await plan('gross_weight', { gross_weight_kg: 20000, quality_breakdown: [{ key: 'FC|7|DC-1', qty: '10', fat: '40', snf: '8' }] }, stage, { tare_weight_kg: 8000 });
   assert.match(badFat.error, /fat/i);
 });
+
+test('gross weight correction can also change COB, seals and the advice no of a dispatch row', async () => {
+  const { planCorrection } = await import('../dist/lib/stageCorrection.js');
+  const stage = { stage_name: 'gross_weight', status: 'done', stage_data: {} };
+  const base = { key: 'FC|1|DC1', qty: 1000, fat: 4.2, snf: 8.4 };
+  const run = (row) => planCorrection({ stage_name: 'gross_weight', changes: { gross_weight_kg: 2000, quality_breakdown: [row] }, stage, trip: {}, stages: [stage] });
+  const ok = run({ ...base, cob: 'Positive', manhole_seal: 'm9', valve_seal: ' v9 ', advice_no: 'a1' });
+  assert.equal(ok.error, undefined);
+  assert.deepEqual(ok.dispatchEdits[0], { key: 'FC|1|DC1', qty: 1000, fat: 4.2, snf: 8.4, temp: null, cob: 'Positive', manhole_seal: 'M9', valve_seal: 'V9', advice_no: 'A1' });
+  const cleared = run({ ...base, cob: '', valve_seal: '' });
+  assert.equal(cleared.dispatchEdits[0].cob, null);
+  assert.equal(cleared.dispatchEdits[0].valve_seal, null);
+  assert.equal('manhole_seal' in cleared.dispatchEdits[0], false);
+  assert.match(run({ ...base, cob: 'Maybe' }).error, /COB/);
+});

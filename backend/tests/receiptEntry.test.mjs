@@ -73,3 +73,14 @@ test('time between dispatch and entry is HH.MM', async () => {
   assert.equal(receiptTimeDiff('2026-11-28', '12:15 AM', '2026-11-28', '12:15 PM'), '12.00');
   assert.equal(receiptTimeDiff('2026-11-28', '09:00 AM', '2026-11-28', '08:00 AM'), '00.00');
 });
+
+test('dispatch time is optional; vehicle status and delay reason are kept', async () => {
+  const { planReceipt } = await import('../dist/lib/receiptEntry.js');
+  const { error, plan } = planReceipt(note({ dispatch_time: '', vehicle_status: 'Alternate', delay_reason: ' road block ' }));
+  assert.equal(error, undefined);
+  assert.equal(plan.dispatch_time, '');
+  assert.equal(plan.vehicle_status, 'Alternate');
+  assert.equal(plan.delay_reason, 'road block');
+  assert.equal(planReceipt(note({ vehicle_status: 'Other' })).plan.vehicle_status, null);
+  assert.match(planReceipt(note({ dispatch_time: '9 o clock' })).error, /Dispatch time/);
+});

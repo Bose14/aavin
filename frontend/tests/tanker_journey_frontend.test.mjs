@@ -265,6 +265,11 @@ test('Frontend Milk Receipt Entry form: despatch note with tanker, driver, BMC l
   assert.ok(dispatchSrc.includes('COB') && dispatchSrc.includes('Manhole seal') && dispatchSrc.includes('Valve seal'), 'Receipt entry has COB and seal numbers per cell');
   assert.ok(dispatchSrc.includes('Milk (Litres)'), 'Receipt entry has the litres per cell');
   assert.ok(dispatchSrc.includes('/tanker/receipt'), 'Receipt entry posts to the single receipt endpoint');
+  assert.ok(dispatchSrc.includes('BMC to CC') && dispatchSrc.includes('CC to CC'), 'Receipt entry offers BMC to CC and CC to CC');
+  assert.ok(dispatchSrc.includes('isAdmin'), 'CC to CC is only offered to admin');
+  assert.ok(dispatchSrc.includes('Approved / Alternate') && dispatchSrc.includes('Reason for delay'), 'Receipt entry has approved/alternate and reason for delay');
+  const ccSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/CcToCcForm.tsx'), 'utf8');
+  assert.ok(ccSrc.includes("'/transfers'") && ccSrc.includes('Destination CC / dairy'), 'CC to CC saves a transfer to a chosen destination');
   assert.ok(adminTankersSrc.includes('driver_name') || adminTankersSrc.includes('Driver Name') || dispatchSrc.includes('driver'), 'Tanker system captures Driver Name');
 
   // 2. TankerDetailDrawer displays Lorry Compartment Details breakdown

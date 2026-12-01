@@ -815,7 +815,7 @@ export interface ReceiptNoteInput {
   driverName: string;
   driverPhone: string | null;
   tripDate: string;
-  dispatchTimeText: string;
+  dispatchTimeText: string | null;
   enteredAt: string;
   outletSealNo: string;
   milkType: string | null;
@@ -1014,7 +1014,15 @@ export async function correctTripLoadings(
   }
 }
 
-export interface DispatchEdit { key: string; qty: number; fat: number; snf: number; temp: number | null }
+export interface DispatchEdit {
+  key: string; qty: number; fat: number; snf: number; temp: number | null;
+  /** Only the fields that were typed are changed. */
+  cob?: 'Negative' | 'Positive' | null;
+  manhole_seal?: string | null;
+  valve_seal?: string | null;
+  /** The BMC's advice number on the note: applies to every cell that BMC loaded on this DC. */
+  advice_no?: string | null;
+}
 
 /**
  * Corrections to what each BMC loaded into each cell (litres, fat, SNF, temperature). `key` is the
@@ -1036,9 +1044,20 @@ export async function correctDispatchQuality(tripId: string, dairyUnitId: string
       const share = last ? left : round2(old > 0 ? (e.qty * Number(r.quantity_litres)) / old : e.qty / group.length);
       left = round2(left - share);
       const { error: upErr } = await supabase.from('trip_loadings')
-        .update({ quantity_litres: share, fat_pct: e.fat, snf_pct: e.snf, ...(e.temp != null ? { temperature: e.temp } : {}) })
+        .update({
+          quantity_litres: share, fat_pct: e.fat, snf_pct: e.snf,
+          ...(e.temp != null ? { temperature: e.temp } : {}),
+          ...(e.cob !== undefined ? { cob: e.cob } : {}),
+          ...(e.manhole_seal !== undefined ? { cell_seal_no: e.manhole_seal } : {}),
+          ...(e.valve_seal !== undefined ? { valve_seal_no: e.valve_seal } : {}),
+        })
         .eq('id', r.id);
       if (upErr) throw new Error(upErr.message);
+    }
+    if (e.advice_no !== undefined) {
+      const { error: adErr } = await supabase.from('trip_loadings').update({ advice_no: e.advice_no })
+        .eq('trip_id', tripId).eq('bmc_id', group[0].bmc_id).eq('dc_number', group[0].dc_number);
+      if (adErr) throw new Error(adErr.message);
     }
   }
   const { data: all, error: sumErr } = await supabase.from('trip_loadings').select('quantity_litres').eq('trip_id', tripId);
