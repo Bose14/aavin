@@ -110,23 +110,19 @@ export default function AdminBmcDmr() {
             <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
           </>
         )}
-      </div>
-
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Download Excel:</span>
-        {PERIODS.map((p) => {
-          const r = periodRange(month, p.key);
-          return (
-            <button key={p.key} type="button" className="rp-pdf" disabled={!!busy} onClick={() => void download(p.key, r.from, r.to)}>
-              {busy === p.key ? 'Preparing…' : p.label}
-            </button>
-          );
-        })}
-        <button type="button" className="rp-pdf" disabled={!!busy || invalid || tooLongToDownload} onClick={() => void download('current', range.from, range.to)}>
-          {busy === 'current' ? 'Preparing…' : 'This view'}
+        <button
+          type="button"
+          className="rp-pdf"
+          style={{ marginLeft: 'auto' }}
+          disabled={!!busy || invalid || tooLongToDownload}
+          onClick={() => void download('current', range.from, range.to)}
+        >
+          {busy === 'current' ? 'Preparing…' : 'Download Excel'}
         </button>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).</span>
       </div>
+      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+        Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).
+      </p>
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
