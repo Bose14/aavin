@@ -4,6 +4,8 @@ import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 import { MAX_DOWNLOAD_DAYS, validateRange } from '../lib/bmcReceiptsData';
 import { validateDayValues } from '../lib/productionLedger';
+import { loadAckDays } from '../lib/milkAckData';
+import { buildBmcLoss, buildBmcLossWorkbook, buildReceiptRegister, buildRegisterWorkbook } from '../lib/productionReports';
 import {
   buildLedgerWorkbook, buildStatementWorkbook, getProduct, listProducts, loadHeads, loadLedger, loadStatement,
 } from '../lib/productionData';
@@ -110,6 +112,46 @@ router.get('/statement/xlsx', async (req, res) => {
     const buf = await buildStatementWorkbook(await loadStatement(req.profile.dairy_unit_id, from!, to!));
     res.setHeader('Content-Type', XLSX_TYPE);
     res.setHeader('Content-Disposition', `attachment; filename="Daily_Statement_${from}_to_${to}.xlsx"`);
+    res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
+
+// Production-team reports (not available to admin): Milk Receipt Register (DMPDD Form 1) and BMC-wise receipt and loss.
+const reportRange = (req: import('express').Request, res: import('express').Response, maxDays?: number) => {
+  const { from, to } = req.query as Record<string, string | undefined>;
+  const bad = validateRange(from, to, maxDays);
+  if (bad) { res.status(400).json({ error: bad }); return null; }
+  return { from: from!, to: to! };
+};
+
+router.get('/reports/receipt-register', requireRole('production'), async (req, res) => {
+  const r = reportRange(req, res);
+  if (!r) return;
+  try { res.json({ rows: buildReceiptRegister(await loadAckDays(req.profile.dairy_unit_id, r.from, r.to)) }); } catch (err) { fail(res, req, err); }
+});
+router.get('/reports/receipt-register/xlsx', requireRole('production'), async (req, res) => {
+  const r = reportRange(req, res, MAX_DOWNLOAD_DAYS);
+  if (!r) return;
+  try {
+    const buf = await buildRegisterWorkbook(buildReceiptRegister(await loadAckDays(req.profile.dairy_unit_id, r.from, r.to)), r.from, r.to);
+    res.setHeader('Content-Type', XLSX_TYPE);
+    res.setHeader('Content-Disposition', `attachment; filename="Milk_Receipt_Register_${r.from}_to_${r.to}.xlsx"`);
+    res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
+
+router.get('/reports/bmc-loss', requireRole('production'), async (req, res) => {
+  const r = reportRange(req, res, MAX_DOWNLOAD_DAYS);
+  if (!r) return;
+  try { res.json(buildBmcLoss(await loadAckDays(req.profile.dairy_unit_id, r.from, r.to))); } catch (err) { fail(res, req, err); }
+});
+router.get('/reports/bmc-loss/xlsx', requireRole('production'), async (req, res) => {
+  const r = reportRange(req, res, MAX_DOWNLOAD_DAYS);
+  if (!r) return;
+  try {
+    const buf = await buildBmcLossWorkbook(buildBmcLoss(await loadAckDays(req.profile.dairy_unit_id, r.from, r.to)), r.from, r.to);
+    res.setHeader('Content-Type', XLSX_TYPE);
+    res.setHeader('Content-Disposition', `attachment; filename="BMC_wise_Receipt_and_Loss_${r.from}_to_${r.to}.xlsx"`);
     res.send(buf);
   } catch (err) { fail(res, req, err); }
 });
