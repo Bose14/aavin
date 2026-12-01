@@ -257,9 +257,10 @@ test('7. Admin-only data modification: edit/modify/delete actions are restricted
   assert.ok(tankerRouteSrc.includes("router.post('/:id/correct', requireRole('admin')"), 'POST /tanker/:id/correct must be admin-only');
   assert.ok(tankerRouteSrc.includes("router.delete('/:id', requireRole('admin')"), 'DELETE /tanker/:id must be admin-only');
 
-  // TankerDetailsModal process flow buttons: Admin gets View + Modify, Gate gets View only
+  // TankerDetailsModal process flow buttons: Admin gets inline View + Modify dialog, Gate gets View only
   const detailsModalSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/TankerDetailsModal.tsx'), 'utf8');
   assert.ok(detailsModalSrc.includes("const isGate = role === 'gate'"), 'TankerDetailsModal must check gate role');
   assert.ok(detailsModalSrc.includes('const canAct = (isAdmin || isGate) && (done || rejected)'), 'View allowed for admin and gate on completed/rejected stages');
-  assert.ok(detailsModalSrc.includes('{isAdmin && EDIT_PAGE[s.key] && ('), 'Modify button restricted to admin only');
+  assert.ok(detailsModalSrc.includes('onClick={() => openModifyStage(s)}'), 'Modify button opens inline dialog without navigating away');
+  assert.ok(detailsModalSrc.includes('/correct'), 'Inline modify dialog submits to /tanker/:id/correct');
 });
