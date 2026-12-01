@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
+import { Locked } from '../../components/Locked';
 import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
@@ -2063,6 +2064,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                   </div>
                 )}
                 {/* 3.1 Vehicle Details */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -2078,6 +2080,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '4px' }}>
@@ -2187,6 +2190,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                 </div>
 
                 {/* 3.2 Dispatch Quality */}
+                <Locked when={isEditingStage}>
                 <div style={{ marginTop: '1.5rem', marginBottom: '1.25rem' }}>
                   <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#475569', marginBottom: '0.5rem' }}>
                     Dispatch Quality
@@ -2286,6 +2290,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                     ))}
                   </div>
                 </div>
+                </Locked>
 
                 {/* 3.3 Received Quality */}
                 <div style={{ marginTop: '1.5rem', marginBottom: '1.25rem' }}>
@@ -3197,6 +3202,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                   </div>
                 )}
                 {/* 1. Vehicle No */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Vehicle No
@@ -3212,8 +3218,10 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                     </span>
                   </div>
                 </div>
+                </Locked>
 
                 {/* 2. Received From */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem', paddingTop: '4px' }}>
                     Received From :
@@ -3239,8 +3247,10 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                     ))}
                   </div>
                 </div>
+                </Locked>
 
                 {/* 3. DC NO */}
+                <Locked when={isEditingStage && String(activeTanker?.dc_number || '').includes(',')}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     DC NO: <span style={{ color: '#ef4444' }}>*</span>
@@ -3253,8 +3263,10 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                     style={{ width: 150, height: 28, padding: '2px 8px', border: '1px solid #94a3b8', borderRadius: 3 }}
                   />
                 </div>
+                </Locked>
 
                 {/* 4. Dispatch Date */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Dispatch Date
@@ -3266,8 +3278,10 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                     style={{ width: 150, height: 28, padding: '2px 8px', border: '1px solid #94a3b8', borderRadius: 3 }}
                   />
                 </div>
+                </Locked>
 
                 {/* 5. Dispatch Time(HHMM)[12 hour format] */}
+                <Locked when={isEditingStage}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Dispatch Time(HHMM)[12 hour format]
@@ -3289,6 +3303,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                     </select>
                   </div>
                 </div>
+                </Locked>
 
                 {/* 6. CIP Date */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
