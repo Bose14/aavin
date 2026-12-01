@@ -264,3 +264,19 @@ test('7. Admin-only data modification: edit/modify/delete actions are restricted
   assert.ok(detailsModalSrc.includes('onClick={() => openModifyStage(s)}'), 'Modify button opens inline dialog without navigating away');
   assert.ok(detailsModalSrc.includes('/correct'), 'Inline modify dialog submits to /tanker/:id/correct');
 });
+
+test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle types, capacity options, and cell counts', () => {
+  const adminTankersSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankers.tsx'), 'utf8');
+  const createModalSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/CreateTankerModal.tsx'), 'utf8');
+  const tankerRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/tanker.ts'), 'utf8');
+
+  assert.ok(adminTankersSrc.includes('Create Tanker'), 'AdminTankers must have Create Tanker button');
+  assert.ok(adminTankersSrc.includes('CreateTankerModal'), 'AdminTankers must render CreateTankerModal');
+
+  assert.ok(createModalSrc.includes("'Private', 'Union', 'Federation'"), 'Type must have Private, Union, Federation');
+  assert.ok(createModalSrc.includes("'Registered', 'Unregistered'"), 'Vehicle Type must have Registered, Unregistered');
+  assert.ok(createModalSrc.includes('1400') && createModalSrc.includes('30000') && createModalSrc.includes('200000'), 'Vehicle Capacity(Kgs) must include uploaded values');
+  assert.ok(createModalSrc.includes('[1, 2, 3]'), 'No.of Cells must have 1, 2, 3');
+  assert.ok(createModalSrc.includes("'/tanker/create'"), 'CreateTankerModal must post to /tanker/create');
+  assert.ok(tankerRouteSrc.includes("router.post('/create', requireRole('admin')"), 'Backend must expose admin-only POST /tanker/create');
+});

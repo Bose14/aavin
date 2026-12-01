@@ -304,6 +304,89 @@ export async function saveTanker(dairyUnitId: string, input: TankerRegistrationI
   return (await attachRouteNames([shapeTanker(data)]))[0];
 }
 
+export interface SimpleTankerCreateInput {
+  vehicle_number: string;
+  ownership_type?: string | null;
+  contractor_name: string;
+  from_date: string;
+  vehicle_type?: 'Registered' | 'Unregistered' | string | null;
+  vehicle_capacity_kg: number;
+  number_of_cells: 1 | 2 | 3;
+  supplier_name: string;
+  contract_period?: string | null;
+}
+
+/** Create a new tanker from the Admin "Create Tanker" dialog without requiring route/destination upfront. */
+export async function createSimpleTanker(dairyUnitId: string, input: SimpleTankerCreateInput): Promise<TankerRecord> {
+  const vehicle = input.vehicle_number.trim().toUpperCase();
+  const numCells = Number(input.number_of_cells);
+  const totalCap = Number(input.vehicle_capacity_kg);
+  if (!vehicle) throw new Error('Vehicle No is required');
+  if (!input.contractor_name?.trim()) throw new Error('Contractor is required');
+  if (!input.supplier_name?.trim()) throw new Error('UNION is required');
+  if (!input.from_date?.trim()) throw new Error('From Date is required');
+  if (!Number.isFinite(totalCap) || totalCap <= 0) throw new Error('Vehicle Capacity(Kgs) is required');
+  if (![1, 2, 3].includes(numCells)) throw new Error('No.of Cells must be 1, 2, or 3');
+
+  const existing = await findTanker(dairyUnitId, vehicle);
+  if (existing) {
+    throw new Error(`Tanker ${vehicle} is already registered`);
+  }
+
+  const perCell = Math.floor(totalCap / numCells);
+  const remainder = totalCap - perCell * numCells;
+  const frontCap = perCell + remainder;
+  const middleCap = numCells === 3 ? perCell : 0;
+  const backCap = numCells >= 2 ? perCell : 0;
+
+  const cells = cellsFromRegistration({
+    number_of_cells: numCells as 1 | 2 | 3,
+    front_cell_capacity: frontCap,
+    middle_cell_capacity: middleCap,
+    back_cell_capacity: backCap,
+  });
+
+  const baseRow: Record<string, unknown> = {
+    vehicle_number: vehicle,
+    contractor_name: input.contractor_name.trim(),
+    supplier_name: input.supplier_name.trim(),
+    vehicle_type: input.vehicle_type?.trim() || null,
+    from_date: input.from_date.trim(),
+    cells,
+    total_capacity_litres: totalCap,
+    dairy_unit_id: dairyUnitId,
+  };
+
+  const extendedRow: Record<string, unknown> = {
+    ...baseRow,
+    ...(input.ownership_type ? { ownership_type: input.ownership_type.trim() } : {}),
+    ...(input.contract_period?.trim() ? { contract_period: input.contract_period.trim() } : {}),
+  };
+
+  let { data, error } = await supabase
+    .from('tankers')
+    .insert(extendedRow)
+    .select('*, dairy_destinations(code, name)')
+    .single();
+
+  // If the optional columns migration hasn't been applied yet, retry with the core columns
+  if (error && (error.message.includes('ownership_type') || error.message.includes('contract_period'))) {
+    const retry = await supabase
+      .from('tankers')
+      .insert(baseRow)
+      .select('*, dairy_destinations(code, name)')
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error) {
+    if (error.code === '23505') throw new Error(`Tanker ${vehicle} is already registered`);
+    throw new Error(error.message);
+  }
+  return (await attachRouteNames([shapeTanker(data)]))[0];
+}
+
 async function getOpenTripForTanker(tankerId: string): Promise<{ id: string } | null> {
   const { data } = await supabase
     .from('tanker_trips')

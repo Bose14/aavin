@@ -33,6 +33,7 @@ import {
   listTankerAvailability,
   recordStage,
   saveTanker,
+  createSimpleTanker,
   updateStageData,
   updateTrip,
   listDestinations,
@@ -372,6 +373,66 @@ router.post('/registration', requireRole('admin'), async (req, res) => {
     });
 
     res.status(201).json(saved);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// POST /tanker/create — create a new tanker from the Admin "Create Tanker" dialog
+router.post('/create', requireRole('admin'), async (req, res) => {
+  try {
+    const {
+      vehicle_number,
+      ownership_type,
+      contractor_name,
+      from_date,
+      vehicle_type,
+      vehicle_capacity_kg,
+      number_of_cells,
+      supplier_name,
+      contract_period,
+    } = req.body ?? {};
+
+    if (!vehicle_number || !String(vehicle_number).trim()) {
+      res.status(400).json({ error: 'Vehicle No is required' });
+      return;
+    }
+    if (!contractor_name || !String(contractor_name).trim()) {
+      res.status(400).json({ error: 'Contractor is required' });
+      return;
+    }
+    if (!from_date || !String(from_date).trim()) {
+      res.status(400).json({ error: 'From Date is required' });
+      return;
+    }
+    const cap = Number(vehicle_capacity_kg);
+    if (!Number.isFinite(cap) || cap <= 0) {
+      res.status(400).json({ error: 'Vehicle Capacity(Kgs) is required' });
+      return;
+    }
+    const cells = Number(number_of_cells);
+    if (![1, 2, 3].includes(cells)) {
+      res.status(400).json({ error: 'No.of Cells must be 1, 2, or 3' });
+      return;
+    }
+    if (!supplier_name || !String(supplier_name).trim()) {
+      res.status(400).json({ error: 'UNION is required' });
+      return;
+    }
+
+    const created = await createSimpleTanker(req.profile.dairy_unit_id, {
+      vehicle_number: String(vehicle_number),
+      ownership_type: ownership_type ? String(ownership_type) : null,
+      contractor_name: String(contractor_name),
+      from_date: String(from_date),
+      vehicle_type: vehicle_type ? String(vehicle_type) : null,
+      vehicle_capacity_kg: cap,
+      number_of_cells: cells as 1 | 2 | 3,
+      supplier_name: String(supplier_name),
+      contract_period: contract_period ? String(contract_period) : null,
+    });
+
+    res.status(201).json(created);
   } catch (err) {
     sendError(res, err);
   }

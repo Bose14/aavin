@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../lib/api';
 import NewTankerRegistrationModal from '../../components/NewTankerRegistrationModal';
 import type { RegisteredTankerData } from '../../components/NewTankerRegistrationModal';
+import CreateTankerModal from '../../components/CreateTankerModal';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
@@ -36,6 +37,7 @@ export default function AdminTankers() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<TankerRow | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
@@ -139,7 +141,10 @@ export default function AdminTankers() {
   return (
     <Page>
       <PageHeader title="Tankers">
-        <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={openNew}>+ Register Tanker</button>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button type="button" className="btn-secondary" style={{ width: 'auto' }} onClick={() => setShowCreateModal(true)}>Create Tanker</button>
+          <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={openNew}>+ Register Tanker</button>
+        </div>
       </PageHeader>
 
       {error && <ErrorBanner message={error} onRetry={load} />}
@@ -167,7 +172,18 @@ export default function AdminTankers() {
           initial={initial}
           onClose={() => setShowModal(false)}
           onSuccess={(t) => {
-            setNotice(`✓ Tanker ${t.vehicle_number} saved.`);
+            setNotice(`Tanker ${t.vehicle_number} saved.`);
+            void load();
+          }}
+        />
+      )}
+
+      {showCreateModal && (
+        <CreateTankerModal
+          isOpen
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={(t) => {
+            setNotice(`Tanker ${t.vehicle_number} created.`);
             void load();
           }}
         />
