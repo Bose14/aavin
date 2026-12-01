@@ -16,13 +16,14 @@ interface NavItem {
 
 const adminNav: NavItem[] = [
   { to: '/admin/tanker', labelKey: 'navTankerRecords', fallbackLabel: 'Tanker Records' },
+  { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Daily Milk Entry' },
   { to: '/admin/reports', fallbackLabel: 'Reports' },
   { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
   {
     to: '/admin/operations',
     fallbackLabel: 'Plant Operations',
     children: [
-      { to: '/admin/dispatch', labelKey: 'navTankerDispatch', fallbackLabel: 'Tanker Dispatch' },
+      { to: '/gate/dispatch', labelKey: 'navTankerDispatch', fallbackLabel: 'Tanker Dispatch' },
       { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Milk Receipt Entry' },
       { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
       { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Inspection' },

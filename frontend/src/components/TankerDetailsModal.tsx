@@ -1,18 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
-import { EditStageOverlay } from './EditStageOverlay';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../lib/format';
 import { ErrorBanner } from './UiPrimitives';
 
-const EDIT_PAGE: Record<string, string> = {
-  vehicle_entered: '/admin/gate',
-  gross_weight: '/admin/gate',
-  tare_weight: '/admin/gate',
-  vehicle_exit: '/admin/gate',
-  qc_completed: '/admin/qc',
-  cip_completed: '/admin/qc',
-  unloaded: '/admin/unloading',
+const NUMERIC_STAGE_FIELDS = new Set([
+  'gross_weight_kg',
+  'tare_weight_kg',
+  'received_fat_pct',
+  'received_snf_pct',
+  'temperature',
+  'unloaded_litres',
+  'dipstick_start_cm',
+  'dipstick_end_cm',
+  'flowmeter_reading',
+  'wash_temperature',
+  'number_of_cells',
+  'dispatch_quantity',
+]);
+
+const READONLY_STAGE_FIELDS = new Set([
+  'tanker_number',
+  'net_weight_kg',
+]);
+
+const DEFAULT_EDITABLE_FIELDS: Record<string, string[]> = {
+  vehicle_entered: ['dc_number', 'driver_name', 'driver_phone', 'seal_number', 'entry_date', 'entry_time', 'dispatch_date', 'dispatch_time', 'time_difference', 'receiving_dairy', 'remarks'],
+  gross_weight: ['gross_weight_kg', 'weighbridge_slip_no', 'gross_date', 'entry_time', 'dc_number', 'operator_name', 'remarks'],
+  qc_completed: ['received_fat_pct', 'received_snf_pct', 'temperature', 'qc_date', 'qc_time', 'rejection_reason', 'remarks'],
+  unloaded: ['silo_or_bay', 'unloaded_litres', 'unloading_date', 'unloading_time', 'unload_operator_name', 'line_number', 'seal_number', 'dipstick_start_cm', 'dipstick_end_cm', 'flowmeter_reading', 'remarks'],
+  tare_weight: ['tare_weight_kg', 'tare_slip_no', 'tare_date', 'tare_time', 'operator_name', 'remarks'],
+  cip_completed: ['qc_inspection', 'chemical_used', 'wash_temperature', 'wash_bay_number', 'operator_name', 'cip_date', 'cip_time', 'remarks'],
+  vehicle_exit: ['gate_pass_no', 'security_guard', 'exit_date', 'exit_time', 'remarks'],
 };
 
 const STAGE_FIELD_LABELS: Record<string, string> = {
@@ -153,7 +172,6 @@ function Comparison({ row }: { row: Row }) {
 
 export default function TankerDetailsModal({ tripId, onClose }: { tripId: string | null; onClose: () => void }) {
   const id = tripId;
-  const [editStage, setEditStage] = useState<string | null>(null);
   const { profile } = useAuth();
   const role = (profile?.role || '').toLowerCase();
   const isAdmin = role === 'admin';
@@ -162,8 +180,86 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
   const [trip, setTrip] = useState<any | null>(null);
   const [detail, setDetail] = useState<DispatchAck | null>(null);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [viewingStage, setViewingStage] = useState<any | null>(null);
+  const [modifyingStage, setModifyingStage] = useState<any | null>(null);
+  const [modifyValues, setModifyValues] = useState<Record<string, string>>({});
+  const [modifyReason, setModifyReason] = useState('');
+  const [modifyError, setModifyError] = useState('');
+  const [savingModify, setSavingModify] = useState(false);
+
+  const openModifyStage = (stage: any) => {
+    if (!trip) return;
+    const raw: Record<string, any> = {
+      ...((trip.stage_data && typeof trip.stage_data === 'object' ? trip.stage_data[stage.key] : null) || {}),
+      ...(stage.data || {}),
+    };
+    const keys = new Set<string>(DEFAULT_EDITABLE_FIELDS[stage.key] || []);
+    for (const [k, v] of Object.entries(raw)) {
+      if (SKIP_STAGE_KEYS.has(k) || READONLY_STAGE_FIELDS.has(k)) continue;
+      if (v === null || v === undefined || typeof v === 'object') continue;
+      keys.add(k);
+    }
+    if (stage.key === 'qc_completed') {
+      if (stage.status === 'rejected') {
+        keys.delete('received_fat_pct');
+        keys.delete('received_snf_pct');
+      } else {
+        keys.delete('rejection_reason');
+      }
+    }
+    const initial: Record<string, string> = {};
+    for (const k of keys) {
+      initial[k] = raw[k] !== null && raw[k] !== undefined ? String(raw[k]) : '';
+    }
+    setViewingStage(null);
+    setModifyValues(initial);
+    setModifyReason('');
+    setModifyError('');
+    setModifyingStage(stage);
+  };
+
+  const handleSaveModify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trip || !modifyingStage) return;
+    if (!modifyReason.trim()) {
+      setModifyError('Modification reason is required.');
+      return;
+    }
+    const changes: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(modifyValues)) {
+      const trimmed = val.trim();
+      if (trimmed === '') continue;
+      if (NUMERIC_STAGE_FIELDS.has(k)) {
+        const parsed = Number(trimmed);
+        if (!Number.isFinite(parsed)) {
+          setModifyError(`Enter a valid number for ${formatStageFieldLabel(k)}.`);
+          return;
+        }
+        changes[k] = parsed;
+      } else {
+        changes[k] = trimmed;
+      }
+    }
+    setSavingModify(true);
+    setModifyError('');
+    try {
+      await api.post(`/tanker/${trip.id}/correct`, {
+        stage_name: modifyingStage.key,
+        changes,
+        reason: modifyReason.trim(),
+      });
+      const stageTitle = modifyingStage.title;
+      setModifyingStage(null);
+      setSuccessMsg(`${stageTitle} updated successfully.`);
+      await load();
+    } catch (err: any) {
+      setModifyError(err?.response?.data?.error || (err as Error)?.message || 'Failed to update stage.');
+    } finally {
+      setSavingModify(false);
+    }
+  };
 
   const load = async () => {
     if (!id) return;
@@ -181,6 +277,9 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
   useEffect(() => {
     if (!id) return;
     setLoading(true);
+    setSuccessMsg('');
+    setViewingStage(null);
+    setModifyingStage(null);
     setTrip(null);
     setDetail(null);
     void load();
@@ -189,14 +288,15 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
   useEffect(() => {
     if (!id) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !editStage) {
-        if (viewingStage) setViewingStage(null);
+      if (e.key === 'Escape') {
+        if (modifyingStage) setModifyingStage(null);
+        else if (viewingStage) setViewingStage(null);
         else onClose();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [id, onClose, viewingStage, editStage]);
+  }, [id, onClose, viewingStage, modifyingStage]);
 
   const steps: any[] = useMemo(() => trip?.journey?.timelineSteps ?? [], [trip]);
   const rows = detail?.rows ?? [];
@@ -235,6 +335,12 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
           </div>
           <div style={{ padding: "0.6rem" }}>
             {loading && <div style={{ padding: 16 }}>Loading tanker…</div>}
+            {successMsg && (
+              <div className="success-banner" style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>{successMsg}</span>
+                <button type="button" onClick={() => setSuccessMsg('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#166534', fontWeight: 700 }}>✕</button>
+              </div>
+            )}
       {error && <ErrorBanner message={error} />}
       {trip && (
         <>
@@ -296,10 +402,10 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                         >
                           View
                         </button>
-                        {isAdmin && EDIT_PAGE[s.key] && (
+                        {isAdmin && (
                           <button
                             type="button"
-                            onClick={() => setEditStage(s.key)}
+                            onClick={() => openModifyStage(s)}
                             style={{
                               fontSize: '10px',
                               fontWeight: 700,
@@ -508,15 +614,11 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                 )}
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
-                  {isAdmin && EDIT_PAGE[viewingStage.key] && (
+                  {isAdmin && (
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      onClick={() => {
-                        const stageKey = viewingStage.key;
-                        setViewingStage(null);
-                        setEditStage(stageKey);
-                      }}
+                      onClick={() => openModifyStage(viewingStage)}
                     >
                       Modify Stage
                     </button>
@@ -530,12 +632,84 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
           </div>
         );
       })()}
-      {editStage && trip && (
-        <EditStageOverlay
-          stage={editStage}
-          tripId={String(trip.id)}
-          onDone={() => { setEditStage(null); void load(); }}
-        />
+
+      {modifyingStage && trip && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Modify ${modifyingStage.title}`}
+          onClick={() => setModifyingStage(null)}
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 970, padding: '1rem' }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 680, maxHeight: '88vh', overflowY: 'auto', backgroundColor: '#ffffff', borderRadius: 10, boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', border: '1px solid #e2e8f0' }}>
+            <div style={{ backgroundColor: 'var(--primary)', color: '#ffffff', padding: '0.75rem 1.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontWeight: 700, fontSize: '0.95rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  Modify {modifyingStage.title} · {trip.tanker_number}
+                </span>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, backgroundColor: '#e0f2fe', color: '#0369a1' }}>
+                  Admin Edit
+                </span>
+              </div>
+              <button type="button" aria-label="Close stage modify" onClick={() => setModifyingStage(null)} style={{ background: 'none', border: 'none', color: '#ffffff', fontSize: '1.15rem', cursor: 'pointer' }}>✕</button>
+            </div>
+
+            <form onSubmit={handleSaveModify} style={{ padding: '1.1rem' }}>
+              {modifyError && <div style={{ marginBottom: 12 }}><ErrorBanner message={modifyError} /></div>}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, padding: 12, background: '#f8fafc', borderRadius: 8, marginBottom: 14 }}>
+                {Object.keys(modifyValues).map((k) => (
+                  <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                      {formatStageFieldLabel(k)}
+                    </label>
+                    {k === 'qc_inspection' ? (
+                      <select
+                        value={modifyValues[k]}
+                        onChange={(e) => setModifyValues((prev) => ({ ...prev, [k]: e.target.value }))}
+                        style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, backgroundColor: '#ffffff' }}
+                      >
+                        <option value="SATISFIED">SATISFIED</option>
+                        <option value="UNSATISFIED">UNSATISFIED</option>
+                      </select>
+                    ) : (
+                      <input
+                        type={NUMERIC_STAGE_FIELDS.has(k) ? 'number' : 'text'}
+                        step={NUMERIC_STAGE_FIELDS.has(k) ? 'any' : undefined}
+                        value={modifyValues[k]}
+                        onChange={(e) => setModifyValues((prev) => ({ ...prev, [k]: e.target.value }))}
+                        style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, backgroundColor: '#ffffff' }}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                  Modification Reason <span style={{ color: '#ef4444' }}>*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter reason for modifying this stage (required for audit log)"
+                  value={modifyReason}
+                  onChange={(e) => setModifyReason(e.target.value)}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setModifyingStage(null)} disabled={savingModify}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={savingModify}>
+                  {savingModify ? 'Saving…' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </>
   );

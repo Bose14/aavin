@@ -195,7 +195,8 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   const layoutSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
   const appSrc = fs.readFileSync(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
 
-  // Verify all 8 steps are present in the adminNav Plant Operations working flow
+  // Verify all 9 steps are present in the adminNav Plant Operations working flow
+  assert.ok(layoutSrc.includes("to: '/gate/dispatch'"), 'Must include Tanker Dispatch');
   assert.ok(layoutSrc.includes("to: '/gate'"), 'Must include Milk Receipt Entry');
   assert.ok(layoutSrc.includes("to: '/gate/gross-weight'"), 'Must include Gross Weight Entry');
   assert.ok(layoutSrc.includes("to: '/qc'"), 'Must include QC Inspection');
@@ -205,7 +206,8 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   assert.ok(layoutSrc.includes("to: '/qc/gate-pass'"), 'Must include Gate Pass');
   assert.ok(layoutSrc.includes("to: '/gate/tanker-out'"), 'Must include Tanker Out');
 
-  // Verify order in working flow: Receipt -> Gross -> QC -> Unload -> Tare -> CIP -> Gate Pass -> Exit
+  // Verify order in working flow: Dispatch -> Receipt -> Gross -> QC -> Unload -> Tare -> CIP -> Gate Pass -> Exit
+  const dispatchIdx = layoutSrc.indexOf("to: '/gate/dispatch'");
   const receiptIdx = layoutSrc.indexOf("to: '/gate'");
   const grossIdx = layoutSrc.indexOf("to: '/gate/gross-weight'");
   const qcIdx = layoutSrc.indexOf("to: '/qc'");
@@ -215,6 +217,7 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   const gatePassIdx = layoutSrc.indexOf("to: '/qc/gate-pass'");
   const tankerOutIdx = layoutSrc.indexOf("to: '/gate/tanker-out'");
 
+  assert.ok(dispatchIdx < receiptIdx, 'Tanker Dispatch must precede Milk Receipt Entry');
   assert.ok(receiptIdx < grossIdx, 'Milk Receipt Entry must precede Gross Weight Entry');
   assert.ok(grossIdx < qcIdx, 'Gross Weight Entry must precede QC Inspection');
   assert.ok(qcIdx < unloadIdx, 'QC Inspection must precede Unloading Queue');
@@ -254,9 +257,10 @@ test('7. Admin-only data modification: edit/modify/delete actions are restricted
   assert.ok(tankerRouteSrc.includes("router.post('/:id/correct', requireRole('admin')"), 'POST /tanker/:id/correct must be admin-only');
   assert.ok(tankerRouteSrc.includes("router.delete('/:id', requireRole('admin')"), 'DELETE /tanker/:id must be admin-only');
 
-  // TankerDetailsModal process flow buttons: Admin gets View + Modify, Gate gets View only
+  // TankerDetailsModal process flow buttons: Admin gets inline View + Modify dialog, Gate gets View only
   const detailsModalSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/TankerDetailsModal.tsx'), 'utf8');
   assert.ok(detailsModalSrc.includes("const isGate = role === 'gate'"), 'TankerDetailsModal must check gate role');
   assert.ok(detailsModalSrc.includes('const canAct = (isAdmin || isGate) && (done || rejected)'), 'View allowed for admin and gate on completed/rejected stages');
-  assert.ok(detailsModalSrc.includes('{isAdmin && EDIT_PAGE[s.key] && ('), 'Modify button restricted to admin only');
+  assert.ok(detailsModalSrc.includes('onClick={() => openModifyStage(s)}'), 'Modify button opens inline dialog without navigating away');
+  assert.ok(detailsModalSrc.includes('/correct'), 'Inline modify dialog submits to /tanker/:id/correct');
 });
