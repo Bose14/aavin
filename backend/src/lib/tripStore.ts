@@ -819,6 +819,46 @@ export async function updateTrip(tripId: string, fields: Record<string, unknown>
   }
 }
 
+/** Thrown when a correction cannot be applied as asked (shown to the admin as a 400). */
+export class CorrectionError extends Error {}
+
+/**
+ * Corrections to what the BMCs loaded: the outlet seal (all loading rows), the dispatch time (the first
+ * loading row, the one the forms show) and the DC number (loading and acknowledgement rows).
+ */
+export async function correctTripLoadings(
+  tripId: string,
+  tripDate: string,
+  patch: { outlet_seal_no?: string; dispatch_time_text?: string; dcNumber?: string },
+): Promise<void> {
+  if (patch.outlet_seal_no == null && patch.dispatch_time_text == null && patch.dcNumber == null) return;
+  const { data, error } = await supabase.from('trip_loadings').select('id, dc_number, dispatch_at').eq('trip_id', tripId).order('dispatch_at').order('id');
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  if (rows.length === 0) return;
+  const dcs = [...new Set(rows.map((r) => String(r.dc_number ?? '').trim()).filter(Boolean))];
+  if (patch.dcNumber != null && dcs.length > 1) {
+    throw new CorrectionError('This tanker carries several DC numbers (one per BMC dispatch), so one DC number cannot be typed over them all. Correct the DC number from the BMC dispatch.');
+  }
+  if (patch.outlet_seal_no != null || patch.dcNumber != null) {
+    const set: Record<string, unknown> = {};
+    if (patch.outlet_seal_no != null) set.outlet_seal_no = patch.outlet_seal_no;
+    if (patch.dcNumber != null) set.dc_number = patch.dcNumber;
+    const { error: e } = await supabase.from('trip_loadings').update(set).eq('trip_id', tripId);
+    if (e) throw new Error(e.message);
+  }
+  if (patch.dcNumber != null && dcs[0]) {
+    const { error: e } = await supabase.from('trip_acknowledgements').update({ dc_number: patch.dcNumber }).eq('trip_id', tripId).eq('dc_number', dcs[0]);
+    if (e) throw new Error(e.message);
+  }
+  if (patch.dispatch_time_text != null) {
+    const { error: e } = await supabase.from('trip_loadings')
+      .update({ dispatch_time_text: patch.dispatch_time_text, dispatch_at: istTimestamp(tripDate, patch.dispatch_time_text) })
+      .eq('id', rows[0].id);
+    if (e) throw new Error(e.message);
+  }
+}
+
 /** Admin removes a whole trip; a BMC removes only its own loadings while the trip is still loading. */
 export async function deleteTrip(
   dairyUnitId: string,

@@ -19,13 +19,20 @@ export interface CorrectionPlan {
   rederiveLitres: boolean;
   /** Refresh the acknowledgement figures read by the Milk Ack reports. */
   refreshAck: boolean;
+  /** Values that live on the BMC loading rows of the trip (outlet seal on all, dispatch time on the first). */
+  loadingPatch: { outlet_seal_no?: string; dispatch_time_text?: string };
+  /** New DC number (the trip's loading and acknowledgement rows carry it). */
+  dcNumber?: string;
+  /** Entry / exit moments typed on the forms, to be stored as the trip's entered_at / exited_at. */
+  enteredAt?: { date: string; time: string };
+  exitedAt?: { date: string; time: string };
 }
 
 const has = (v: unknown) => v !== undefined && v !== null && v !== '';
 const text = (v: unknown) => String(v).trim();
 
 const fail = (error: string): CorrectionPlan => ({
-  error, stageStatus: null, stageData: {}, tripPatch: {}, rederiveLitres: false, refreshAck: false,
+  error, stageStatus: null, stageData: {}, tripPatch: {}, rederiveLitres: false, refreshAck: false, loadingPatch: {},
 });
 
 /** Litre-weighted fat / SNF of the received quality lines (lines without fat and SNF are ignored). */
@@ -49,7 +56,13 @@ export function planCorrection(input: {
   stages: CorrectionStage[];
 }): CorrectionPlan {
   const { stage_name, changes, stage, trip, stages } = input;
-  const plan: CorrectionPlan = { stageStatus: null, stageData: {}, tripPatch: {}, rederiveLitres: false, refreshAck: false };
+  const plan: CorrectionPlan = { stageStatus: null, stageData: {}, tripPatch: {}, rederiveLitres: false, refreshAck: false, loadingPatch: {} };
+
+  // A changed DC number applies to the trip's loading rows whatever stage form it was typed on
+  if (has(changes.dc_number) && text(changes.dc_number) !== text(trip.dc_number ?? '')) {
+    plan.dcNumber = text(changes.dc_number);
+    plan.stageData.dc_number = plan.dcNumber;
+  }
   const old = (stage.stage_data ?? {}) as Record<string, unknown>;
   const recorded = (name: string) => stages.some((s) => s.stage_name === name && s.status !== 'skipped');
 
@@ -57,8 +70,17 @@ export function planCorrection(input: {
     case 'vehicle_entered': {
       if (has(changes.driver_name)) plan.tripPatch.driver_name = text(changes.driver_name);
       if (has(changes.driver_phone)) plan.tripPatch.driver_phone = text(changes.driver_phone);
-      if (has(changes.seal_number)) plan.tripPatch.seal_number = text(changes.seal_number);
-      if (has(changes.dc_number)) plan.tripPatch.dc_number = text(changes.dc_number);
+      const seal = has(changes.seal_number) ? changes.seal_number : changes.outlet_seal_no;
+      if (has(seal)) {
+        plan.loadingPatch.outlet_seal_no = text(seal).toUpperCase();
+        plan.stageData.seal_number = plan.loadingPatch.outlet_seal_no;
+        plan.stageData.outlet_seal_no = plan.loadingPatch.outlet_seal_no;
+      }
+      if (has(changes.dispatch_date) && String(changes.dispatch_date).slice(0, 10) !== String(trip.date ?? '').slice(0, 10)) {
+        return fail('The dispatch date cannot be changed here because the BMC stock is dated by it. Correct it from the BMC dispatch instead.');
+      }
+      if (has(changes.dispatch_time)) plan.loadingPatch.dispatch_time_text = text(changes.dispatch_time);
+      if (has(changes.entry_date)) plan.enteredAt = { date: text(changes.entry_date), time: text(changes.entry_time ?? '') };
       return plan;
     }
     case 'gross_weight':
@@ -146,6 +168,8 @@ export function planCorrection(input: {
     }
     case 'vehicle_exit': {
       if (has(changes.security_guard)) plan.tripPatch.security_guard = text(changes.security_guard);
+      if (has(changes.gate_pass_number)) plan.tripPatch.gate_pass_no = text(changes.gate_pass_number);
+      if (has(changes.exit_date)) plan.exitedAt = { date: text(changes.exit_date), time: text(changes.exit_time ?? '') };
       return plan;
     }
     default:
