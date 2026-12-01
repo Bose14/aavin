@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useEditDeepLink } from '../../lib/useEditDeepLink';
+import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
+import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -170,7 +171,7 @@ interface GateOperationsProps {
   activeView?: 'receipt' | 'gross' | 'tare' | 'exit';
 }
 
-export default function GateOperations({ activeView = 'receipt' }: GateOperationsProps) {
+export default function GateOperations({ activeView = 'receipt', embedded }: GateOperationsProps & { embedded?: EmbeddedEdit }) {
   const { lang } = useTranslation();
   const { profile } = useAuth();
   const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
@@ -665,12 +666,13 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
     return computeTimeDifference(dispatchDate, dispatchTime, dispatchAmPm, entryDate, entryTime, entryAmPm);
   }, [dispatchDate, dispatchTime, dispatchAmPm, entryDate, entryTime, entryAmPm]);
 
+  useEmbeddedDone(showEntryModal || showGrossModal || showTareModal || showExitModal, embedded);
   useEditDeepLink(tankers, false, {
     vehicle_entered: openEntryModal,
     gross_weight: openGrossModal,
     tare_weight: openTareModal,
     vehicle_exit: openExitModal,
-  });
+  }, embedded);
 
   const handleRecordStage = async (stageKey: string, payload: Record<string, any>) => {
     if (!activeTanker) return;
@@ -761,7 +763,7 @@ export default function GateOperations({ activeView = 'receipt' }: GateOperation
       : filteredExitCompleted.length;
 
   return (
-    <Page>
+    <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={gateSubTab === 'receipt'
               ? (lang === 'ta' ? 'பால் வரவு பதிவு (Milk Receipt Entry)' : 'Milk Receipt Entry (Gate Reception)')

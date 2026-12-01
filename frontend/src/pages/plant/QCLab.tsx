@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useEditDeepLink } from '../../lib/useEditDeepLink';
+import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
+import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -106,7 +107,7 @@ export interface QCLabProps {
   activeView?: 'qc' | 'cip' | 'gate-pass';
 }
 
-export default function QCLab({ activeView = 'qc' }: QCLabProps) {
+export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { embedded?: EmbeddedEdit }) {
   const { lang } = useTranslation();
   const [tankers, setTankers] = useState<any[]>([]);
   const [, setLoading] = useState(true);
@@ -1218,10 +1219,11 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
     });
   };
 
+  useEmbeddedDone(showQcModal || showCipModal, embedded);
   useEditDeepLink(tankers, false, {
     qc_completed: openQcModal,
     cip_completed: openCipModal,
-  });
+  }, embedded);
 
   const handleRecordStage = async (stageKey: string, payload: Record<string, any>) => {
     if (!activeTanker) return;
@@ -1319,7 +1321,7 @@ export default function QCLab({ activeView = 'qc' }: QCLabProps) {
       : filteredQcCompleted.length;
 
   return (
-    <Page>
+    <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={qcSubTab === 'gate-pass'
               ? (lang === 'ta' ? 'வாயில் அனுமதிச் சீட்டு (Gate Pass Details)' : 'Gate Pass Issuance (After CIP)')

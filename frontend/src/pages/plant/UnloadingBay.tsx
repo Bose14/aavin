@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useEditDeepLink } from '../../lib/useEditDeepLink';
+import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
+import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -22,7 +23,7 @@ export interface UnloadReceivedQuality {
   milkType: string;
 }
 
-export default function UnloadingBay() {
+export default function UnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) {
   const { profile } = useAuth();
   const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
   const { lang } = useTranslation();
@@ -322,7 +323,8 @@ export default function UnloadingBay() {
     });
   };
 
-  useEditDeepLink(tankers, false, { unloaded: openUnloadModal });
+  useEmbeddedDone(showUnloadModal, embedded);
+  useEditDeepLink(tankers, false, { unloaded: openUnloadModal }, embedded);
 
   const handleUpdateUnloading = async () => {
     if (!activeTanker) return;
@@ -402,7 +404,7 @@ export default function UnloadingBay() {
   const filteredUnloadCompleted = unloadCompleted.filter(matchesSearch);
 
   return (
-    <Page>
+    <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={<>Milk Unloading Bay &amp; Silo Intake</>} />
 

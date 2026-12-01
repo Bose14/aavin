@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { EditStageOverlay } from './EditStageOverlay';
 import type { DerivedTankerJourney } from '../lib/tankerJourney';
 import { TankerTimeline } from './TankerTimeline';
 import { formatDateDDMMYYYY, formatLitres } from '../lib/format';
@@ -17,21 +18,22 @@ export function TankerDetailDrawer({
   onClose,
   trip,
   isAdmin = false,
+  onTripUpdated,
 }: TankerDetailDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+  const [editStage, setEditStage] = useState<string | null>(null);
 
   // Close on Escape & handle Focus trap
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !editStage) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, editStage]);
 
   if (!isOpen || !trip) return null;
 
@@ -170,7 +172,7 @@ export function TankerDetailDrawer({
                 <button
                   key={s.key}
                   type="button"
-                  onClick={() => navigate(`${EDIT_PAGE[s.key]}?edit=${s.key}&trip=${encodeURIComponent(String(trip.id))}`)}
+                  onClick={() => setEditStage(s.key)}
                   style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary-dark)', background: '#fff', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px', cursor: 'pointer' }}
                 >
                   {s.title}
@@ -283,6 +285,13 @@ export function TankerDetailDrawer({
           <TankerTimeline journey={journey} variant="full" />
         </div>
       </div>
+      {editStage && (
+        <EditStageOverlay
+          stage={editStage}
+          tripId={String(trip.id)}
+          onDone={() => { setEditStage(null); onTripUpdated?.(); }}
+        />
+      )}
     </>
   );
 }
