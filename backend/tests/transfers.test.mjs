@@ -61,3 +61,14 @@ test('a transfer sent with compartments takes its totals from them', async () =>
   assert.match(validateTransfer({ ...base, cells: [{ cell_key: 'FC', quantity_litres: 5, cob: 'Maybe' }] }).error, /COB/);
   assert.match(validateTransfer({ ...base, cells: [{ cell_key: 'FC', quantity_litres: 5 }], vehicle_status: 'Other' }).error, /Approved or Alternate/);
 });
+
+test('skim milk can carry 0 % fat, but a negative or missing-number fat is refused', async () => {
+  const { validateTransfer } = await import('../dist/lib/transfers.js');
+  const base = { product_id: 3, destination_id: 2, transfer_date: '2026-11-23', vehicle_number: 'tn34 u7258' };
+  const ok = validateTransfer({ ...base, cells: [{ cell_key: 'FC', quantity_litres: 5000, fat_pct: 0, snf_pct: 8.6 }] });
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.value.sent_fat_pct, 0);
+  assert.equal(validateTransfer({ ...base, sent_qty: 100, sent_fat_pct: 0 }).value.sent_fat_pct, 0);
+  assert.match(validateTransfer({ ...base, cells: [{ cell_key: 'FC', quantity_litres: 5, fat_pct: -1 }] }).error, /fat/);
+  assert.match(validateTransfer({ ...base, cells: [{ cell_key: 'FC', quantity_litres: 5, fat_pct: 'abc' }] }).error, /fat/);
+});
