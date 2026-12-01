@@ -662,7 +662,7 @@ router.get('/:id/dispatch-ack', async (req, res) => {
       : { data: [], error: null };
     if (bErr) throw new Error(bErr.message);
     const bmcs = new Map((bmcRows ?? []).map((b) => [String(b.id), { name: String(b.name), code: b.bmc_code ?? null }]));
-    const { data: tripRow } = await supabase.from('tanker_trips').select('tanker_id').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle();
+    const { data: tripRow } = await supabase.from('tanker_trips').select('tanker_id, driver_name').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle();
     const { data: tankerRow } = tripRow?.tanker_id
       ? await supabase.from('tankers').select('route_name, driver_name').eq('id', tripRow.tanker_id).maybeSingle()
       : { data: null };
@@ -677,7 +677,8 @@ router.get('/:id/dispatch-ack', async (req, res) => {
       net_weight_kg: found.row.net_weight_kg ?? null,
       silo: unloaded.silo_or_bay ?? unloaded.unloaded_to_silo ?? null,
       route_name: tankerRow?.route_name ?? null,
-      driver_name: tankerRow?.driver_name ?? null,
+      // The driver recorded on this trip (editable) wins over the tanker's default driver.
+      driver_name: (tripRow?.driver_name as string | null) || tankerRow?.driver_name || null,
       acknowledged: (acks ?? []).length > 0,
       rows: buildDispatchAckRows(loadings ?? [], acks ?? [], bmcs, receivedQuality),
     });
