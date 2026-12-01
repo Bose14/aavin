@@ -4,6 +4,8 @@ import { getLocalTodayIso } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import SearchSelect from '../../components/SearchSelect';
+import { toOptions } from '../../lib/searchOptions';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Destination { id: string; code: string; name: string }
@@ -204,8 +206,8 @@ export default function AdminTransfers() {
           <div className="modal-card" style={{ maxWidth: 640, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 className="modal-title">{editingId ? 'Edit transfer' : 'New transfer'}</h3>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Field label="Product"><select value={form.product_id} onChange={(e) => set('product_id', e.target.value)} style={input}>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>)}</select></Field>
-              <Field label="Destination dairy"><select value={form.destination_id} onChange={(e) => set('destination_id', e.target.value)} style={input}>{destinations.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}</select></Field>
+              <Field label="Product"><SearchSelect value={String(form.product_id)} onChange={(v) => set('product_id', v)} options={toOptions(products, (p) => String(p.id), (p) => `${p.name} (${p.unit})`)} /></Field>
+              <Field label="Destination dairy"><SearchSelect value={String(form.destination_id)} onChange={(v) => set('destination_id', v)} options={toOptions(destinations, (d) => String(d.id), (d) => `${d.name} (${d.code})`)} /></Field>
               <Field label="Transfer date"><input type="date" value={form.transfer_date} onChange={(e) => set('transfer_date', e.target.value)} style={input} /></Field>
               <Field label="Dispatched at"><input type="datetime-local" value={form.sent_at} onChange={(e) => set('sent_at', e.target.value)} style={input} /></Field>
               <Field label="Vehicle number"><input value={form.vehicle_number} onChange={(e) => set('vehicle_number', e.target.value)} style={input} /></Field>

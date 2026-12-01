@@ -3,6 +3,8 @@ import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import CcToCcForm from './CcToCcForm';
+import SearchSelect from './SearchSelect';
+import { toOptions } from '../lib/searchOptions';
 
 interface TankerOption {
   id: string;
@@ -226,10 +228,8 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div>
                   <label style={label}>Tanker number *</label>
-                  <select style={input} value={tanker?.vehicle_number ?? ''} onChange={(e) => chooseVehicle(e.target.value)} required>
-                    <option value="">Select a registered tanker</option>
-                    {tankers.map((t) => <option key={t.id} value={t.vehicle_number}>{t.vehicle_number}{t.is_at_plant ? ' (at plant)' : ''}</option>)}
-                  </select>
+                  <SearchSelect value={tanker?.vehicle_number ?? ''} onChange={chooseVehicle} required placeholder="Select a registered tanker"
+                    options={toOptions(tankers, (t) => t.vehicle_number, (t) => `${t.vehicle_number}${t.is_at_plant ? ' (at plant)' : ''}`)} />
                   {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found. Register the tanker first.</div>}
                   {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>Capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
                 </div>
@@ -246,10 +246,8 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
                 <div key={i} style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: '0.6rem 0.75rem', marginBottom: 10 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 2fr) minmax(140px, 1fr) auto', gap: 12, alignItems: 'end' }}>
                     <div><label style={label}>{i + 1}. BMC *</label>
-                      <select style={input} value={line.bmc_id} onChange={(e) => setLine(i, { bmc_id: e.target.value })} required>
-                        <option value="">Select BMC…</option>
-                        {bmcs.map((b) => <option key={b.id} value={b.id} disabled={lines.some((x, j) => j !== i && x.bmc_id === b.id)}>{b.name} ({b.bmc_code})</option>)}
-                      </select>
+                      <SearchSelect value={line.bmc_id} onChange={(v) => setLine(i, { bmc_id: v })} required placeholder="Select BMC…"
+                        options={bmcs.map((b) => ({ value: b.id, label: `${b.name} (${b.bmc_code})`, disabled: lines.some((x, j) => j !== i && x.bmc_id === b.id) }))} />
                     </div>
                     <div><label style={label}>Advice no</label><input style={input} value={line.advice_no} onChange={(e) => setLine(i, { advice_no: e.target.value })} /></div>
                     {lines.length > 1 && <button type="button" className="btn-secondary btn-sm" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Remove</button>}
