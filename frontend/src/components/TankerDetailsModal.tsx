@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { EditStageOverlay } from './EditStageOverlay';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../lib/format';
@@ -153,7 +153,7 @@ function Comparison({ row }: { row: Row }) {
 
 export default function TankerDetailsModal({ tripId, onClose }: { tripId: string | null; onClose: () => void }) {
   const id = tripId;
-  const navigate = useNavigate();
+  const [editStage, setEditStage] = useState<string | null>(null);
   const { profile } = useAuth();
   const role = (profile?.role || '').toLowerCase();
   const isAdmin = role === 'admin';
@@ -189,14 +189,14 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
   useEffect(() => {
     if (!id) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !editStage) {
         if (viewingStage) setViewingStage(null);
         else onClose();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [id, onClose, viewingStage]);
+  }, [id, onClose, viewingStage, editStage]);
 
   const steps: any[] = useMemo(() => trip?.journey?.timelineSteps ?? [], [trip]);
   const rows = detail?.rows ?? [];
@@ -299,10 +299,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                         {isAdmin && EDIT_PAGE[s.key] && (
                           <button
                             type="button"
-                            onClick={() => {
-                              onClose();
-                              navigate(`${EDIT_PAGE[s.key]}?edit=${s.key}&trip=${encodeURIComponent(String(trip.id))}`);
-                            }}
+                            onClick={() => setEditStage(s.key)}
                             style={{
                               fontSize: '10px',
                               fontWeight: 700,
@@ -518,8 +515,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                       onClick={() => {
                         const stageKey = viewingStage.key;
                         setViewingStage(null);
-                        onClose();
-                        navigate(`${EDIT_PAGE[stageKey]}?edit=${stageKey}&trip=${encodeURIComponent(String(trip.id))}`);
+                        setEditStage(stageKey);
                       }}
                     >
                       Modify Stage
@@ -534,6 +530,13 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
           </div>
         );
       })()}
+      {editStage && trip && (
+        <EditStageOverlay
+          stage={editStage}
+          tripId={String(trip.id)}
+          onDone={() => { setEditStage(null); void load(); }}
+        />
+      )}
     </>
   );
 }
