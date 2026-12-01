@@ -75,7 +75,7 @@ test('vehicle entry edits reach the trip and the BMC loading rows', async () => 
   assert.equal(p.loadingPatch.outlet_seal_no, 'AB12');
   assert.equal(p.loadingPatch.dispatch_time_text, '10:30 PM');
   assert.equal(p.dcNumber, 'DC-9');
-  assert.deepEqual(p.enteredAt, { date: '2026-12-02', time: '01:15 AM' });
+  assert.deepEqual(p.doneAt, { date: '2026-12-02', time: '01:15 AM' });
   assert.equal(p.stageData.seal_number, 'AB12');
 });
 
@@ -89,5 +89,16 @@ test('an unchanged DC number is left alone and a changed dispatch date is refuse
 test('vehicle exit edits update the gate pass number and exit moment', async () => {
   const p = await plan('vehicle_exit', { gate_pass_number: '000123', exit_date: '2026-12-02', exit_time: '02:00 PM' }, { stage_name: 'vehicle_exit', status: 'done' });
   assert.equal(p.tripPatch.gate_pass_no, '000123');
-  assert.deepEqual(p.exitedAt, { date: '2026-12-02', time: '02:00 PM' });
+  assert.deepEqual(p.doneAt, { date: '2026-12-02', time: '02:00 PM' });
+});
+
+test('the date and time typed on any stage form move the stage to that moment', async () => {
+  const tare = await plan('tare_weight', { tare_weight_kg: 5000, tare_date: '03/12/2026', tare_time: '09:05 AM' }, { stage_name: 'tare_weight', status: 'done' }, { gross_weight_kg: 18000 });
+  assert.deepEqual(tare.doneAt, { date: '2026-12-03', time: '09:05 AM' });
+  const qc = await plan('qc_completed', { received_fat_pct: 4.2, received_snf_pct: 8.3, qc_date: '2026-12-03', qc_time: '10:00 PM' }, { stage_name: 'qc_completed', status: 'done' });
+  assert.deepEqual(qc.doneAt, { date: '2026-12-03', time: '10:00 PM' });
+  const none = await plan('tare_weight', { tare_weight_kg: 5000 }, { stage_name: 'tare_weight', status: 'done' }, { gross_weight_kg: 18000 });
+  assert.equal(none.doneAt, undefined);
+  const bad = await plan('vehicle_exit', { exit_date: '31/02/2026', exit_time: '01:00 PM' }, { stage_name: 'vehicle_exit', status: 'done' });
+  assert.match(bad.error, /date/i);
 });

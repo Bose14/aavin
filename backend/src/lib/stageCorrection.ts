@@ -23,9 +23,46 @@ export interface CorrectionPlan {
   loadingPatch: { outlet_seal_no?: string; dispatch_time_text?: string };
   /** New DC number (the trip's loading and acknowledgement rows carry it). */
   dcNumber?: string;
-  /** Entry / exit moments typed on the forms, to be stored as the trip's entered_at / exited_at. */
-  enteredAt?: { date: string; time: string };
-  exitedAt?: { date: string; time: string };
+  /** The date and time typed on the stage's form (ISO date + "hh:mm AM"): the moment the stage is shown as done at. */
+  doneAt?: { date: string; time: string };
+}
+
+/** "2026-12-01", "01/12/2026" or "01-12-2026" as an ISO date; null when it is not a date. */
+export function parseFormDate(v: unknown): string | null {
+  const s = String(v ?? '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  let y: number; let mo: number; let d: number;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; } else {
+    m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (!m) return null;
+    d = +m[1]; mo = +m[2]; y = +m[3];
+  }
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** Which form fields hold the date and time of each stage. */
+const MOMENT_FIELDS: Record<string, [string, string]> = {
+  vehicle_entered: ['entry_date', 'entry_time'],
+  gross_weight: ['gross_date', 'entry_time'],
+  tare_weight: ['tare_date', 'tare_time'],
+  qc_completed: ['qc_date', 'qc_time'],
+  cip_completed: ['cip_date', 'cip_time'],
+  unloaded: ['unloading_date', 'unloading_time'],
+  vehicle_exit: ['exit_date', 'exit_time'],
+};
+
+export function stageMomentFromChanges(stageName: string, changes: Record<string, unknown>): { error?: string; doneAt?: { date: string; time: string } } {
+  const keys = MOMENT_FIELDS[stageName];
+  if (!keys) return {};
+  const [dateKey, timeKey] = keys;
+  if (!(changes[dateKey] !== undefined && changes[dateKey] !== null && changes[dateKey] !== '')) return {};
+  const date = parseFormDate(changes[dateKey]);
+  if (!date) return { error: 'Enter the date as DD/MM/YYYY.' };
+  const time = String(changes[timeKey] ?? '').trim();
+  if (!/\d{1,2}:\d{2}/.test(time)) return { error: 'Enter the time as HH:MM with AM or PM.' };
+  return { doneAt: { date, time } };
 }
 
 const has = (v: unknown) => v !== undefined && v !== null && v !== '';
@@ -58,6 +95,11 @@ export function planCorrection(input: {
   const { stage_name, changes, stage, trip, stages } = input;
   const plan: CorrectionPlan = { stageStatus: null, stageData: {}, tripPatch: {}, rederiveLitres: false, refreshAck: false, loadingPatch: {} };
 
+  // The date and time typed on the form become the moment the stage is shown as done at
+  const moment = stageMomentFromChanges(stage_name, changes);
+  if (moment.error) return fail(moment.error);
+  if (moment.doneAt) plan.doneAt = moment.doneAt;
+
   // A changed DC number applies to the trip's loading rows whatever stage form it was typed on
   if (has(changes.dc_number) && text(changes.dc_number) !== text(trip.dc_number ?? '')) {
     plan.dcNumber = text(changes.dc_number);
@@ -80,7 +122,6 @@ export function planCorrection(input: {
         return fail('The dispatch date cannot be changed here because the BMC stock is dated by it. Correct it from the BMC dispatch instead.');
       }
       if (has(changes.dispatch_time)) plan.loadingPatch.dispatch_time_text = text(changes.dispatch_time);
-      if (has(changes.entry_date)) plan.enteredAt = { date: text(changes.entry_date), time: text(changes.entry_time ?? '') };
       return plan;
     }
     case 'gross_weight':
@@ -169,7 +210,6 @@ export function planCorrection(input: {
     case 'vehicle_exit': {
       if (has(changes.security_guard)) plan.tripPatch.security_guard = text(changes.security_guard);
       if (has(changes.gate_pass_number)) plan.tripPatch.gate_pass_no = text(changes.gate_pass_number);
-      if (has(changes.exit_date)) plan.exitedAt = { date: text(changes.exit_date), time: text(changes.exit_time ?? '') };
       return plan;
     }
     default:

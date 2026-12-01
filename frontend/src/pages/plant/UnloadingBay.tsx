@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
 import { Locked } from '../../components/Locked';
+import { stageMoment } from '../../lib/stageMoment';
 import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import api from '../../lib/api';
 import { formatLitres } from '../../lib/format';
@@ -298,6 +299,10 @@ export default function UnloadingBay({ embedded }: { embedded?: EmbeddedEdit } =
       setEditReason('Correction of milk reception / unloading parameters');
     }
     populateUnloadForm(t);
+    if (isEdit) {
+      const m = stageMoment(t, 'unloaded', 'unloading_date', 'unloading_time');
+      if (m) { setUnloadingDate(m.date); setUnloadingTime(m.time); setUnloadingAmPm(m.ampm); }
+    }
     setShowUnloadModal(true);
   };
 

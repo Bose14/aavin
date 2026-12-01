@@ -1389,8 +1389,9 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
 
     // Values kept on the BMC loading rows (seal, dispatch time, DC number) first: it can refuse the change
     await correctTripLoadings(tripId, String(trip.date ?? ''), { ...plan.loadingPatch, dcNumber: plan.dcNumber });
-    if (plan.enteredAt) plan.tripPatch.entered_at = istTimestamp(plan.enteredAt.date, plan.enteredAt.time);
-    if (plan.exitedAt) plan.tripPatch.exited_at = istTimestamp(plan.exitedAt.date, plan.exitedAt.time);
+    const doneAtIso = plan.doneAt ? istTimestamp(plan.doneAt.date, plan.doneAt.time) : undefined;
+    if (doneAtIso && stage_name === 'vehicle_entered') plan.tripPatch.entered_at = doneAtIso;
+    if (doneAtIso && stage_name === 'vehicle_exit') plan.tripPatch.exited_at = doneAtIso;
 
     const mergedData = {
       ...(oldData || {}),
@@ -1405,6 +1406,7 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
     const updatedStage = await updateStageData(tripId, stage_name, {
       data: mergedData,
       status: plan.stageStatus ?? ((changes?.status as any) || undefined),
+      doneAt: doneAtIso,
     }, req.profile.dairy_unit_id);
 
     // Keep the figures the reports read in step with the corrected stage

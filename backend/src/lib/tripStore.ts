@@ -755,7 +755,7 @@ export async function recordStage(w: StageWrite): Promise<StageRow> {
 export async function updateStageData(
   tripId: string,
   stageKey: TankerStageKey,
-  patch: { data: Record<string, unknown>; status?: 'done' | 'rejected' | 'skipped' },
+  patch: { data: Record<string, unknown>; status?: 'done' | 'rejected' | 'skipped'; doneAt?: string },
   dairyUnitId: string,
 ): Promise<StageRow | null> {
   if (!(await tripInUnit(tripId, dairyUnitId))) return null;
@@ -772,7 +772,7 @@ export async function updateStageData(
   if (!target) return null;
   const { data, error: upErr } = await supabase
     .from('trip_stages')
-    .update({ data: patch.data, ...(patch.status ? { status: patch.status } : {}) })
+    .update({ data: patch.data, ...(patch.status ? { status: patch.status } : {}), ...(patch.doneAt ? { done_at: patch.doneAt } : {}) })
     .eq('id', target.id)
     .select('*')
     .single();
