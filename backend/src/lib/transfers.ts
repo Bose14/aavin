@@ -65,7 +65,7 @@ const clean = (v: unknown): string | null => {
 function pct(v: unknown, label: string): { value: number | null; error?: string } {
   if (v === null || v === undefined || String(v).trim() === '') return { value: null };
   const n = Number(v);
-  if (!Number.isFinite(n) || n <= 0 || n > 100) return { value: null, error: `Enter a valid ${label}.` };
+  if (!Number.isFinite(n) || n < 0 || n > 100) return { value: null, error: `Enter a valid ${label}.` };
   return { value: n };
 }
 
