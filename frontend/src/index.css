@@ -251,20 +251,53 @@ input[type="checkbox"], input[type="radio"] {
 .badge.AM { background: var(--primary-light); color: var(--primary-dark); }
 .badge.PM { background: #fef9c3; color: #92400e; }
 
-/* ── Loading & Radial Spoke Spinner ── */
-@keyframes aavin-spinner-spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+/* ── Loading & Aavin x Azhizen Collab Loader ── */
+@keyframes aavin-collab-pulse {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
 }
 
-.aavin-spinner-svg {
-  display: block;
-  animation: aavin-spinner-spin 0.85s steps(12, end) infinite;
-  transform-origin: center;
+@keyframes aavin-collab-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
 }
 
-.aavin-spinner-svg.smooth {
-  animation: aavin-spinner-spin 0.9s linear infinite;
+.aavin-collab-logo-left {
+  animation: aavin-collab-pulse 1.6s ease-in-out infinite;
+}
+
+.aavin-collab-x {
+  animation: aavin-collab-pulse 1.6s ease-in-out 0.2s infinite;
+}
+
+.aavin-collab-logo-right {
+  animation: aavin-collab-pulse 1.6s ease-in-out 0.4s infinite;
+}
+
+.aavin-collab-bar-track {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border, #e2e8f0);
+}
+
+.aavin-collab-bar-fill {
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary, #258bd6), var(--accent, #70b423));
+  animation: aavin-collab-bar 1.25s ease-in-out infinite;
 }
 
 .aavin-loading-screen {
