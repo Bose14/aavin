@@ -531,4 +531,10 @@ test('BMC to CC and CC to CC are separate dispatch forms', () => {
   assert.ok(gate.includes('+ BMC to CC Tanker Dispatch Form'), 'gate has the BMC to CC button');
   assert.ok(gate.includes('+ CC to CC Dispatch Form'), 'gate has the CC to CC button');
   assert.ok(!read('components/ReceiptEntryModal.tsx').includes('setMovement'), 'no movement toggle inside one form');
+test('admin Tankers page has only the Create Tanker button; edit still opens the full form', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const page = read('pages/admin/AdminTankers.tsx');
+  assert.ok(page.includes('+ Create Tanker'), 'Create Tanker button');
+  assert.ok(!page.includes('+ Register Tanker'), 'no Register Tanker button');
+  assert.ok(page.includes('openEdit'), 'edit remains');
 });
