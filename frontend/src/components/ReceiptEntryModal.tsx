@@ -14,6 +14,8 @@ interface TankerOption {
   total_capacity: number;
   cells: Array<{ cell_key: string }>;
   is_at_plant?: boolean;
+  has_active_trip?: boolean;
+  active_dc_number?: string | null;
 }
 interface BmcOption { id: string; name: string; bmc_code: string; is_active?: boolean }
 
@@ -147,6 +149,8 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     return { litres, fat: fb ? fat / fb : null, snf: sb ? snf / sb : null };
   }, [lines]);
 
+  // a BMC has already sent this tanker's note: the gate only confirms the arrival (Vehicle Entry), it does not type the note again
+  const sentByBmc = !isBmc && !!tanker?.has_active_trip && !tanker.is_at_plant;
   const overCapacity = !!tanker && tanker.total_capacity > 0 && totals.litres > tanker.total_capacity;
 
   const submit = async (e: React.FormEvent) => {
@@ -155,6 +159,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     if (!tanker) { setError('Choose a registered tanker.'); return; }
     if (isBmc && !lines[0]?.bmc_id) { setError('Your login is not linked to a BMC.'); return; }
     if (isBmc && !dispatchTime) { setError('Enter the dispatch time.'); return; }
+    if (sentByBmc) { setError('The BMC has already sent the despatch note for this tanker. Use Vehicle Entry to confirm its arrival.'); return; }
     if (overCapacity) { setError(`The note carries ${totals.litres.toLocaleString('en-IN')} L, more than the tanker capacity of ${tanker.total_capacity.toLocaleString('en-IN')} L.`); return; }
     const body = {
       dc_number: dcNumber,
@@ -245,6 +250,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                   <SearchSelect value={tanker?.vehicle_number ?? ''} onChange={chooseVehicle} required placeholder="Select a registered tanker"
                     options={toOptions(tankers, (t) => t.vehicle_number, (t) => `${t.vehicle_number}${t.is_at_plant ? ' (at plant)' : ''}`)} />
                   {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found. Register the tanker first.</div>}
+                  {sentByBmc && <div style={{ color: '#92400e', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 4, padding: '4px 8px', fontSize: '0.78rem', marginTop: 4 }}>The BMC has already sent the despatch note{tanker?.active_dc_number ? ` (DC ${tanker.active_dc_number})` : ''} for this tanker. No need to enter it again: confirm its arrival with Vehicle Entry.</div>}
                   {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>Capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
                 </div>
                 <div><label style={label}>Driver name *</label><input style={input} value={driverName} onChange={(e) => setDriverName(e.target.value)} required /></div>
@@ -315,7 +321,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
               </div>
 
               <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-                <button type="submit" className="btn-primary" disabled={submitting || overCapacity} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isBmc ? 'Send to dairy' : 'Save Milk Receipt'}</button>
+                <button type="submit" className="btn-primary" disabled={submitting || overCapacity || sentByBmc} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isBmc ? 'Send to dairy' : 'Save Milk Receipt'}</button>
                 <button type="button" className="btn-secondary" onClick={onClose} style={{ width: 'auto' }}>Cancel</button>
               </div>
             </>

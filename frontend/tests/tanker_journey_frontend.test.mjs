@@ -517,3 +517,10 @@ test('BMC login has its own Tanker Dispatch Form posting to the BMC endpoint', (
   assert.ok(records.includes('<ReceiptEntryModal mode="bmc"'), 'BMC records page opens the form');
   assert.ok(records.includes('Tanker Dispatch Form'), 'button is labelled Tanker Dispatch Form');
 });
+
+test('gate form does not re-enter a note the BMC already sent', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const modal = read('components/ReceiptEntryModal.tsx');
+  assert.ok(modal.includes('sentByBmc'), 'gate form detects a BMC-sent note');
+  assert.ok(modal.includes('Vehicle Entry'), 'gate is pointed to Vehicle Entry');
+});
