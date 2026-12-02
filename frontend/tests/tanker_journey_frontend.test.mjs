@@ -506,3 +506,11 @@ test('long pick lists use the searchable dropdown', () => {
     assert.ok(read(f).includes('<SearchSelect'), `${f} uses SearchSelect`);
   }
 });
+
+test('admin Tankers page has only the Create Tanker button; edit still opens the full form', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const page = read('pages/admin/AdminTankers.tsx');
+  assert.ok(page.includes('+ Create Tanker'), 'Create Tanker button');
+  assert.ok(!page.includes('+ Register Tanker'), 'no Register Tanker button');
+  assert.ok(page.includes('openEdit'), 'edit remains');
+});
