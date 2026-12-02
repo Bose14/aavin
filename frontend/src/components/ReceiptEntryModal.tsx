@@ -59,7 +59,7 @@ interface Props {
   onClose: () => void;
   onSuccess: (message: string) => void;
   /** 'bmc': a BMC types its own note (one line, its own BMC, no arrival); default is the gate/admin copying a paper note. */
-  mode?: 'gate' | 'bmc';
+  mode?: 'gate' | 'bmc' | 'cc';
 }
 
 /** One form for a BMC despatch note: the gate (or admin) copies it from the paper note when the tanker arrives. */
@@ -67,8 +67,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
   const { profile } = useAuth();
   const isBmc = mode === 'bmc';
   const isAdmin = !isBmc && (profile?.role || '').toLowerCase() === 'admin';
-  // BMC to CC: milk arriving from BMCs. CC to CC (admin only): milk sent out to another CC / dairy.
-  const [movement, setMovement] = useState<'bmc' | 'cc'>('bmc');
+  const isCc = mode === 'cc' && isAdmin;
   const [tankers, setTankers] = useState<TankerOption[]>([]);
   const [bmcs, setBmcs] = useState<BmcOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -212,21 +211,11 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }}>
       <div style={{ width: '100%', maxWidth: 980, margin: 'auto', background: '#fff', borderRadius: 8, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', overflow: 'hidden' }}>
         <div style={{ backgroundColor: '#52525b', color: '#fff', padding: '0.5rem 1rem', fontSize: '0.88rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between' }}>
-          <span>Tanker Dispatch Form (Despatch Note){isBmc ? ' — from your BMC' : ''}</span>
+          <span>{isCc ? 'CC to CC Dispatch Form' : isBmc ? 'BMC to CC Tanker Dispatch Form — from your BMC' : 'BMC to CC Tanker Dispatch Form (Despatch Note)'}</span>
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.1rem', cursor: 'pointer' }}>✕</button>
         </div>
 
-        {isAdmin && (
-          <div style={{ display: 'flex', gap: 6, padding: '0.75rem 1.5rem 0', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginRight: 6 }}>Movement:</span>
-            {([['bmc', 'BMC to CC (milk received)'], ['cc', 'CC to CC (sent to another CC)']] as const).map(([k, text]) => (
-              <button key={k} type="button" onClick={() => setMovement(k)}
-                style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '4px 12px', fontSize: '0.82rem', cursor: 'pointer', fontWeight: movement === k ? 700 : 500,
-                  background: movement === k ? 'var(--primary)' : '#fff', color: movement === k ? '#fff' : '#475569' }}>{text}</button>
-            ))}
-          </div>
-        )}
-        {movement === 'cc' && isAdmin ? (
+        {isCc ? (
           <div style={{ padding: '1rem 1.5rem 1.25rem' }}><CcToCcForm onClose={onClose} onSuccess={onSuccess} /></div>
         ) : (
         <form onSubmit={submit} style={{ padding: '1rem 1.5rem 1.25rem' }}>

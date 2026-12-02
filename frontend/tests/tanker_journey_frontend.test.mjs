@@ -524,3 +524,11 @@ test('gate form does not re-enter a note the BMC already sent', () => {
   assert.ok(modal.includes('sentByBmc'), 'gate form detects a BMC-sent note');
   assert.ok(modal.includes('Vehicle Entry'), 'gate is pointed to Vehicle Entry');
 });
+
+test('BMC to CC and CC to CC are separate dispatch forms', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const gate = read('pages/plant/GateOperations.tsx');
+  assert.ok(gate.includes('+ BMC to CC Tanker Dispatch Form'), 'gate has the BMC to CC button');
+  assert.ok(gate.includes('+ CC to CC Dispatch Form'), 'gate has the CC to CC button');
+  assert.ok(!read('components/ReceiptEntryModal.tsx').includes('setMovement'), 'no movement toggle inside one form');
+});
