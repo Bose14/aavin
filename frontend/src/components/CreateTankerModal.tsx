@@ -17,9 +17,11 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (tanker: { vehicle_number: string }) => void;
+  /** Raise above another modal when opened from inside a form. */
+  zIndex?: number;
 }
 
-export default function CreateTankerModal({ isOpen, onClose, onSuccess }: Props) {
+export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex = 1050 }: Props) {
   const [vehicleNo, setVehicleNo] = useState('');
   const [ownershipType, setOwnershipType] = useState<(typeof OWNERSHIP_TYPES)[number]>('Private');
   const [contractor, setContractor] = useState('');
@@ -37,6 +39,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess }: Props)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation(); // when opened inside another form, do not submit that one
     if (!vehicleNo.trim()) {
       setError('Vehicle No is required.');
       return;
@@ -119,7 +122,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess }: Props)
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 1050,
+        zIndex,
         padding: '1rem',
       }}
     >

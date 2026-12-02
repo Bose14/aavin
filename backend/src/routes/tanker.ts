@@ -382,8 +382,8 @@ router.post('/registration', requireRole('admin'), async (req, res) => {
   }
 });
 
-// POST /tanker/create — create a new tanker from the Admin "Create Tanker" dialog
-router.post('/create', requireRole('admin'), async (req, res) => {
+// POST /tanker/create — create a tanker (Admin dialog, or the small "+ Create tanker" link inside the dispatch forms for gate and BMC)
+router.post('/create', requireRole('admin', 'gate', 'bmc'), async (req, res) => {
   try {
     const {
       vehicle_number,

@@ -540,3 +540,11 @@ test('admin Tankers page has only the Create Tanker button; edit still opens the
   assert.ok(!page.includes('+ Register Tanker'), 'no Register Tanker button');
   assert.ok(page.includes('openEdit'), 'edit remains');
 });
+
+test('dispatch forms let a missing tanker be created in place', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  assert.ok(read('components/InlineCreateTanker.tsx').includes('+ Create tanker'), 'inline link');
+  for (const f of ['components/ReceiptEntryModal.tsx', 'components/CcToCcForm.tsx']) {
+    assert.ok(read(f).includes('<InlineCreateTanker'), `${f} offers it`);
+  }
+});
