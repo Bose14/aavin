@@ -19,7 +19,7 @@ const STATUS: Record<Transfer['status'], { label: string; color: string }> = {
   in_transit: { label: 'In transit', color: '#b45309' }, received: { label: 'Received', color: '#15803d' }, rejected: { label: 'Rejected', color: '#b91c1c' },
 };
 
-/** Read-only list of the CC to CC dispatches typed on the CC to CC form (edit them on the Transfers page). */
+/** Read-only list of the Dairy to Dairy dispatches typed on the CC to CC form (edit them on the Transfers page). */
 export default function CcToCcRecords() {
   const today = getLocalTodayIso();
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
@@ -35,7 +35,7 @@ export default function CcToCcRecords() {
       const res = await api.get<Transfer[]>('/transfers', { params: { from, to } });
       setRows(res.data);
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not load the CC to CC dispatches.'));
+      setError(getApiErrorMessage(err, 'Could not load the Dairy to Dairy dispatches.'));
       setRows([]);
     } finally {
       setLoading(false);
@@ -55,7 +55,7 @@ export default function CcToCcRecords() {
       {loading ? (
         <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label="Loading…" /></div>
       ) : rows.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)' }}>No CC to CC dispatches in this period.</p>
+        <p style={{ color: 'var(--text-muted)' }}>No Dairy to Dairy dispatches in this period.</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', fontSize: '0.84rem', width: '100%' }}>

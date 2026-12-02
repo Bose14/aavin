@@ -18,7 +18,7 @@ export interface RegisterRow {
 }
 
 /** Name to show: CC to CC lines carry no name on the statement, so they are named by where they went. */
-const labelOf = (r: AckRow) => r.name || (r.kind === 'CC' ? `CC TO CC - ${r.dest}` : '');
+const labelOf = (r: AckRow) => r.name || (r.kind === 'CC' ? `DAIRY TO DAIRY - ${r.dest}` : '');
 
 /** Each invoice line of each day (the daily total rows are left out). */
 export function buildReceiptRegister(days: AckDay[]): RegisterRow[] {

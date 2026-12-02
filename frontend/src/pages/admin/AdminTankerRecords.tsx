@@ -666,7 +666,7 @@ export default function AdminTankerRecords() {
         case 'dispatched':
           return `${Number(r.sent_qty).toLocaleString('en-IN')} ${r.unit}`;
         case 'stage':
-          return <span style={{ background: '#ede9fe', color: '#5b21b6', fontWeight: 700, borderRadius: 4, padding: '2px 8px', fontSize: '0.78rem' }}>CC to CC · {STATUS_TEXT[r.status] ?? r.status}</span>;
+          return <span style={{ background: '#ede9fe', color: '#5b21b6', fontWeight: 700, borderRadius: 4, padding: '2px 8px', fontSize: '0.78rem' }}>Dairy to Dairy · {STATUS_TEXT[r.status] ?? r.status}</span>;
         case 'received':
           return r.received_qty != null ? `${Number(r.received_qty).toLocaleString('en-IN')} ${r.unit}` : '—';
         case 'transit_loss':
@@ -796,7 +796,7 @@ export default function AdminTankerRecords() {
             borderBottom: activeTab === 'cc' ? '3px solid var(--primary)' : '3px solid transparent',
           }}
         >
-          CC to CC
+          Dairy to Dairy
         </button>
       </div>
 
