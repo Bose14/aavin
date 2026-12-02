@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
 import SearchSelect from './SearchSelect';
+import InlineCreateTanker from './InlineCreateTanker';
 import { toOptions } from '../lib/searchOptions';
 
 interface Product { id: number; code: string; name: string; unit: string }
@@ -48,6 +49,14 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
   const chooseTanker = (value: string) => {
     const t = tankers.find((x) => x.vehicle_number === value);
     setF((x) => ({ ...x, vehicle_number: value, driver_name: x.driver_name || t?.driver_name || '', driver_phone: x.driver_phone || t?.driver_phone || '' }));
+  };
+  // a tanker created from inside this form: refresh the list and pick it
+  const addedTanker = async (vehicleNumber: string) => {
+    try {
+      const t = await api.get<TankerOption[]>('/tanker/registered');
+      setTankers(Array.isArray(t.data) ? t.data : []);
+    } catch { /* the new tanker is still selected below */ }
+    set('vehicle_number', vehicleNumber);
   };
   const setRow = (r: number, patch: Partial<CellRow>) => setRows((rs) => rs.map((x, k) => (k === r ? { ...x, ...patch } : x)));
 
@@ -133,7 +142,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
 
       <div style={section}>Tanker</div>
       <div style={grid}>
-        <div><label style={label}>Tanker number *</label>
+        <div><label style={label}>Tanker number * <InlineCreateTanker onCreated={addedTanker} /></label>
           <SearchSelect value={f.vehicle_number} onChange={chooseTanker} required placeholder="Select a registered tanker"
             options={toOptions(tankers, (t) => t.vehicle_number, (t) => t.vehicle_number)} />
           {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found.</div>}
