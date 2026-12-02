@@ -495,7 +495,7 @@ input[type="checkbox"], input[type="radio"] {
 .modal-card {
   background: var(--white); border-radius: 12px; border: 1px solid var(--border);
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2); width: 100%; max-width: 520px; padding: 1.5rem;
-  max-height: 90vh; overflow-y: auto;
+  max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto;
 }
 .modal-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text); }
 .modal-body-text { font-size: 0.9rem; color: #475569; line-height: 1.5; margin-bottom: 1.25rem; }
@@ -827,4 +827,35 @@ input[type="checkbox"], input[type="radio"] {
 /* Fields that cannot be edited in an edit form */
 .locked-field input, .locked-field select, .locked-field textarea, .locked-field button {
   background: #f1f5f9 !important; color: #64748b; cursor: not-allowed;
+}
+
+
+/* ---- Mobile fit: nothing may be cut off at the top or bottom, and every popup can be scrolled ---- */
+/* Phone browsers count 100vh as taller than what is visible (the address/tool bar), which hid the bottom of pages and menus. */
+@supports (height: 100dvh) {
+  body, .layout, .main-content, .auth-container { min-height: 100dvh; }
+  .sidebar { height: 100dvh; }
+}
+/* Every popup: scrolls inside the screen. Flex centring cuts the top off a tall popup, so pin to the top and let the
+   popup's own auto margins centre it only when there is spare room. */
+[aria-modal="true"], .modal-backdrop {
+  overflow-y: auto !important;
+  align-items: flex-start !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+[aria-modal="true"] > *, .modal-backdrop > * { margin-top: auto; margin-bottom: auto; }
+@supports (height: 100dvh) {
+  [aria-modal="true"] > [style*="max-height: 9"] { max-height: calc(100dvh - 2rem) !important; }
+}
+/* Inputs may never be wider than their box (phone date and time pickers are) and must stay tall enough to tap */
+input, select, textarea { max-width: 100%; box-sizing: border-box; }
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  min-width: 0; min-height: 2.25rem; display: block;
+}
+@media (max-width: 820px) {
+  /* a table inside its own scroll box traps the finger: let the page scroll, the table still scrolls sideways */
+  .table-scroll-container { max-height: none; }
+  input, select, textarea { font-size: 16px; } /* stops the phone zooming in when a field is tapped */
+  [aria-modal="true"] { padding: 0.5rem !important; }
 }

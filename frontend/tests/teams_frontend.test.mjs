@@ -353,3 +353,10 @@ test('admin has a Transfer to Other Dairy section (dispatch + acknowledgement) a
   assert.ok(app.includes('<AdminTransfers view="ack" />'), 'acknowledgement route');
   assert.ok(!app.includes('AdminStockNow'), 'Stock Now page removed');
 });
+
+test('popups and pages fit phone screens: scrollable popups, dvh heights, bounded inputs', () => {
+  const css = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('[aria-modal="true"], .modal-backdrop'), 'every popup is scrollable');
+  assert.ok(css.includes('100dvh'), 'uses the visible height on phones');
+  assert.ok(css.includes('input[type="date"]'), 'date and time inputs are bounded');
+});
