@@ -838,7 +838,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
               </button>
               {isAdmin && (
                 <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('cc')}>
-                  + CC to CC Dispatch Form
+                  + Dairy to Dairy Dispatch Form
                 </button>
               )}
             </div>

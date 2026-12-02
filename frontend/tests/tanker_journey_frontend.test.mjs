@@ -265,7 +265,7 @@ test('Frontend Milk Receipt Entry form: despatch note with tanker, driver, BMC l
   assert.ok(dispatchSrc.includes('COB') && dispatchSrc.includes('Manhole seal') && dispatchSrc.includes('Valve seal'), 'Receipt entry has COB and seal numbers per cell');
   assert.ok(dispatchSrc.includes('Milk (Litres)'), 'Receipt entry has the litres per cell');
   assert.ok(dispatchSrc.includes('/tanker/receipt'), 'Receipt entry posts to the single receipt endpoint');
-  assert.ok(dispatchSrc.includes('BMC to CC') && dispatchSrc.includes('CC to CC'), 'Receipt entry offers BMC to CC and CC to CC');
+  assert.ok(dispatchSrc.includes('BMC to CC') && dispatchSrc.includes('Dairy to Dairy'), 'Receipt entry offers BMC to CC and Dairy to Dairy');
   assert.ok(dispatchSrc.includes('isAdmin'), 'CC to CC is only offered to admin');
   assert.ok(dispatchSrc.includes('Approved / Alternate') && dispatchSrc.includes('Reason for delay'), 'Receipt entry has approved/alternate and reason for delay');
   const ccSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/CcToCcForm.tsx'), 'utf8');
@@ -525,11 +525,11 @@ test('gate form does not re-enter a note the BMC already sent', () => {
   assert.ok(modal.includes('Vehicle Entry'), 'gate is pointed to Vehicle Entry');
 });
 
-test('BMC to CC and CC to CC are separate dispatch forms', () => {
+test('BMC to CC and CC to CC are separate dispatch forms (Dairy to Dairy)', () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
   const gate = read('pages/plant/GateOperations.tsx');
   assert.ok(gate.includes('+ BMC to CC Tanker Dispatch Form'), 'gate has the BMC to CC button');
-  assert.ok(gate.includes('+ CC to CC Dispatch Form'), 'gate has the CC to CC button');
+  assert.ok(gate.includes('+ Dairy to Dairy Dispatch Form'), 'gate has the Dairy to Dairy button');
   assert.ok(!read('components/ReceiptEntryModal.tsx').includes('setMovement'), 'no movement toggle inside one form');
 });
 
