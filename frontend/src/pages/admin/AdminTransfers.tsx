@@ -6,6 +6,7 @@ import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 import SearchSelect from '../../components/SearchSelect';
 import { toOptions } from '../../lib/searchOptions';
+import ReceiptEntryModal from '../../components/ReceiptEntryModal';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Destination { id: string; code: string; name: string }
@@ -37,7 +38,10 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{label}{children}</label>;
 }
 
-export default function AdminTransfers() {
+/** 'dispatch': what we sent to another dairy. 'ack': what the other dairy reports back (the acknowledgement). */
+export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch' | 'ack' }) {
+  const isAck = view === 'ack';
+  const [showDispatchForm, setShowDispatchForm] = useState(false);
   const today = getLocalTodayIso();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [status, setStatus] = useState('');
@@ -79,11 +83,6 @@ export default function AdminTransfers() {
       .catch((err) => setError(getApiErrorMessage(err, 'Could not load products and destinations.')));
   }, []);
 
-  const openNew = () => {
-    setEditingId(null);
-    setFormError('');
-    setForm({ product_id: String(products.find((p) => p.code === 'WHOLE_MILK')?.id ?? products[0]?.id ?? ''), destination_id: destinations[0]?.id ?? '', transfer_date: today, sent_at: toLocalInput(new Date().toISOString()), vehicle_number: '', driver_name: '', driver_phone: '', dc_number: '', seal_number: '', sent_qty: '', sent_fat_pct: '', sent_snf_pct: '', remarks: '' });
-  };
   const openEdit = (t: Transfer) => {
     setEditingId(t.id);
     setFormError('');
@@ -150,7 +149,10 @@ export default function AdminTransfers() {
 
   return (
     <Page>
-      <PageHeader title="Transfers to Other Dairies" subtitle="Milk and products sent to another dairy. Record what we sent, then what the other dairy reports back. The quantity sent is deducted from the product's stock." />
+      <PageHeader
+        title={isAck ? 'Transfer to Other Dairy: Acknowledgement' : 'Transfer to Other Dairy: Dairy to Dairy Dispatch'}
+        subtitle={isAck ? 'Record what the other dairy reports back for each dispatch: quantity received, fat, SNF and their reference.' : 'Milk and products sent from our dairy to another dairy. The other dairy\'s acknowledgement is recorded under Acknowledgement.'}
+      />
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <Field label="Month"><input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ ...input, width: 150 }} /></Field>
         <Field label="Status">
@@ -158,21 +160,24 @@ export default function AdminTransfers() {
             <option value="">All</option><option value="in_transit">In transit</option><option value="received">Received</option><option value="rejected">Rejected</option>
           </select>
         </Field>
-        <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={openNew} disabled={products.length === 0 || destinations.length === 0}>+ New transfer</button>
+        {!isAck && <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowDispatchForm(true)}>+ Dairy to Dairy Dispatch Form</button>}
       </div>
       {destinations.length === 0 && !loading && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No destination dairies are set up for this unit yet.</p>}
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
+      {showDispatchForm && (
+        <ReceiptEntryModal mode="cc" onClose={() => setShowDispatchForm(false)} onSuccess={() => { void load(); }} />
+      )}
       {loading ? (
         <PageLoader />
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', fontSize: '0.85rem', minWidth: 1100 }}>
             <thead>
-              <tr>{['Date', 'Product', 'To', 'Vehicle', 'DC no', 'Sent', 'Fat %', 'SNF %', 'Status', 'Received', 'Difference', ''].map((h) => (
+              <tr>{['Date', 'Product', 'To', 'Vehicle', 'DC no', 'Sent', 'Fat %', 'SNF %', 'Status', ...(isAck ? ['Received', 'Difference'] : []), ''].map((h) => (
                 <th key={h} style={{ ...cell, textAlign: 'left', fontWeight: 600, background: 'var(--surface-2, #f1f5f9)' }}>{h}</th>))}</tr>
             </thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={12} style={{ ...cell, color: 'var(--text-muted)' }}>No transfers in this period.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={isAck ? 12 : 10} style={{ ...cell, color: 'var(--text-muted)' }}>No transfers in this period.</td></tr>}
               {rows.map((t) => (
                 <tr key={t.id}>
                   <td style={cell}>{ddmm(t.transfer_date)}</td>
@@ -184,15 +189,24 @@ export default function AdminTransfers() {
                   <td style={{ ...cell, textAlign: 'right' }}>{n(t.sent_fat_pct, 2)}</td>
                   <td style={{ ...cell, textAlign: 'right' }}>{n(t.sent_snf_pct, 2)}</td>
                   <td style={cell}><StatusBadge tone={t.status === 'received' ? 'green' : t.status === 'rejected' ? 'red' : 'amber'}>{t.status === 'in_transit' ? 'In transit' : t.status === 'received' ? 'Received' : 'Rejected'}</StatusBadge></td>
-                  <td style={{ ...cell, textAlign: 'right' }}>{t.received_qty == null ? '—' : `${n(t.received_qty)} ${t.unit}`}</td>
-                  <td style={{ ...cell, textAlign: 'right', color: t.variance && t.variance.qty_diff > 0 ? 'var(--danger)' : undefined }}>
-                    {t.variance ? `${n(t.variance.qty_diff)}${t.variance.qty_diff_pct != null ? ` (${n(t.variance.qty_diff_pct, 2)}%)` : ''}` : '—'}
-                  </td>
+                  {isAck && <td style={{ ...cell, textAlign: 'right' }}>{t.received_qty == null ? '—' : `${n(t.received_qty)} ${t.unit}`}</td>}
+                  {isAck && (
+                    <td style={{ ...cell, textAlign: 'right', color: t.variance && t.variance.qty_diff > 0 ? 'var(--danger)' : undefined }}>
+                      {t.variance ? `${n(t.variance.qty_diff)}${t.variance.qty_diff_pct != null ? ` (${n(t.variance.qty_diff_pct, 2)}%)` : ''}` : '—'}
+                    </td>
+                  )}
                   <td style={{ ...cell, display: 'flex', gap: 6 }}>
-                    <button type="button" className="btn-secondary" onClick={() => openReceipt(t)}>{t.status === 'in_transit' ? 'Record receipt' : 'Edit receipt'}</button>
-                    {t.status !== 'in_transit' && <button type="button" className="btn-secondary" onClick={() => void undoReceipt(t)}>Undo receipt</button>}
-                    <button type="button" className="btn-secondary" onClick={() => openEdit(t)}>Edit</button>
-                    <button type="button" className="btn-secondary" onClick={() => setDeleting(t)}>Delete</button>
+                    {isAck ? (
+                      <>
+                        <button type="button" className="btn-secondary" onClick={() => openReceipt(t)}>{t.status === 'in_transit' ? 'Record acknowledgement' : 'Edit acknowledgement'}</button>
+                        {t.status !== 'in_transit' && <button type="button" className="btn-secondary" onClick={() => void undoReceipt(t)}>Undo</button>}
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="btn-secondary" onClick={() => openEdit(t)}>Edit</button>
+                        <button type="button" className="btn-secondary" onClick={() => setDeleting(t)}>Delete</button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

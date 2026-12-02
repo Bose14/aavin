@@ -342,3 +342,14 @@ test('Tanker records All tab also lists CC to CC dispatches as rows', () => {
   assert.ok(src.includes('is_transfer'), 'marks transfer rows');
   assert.ok(src.includes('rows={loading ? [] : tableRows}'), 'table shows tanker and CC to CC rows together');
 });
+
+test('admin has a Transfer to Other Dairy section (dispatch + acknowledgement) and no Stock Now page', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const nav = read('components/Layout.tsx');
+  assert.ok(nav.includes("'Transfer to Other Dairy'"), 'section exists');
+  assert.ok(nav.includes("to: '/admin/transfers/acknowledgement'"), 'acknowledgement entry');
+  assert.ok(!nav.includes('Stock Now'), 'no Stock Now entry');
+  const app = read('App.tsx');
+  assert.ok(app.includes('<AdminTransfers view="ack" />'), 'acknowledgement route');
+  assert.ok(!app.includes('AdminStockNow'), 'Stock Now page removed');
+});

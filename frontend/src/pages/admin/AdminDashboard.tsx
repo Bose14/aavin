@@ -215,7 +215,7 @@ export default function AdminDashboard() {
                 value={formatLitres(available.in_stock ?? 0, 1)}
                 sub={available.in_transit > 0 ? `${formatLitres(available.in_transit, 1)} sent out, not yet acknowledged` : 'Received milk minus sent to other dairies'}
                 valueTone={(available.in_stock ?? 0) < 0 ? 'negative' : undefined}
-                onClick={() => navigate('/admin/stock')}
+                onClick={() => navigate('/admin/transfers')}
               />
             )}
             <StatCard label="Dispatched from BMCs" value={formatLitres(data.kpis.total_dispatched_litres, 1)} sub={`${data.kpis.total_dispatched_count} tankers`} onClick={() => navigate('/admin/tanker')} />

@@ -53,10 +53,10 @@ const adminNav: NavItem[] = [
   },
   { to: '/admin/norms', fallbackLabel: 'Norms' },
   {
-    to: '/admin/stock', fallbackLabel: 'Stock & Transfers',
+    to: '/admin/transfers', fallbackLabel: 'Transfer to Other Dairy',
     children: [
-      { to: '/admin/stock', fallbackLabel: 'Stock Now' },
-      { to: '/admin/transfers', fallbackLabel: 'Transfers to Other Dairies' },
+      { to: '/admin/transfers', fallbackLabel: 'Dairy to Dairy Dispatch' },
+      { to: '/admin/transfers/acknowledgement', fallbackLabel: 'Acknowledgement' },
     ],
   },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
