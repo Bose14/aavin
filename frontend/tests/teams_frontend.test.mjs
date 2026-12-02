@@ -296,3 +296,10 @@ test('Tanker records has a CC to CC tab listing the transfers', () => {
   assert.ok(read('pages/admin/AdminTankerRecords.tsx').includes('<CcToCcRecords'), 'tab renders CcToCcRecords');
   assert.ok(read('components/CcToCcRecords.tsx').includes("'/transfers'"), 'reads the transfers API');
 });
+
+test('Tanker records All tab also lists CC to CC dispatches as rows', () => {
+  const src = fs.readFileSync(new URL('../src/pages/admin/AdminTankerRecords.tsx', import.meta.url), 'utf8');
+  assert.ok(src.includes("api.get<any[]>('/transfers'"), 'loads the transfers for the period');
+  assert.ok(src.includes('is_transfer'), 'marks transfer rows');
+  assert.ok(src.includes('rows={loading ? [] : tableRows}'), 'table shows tanker and CC to CC rows together');
+});
