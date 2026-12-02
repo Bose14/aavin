@@ -1,4 +1,6 @@
 import { planCorrection } from '../lib/stageCorrection';
+import { planReceipt, receiptTimeDiff } from '../lib/receiptEntry';
+import type { ReceiptBody } from '../lib/receiptEntry';
 import { Router } from 'express';
 import * as XLSX from '../lib/spreadsheet';
 import { requireRole } from '../middleware/requireRole';
@@ -41,6 +43,7 @@ import {
   correctTripLoadings,
   correctDispatchQuality,
   istTimestamp,
+  receiveTankerNote,
 } from '../lib/tripStore';
 import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
 import type { LegacyTripRow } from '../lib/tripStore';
@@ -851,6 +854,78 @@ router.post('/', requireRole('admin', 'gate'), async (req, res) => {
       },
       actor_id: req.user.id,
       actor_name: actorName(req, 'Staff'),
+    });
+
+    const settings = await getZoneSettings(dairyUnitId);
+    const found = await fetchTrip(dairyUnitId, tripId);
+    res.status(201).json(slimTankerForClient(enrichTankerRow(found!.row, found!.stages, settings)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// POST /tanker/receipt — the gate (or admin) types in a BMC's despatch note on arrival: creates the trip, every BMC
+// line with its cells, and the gate entry in one go
+router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
+  try {
+    const { error, plan } = planReceipt((req.body ?? {}) as ReceiptBody);
+    if (error || !plan) {
+      res.status(400).json({ error });
+      return;
+    }
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const tanker = await findTanker(dairyUnitId, plan.tanker_number);
+    if (!tanker) {
+      res.status(404).json({ error: `Tanker ${plan.tanker_number} is not registered for this dairy unit` });
+      return;
+    }
+    const userName = actorName(req, 'Staff');
+    const tripId = await receiveTankerNote({
+      tankerId: tanker.id,
+      dcNumber: plan.dc_number,
+      routeName: plan.route_name || tanker.route_name || null,
+      driverName: plan.driver_name,
+      driverPhone: plan.driver_phone,
+      tripDate: plan.dispatch_date,
+      dispatchTimeText: plan.dispatch_time || null,
+      enteredAt: istTimestamp(plan.entry_date, plan.entry_time),
+      outletSealNo: plan.outlet_seal_no,
+      milkType: plan.milk_type,
+      lines: plan.lines,
+      stageData: {
+        tanker_number: tanker.vehicle_number,
+        driver_name: plan.driver_name,
+        driver_phone: plan.driver_phone,
+        entry_date: plan.entry_date,
+        entry_time: plan.entry_time,
+        dispatch_date: plan.dispatch_date,
+        dispatch_time: plan.dispatch_time,
+        time_diff: plan.dispatch_time ? receiptTimeDiff(plan.dispatch_date, plan.dispatch_time, plan.entry_date, plan.entry_time) : null,
+        vehicle_status: plan.vehicle_status,
+        delay_reason: plan.delay_reason,
+        dc_number: plan.dc_number,
+        outlet_seal_no: plan.outlet_seal_no,
+        receiving_dairy: 'NAMAKKAL DAIRY',
+        seal_verified: true,
+      },
+      userId: req.profile.id,
+      userName,
+      clientRequestId: req.body?.client_request_id ? String(req.body.client_request_id) : null,
+    });
+
+    await writeAuditLog({
+      dairy_unit_id: dairyUnitId,
+      entity_type: 'tanker_receipt',
+      entity_id: tripId,
+      action: 'create',
+      changes: {
+        dc_number: plan.dc_number,
+        tanker_number: tanker.vehicle_number,
+        total_litres: plan.total_litres,
+        bmcs: plan.lines.map((l) => ({ bmc_id: l.bmc_id, advice_no: l.advice_no })),
+      },
+      actor_id: req.user.id,
+      actor_name: userName,
     });
 
     const settings = await getZoneSettings(dairyUnitId);

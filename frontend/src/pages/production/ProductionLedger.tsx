@@ -5,6 +5,8 @@ import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import SearchSelect from '../../components/SearchSelect';
+import { toOptions } from '../../lib/searchOptions';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Head { id: number; kind: 'receipt' | 'disposal'; name: string; source: string | null }
@@ -151,9 +153,8 @@ export default function ProductionLedger() {
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
           Product
-          <select value={productId ?? ''} onChange={(e) => setProductId(Number(e.target.value))} style={input}>
-            {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>)}
-          </select>
+          <SearchSelect style={{ width: 260 }} value={productId == null ? '' : String(productId)} onChange={(v) => v && setProductId(Number(v))}
+            options={toOptions(products, (p) => String(p.id), (p) => `${p.name} (${p.unit})`)} />
         </label>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
           Month

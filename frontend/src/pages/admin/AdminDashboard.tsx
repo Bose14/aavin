@@ -71,6 +71,7 @@ export default function AdminDashboard() {
   const [bmcInfo, setBmcInfo] = useState<Record<string, { name: string; bmc_code: string }>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [available, setAvailable] = useState<{ in_stock: number | null; in_transit: number } | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -104,6 +105,13 @@ export default function AdminDashboard() {
   useEffect(() => {
     void fetchData();
   }, [fetchData]);
+
+  // Milk held in the dairy right now (all received, minus sent to other dairies). Not tied to the period.
+  useEffect(() => {
+    cachedGet<{ rows: Array<{ code: string; in_stock: number | null; in_transit: number }> }>('/transfers/stock-now')
+      .then((res) => setAvailable(res.data.rows.find((r) => r.code === 'WHOLE_MILK') ?? null))
+      .catch(() => setAvailable(null));
+  }, []);
 
   const rows: Row[] = useMemo(() => {
     if (!data) return [];
@@ -201,6 +209,15 @@ export default function AdminDashboard() {
         <>
           <div className="stats-grid">
             <StatCard label="Total Litres Collected" value={formatLitres(totalCollected, 1)} sub="At the BMCs (net of rejections)" onClick={() => navigate('/admin/milk')} />
+            {available && (
+              <StatCard
+                label="Milk Available in Dairy"
+                value={formatLitres(available.in_stock ?? 0, 1)}
+                sub={available.in_transit > 0 ? `${formatLitres(available.in_transit, 1)} sent out, not yet acknowledged` : 'Received milk minus sent to other dairies'}
+                valueTone={(available.in_stock ?? 0) < 0 ? 'negative' : undefined}
+                onClick={() => navigate('/admin/stock')}
+              />
+            )}
             <StatCard label="Dispatched from BMCs" value={formatLitres(data.kpis.total_dispatched_litres, 1)} sub={`${data.kpis.total_dispatched_count} tankers`} onClick={() => navigate('/admin/tanker')} />
             <StatCard
               label="Received at Dairy"

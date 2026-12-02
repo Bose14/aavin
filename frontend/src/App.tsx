@@ -31,10 +31,11 @@ import AdminTransfers from './pages/admin/AdminTransfers';
 import AdminStockNow from './pages/admin/AdminStockNow';
 import ProductionStatement from './pages/production/ProductionStatement';
 import ProductionLedger from './pages/production/ProductionLedger';
+import ProductionReceiptRegister from './pages/production/ProductionReceiptRegister';
+import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
 import AdminNorms from './pages/admin/AdminNorms';
 import UnitDashboard from './pages/unit/UnitDashboard';
 import MilkEntry from './pages/unit/MilkEntry';
-import TankerDispatch from './pages/unit/TankerDispatch';
 import UnitRecords from './pages/unit/UnitRecords';
 
 import GateOperations from './pages/plant/GateOperations';
@@ -76,6 +77,9 @@ export default function App() {
             <Route path="/production" element={<Navigate to="/production/statement" replace />} />
             <Route path="/production/statement" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionStatement /></Layout></ProtectedRoute>} />
             <Route path="/production/ledger" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionLedger /></Layout></ProtectedRoute>} />
+            {/* Production team only (not admin) */}
+            <Route path="/production/receipt-register" element={<ProtectedRoute role="production"><Layout><ProductionReceiptRegister /></Layout></ProtectedRoute>} />
+            <Route path="/production/bmc-loss" element={<ProtectedRoute role="production"><Layout><ProductionBmcLoss /></Layout></ProtectedRoute>} />
 
             <Route path="/admin/transfers" element={<ProtectedRoute role="admin"><Layout><AdminTransfers /></Layout></ProtectedRoute>} />
             <Route path="/admin/stock" element={<ProtectedRoute role="admin"><Layout><AdminStockNow /></Layout></ProtectedRoute>} />
@@ -84,7 +88,7 @@ export default function App() {
             <Route path="/admin" element={<Navigate to="/admin/tanker" replace />} />
             <Route path="/admin/tanker" element={<ProtectedRoute role="admin"><Layout><AdminTankerRecords /></Layout></ProtectedRoute>} />
             <Route path="/admin/milk-entry" element={<ProtectedRoute role="admin"><Layout><MilkEntry /></Layout></ProtectedRoute>} />
-            <Route path="/admin/dispatch" element={<ProtectedRoute role="admin"><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
+            <Route path="/admin/dispatch" element={<Navigate to="/gate" replace />} />
             <Route path="/admin/reports" element={<ProtectedRoute role="admin"><Layout><AdminReports /></Layout></ProtectedRoute>} />
             <Route path="/admin/reports/ack" element={<ProtectedRoute role="admin"><Layout><AdminReports defaultTab="ack" /></Layout></ProtectedRoute>} />
             <Route path="/admin/reports/recon" element={<ProtectedRoute role="admin"><Layout><AdminReports defaultTab="recon" /></Layout></ProtectedRoute>} />
@@ -120,7 +124,7 @@ export default function App() {
 
             {/* Plant Team Portals */}
             <Route path="/gate" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="receipt" /></Layout></ProtectedRoute>} />
-            <Route path="/gate/dispatch" element={<ProtectedRoute role={['gate', 'admin']}><Layout><TankerDispatch /></Layout></ProtectedRoute>} />
+            <Route path="/gate/dispatch" element={<Navigate to="/gate" replace />} />
             <Route path="/gate/gross-weight" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="gross" /></Layout></ProtectedRoute>} />
             <Route path="/gate/tare-weight" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="tare" /></Layout></ProtectedRoute>} />
             <Route path="/gate/tanker-out" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="exit" /></Layout></ProtectedRoute>} />

@@ -16,6 +16,7 @@ import { TankerDetailDrawer } from '../../components/TankerDetailDrawer';
 import { StagePipeline } from '../../components/StagePipeline';
 import { STAGE_COLORS } from '../../lib/tankerJourney';
 import { Page, PageHeader } from '../../components/PageLayout';
+import CcToCcRecords from '../../components/CcToCcRecords';
 
 interface Unit {
   id: string;
@@ -102,7 +103,7 @@ export default function AdminTankerRecords() {
   const [autoRefreshIntervalSec] = useState<number>(30);
 
   // Filters (initialized from localStorage if available - default to 'all')
-  const [activeTab, setActiveTab] = useState<'all' | 'waiting' | 'processed' | 'rejected'>(() => {
+  const [activeTab, setActiveTab] = useState<'all' | 'waiting' | 'processed' | 'rejected' | 'cc'>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_KEY_FILTERS);
       return saved ? JSON.parse(saved).tab || 'all' : 'all';
@@ -213,7 +214,7 @@ export default function AdminTankerRecords() {
       setError('');
       try {
         const params: Record<string, any> = {
-          status: activeTab,
+          status: activeTab === 'cc' ? 'all' : activeTab,
         };
         if (selectedStageChip) params.stage = selectedStageChip;
         if (selectedUnitId) params.bmc_id = selectedUnitId;
@@ -732,9 +733,25 @@ export default function AdminTankerRecords() {
         >
           QC Rejected ({stats?.tabs.rejected ?? 0})
         </button>
+
+        <button
+          onClick={() => setActiveTab('cc')}
+          style={{
+            padding: '10px 18px',
+            border: 'none',
+            background: 'none',
+            fontSize: '14px',
+            fontWeight: 700,
+            cursor: 'pointer',
+            color: activeTab === 'cc' ? 'var(--primary)' : '#64748b',
+            borderBottom: activeTab === 'cc' ? '3px solid var(--primary)' : '3px solid transparent',
+          }}
+        >
+          CC to CC
+        </button>
       </div>
 
-      {/* Tanker table with its filters (common DataTable pattern) */}
+      {activeTab === 'cc' ? <CcToCcRecords /> : (
       <DataTable
         singleLine
         filters={[
@@ -783,6 +800,7 @@ export default function AdminTankerRecords() {
             : 'No tanker records found.'
         }
       />
+      )}
 
       {/* PART B: ROW DETAIL DRAWER */}
       <TankerDetailDrawer

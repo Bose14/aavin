@@ -22,6 +22,8 @@ import {
 import { ConfirmDialog, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import SearchSelect from '../../components/SearchSelect';
+import { toOptions } from '../../lib/searchOptions';
 
 interface ExistingEntry {
   id: string;
@@ -643,26 +645,12 @@ export default function MilkEntry() {
           {isAdmin && bmcs.length > 0 && (
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#475569' }}>Filter by BMC:</span>
-              <select
+              <SearchSelect
                 value={selectedBmcFilter}
-                onChange={(e) => setSelectedBmcFilter(e.target.value)}
-                style={{
-                  height: 32,
-                  padding: '2px 10px',
-                  border: '1.5px solid #cbd5e1',
-                  borderRadius: 6,
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  backgroundColor: '#ffffff',
-                }}
-              >
-                <option value="">All BMCs ({recent.length})</option>
-                {bmcs.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.bmc_code})
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedBmcFilter}
+                style={{ width: 260, fontWeight: 600 }}
+                options={toOptions(bmcs, (b) => String(b.id), (b) => `${b.name} (${b.bmc_code})`, `All BMCs (${recent.length})`)}
+              />
             </div>
           )}
         </div>
@@ -821,18 +809,13 @@ export default function MilkEntry() {
                 <div className="fl-row" style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={rowLabel}>Source BMC {isAdmin && <span style={{ color: '#ef4444' }}>*</span>}</label>
                   {isAdmin ? (
-                    <select
+                    <SearchSelect
                       value={entryBmcId}
-                      onChange={(e) => setEntryBmcId(e.target.value)}
+                      onChange={setEntryBmcId}
                       disabled={Boolean(editingId)}
-                      style={{ ...smallInput, width: 280, backgroundColor: '#ffffff', fontWeight: 600 }}
-                    >
-                      {bmcs.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name} ({b.bmc_code})
-                        </option>
-                      ))}
-                    </select>
+                      style={{ width: 280, fontWeight: 600 }}
+                      options={toOptions(bmcs, (b) => String(b.id), (b) => `${b.name} (${b.bmc_code})`)}
+                    />
                   ) : (
                     <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3, fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>
                       {unitLabel ?? '—'}

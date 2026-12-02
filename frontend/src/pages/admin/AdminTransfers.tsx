@@ -4,6 +4,8 @@ import { getLocalTodayIso } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import SearchSelect from '../../components/SearchSelect';
+import { toOptions } from '../../lib/searchOptions';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Destination { id: string; code: string; name: string }
@@ -16,6 +18,8 @@ interface Transfer {
   received_at: string | null; received_qty: number | null; received_fat_pct: number | null; received_snf_pct: number | null;
   received_gross_kg: number | null; received_tare_kg: number | null; received_ref: string | null; remarks: string | null;
   product_name: string; unit: string; destination_code: string; destination_name: string; variance: Variance | null;
+  /** compartments of a transfer typed from a despatch note (the totals come from them) */
+  cells?: unknown[] | null;
 }
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -139,6 +143,7 @@ export default function AdminTransfers() {
     try { await api.delete(`/transfers/${deleting.id}`); setDeleting(null); await load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not delete the transfer.')); setDeleting(null); } finally { setSaving(false); }
   };
 
+  const lockedTotals = !!(editingId && rows.find((r) => r.id === editingId)?.cells?.length);
   const set = (k: string, v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
   const setR = (k: string, v: string) => setReceipt((r) => (r ? { ...r, v: { ...r.v, [k]: v } } : r));
   const pUnit = products.find((p) => String(p.id) === form?.product_id)?.unit ?? '';
@@ -201,19 +206,20 @@ export default function AdminTransfers() {
           <div className="modal-card" style={{ maxWidth: 640, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 className="modal-title">{editingId ? 'Edit transfer' : 'New transfer'}</h3>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Field label="Product"><select value={form.product_id} onChange={(e) => set('product_id', e.target.value)} style={input}>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>)}</select></Field>
-              <Field label="Destination dairy"><select value={form.destination_id} onChange={(e) => set('destination_id', e.target.value)} style={input}>{destinations.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}</select></Field>
+              <Field label="Product"><SearchSelect value={String(form.product_id)} onChange={(v) => set('product_id', v)} options={toOptions(products, (p) => String(p.id), (p) => `${p.name} (${p.unit})`)} /></Field>
+              <Field label="Destination dairy"><SearchSelect value={String(form.destination_id)} onChange={(v) => set('destination_id', v)} options={toOptions(destinations, (d) => String(d.id), (d) => `${d.name} (${d.code})`)} /></Field>
               <Field label="Transfer date"><input type="date" value={form.transfer_date} onChange={(e) => set('transfer_date', e.target.value)} style={input} /></Field>
               <Field label="Dispatched at"><input type="datetime-local" value={form.sent_at} onChange={(e) => set('sent_at', e.target.value)} style={input} /></Field>
               <Field label="Vehicle number"><input value={form.vehicle_number} onChange={(e) => set('vehicle_number', e.target.value)} style={input} /></Field>
               <Field label="DC / challan no"><input value={form.dc_number} onChange={(e) => set('dc_number', e.target.value)} style={input} /></Field>
               <Field label="Driver"><input value={form.driver_name} onChange={(e) => set('driver_name', e.target.value)} style={input} /></Field>
               <Field label="Driver phone"><input value={form.driver_phone} onChange={(e) => set('driver_phone', e.target.value)} style={input} /></Field>
-              <Field label={`Quantity sent (${pUnit})`}><input inputMode="decimal" value={form.sent_qty} onChange={(e) => set('sent_qty', e.target.value)} style={input} /></Field>
+              <Field label={`Quantity sent (${pUnit})`}><input inputMode="decimal" value={form.sent_qty} disabled={lockedTotals} onChange={(e) => set('sent_qty', e.target.value)} style={input} /></Field>
               <Field label="Seal number"><input value={form.seal_number} onChange={(e) => set('seal_number', e.target.value)} style={input} /></Field>
-              <Field label="Fat %"><input inputMode="decimal" value={form.sent_fat_pct} onChange={(e) => set('sent_fat_pct', e.target.value)} style={input} /></Field>
-              <Field label="SNF %"><input inputMode="decimal" value={form.sent_snf_pct} onChange={(e) => set('sent_snf_pct', e.target.value)} style={input} /></Field>
+              <Field label="Fat %"><input inputMode="decimal" value={form.sent_fat_pct} disabled={lockedTotals} onChange={(e) => set('sent_fat_pct', e.target.value)} style={input} /></Field>
+              <Field label="SNF %"><input inputMode="decimal" value={form.sent_snf_pct} disabled={lockedTotals} onChange={(e) => set('sent_snf_pct', e.target.value)} style={input} /></Field>
             </div>
+            {lockedTotals && <p style={{ margin: '8px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>The quantity, fat and SNF come from the compartments typed on the despatch note, so they cannot be changed here.</p>}
             <div style={{ marginTop: 10 }}><Field label="Remarks"><input value={form.remarks} onChange={(e) => set('remarks', e.target.value)} style={input} /></Field></div>
             {formError && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{formError}</p>}
             <div className="modal-actions">

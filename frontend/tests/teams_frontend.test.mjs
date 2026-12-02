@@ -196,7 +196,7 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   const appSrc = fs.readFileSync(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
 
   // Verify all 9 steps are present in the adminNav Plant Operations working flow
-  assert.ok(layoutSrc.includes("to: '/gate/dispatch'"), 'Must include Tanker Dispatch');
+  assert.ok(!layoutSrc.includes("to: '/gate/dispatch'"), 'Tanker Dispatch is merged into Milk Receipt Entry');
   assert.ok(layoutSrc.includes("to: '/gate'"), 'Must include Milk Receipt Entry');
   assert.ok(layoutSrc.includes("to: '/gate/gross-weight'"), 'Must include Gross Weight Entry');
   assert.ok(layoutSrc.includes("to: '/qc'"), 'Must include QC Inspection');
@@ -206,8 +206,7 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   assert.ok(layoutSrc.includes("to: '/qc/gate-pass'"), 'Must include Gate Pass');
   assert.ok(layoutSrc.includes("to: '/gate/tanker-out'"), 'Must include Tanker Out');
 
-  // Verify order in working flow: Dispatch -> Receipt -> Gross -> QC -> Unload -> Tare -> CIP -> Gate Pass -> Exit
-  const dispatchIdx = layoutSrc.indexOf("to: '/gate/dispatch'");
+  // Verify order in working flow: Receipt -> Gross -> QC -> Unload -> Tare -> CIP -> Gate Pass -> Exit
   const receiptIdx = layoutSrc.indexOf("to: '/gate'");
   const grossIdx = layoutSrc.indexOf("to: '/gate/gross-weight'");
   const qcIdx = layoutSrc.indexOf("to: '/qc'");
@@ -217,7 +216,6 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   const gatePassIdx = layoutSrc.indexOf("to: '/qc/gate-pass'");
   const tankerOutIdx = layoutSrc.indexOf("to: '/gate/tanker-out'");
 
-  assert.ok(dispatchIdx < receiptIdx, 'Tanker Dispatch must precede Milk Receipt Entry');
   assert.ok(receiptIdx < grossIdx, 'Milk Receipt Entry must precede Gross Weight Entry');
   assert.ok(grossIdx < qcIdx, 'Gross Weight Entry must precede QC Inspection');
   assert.ok(qcIdx < unloadIdx, 'QC Inspection must precede Unloading Queue');
@@ -239,7 +237,6 @@ test('7. Admin-only data modification: edit/modify/delete actions are restricted
   const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
   const unloadSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/UnloadingBay.tsx'), 'utf8');
   const milkEntrySrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/MilkEntry.tsx'), 'utf8');
-  const dispatchSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/TankerDispatch.tsx'), 'utf8');
   const milkRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/milk.ts'), 'utf8');
   const tankerRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/tanker.ts'), 'utf8');
 
@@ -247,7 +244,6 @@ test('7. Admin-only data modification: edit/modify/delete actions are restricted
   assert.ok(gateSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'GateOperations must derive isAdmin');
   assert.ok(qcSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'QCLab must derive isAdmin');
   assert.ok(unloadSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'UnloadingBay must derive isAdmin');
-  assert.ok(dispatchSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'TankerDispatch must derive isAdmin');
   assert.ok(!milkEntrySrc.includes("if (!r.is_locked) loadForEdit"), 'MilkEntry row click must require isAdmin');
   assert.ok(milkEntrySrc.includes("if (isAdmin && !r.is_locked) loadForEdit"), 'MilkEntry row click must check isAdmin');
 
@@ -314,9 +310,28 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
     '../src/pages/admin/AdminMilkRecords.tsx',
     '../src/pages/production/ProductionLedger.tsx',
     '../src/pages/production/ProductionStatement.tsx',
-    '../src/pages/unit/TankerDispatch.tsx',
   ]) {
     const src = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
     assert.ok(src.includes('Download PDF') || src.includes("t('exportPdf')"), `${rel} must include a PDF download button`);
   }
+});
+
+test('Production reports are for the production team only, not admin', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const app = read('App.tsx');
+  for (const route of ['/production/receipt-register', '/production/bmc-loss']) {
+    const line = app.split('\n').find((l) => l.includes(`path="${route}"`));
+    assert.ok(line, `${route} route exists`);
+    assert.ok(line.includes('role="production"') && !line.includes('admin'), `${route} is production only`);
+  }
+  const layout = read('Layout.tsx'.replace('Layout', 'components/Layout'));
+  const adminNav = layout.slice(layout.indexOf('const adminNav'), layout.indexOf('const productionNav'));
+  assert.ok(!adminNav.includes('receipt-register') && !adminNav.includes('bmc-loss'), 'admin menu has no production reports');
+  assert.ok(layout.slice(layout.indexOf('const productionNav')).includes('/production/receipt-register'), 'production menu has the register');
+});
+
+test('Tanker records has a CC to CC tab listing the transfers', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  assert.ok(read('pages/admin/AdminTankerRecords.tsx').includes('<CcToCcRecords'), 'tab renders CcToCcRecords');
+  assert.ok(read('components/CcToCcRecords.tsx').includes("'/transfers'"), 'reads the transfers API');
 });
