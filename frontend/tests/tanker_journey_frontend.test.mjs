@@ -506,3 +506,14 @@ test('long pick lists use the searchable dropdown', () => {
     assert.ok(read(f).includes('<SearchSelect'), `${f} uses SearchSelect`);
   }
 });
+
+test('BMC login has its own Tanker Dispatch Form posting to the BMC endpoint', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const modal = read('components/ReceiptEntryModal.tsx');
+  assert.ok(modal.includes("mode?: 'gate' | 'bmc'"), 'modal has a bmc mode');
+  assert.ok(modal.includes("'/tanker/bmc-dispatch'"), 'bmc mode posts to the BMC endpoint');
+  assert.ok(modal.includes('!isBmc && ('), 'bmc mode hides the arrival section');
+  const records = read('pages/unit/UnitRecords.tsx');
+  assert.ok(records.includes('<ReceiptEntryModal mode="bmc"'), 'BMC records page opens the form');
+  assert.ok(records.includes('Tanker Dispatch Form'), 'button is labelled Tanker Dispatch Form');
+});

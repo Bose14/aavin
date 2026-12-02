@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import TankerDetailsModal from '../../components/TankerDetailsModal';
+import ReceiptEntryModal from '../../components/ReceiptEntryModal';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useDairyUnitSettings } from '../../hooks/useDairyUnitSettings';
@@ -20,6 +21,8 @@ import { Page, PageHeader } from '../../components/PageLayout';
 
 export default function UnitRecords() {
   const [detailTripId, setDetailTripId] = useState<string | null>(null);
+  const [showDispatch, setShowDispatch] = useState(false);
+  const [notice, setNotice] = useState('');
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -479,6 +482,14 @@ export default function UnitRecords() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
+            onClick={() => setShowDispatch(true)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '34px', padding: '0 14px', marginRight: 8 }}
+          >
+            <span>+</span> Tanker Dispatch Form
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
             onClick={() => navigate('/bmc/milk-entry')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '34px', padding: '0 14px' }}
           >
@@ -486,6 +497,7 @@ export default function UnitRecords() {
           </button>
         </div></PageHeader>
 
+      {notice && <div style={{ background: '#dcfce7', color: '#166534', padding: '8px 12px', borderRadius: 6, margin: '0 0 0.75rem', fontSize: '0.88rem' }}>{notice}</div>}
       {error && <ErrorBanner message={error} onRetry={fetchRecords} />}
 
       {/* Status Filter Tabs */}
@@ -632,6 +644,9 @@ export default function UnitRecords() {
       )}
 
       <TankerDetailsModal tripId={detailTripId} onClose={() => setDetailTripId(null)} />
+      {showDispatch && (
+        <ReceiptEntryModal mode="bmc" onClose={() => setShowDispatch(false)} onSuccess={(m) => { setNotice(m); void fetchRecords(); }} />
+      )}
     </Page>
   );
 }

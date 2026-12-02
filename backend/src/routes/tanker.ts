@@ -44,6 +44,7 @@ import {
   correctDispatchQuality,
   istTimestamp,
   receiveTankerNote,
+  bmcDispatchNote,
 } from '../lib/tripStore';
 import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
 import type { LegacyTripRow } from '../lib/tripStore';
@@ -928,6 +929,56 @@ router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
       actor_name: userName,
     });
 
+    const settings = await getZoneSettings(dairyUnitId);
+    const found = await fetchTrip(dairyUnitId, tripId);
+    res.status(201).json(slimTankerForClient(enrichTankerRow(found!.row, found!.stages, settings)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// POST /tanker/bmc-dispatch — a BMC types its own despatch note. The first BMC on a tanker starts the trip (on the
+// way); BMCs loading the same tanker later add their lines. The gate then confirms the arrival.
+router.post('/bmc-dispatch', requireRole('bmc'), async (req, res) => {
+  try {
+    const bmcId = req.profile.bmc_id;
+    if (!bmcId) { res.status(400).json({ error: 'Your login is not linked to a BMC' }); return; }
+    const b = (req.body ?? {}) as Record<string, any>;
+    const { error, plan } = planReceipt(
+      { ...b, lines: [{ bmc_id: bmcId, advice_no: b.advice_no, cells: b.cells }] } as ReceiptBody,
+      { arrival: false },
+    );
+    if (error || !plan) { res.status(400).json({ error }); return; }
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const tanker = await findTanker(dairyUnitId, plan.tanker_number);
+    if (!tanker) { res.status(404).json({ error: `Tanker ${plan.tanker_number} is not registered for this dairy unit` }); return; }
+    const line = plan.lines[0];
+    const tripId = await bmcDispatchNote({
+      tankerId: tanker.id,
+      bmcId: String(bmcId),
+      dcNumber: plan.dc_number,
+      adviceNo: line.advice_no,
+      routeName: plan.route_name || null,
+      driverName: plan.driver_name,
+      driverPhone: plan.driver_phone,
+      tripDate: plan.dispatch_date,
+      dispatchTimeText: plan.dispatch_time || null,
+      outletSealNo: plan.outlet_seal_no,
+      milkType: plan.milk_type,
+      loadings: line.loadings,
+      userId: req.profile.id,
+      clientRequestId: b.client_request_id ? String(b.client_request_id) : null,
+    });
+    await writeAuditLog({
+      dairy_unit_id: dairyUnitId,
+      bmc_id: String(bmcId),
+      entity_type: 'tanker_dispatch',
+      entity_id: tripId,
+      action: 'create',
+      changes: { dc_number: plan.dc_number, tanker_number: tanker.vehicle_number, total_litres: plan.total_litres, advice_no: line.advice_no },
+      actor_id: req.user.id,
+      actor_name: actorName(req, 'BMC'),
+    });
     const settings = await getZoneSettings(dairyUnitId);
     const found = await fetchTrip(dairyUnitId, tripId);
     res.status(201).json(slimTankerForClient(enrichTankerRow(found!.row, found!.stages, settings)));

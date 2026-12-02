@@ -56,12 +56,15 @@ const section: React.CSSProperties = { fontSize: '0.8rem', fontWeight: 800, colo
 interface Props {
   onClose: () => void;
   onSuccess: (message: string) => void;
+  /** 'bmc': a BMC types its own note (one line, its own BMC, no arrival); default is the gate/admin copying a paper note. */
+  mode?: 'gate' | 'bmc';
 }
 
 /** One form for a BMC despatch note: the gate (or admin) copies it from the paper note when the tanker arrives. */
-export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
+export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }: Props) {
   const { profile } = useAuth();
-  const isAdmin = (profile?.role || '').toLowerCase() === 'admin';
+  const isBmc = mode === 'bmc';
+  const isAdmin = !isBmc && (profile?.role || '').toLowerCase() === 'admin';
   // BMC to CC: milk arriving from BMCs. CC to CC (admin only): milk sent out to another CC / dairy.
   const [movement, setMovement] = useState<'bmc' | 'cc'>('bmc');
   const [tankers, setTankers] = useState<TankerOption[]>([]);
@@ -82,7 +85,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
   const [milkType, setMilkType] = useState(MILK_TYPES[0]);
   const [vehicleStatus, setVehicleStatus] = useState('');
   const [delayReason, setDelayReason] = useState('');
-  const [lines, setLines] = useState<LineForm[]>([blankLine()]);
+  const [lines, setLines] = useState<LineForm[]>(() => [{ ...blankLine(), bmc_id: isBmc ? (profile?.bmc_id ?? '') : '' }]);
 
   useEffect(() => {
     let alive = true;
@@ -150,6 +153,8 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
     e.preventDefault();
     setError('');
     if (!tanker) { setError('Choose a registered tanker.'); return; }
+    if (isBmc && !lines[0]?.bmc_id) { setError('Your login is not linked to a BMC.'); return; }
+    if (isBmc && !dispatchTime) { setError('Enter the dispatch time.'); return; }
     if (overCapacity) { setError(`The note carries ${totals.litres.toLocaleString('en-IN')} L, more than the tanker capacity of ${tanker.total_capacity.toLocaleString('en-IN')} L.`); return; }
     const body = {
       dc_number: dcNumber,
@@ -158,12 +163,16 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
       driver_phone: driverPhone,
       dispatch_date: dispatchDate,
       dispatch_time: to12h(dispatchTime),
-      entry_date: entryDate,
-      entry_time: to12h(entryTime),
+      ...(isBmc ? {} : { entry_date: entryDate, entry_time: to12h(entryTime) }),
       outlet_seal_no: outletSeal,
       milk_type: milkType,
       vehicle_status: vehicleStatus,
       delay_reason: delayReason,
+      advice_no: lines[0]?.advice_no ?? '',
+      cells: lines[0]?.rows.filter((c) => Number(c.qty) > 0).map((c) => ({
+        cell_key: c.cell, quantity_litres: c.qty, fat_pct: c.fat, snf_pct: c.snf, temperature: c.temp,
+        cob: c.cob, manhole_seal_no: c.manhole, valve_seal_no: c.valve,
+      })),
       route_name: bmcs.find((b) => b.id === lines[0]?.bmc_id)?.name ?? '',
       client_request_id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       lines: lines.map((l) => ({
@@ -179,8 +188,13 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
     };
     setSubmitting(true);
     try {
-      await api.post('/tanker/receipt', body);
-      onSuccess(`✓ DC ${dcNumber.trim().toUpperCase()} received: ${tanker.vehicle_number}, ${totals.litres.toLocaleString('en-IN')} L from ${lines.length} BMC${lines.length > 1 ? 's' : ''}.`);
+      if (isBmc) {
+        await api.post('/tanker/bmc-dispatch', body);
+        onSuccess(`✓ DC ${dcNumber.trim().toUpperCase()} sent: ${tanker.vehicle_number}, ${totals.litres.toLocaleString('en-IN')} L. The gate will confirm it when the tanker arrives.`);
+      } else {
+        await api.post('/tanker/receipt', body);
+        onSuccess(`✓ DC ${dcNumber.trim().toUpperCase()} received: ${tanker.vehicle_number}, ${totals.litres.toLocaleString('en-IN')} L from ${lines.length} BMC${lines.length > 1 ? 's' : ''}.`);
+      }
       onClose();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not save the milk receipt.'));
@@ -193,7 +207,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }}>
       <div style={{ width: '100%', maxWidth: 980, margin: 'auto', background: '#fff', borderRadius: 8, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', overflow: 'hidden' }}>
         <div style={{ backgroundColor: '#52525b', color: '#fff', padding: '0.5rem 1rem', fontSize: '0.88rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between' }}>
-          <span>Tanker Dispatch Form (Despatch Note)</span>
+          <span>Tanker Dispatch Form (Despatch Note){isBmc ? ' — from your BMC' : ''}</span>
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.1rem', cursor: 'pointer' }}>✕</button>
         </div>
 
@@ -218,7 +232,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div><label style={label}>DC No (serial no) *</label><input style={input} value={dcNumber} onChange={(e) => setDcNumber(e.target.value)} required placeholder="e.g. 008081" /></div>
                 <div><label style={label}>Dispatch date *</label><input style={input} type="date" value={dispatchDate} onChange={(e) => setDispatchDate(e.target.value)} required /></div>
-                <div><label style={label}>Dispatch time</label><input style={input} type="time" value={dispatchTime} onChange={(e) => setDispatchTime(e.target.value)} /></div>
+                <div><label style={label}>Dispatch time{isBmc ? ' *' : ''}</label><input style={input} type="time" value={dispatchTime} onChange={(e) => setDispatchTime(e.target.value)} required={isBmc} /></div>
                 <div><label style={label}>Type of milk</label>
                   <select style={input} value={milkType} onChange={(e) => setMilkType(e.target.value)}>{MILK_TYPES.map((m) => <option key={m}>{m}</option>)}</select>
                 </div>
@@ -246,7 +260,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
                 <div key={i} style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: '0.6rem 0.75rem', marginBottom: 10 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 2fr) minmax(140px, 1fr) auto', gap: 12, alignItems: 'end' }}>
                     <div><label style={label}>{i + 1}. BMC *</label>
-                      <SearchSelect value={line.bmc_id} onChange={(v) => setLine(i, { bmc_id: v })} required placeholder="Select BMC…"
+                      <SearchSelect value={line.bmc_id} onChange={(v) => setLine(i, { bmc_id: v })} required placeholder="Select BMC…" disabled={isBmc}
                         options={bmcs.map((b) => ({ value: b.id, label: `${b.name} (${b.bmc_code})`, disabled: lines.some((x, j) => j !== i && x.bmc_id === b.id) }))} />
                     </div>
                     <div><label style={label}>Advice no</label><input style={input} value={line.advice_no} onChange={(e) => setLine(i, { advice_no: e.target.value })} /></div>
@@ -281,8 +295,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
                   </div>
                 </div>
               ))}
-              {lines.length < 6 && <button type="button" className="btn-secondary btn-sm" onClick={() => setLines((ls) => [...ls, blankLine()])}>+ Add BMC</button>}
+              {!isBmc && lines.length < 6 && <button type="button" className="btn-secondary btn-sm" onClick={() => setLines((ls) => [...ls, blankLine()])}>+ Add BMC</button>}
 
+              {!isBmc && (<>
               <div style={section}>Arrival at the dairy</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div><label style={label}>Entry date *</label><input style={input} type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} required /></div>
@@ -290,6 +305,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
                 <div><label style={label}>Reason for delay (if any)</label><input style={input} value={delayReason} onChange={(e) => setDelayReason(e.target.value)} /></div>
                 <div><label style={label}>Time between dispatch and entry (HH.MM)</label><input style={{ ...input, background: '#f1f5f9' }} readOnly value={diffText(dispatchDate, dispatchTime, entryDate, entryTime)} /></div>
               </div>
+              </>)}
 
               <div style={{ marginTop: 14, padding: '8px 12px', background: overCapacity ? '#fee2e2' : '#f0fdf4', border: `1px solid ${overCapacity ? '#fecaca' : '#bbf7d0'}`, borderRadius: 6, fontSize: '0.88rem', display: 'flex', gap: 24, flexWrap: 'wrap' }}>
                 <span><strong>Total:</strong> {totals.litres.toLocaleString('en-IN')} L{tanker ? ` of ${tanker.total_capacity.toLocaleString('en-IN')}` : ''}</span>
@@ -299,7 +315,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess }: Props) {
               </div>
 
               <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-                <button type="submit" className="btn-primary" disabled={submitting || overCapacity} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : 'Save Milk Receipt'}</button>
+                <button type="submit" className="btn-primary" disabled={submitting || overCapacity} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isBmc ? 'Send to dairy' : 'Save Milk Receipt'}</button>
                 <button type="button" className="btn-secondary" onClick={onClose} style={{ width: 'auto' }}>Cancel</button>
               </div>
             </>
