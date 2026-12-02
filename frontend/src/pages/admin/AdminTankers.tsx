@@ -65,10 +65,6 @@ export default function AdminTankers() {
     );
   }, [rows, search]);
 
-  const openNew = () => {
-    setEditing(null);
-    setShowModal(true);
-  };
   const openEdit = (r: TankerRow) => {
     setEditing(r);
     setShowModal(true);
@@ -142,8 +138,7 @@ export default function AdminTankers() {
     <Page>
       <PageHeader title="Tankers">
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button type="button" className="btn-secondary" style={{ width: 'auto' }} onClick={() => setShowCreateModal(true)}>Create Tanker</button>
-          <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={openNew}>+ Register Tanker</button>
+          <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowCreateModal(true)}>+ Create Tanker</button>
         </div>
       </PageHeader>
 
@@ -163,7 +158,7 @@ export default function AdminTankers() {
         searchable={false}
         pageSize={25}
         pageSizeOptions={[25, 50, 100]}
-        emptyMessage={loading ? 'Loading…' : 'No tankers registered yet. Click “+ Register Tanker” to add one.'}
+        emptyMessage={loading ? 'Loading…' : 'No tankers registered yet. Click “+ Create Tanker” to add one.'}
       />
 
       {showModal && (
