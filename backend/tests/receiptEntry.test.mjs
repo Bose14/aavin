@@ -84,3 +84,15 @@ test('dispatch time is optional; vehicle status and delay reason are kept', asyn
   assert.equal(planReceipt(note({ vehicle_status: 'Other' })).plan.vehicle_status, null);
   assert.match(planReceipt(note({ dispatch_time: '9 o clock' })).error, /Dispatch time/);
 });
+
+test('a BMC note needs no arrival but must say when it left', async () => {
+  const { planReceipt } = await import('../dist/lib/receiptEntry.js');
+  const bmc = (over = {}) => note({ entry_date: '', entry_time: '', lines: [note().lines[0]], ...over });
+  const ok = planReceipt(bmc(), { arrival: false });
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.plan.lines.length, 1);
+  assert.equal(ok.plan.total_litres, 5258);
+  // the gate/admin form still insists on the arrival
+  assert.match(planReceipt(bmc()).error, /Entry date/);
+  assert.match(planReceipt(bmc({ dispatch_time: '' }), { arrival: false }).error, /Dispatch time/);
+});

@@ -873,6 +873,52 @@ export async function receiveTankerNote(input: ReceiptNoteInput): Promise<string
   return String(data);
 }
 
+export interface BmcDispatchInput {
+  tankerId: string | number;
+  bmcId: string;
+  dcNumber: string;
+  adviceNo: string | null;
+  routeName: string | null;
+  driverName: string | null;
+  driverPhone: string | null;
+  tripDate: string;
+  dispatchTimeText: string | null;
+  outletSealNo: string;
+  milkType: string | null;
+  loadings: ReceiptNoteInput['lines'][number]['loadings'];
+  userId?: string | null;
+  clientRequestId?: string | null;
+}
+
+/** A BMC's own despatch note: starts the tanker's trip (on the way) or adds the BMC's line to it. */
+export async function bmcDispatchNote(input: BmcDispatchInput): Promise<string> {
+  const payload = {
+    tanker_id: input.tankerId,
+    bmc_id: input.bmcId,
+    dc_number: input.dcNumber,
+    advice_no: input.adviceNo,
+    route_name: input.routeName,
+    driver_name: input.driverName,
+    driver_phone: input.driverPhone,
+    trip_date: input.tripDate,
+    dispatch_time_text: input.dispatchTimeText,
+    dispatch_at: istTimestamp(input.tripDate, input.dispatchTimeText),
+    shift: shiftFromTime(input.dispatchTimeText),
+    outlet_seal_no: input.outletSealNo,
+    milk_type: input.milkType ? milkTypeToCode(input.milkType) : null,
+    loadings: input.loadings.map((x) => ({ ...x })),
+    created_by: input.userId ?? null,
+    client_request_id: input.clientRequestId ?? null,
+  };
+  const { data, error } = await supabase.rpc('bmc_dispatch_note', { p: payload });
+  if (error) {
+    if (error.code === 'P0001') throw new DispatchError(error.message, 400);
+    if (error.code === '23505') throw new DispatchError('This DC number is already recorded', 409);
+    throw new Error(error.message);
+  }
+  return String(data);
+}
+
 export interface StageWrite {
   tripId: string;
   stageKey: TankerStageKey | string;

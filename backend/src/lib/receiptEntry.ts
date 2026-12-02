@@ -92,7 +92,9 @@ function optionalNumber(v: unknown, label: string, max: number): { value: number
 }
 
 /** Checks the typed note and turns it into the shape the database function takes. */
-export function planReceipt(body: ReceiptBody): { error?: string; plan?: ReceiptPlan } {
+export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {}): { error?: string; plan?: ReceiptPlan } {
+  // a BMC sending its own note has no arrival yet (the gate records that later) but must say when it left
+  const arrival = opts.arrival !== false;
   const dc = text(body.dc_number).toUpperCase();
   if (!dc) return { error: 'DC number is required' };
   const tanker = text(body.tanker_number).toUpperCase();
@@ -105,11 +107,12 @@ export function planReceipt(body: ReceiptBody): { error?: string; plan?: Receipt
   const dispatchDate = text(body.dispatch_date);
   const entryDate = text(body.entry_date);
   if (!DATE_RE.test(dispatchDate)) return { error: 'Dispatch date is required' };
-  if (!DATE_RE.test(entryDate)) return { error: 'Entry date is required' };
+  if (arrival && !DATE_RE.test(entryDate)) return { error: 'Entry date is required' };
   const dispatchTime = text(body.dispatch_time);
   const entryTime = text(body.entry_time);
   if (dispatchTime && !TIME_RE.test(dispatchTime)) return { error: 'Dispatch time must look like 09:30 AM' };
-  if (!TIME_RE.test(entryTime)) return { error: 'Entry time is required (for example 02:15 PM)' };
+  if (arrival && !TIME_RE.test(entryTime)) return { error: 'Entry time is required (for example 02:15 PM)' };
+  if (!arrival && !dispatchTime) return { error: 'Dispatch time is required' };
 
   if (!Array.isArray(body.lines) || body.lines.length === 0) return { error: 'Add at least one BMC line' };
   if (body.lines.length > 6) return { error: 'A note can carry at most 6 BMCs' };

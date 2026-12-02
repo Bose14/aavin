@@ -201,7 +201,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
 
   // Dialog Box Modal controls
   const [showEntryModal, setShowEntryModal] = useState(false);
-  const [showReceiptForm, setShowReceiptForm] = useState(false);
+  const [receiptForm, setReceiptForm] = useState<null | 'bmc' | 'cc'>(null);
   const [showGrossModal, setShowGrossModal] = useState(false);
   const [showTareModal, setShowTareModal] = useState(false);
   const [showExitModal, setShowExitModal] = useState(false);
@@ -832,9 +832,16 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
             </h3>
           </div>
           {gateSubTab === 'receipt' && !embedded && (
-            <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setShowReceiptForm(true)}>
-              + New Tanker Dispatch Form
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('bmc')}>
+                + BMC to CC Tanker Dispatch Form
+              </button>
+              {isAdmin && (
+                <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('cc')}>
+                  + CC to CC Dispatch Form
+                </button>
+              )}
+            </div>
           )}
           <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
             <button
@@ -974,7 +981,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
-                  No tankers waiting. Use “+ New Tanker Dispatch Form” when a tanker arrives with its despatch note
+                  No tankers waiting. Use “+ BMC to CC Tanker Dispatch Form” when a tanker arrives with its despatch note
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
                   The despatch note is typed in once, and the tanker then moves straight on to Gross Weight.
@@ -3208,9 +3215,10 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
           </div>
         </div>
       )}
-      {showReceiptForm && (
+      {receiptForm && (
         <ReceiptEntryModal
-          onClose={() => setShowReceiptForm(false)}
+          mode={receiptForm === 'cc' ? 'cc' : 'gate'}
+          onClose={() => setReceiptForm(null)}
           onSuccess={(msg) => { setSuccessMsg(msg); setGateViewMode('completed'); void fetchTankers(true); }}
         />
       )}
