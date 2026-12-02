@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 import SearchSelect from '../../components/SearchSelect';
 import { toOptions } from '../../lib/searchOptions';
@@ -117,6 +118,35 @@ export default function ProductionLedger() {
     </td>
   );
 
+  const downloadPdf = () => {
+    if (!ledger) return;
+    const headers = [
+      'Date',
+      'O/B',
+      ...receipts.map((h) => h.name),
+      'Total receipts',
+      ...disposals.map((h) => h.name),
+      'Total disposals',
+      'C/B',
+    ];
+    const rows = ledger.days.map((d) => [
+      `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`,
+      fmt(d.ob),
+      ...receipts.map((h) => fmt(d.values[String(h.id)] ?? 0)),
+      fmt(d.total_receipts),
+      ...disposals.map((h) => fmt(d.values[String(h.id)] ?? 0)),
+      fmt(d.total_disposals),
+      fmt(d.cb),
+    ]);
+    downloadTableAsPdf({
+      title: `${ledger.product.name} Ledger`,
+      subtitle: `Month: ${month} | Unit: ${ledger.product.unit}`,
+      headers,
+      rows,
+      filename: `${ledger.product.code}_${month}.pdf`,
+    });
+  };
+
   return (
     <Page>
       <PageHeader title="Product Stock Ledgers" subtitle="Daily opening balance, receipts, disposals and closing balance of each product. Each day's closing balance becomes the next day's opening balance." />
@@ -131,6 +161,7 @@ export default function ProductionLedger() {
           <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={input} />
         </label>
         <button type="button" className="rp-pdf" disabled={!ledger} onClick={() => void download()}>Download Excel</button>
+        <button type="button" className="rp-pdf" disabled={!ledger} onClick={downloadPdf}>Download PDF</button>
       </div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap', margin: '0 0 12px', fontSize: '0.8rem' }}>
@@ -143,7 +174,7 @@ export default function ProductionLedger() {
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (
-        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label="Loading…" /></div>
+        <PageLoader />
       ) : ledger && (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', fontSize: '0.85rem' }}>

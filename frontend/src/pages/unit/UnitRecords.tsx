@@ -615,6 +615,7 @@ export default function UnitRecords() {
                 <button type="button" onClick={() => void handleExport('csv')} className="btn btn-secondary btn-sm">CSV</button>
               </>
             )}
+            loading={loading}
             rows={loading ? [] : filteredRecords}
             columns={columns}
             getRowKey={(r) => r.id}

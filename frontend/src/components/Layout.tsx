@@ -16,7 +16,16 @@ interface NavItem {
 
 const adminNav: NavItem[] = [
   { to: '/admin/tanker', labelKey: 'navTankerRecords', fallbackLabel: 'Tanker Records' },
-  { to: '/admin/reports', fallbackLabel: 'Reports' },
+  {
+    to: '/admin/reports',
+    fallbackLabel: 'Reports',
+    children: [
+      { to: '/admin/milk-ack', fallbackLabel: 'Milk Ack Report' },
+      { to: '/admin/dmr-report', fallbackLabel: 'DMR Report' },
+      { to: '/admin/reports/ack', fallbackLabel: 'Milk ACK (Analytical) Report' },
+      { to: '/admin/reports/recon', fallbackLabel: 'Reconciliation Report' },
+    ],
+  },
   { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
   {
     to: '/admin/operations',
@@ -39,12 +48,10 @@ const adminNav: NavItem[] = [
       { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
       { to: '/admin/bmc-report', fallbackLabel: 'Detailed BMC Report' },
       { to: '/admin/bmc-receipts', fallbackLabel: 'BMC Receipts' },
-      { to: '/admin/milk-ack', fallbackLabel: 'Milk Ack Report' },
-      { to: '/admin/dmr-report', fallbackLabel: 'DMR Report' },
       { to: '/admin/bmc-dmr', fallbackLabel: 'BMC DMR Loss Report' },
-      { to: '/admin/norms', fallbackLabel: 'Norms' },
     ],
   },
+  { to: '/admin/norms', fallbackLabel: 'Norms' },
   {
     to: '/admin/stock', fallbackLabel: 'Stock & Transfers',
     children: [
@@ -303,7 +310,12 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="main-content">{children}</main>
+      <main className="main-content">
+        <div className="main-content-body">{children}</div>
+        <footer className="app-footer">
+          Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
+        </footer>
+      </main>
     </div>
   );
 }

@@ -275,6 +275,45 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
   assert.ok(createModalSrc.includes('[1, 2, 3]'), 'No.of Cells must have 1, 2, 3');
   assert.ok(createModalSrc.includes("'/tanker/create'"), 'CreateTankerModal must post to /tanker/create');
   assert.ok(tankerRouteSrc.includes("router.post('/create', requireRole('admin')"), 'Backend must expose admin-only POST /tanker/create');
+
+  // Copyright footer in Layout and Login
+  const layoutSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
+  const loginSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/Login.tsx'), 'utf8');
+  assert.ok(layoutSrc.includes('Azhizen Solutions (OPC) Private Limited'), 'Layout must include Azhizen copyright footer');
+  assert.ok(loginSrc.includes('Azhizen Solutions (OPC) Private Limited'), 'Login must include Azhizen copyright footer');
+
+  // Reports dropdown and standalone Norms nav item
+  assert.ok(layoutSrc.includes("to: '/admin/reports/ack'"), 'Reports must include Milk ACK (Analytical) Report');
+  assert.ok(layoutSrc.includes('Milk ACK (Analytical) Report'), 'Reports nav must label second Milk ACK report as Milk ACK (Analytical) Report');
+  assert.ok(layoutSrc.includes("to: '/admin/reports/recon'"), 'Reports must include Reconciliation Report');
+  assert.ok(layoutSrc.indexOf("to: '/admin/milk-ack'") < layoutSrc.indexOf("to: '/admin/tankers'"), 'Milk Ack Report must be under Reports above Tankers');
+  assert.ok(layoutSrc.indexOf("to: '/admin/dmr-report'") < layoutSrc.indexOf("to: '/admin/tankers'"), 'DMR Report must be under Reports above Tankers');
+  assert.ok(layoutSrc.indexOf("to: '/admin/norms'") > layoutSrc.indexOf("to: '/admin/bmc-dmr'"), 'Norms must be a separate item below BMCs');
+
+  // AdminReports: no tab switcher or quick-period download buttons, and Download PDF across report/export pages
+  const adminReportsSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminReports.tsx'), 'utf8');
+  assert.ok(!adminReportsSrc.includes('rp-tabs'), 'AdminReports must not render tab switcher');
+  assert.ok(!adminReportsSrc.includes('Milk Bill Union Reports'), 'AdminReports must not render Milk Bill Union Reports header');
+  assert.ok(adminReportsSrc.includes('Milk ACK (Analytical) Report'), 'AdminReports must title page Milk ACK (Analytical) Report');
+  assert.ok(adminReportsSrc.includes('Download PDF'), 'AdminReports must include Download PDF');
+
+  // AdminMilkAck: both Month/PERIODS and DATE RANGE quick presets
+  const adminMilkAckSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminMilkAck.tsx'), 'utf8');
+  for (const label of ['PERIODS', 'DATE RANGE', 'Today', 'Yesterday', 'This week', 'Last week', 'This month', 'Last month', 'Custom']) {
+    assert.ok(adminMilkAckSrc.includes(label), `AdminMilkAck must include ${label}`);
+  }
+  for (const rel of [
+    '../src/pages/admin/AdminMilkAck.tsx',
+    '../src/pages/admin/AdminDmrReport.tsx',
+    '../src/pages/admin/AdminBmcDmr.tsx',
+    '../src/pages/admin/AdminBmcReceipts.tsx',
+    '../src/pages/admin/AdminMilkRecords.tsx',
+    '../src/pages/production/ProductionLedger.tsx',
+    '../src/pages/production/ProductionStatement.tsx',
+  ]) {
+    const src = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
+    assert.ok(src.includes('Download PDF') || src.includes("t('exportPdf')"), `${rel} must include a PDF download button`);
+  }
 });
 
 test('Production reports are for the production team only, not admin', () => {

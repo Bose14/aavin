@@ -6,6 +6,7 @@ import { TankerTimeline } from '../../components/TankerTimeline';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { formatDateDDMMYYYY, formatLitres, formatFatSnf } from '../../lib/format';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { PageLoader } from '../../components/LoadingSpinner';
 
 export default function PlantRecords() {
   const { profile } = useAuth();
@@ -120,8 +121,8 @@ export default function PlantRecords() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
-                      {lang === 'ta' ? 'ஏற்றப்படுகிறது...' : 'Loading records...'}
+                    <td colSpan={5} style={{ padding: 0 }}>
+                      <PageLoader />
                     </td>
                   </tr>
                 ) : filteredTankers.length === 0 ? (

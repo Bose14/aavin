@@ -3,7 +3,7 @@ import api from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { gridToCsv, milkTypeLabel, parseRateCsv } from '../../lib/rateChart';
 import type { RateChartGrid } from '../../lib/rateChart';
-import { ConfirmDialog, ErrorBanner, TableSkeleton } from '../../components/UiPrimitives';
+import { ConfirmDialog, ErrorBanner, PageLoader } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -218,7 +218,7 @@ export default function AdminRateChart() {
       </div>
 
       {loading ? (
-        <TableSkeleton rows={4} cols={5} />
+        <PageLoader />
       ) : ofType.length === 0 ? (
         <div className="card card-body" style={{ color: '#64748b' }}>
           No {milkTypeLabel(tab).toLowerCase()} rate chart yet. BMCs set to {milkTypeLabel(tab).toLowerCase()} milk cannot save entries until one is added.
@@ -251,7 +251,7 @@ export default function AdminRateChart() {
 
           <div style={{ minWidth: 0 }}>
             {detailLoading || !detail ? (
-              <TableSkeleton rows={6} cols={6} />
+              <PageLoader />
             ) : (
               <>
                 <p style={{ fontSize: '0.88rem', color: '#334155', margin: '0 0 0.75rem' }}>

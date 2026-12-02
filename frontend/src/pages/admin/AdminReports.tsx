@@ -1,284 +1,201 @@
-import { useState, type ReactNode } from 'react';
-import api from '../../lib/api';
-import { formatDateDDMMYYYY, triggerBlobDownload } from '../../lib/format';
+import { useState } from 'react';
+import { cachedGet } from '../../lib/cachedGet';
+import { formatDateDDMMYYYY, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { downloadTableAsPdf } from '../../lib/pdfExport';
+import { ErrorBanner } from '../../components/UiPrimitives';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { PERIODS, periodRange } from '../../lib/reportPeriods';
-
-type Preset = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'custom';
-const ymd = (d: Date) => d.toLocaleDateString('en-CA'); // local yyyy-mm-dd
-
-const PRESETS: { id: Exclude<Preset, 'custom'>; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'yesterday', label: 'Yesterday' },
-  { id: 'this_week', label: 'This week' },
-  { id: 'last_week', label: 'Last week' },
-  { id: 'this_month', label: 'This month' },
-  { id: 'last_month', label: 'Last month' },
-];
-
-// Week runs Monday to Sunday; "this week" and "this month" end today.
-function rangeFor(preset: Exclude<Preset, 'custom'>): { from: string; to: string } {
-  const now = new Date();
-  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const shift = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-  const sinceMonday = (day.getDay() + 6) % 7;
-  switch (preset) {
-    case 'today':
-      return { from: ymd(day), to: ymd(day) };
-    case 'yesterday':
-      return { from: ymd(shift(day, -1)), to: ymd(shift(day, -1)) };
-    case 'this_week':
-      return { from: ymd(shift(day, -sinceMonday)), to: ymd(day) };
-    case 'last_week': {
-      const monday = shift(day, -sinceMonday);
-      return { from: ymd(shift(monday, -7)), to: ymd(shift(monday, -1)) };
-    }
-    case 'this_month':
-      return { from: ymd(new Date(day.getFullYear(), day.getMonth(), 1)), to: ymd(day) };
-    default:
-      return { from: ymd(new Date(day.getFullYear(), day.getMonth() - 1, 1)), to: ymd(new Date(day.getFullYear(), day.getMonth(), 0)) };
-  }
-}
 
 type AckGroup = 'date' | 'team' | 'bmc' | 'tanker';
 const ACK_GROUPS: { id: AckGroup; label: string; hint: string }[] = [
   { id: 'date', label: 'Date-wise', hint: 'Every entry by date, with a total after each tanker' },
-  { id: 'team', label: 'Team-wise', hint: 'Grouped by team (RPM, T.CODE, NKL …) with team totals and a summary sheet' },
-  { id: 'bmc', label: 'BMC-wise', hint: 'Grouped by BMC with BMC totals and a summary sheet' },
-  { id: 'tanker', label: 'Tanker-wise', hint: 'Grouped by tanker with tanker totals and a summary sheet' },
+  { id: 'team', label: 'Team-wise', hint: 'Grouped by team, with a total per team' },
+  { id: 'bmc', label: 'BMC-wise', hint: 'Grouped by BMC, with a total per BMC' },
+  { id: 'tanker', label: 'Tanker-wise', hint: 'Grouped by tanker, with a total per tanker' },
 ];
 
-/** Each report owns one of these, so every report has its own date range. */
-function useDateRange() {
-  const [preset, setPreset] = useState<Preset>('today');
-  const [from, setFrom] = useState(rangeFor('today').from);
-  const [to, setTo] = useState(rangeFor('today').to);
-  const pick = (p: Exclude<Preset, 'custom'>) => {
-    const r = rangeFor(p);
-    setPreset(p);
-    setFrom(r.from);
-    setTo(r.to);
-  };
-  const setFromDate = (v: string) => { setFrom(v); setPreset('custom'); };
-  const setToDate = (v: string) => { setTo(v); setPreset('custom'); };
-  return { preset, setPreset, from, to, pick, setFromDate, setToDate, invalid: !from || !to || from > to };
-}
-type DateRange = ReturnType<typeof useDateRange>;
-
-function DateRangeFields({ r, idPrefix }: { r: DateRange; idPrefix: string }) {
-  return (
-    <>
-      <span className="rp-label">Date range</span>
-      <div className="rp-chips">
-        {PRESETS.map((p) => (
-          <button key={p.id} type="button" className={`rp-chip${r.preset === p.id ? ' active' : ''}`} onClick={() => r.pick(p.id)}>
-            {p.label}
-          </button>
-        ))}
-        <button type="button" className={`rp-chip${r.preset === 'custom' ? ' active' : ''}`} onClick={() => r.setPreset('custom')}>
-          Custom
-        </button>
-      </div>
-      <div className="rp-dates">
-        <div>
-          <label className="rp-label" htmlFor={`${idPrefix}-from`}>From date</label>
-          <input id={`${idPrefix}-from`} type="date" value={r.from} max={r.to || undefined} onChange={(e) => r.setFromDate(e.target.value)} />
-        </div>
-        <div>
-          <label className="rp-label" htmlFor={`${idPrefix}-to`}>To date</label>
-          <input id={`${idPrefix}-to`} type="date" value={r.to} min={r.from || undefined} onChange={(e) => r.setToDate(e.target.value)} />
-        </div>
-      </div>
-      {r.from > r.to && r.to && <div className="rp-error" style={{ marginBottom: '0.8rem' }}>From date must be on or before To date.</div>}
-    </>
-  );
+interface AckPdfRow {
+  sno: number | null;
+  tanker: string;
+  dc: string;
+  bmc: string;
+  cell: string;
+  sent_qty: number | null;
+  sent_fat: number | null;
+  sent_snf: number | null;
+  ack_qty: number | null;
+  ack_fat: number | null;
+  ack_snf: number | null;
 }
 
-function ReportLayout({ icon, title, description, info, children }: { icon?: ReactNode; title: string; description: string; info: ReactNode; children: ReactNode }) {
-  return (
-    <div className="rp-grid">
-      <div className="card rp-report">
-        <div className="rp-report-top">
-          {icon && <div className="rp-icon">{icon}</div>}
-          <div>
-            <h2>{title}</h2>
-            <p>{description}</p>
-          </div>
-        </div>
-        {children}
-      </div>
-      <div className="card rp-info">{info}</div>
-    </div>
-  );
-}
-
-function rangeText(r: DateRange) {
-  return r.from === r.to ? formatDateDDMMYYYY(r.from) : `${formatDateDDMMYYYY(r.from)} to ${formatDateDDMMYYYY(r.to)}`;
-}
-
-function MilkAckReport() {
-  const r = useDateRange();
+function MilkAckReportPage() {
+  const today = getLocalTodayIso();
+  const [from, setFrom] = useState(() => `${today.slice(0, 7)}-01`);
+  const [to, setTo] = useState(today);
   const [group, setGroup] = useState<AckGroup>('date');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'' | 'xlsx' | 'pdf'>('');
   const [error, setError] = useState('');
 
-  const download = async () => {
-    setBusy(true);
+  const invalid = !from || !to || from > to;
+  const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
+
+  const downloadExcel = async () => {
+    setBusy('xlsx');
     setError('');
     try {
       const suffix = group === 'date' ? '' : `_${group}_wise`;
-      await triggerBlobDownload('/export/milk-ack', { from: r.from, to: r.to, format: 'xlsx', ...(group === 'date' ? {} : { group }) }, `Milk_ACK${suffix}_${r.from}_to_${r.to}.xlsx`);
+      await triggerBlobDownload(
+        '/export/milk-ack',
+        { from, to, format: 'xlsx', ...(group === 'date' ? {} : { group }) },
+        `Milk_ACK${suffix}_${from}_to_${to}.xlsx`,
+      );
     } catch {
-      setError('Could not download the report. Please try again.');
+      setError('Could not download the Excel report. Please try again.');
     } finally {
-      setBusy(false);
+      setBusy('');
+    }
+  };
+
+  const downloadPdf = async () => {
+    setBusy('pdf');
+    setError('');
+    try {
+      const res = await cachedGet<{ days: { date: string; rows: AckPdfRow[] }[] }>('/receipts/ack', { from, to });
+      const flatRows: (string | number | null)[][] = [];
+      for (const day of res.data.days || []) {
+        for (const r of day.rows || []) {
+          flatRows.push([
+            formatDateDDMMYYYY(day.date),
+            r.tanker,
+            r.dc,
+            r.bmc,
+            r.cell,
+            r.sent_qty != null ? r.sent_qty.toFixed(0) : '—',
+            r.sent_fat != null ? r.sent_fat.toFixed(2) : '—',
+            r.sent_snf != null ? r.sent_snf.toFixed(2) : '—',
+            r.ack_qty != null ? r.ack_qty.toFixed(0) : '—',
+            r.ack_fat != null ? r.ack_fat.toFixed(2) : '—',
+            r.ack_snf != null ? r.ack_snf.toFixed(2) : '—',
+          ]);
+        }
+      }
+      downloadTableAsPdf({
+        title: `Milk ACK (Analytical) Report (${group.toUpperCase()}-WISE)`,
+        subtitle: `Period: ${formatDateDDMMYYYY(from)} to ${formatDateDDMMYYYY(to)}`,
+        headers: ['Date', 'Tanker', 'DC No', 'BMC', 'Cell', 'Sent (L)', 'S.Fat%', 'S.SNF%', 'Ack (L)', 'A.Fat%', 'A.SNF%'],
+        rows: flatRows,
+        filename: `Milk_ACK_Analytical_${from}_to_${to}.pdf`,
+      });
+    } catch {
+      setError('Could not generate the PDF report. Please try again.');
+    } finally {
+      setBusy('');
     }
   };
 
   return (
-    <ReportLayout
-      title="Milk ACK Report"
-      description="Milk disposal and acknowledgement statement as an Excel file. Date-wise is the MILK ACK sheet layout; the other views group the same entries."
-      info={
-        <>
-          <h3>Report by</h3>
-          <ul>
-            <li><b>Date-wise:</b> the MILK ACK sheet layout (same file as BMC &gt; Milk Ack Report), with a total after each tanker</li>
-            <li><b>Team-wise:</b> grouped by team, with a total per team</li>
-            <li><b>BMC-wise:</b> grouped by BMC, with a total per BMC</li>
-            <li><b>Tanker-wise:</b> grouped by tanker, with a total per tanker</li>
-          </ul>
-          <h3 style={{ marginTop: '1rem' }}>Good to know</h3>
-          <ul>
-            <li>Team, BMC and tanker reports also have a Summary sheet with one line per group.</li>
-            <li>Total rows are highlighted.</li>
-            <li>Cancelled trips are left out.</li>
-          </ul>
-        </>
-      }
-    >
-      <DateRangeFields r={r} idPrefix="ack" />
-      <span className="rp-label">Report by</span>
-      <div className="rp-chips" style={{ marginBottom: '0.5rem' }}>
-        {ACK_GROUPS.map((g) => (
-          <button key={g.id} type="button" className={`rp-chip${group === g.id ? ' active' : ''}`} onClick={() => setGroup(g.id)}>
-            {g.label}
+    <Page>
+      <PageHeader
+        title="Milk ACK (Analytical) Report"
+        subtitle="Milk disposal and acknowledgement statement. Select a date range and grouping to download Excel or PDF."
+      />
+
+      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          From
+          <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} style={input} />
+        </label>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          To
+          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} style={input} />
+        </label>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          Report by
+          <select value={group} onChange={(e) => setGroup(e.target.value as AckGroup)} style={input}>
+            {ACK_GROUPS.map((g) => (
+              <option key={g.id} value={g.id}>{g.label}</option>
+            ))}
+          </select>
+        </label>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="rp-pdf" onClick={() => void downloadExcel()} disabled={invalid || !!busy}>
+            {busy === 'xlsx' ? 'Preparing…' : 'Download Excel'}
           </button>
-        ))}
-      </div>
-      <p className="rp-range" style={{ marginTop: 0, marginBottom: '1.1rem' }}>{ACK_GROUPS.find((g) => g.id === group)?.hint}</p>
-      {group === 'date' && !r.invalid && (
-        <div className="rp-actions" style={{ marginBottom: '0.75rem' }}>
-          <span className="rp-range">Quick download for {r.from.slice(0, 7)} (full year uses {r.from.slice(0, 4)}); pick any other dates above:</span>
-          {PERIODS.map((p) => {
-            const { from, to } = periodRange(r.from.slice(0, 7), p.key);
-            return (
-              <button key={p.key} type="button" className="rp-pdf" disabled={busy} onClick={async () => {
-                setBusy(true);
-                setError('');
-                try {
-                  await triggerBlobDownload('/receipts/ack/xlsx', { from, to }, `Milk_Ack_${from}_to_${to}.xlsx`);
-                } catch {
-                  setError('Could not download the report. Please try again.');
-                } finally {
-                  setBusy(false);
-                }
-              }}>
-                {p.label}
-              </button>
-            );
-          })}
+          <button type="button" className="rp-pdf" onClick={() => void downloadPdf()} disabled={invalid || !!busy}>
+            {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
+          </button>
         </div>
-      )}
-      <div className="rp-actions">
-        <button type="button" className="rp-pdf" onClick={download} disabled={r.invalid || busy}>
-          {busy ? 'Preparing…' : 'Download Excel'}
-        </button>
-        {!r.invalid && <span className="rp-range">{rangeText(r)}</span>}
       </div>
-      {error && <div className="rp-error">{error}</div>}
-    </ReportLayout>
+
+      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+        {ACK_GROUPS.find((g) => g.id === group)?.hint}.
+      </p>
+
+      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
+      {error && <ErrorBanner message={error} />}
+    </Page>
   );
 }
 
-function ReconciliationReport() {
-  const r = useDateRange();
+function ReconciliationReportPage() {
+  const today = getLocalTodayIso();
+  const [from, setFrom] = useState(() => `${today.slice(0, 7)}-01`);
+  const [to, setTo] = useState(today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // Opens the PDF in a new tab (the browser's PDF viewer has its own download button)
-  const openPdf = async () => {
+  const invalid = !from || !to || from > to;
+  const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
+
+  const downloadPdf = async () => {
     setBusy(true);
     setError('');
-    // Open the tab right away so the browser does not block it as a pop-up
-    const tab = window.open('', '_blank');
     try {
-      const res = await api.get('/export/recon-report', { params: { from: r.from, to: r.to }, responseType: 'blob' });
-      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      if (tab) tab.location.replace(url);
-      else window.location.href = url;
-      setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+      await triggerBlobDownload(
+        '/export/recon-report',
+        { from, to },
+        `Quantity_Quality_Reconciliation_${from}_to_${to}.pdf`,
+      );
     } catch {
-      tab?.close();
-      setError('Could not open the report. Please try again.');
+      setError('Could not download the PDF report. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <ReportLayout
-      title="Quantity And Quality Reconciliation Report"
-      description="What each BMC sent on every tanker, what the union received and what was acknowledged back to each BMC."
-      info={
-        <>
-          <h3>What is in the report</h3>
-          <ul>
-            <li>One block per tanker with its vehicle number and DC number</li>
-            <li>Send details: litres, fat and SNF per BMC and cell (FC / MC / BC)</li>
-            <li>Ack at union: litres, fat, SNF, temperature and MBRT per cell</li>
-            <li>Ack to BMC: litres, fat and SNF acknowledged back to each BMC</li>
-          </ul>
-          <h3 style={{ marginTop: '1rem' }}>Good to know</h3>
-          <ul>
-            <li>The report opens in a new tab. Use the viewer to download or print it.</li>
-            <li>Cancelled trips are left out.</li>
-          </ul>
-        </>
-      }
-    >
-      <DateRangeFields r={r} idPrefix="recon" />
-      <div className="rp-actions">
-        <button type="button" className="rp-pdf" onClick={openPdf} disabled={r.invalid || busy}>
-          {busy ? 'Preparing…' : 'Open PDF'}
+    <Page>
+      <PageHeader
+        title="Quantity And Quality Reconciliation Report"
+        subtitle="What each BMC sent on every tanker, what the union received and what was acknowledged back to each BMC."
+      />
+
+      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          From
+          <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} style={input} />
+        </label>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          To
+          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} style={input} />
+        </label>
+        <button
+          type="button"
+          className="rp-pdf"
+          style={{ marginLeft: 'auto' }}
+          onClick={() => void downloadPdf()}
+          disabled={invalid || busy}
+        >
+          {busy ? 'Preparing…' : 'Download PDF'}
         </button>
-        {!r.invalid && <span className="rp-range">{rangeText(r)}</span>}
       </div>
-      {error && <div className="rp-error">{error}</div>}
-    </ReportLayout>
+
+      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
+      {error && <ErrorBanner message={error} />}
+    </Page>
   );
 }
 
-const TABS = [
-  { id: 'ack', label: 'Milk ACK Report' },
-  { id: 'recon', label: 'Reconciliation Report' },
-] as const;
-
-export default function AdminReports() {
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('ack');
-  return (
-    <Page>
-      <PageHeader title={<>Milk Bill Union Reports</>} />
-      <div className="rp-tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`rp-tab${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {/* Both stay mounted so each report keeps its own date range while you switch tabs */}
-      <div style={{ display: tab === 'ack' ? 'block' : 'none' }}><MilkAckReport /></div>
-      <div style={{ display: tab === 'recon' ? 'block' : 'none' }}><ReconciliationReport /></div>
-    </Page>
-  );
+export default function AdminReports({ defaultTab = 'ack' }: { defaultTab?: 'ack' | 'recon' }) {
+  if (defaultTab === 'recon') return <ReconciliationReportPage />;
+  return <MilkAckReportPage />;
 }

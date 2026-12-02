@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 import SearchSelect from '../../components/SearchSelect';
 import { toOptions } from '../../lib/searchOptions';
@@ -163,7 +163,7 @@ export default function AdminTransfers() {
       {destinations.length === 0 && !loading && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No destination dairies are set up for this unit yet.</p>}
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (
-        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label="Loading…" /></div>
+        <PageLoader />
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', fontSize: '0.85rem', minWidth: 1100 }}>

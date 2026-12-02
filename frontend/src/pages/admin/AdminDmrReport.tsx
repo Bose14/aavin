@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, periodRange, previousMonth, spanDays } from '../../lib/reportPeriods';
 import type { PeriodKey } from '../../lib/reportPeriods';
@@ -89,6 +90,34 @@ export default function AdminDmrReport() {
   const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
   const estimated = report?.total.estimated_qty ?? 0;
 
+  const downloadPdf = async () => {
+    setBusy('pdf');
+    setError('');
+    try {
+      const data = !tooLongToView && report
+        ? report
+        : (await cachedGet<DmrReport>('/receipts/dmr-sheet', { from: range.from, to: range.to })).data;
+      const toRow = (r: DmrRow, label?: string) => [
+        r.team,
+        r.code ?? '',
+        label ?? r.name,
+        ...KEYS.map(([k, dp]) => fmt(r[k] as number, dp)),
+        fmt(r.estimated_qty),
+      ];
+      downloadTableAsPdf({
+        title: 'DMR Report',
+        subtitle: `Period: ${ddmmyyyy(range.from)} to ${ddmmyyyy(range.to)}`,
+        headers: ['Team', 'Code', 'BMC / CC', ...HEAD, 'ESTIMATED QTY'],
+        rows: [...data.rows.map((r) => toRow(r)), toRow(data.total, 'TOTAL')],
+        filename: `DMR_${range.from}_to_${range.to}.pdf`,
+      });
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not download the file.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
   return (
     <Page>
       <PageHeader title="DMR Report" subtitle="Each BMC's DMR fat and SNF next to the invoice / spot acknowledgement figures, and the difference." />
@@ -108,33 +137,34 @@ export default function AdminDmrReport() {
             <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
           </>
         )}
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            className="rp-pdf"
+            disabled={!!busy || invalid || tooLongToDownload}
+            onClick={() => void download('current', range.from, range.to)}
+          >
+            {busy === 'current' ? 'Preparing…' : 'Download Excel'}
+          </button>
+          <button
+            type="button"
+            className="rp-pdf"
+            disabled={!!busy || invalid || tooLongToDownload}
+            onClick={() => void downloadPdf()}
+          >
+            {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
+          </button>
+        </div>
       </div>
-
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Download Excel:</span>
-        {PERIODS.map((p) => {
-          const r = periodRange(month, p.key);
-          return (
-            <button key={p.key} type="button" className="rp-pdf" disabled={!!busy} onClick={() => void download(p.key, r.from, r.to)}>
-              {busy === p.key ? 'Preparing…' : p.label}
-            </button>
-          );
-        })}
-        <button type="button" className="rp-pdf" disabled={!!busy || invalid || tooLongToDownload} onClick={() => void download('current', range.from, range.to)}>
-          {busy === 'current' ? 'Preparing…' : 'This view'}
-        </button>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).</span>
-      </div>
+      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+        Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).
+      </p>
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
       {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>Choose at most a year (366 days) at a time.</p>}
       {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>This range is longer than 31 days, so the table is not shown. Use Download Excel above.</p>}
-      {loading && (
-        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}>
-          <LoadingSpinner size="md" label="Loading…" />
-        </div>
-      )}
+      {loading && <PageLoader />}
       {!loading && !error && !invalid && !tooLongToView && report && report.rows.length === 0 && (
         <p style={{ color: 'var(--text-muted)' }}>No BMC dispatches for {ddmmyyyy(range.from)} – {ddmmyyyy(range.to)}.</p>
       )}

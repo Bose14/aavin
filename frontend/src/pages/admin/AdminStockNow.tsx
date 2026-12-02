@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Row { product_id: number; code: string; name: string; unit: string; in_stock: number | null; opening_set: boolean; in_transit: number }
@@ -36,7 +36,7 @@ export default function AdminStockNow() {
       <PageHeader title="Stock Now" subtitle={`Milk available in the dairy${asOf ? ` as of ${asOf.slice(8, 10)}/${asOf.slice(5, 7)}/${asOf.slice(0, 4)}` : ''}: accepted milk received, minus what has been sent to other dairies.`} />
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (
-        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label="Loading…" /></div>
+        <PageLoader />
       ) : (
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
           <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '1rem 1.5rem', minWidth: 220 }}>

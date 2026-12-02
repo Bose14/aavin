@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../context/LanguageContext';
+import { PageLoader } from './LoadingSpinner';
 
 export interface DataColumn<T> {
   key: string;
@@ -54,6 +55,8 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   /** Rows-per-page choices in the Show selector. */
   pageSizeOptions?: ReadonlyArray<number>;
+  /** When true, displays the centered page loading animation instead of an empty table. */
+  loading?: boolean;
 }
 
 export function DataTable<T>({
@@ -75,6 +78,7 @@ export function DataTable<T>({
   showTotalsRow = false,
   onRowClick,
   pageSizeOptions = [15, 25, 50, 100],
+  loading = false,
 }: DataTableProps<T>) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
@@ -176,7 +180,11 @@ export function DataTable<T>({
         </div>
       )}
 
-      {/* Desktop / Tablet sticky table */}
+      {loading ? (
+        <PageLoader />
+      ) : (
+        <>
+          {/* Desktop / Tablet sticky table */}
       <div className="table-scroll-container desktop-table-wrap">
         <table className="data-table sticky-header">
           <thead>
@@ -355,6 +363,8 @@ export function DataTable<T>({
             Showing {startIdx + 1}–{Math.min(startIdx + pageSize, sorted.length)} of {sorted.length} records
           </span>
         </div>
+      )}
+        </>
       )}
     </div>
   );

@@ -44,7 +44,7 @@ export default function Login() {
   const displayError = error || authError;
 
   return (
-    <div className="auth-container">
+    <div className="auth-container" style={{ flexDirection: 'column', gap: '1.25rem' }}>
       <div className="auth-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -76,6 +76,9 @@ export default function Login() {
           </button>
         </form>
       </div>
+      <footer style={{ color: 'var(--text-muted)', fontSize: '0.78rem', textAlign: 'center' }}>
+        Designed and Developed by <strong style={{ color: 'var(--text)' }}>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
+      </footer>
     </div>
   );
 }
