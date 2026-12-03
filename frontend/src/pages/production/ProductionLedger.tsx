@@ -108,7 +108,7 @@ export default function ProductionLedger() {
 
   const renderHead = (h: Head, d: Day) => (
     <td key={h.id} style={cell}>
-      {h.source ? <span title="Filled in automatically from accepted tanker loads">{fmt(d.values[h.id])}</span> : (
+      {h.source ? <span title="Filled in automatically from the acknowledged milk (Milk ACK), not the invoice quantity">{fmt(d.values[h.id])}</span> : (
         <input
           value={cellVal(d, h)} inputMode="decimal" aria-label={`${h.name} ${d.date}`}
           onChange={(e) => setCell(d.date, h.id, e.target.value)}

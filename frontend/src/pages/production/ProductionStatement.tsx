@@ -108,7 +108,7 @@ export default function ProductionStatement() {
 
   return (
     <Page>
-      <PageHeader title="Daily Milk & Solids Statement" subtitle="Milk received from the BMCs each day with its fat and SNF. Filled in automatically from accepted tanker loads." />
+      <PageHeader title="Daily Milk & Solids Statement" subtitle="Milk received from the BMCs each day with its fat and SNF. Filled in automatically from the acknowledged quantity (Milk ACK), not the invoice quantity." />
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
           Month
