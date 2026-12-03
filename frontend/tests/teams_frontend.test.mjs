@@ -368,3 +368,12 @@ test('Production ledger: summary cards and a standard table of entered days only
   assert.ok(src.includes('d.date <= today'), 'no rows for dates that have not happened');
   assert.ok(src.includes('+ Add entry'), 'entries are added from a form');
 });
+
+test('Production ledger: entries are lines with a party, a reason for edits and cancel instead of delete', () => {
+  const src = fs.readFileSync(new URL('../src/pages/production/ProductionLedger.tsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('/production/ledger/${productId}/lines'), 'lines are posted');
+  assert.ok(src.includes('/production/lines/${form.id}') && src.includes('Reason for this change (required)'), 'edits need a reason');
+  assert.ok(src.includes('/void') && src.includes('Cancel entry'), 'entries are cancelled, not deleted');
+  assert.ok(src.includes('+ New party') && src.includes('/production/parties'), 'parties can be added in the form');
+  assert.ok(src.includes('Change history'), 'change history is visible');
+});
