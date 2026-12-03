@@ -360,3 +360,11 @@ test('popups and pages fit phone screens: scrollable popups, dvh heights, bounde
   assert.ok(css.includes('100dvh'), 'uses the visible height on phones');
   assert.ok(css.includes('input[type="date"]'), 'date and time inputs are bounded');
 });
+
+test('Production ledger: summary cards and a standard table of entered days only', () => {
+  const src = fs.readFileSync(new URL('../src/pages/production/ProductionLedger.tsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('<DataTable<Day>'), 'uses the shared table');
+  assert.ok(src.includes('Received today') && src.includes('Closing balance') && src.includes('Received this month'), 'summary cards');
+  assert.ok(src.includes('d.date <= today'), 'no rows for dates that have not happened');
+  assert.ok(src.includes('+ Add entry'), 'entries are added from a form');
+});
