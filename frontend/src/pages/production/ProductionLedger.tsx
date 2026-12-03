@@ -5,6 +5,9 @@ import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
+import { StatCard } from '../../components/StatCard';
 import SearchSelect from '../../components/SearchSelect';
 import { toOptions } from '../../lib/searchOptions';
 
@@ -14,8 +17,8 @@ interface Day { date: string; ob: number; values: Record<string, number>; total_
 interface Ledger { product: Product; heads: Head[]; opening: { as_of: string; qty: number } | null; days: Day[] }
 
 const fmt = (v: number | null | undefined, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: 3 }));
-const cell = { padding: '3px 6px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const, textAlign: 'right' as const };
-const head = { ...cell, fontWeight: 600, background: 'var(--surface-2, #f1f5f9)', whiteSpace: 'normal' as const, minWidth: 80, verticalAlign: 'bottom' as const };
+const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const labelStyle = { display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' } as const;
 
 export default function ProductionLedger() {
   const today = getLocalTodayIso();
@@ -23,9 +26,10 @@ export default function ProductionLedger() {
   const [productId, setProductId] = useState<number | null>(null);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [ledger, setLedger] = useState<Ledger | null>(null);
-  const [edits, setEdits] = useState<Record<string, Record<number, string>>>({});
+  const [formDate, setFormDate] = useState<string | null>(null); // the day being added or edited
+  const [formValues, setFormValues] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState('');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [openDate, setOpenDate] = useState(`${today.slice(0, 7)}-01`);
   const [openQty, setOpenQty] = useState('');
@@ -49,7 +53,6 @@ export default function ProductionLedger() {
     try {
       const res = await api.get<Ledger>(`/production/ledger/${productId}`, { params: range });
       setLedger(res.data);
-      setEdits({});
       if (res.data.opening) { setOpenDate(res.data.opening.as_of); setOpenQty(String(res.data.opening.qty)); }
       else { setOpenDate(range.from); setOpenQty(''); }
     } catch (err) {
@@ -65,21 +68,51 @@ export default function ProductionLedger() {
   const disposals = ledger?.heads.filter((h) => h.kind === 'disposal') ?? [];
   const unit = ledger?.product.unit ?? '';
 
-  const setCell = (date: string, id: number, v: string) =>
-    setEdits((e) => ({ ...e, [date]: { ...(e[date] ?? {}), [id]: v } }));
+  // Only days up to today that actually have an entry (or the opening day): no empty rows for dates that have not happened.
+  const shownDays = useMemo(() => {
+    if (!ledger) return [] as Day[];
+    const openOn = ledger.opening?.as_of;
+    return ledger.days
+      .filter((d) => d.date <= today && (d.total_receipts !== 0 || d.total_disposals !== 0 || d.date === openOn))
+      .slice()
+      .reverse();
+  }, [ledger, today]);
 
-  const saveDay = async (day: Day) => {
-    const typed = edits[day.date];
-    if (!typed || productId == null) return;
-    setSaving(day.date);
+  const summary = useMemo(() => {
+    const days = (ledger?.days ?? []).filter((d) => d.date <= today);
+    const last = days[days.length - 1];
+    return {
+      opening: days[0]?.ob ?? 0,
+      receivedMonth: days.reduce((t, d) => t + d.total_receipts, 0),
+      usedMonth: days.reduce((t, d) => t + d.total_disposals, 0),
+      closing: last?.cb ?? 0,
+      today: days.find((d) => d.date === today) ?? null,
+    };
+  }, [ledger, today]);
+
+  const openForm = (date: string) => {
+    const day = ledger?.days.find((d) => d.date === date);
+    const v: Record<number, string> = {};
+    for (const h of ledger?.heads ?? []) {
+      const q = day?.values[h.id];
+      if (!h.source && q != null && q !== 0) v[h.id] = String(q);
+    }
+    setFormValues(v);
+    setFormDate(date);
+  };
+
+  const saveForm = async () => {
+    if (formDate == null || productId == null) return;
+    setSaving(true);
     setError('');
     try {
-      await api.put(`/production/ledger/${productId}/entries`, { date: day.date, values: typed });
+      await api.put(`/production/ledger/${productId}/entries`, { date: formDate, values: formValues });
+      setFormDate(null);
       await load();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not save this day.'));
     } finally {
-      setSaving('');
+      setSaving(false);
     }
   };
 
@@ -104,20 +137,6 @@ export default function ProductionLedger() {
   };
 
   const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
-  const cellVal = (d: Day, h: Head) => edits[d.date]?.[h.id] ?? (d.values[h.id] != null ? String(d.values[h.id]) : '');
-
-  const renderHead = (h: Head, d: Day) => (
-    <td key={h.id} style={cell}>
-      {h.source ? <span title="Filled in automatically from the acknowledged milk (Milk ACK), not the invoice quantity">{fmt(d.values[h.id])}</span> : (
-        <input
-          value={cellVal(d, h)} inputMode="decimal" aria-label={`${h.name} ${d.date}`}
-          onChange={(e) => setCell(d.date, h.id, e.target.value)}
-          style={{ width: 80, textAlign: 'right', padding: '2px 4px', fontSize: '0.8rem', border: '1px solid #e2e8f0', borderRadius: 3 }}
-        />
-      )}
-    </td>
-  );
-
   const downloadPdf = () => {
     if (!ledger) return;
     const headers = [
@@ -129,7 +148,7 @@ export default function ProductionLedger() {
       'Total disposals',
       'C/B',
     ];
-    const rows = ledger.days.map((d) => [
+    const rows = ledger.days.filter((d) => d.date <= today && (d.total_receipts !== 0 || d.total_disposals !== 0)).map((d) => [
       `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`,
       fmt(d.ob),
       ...receipts.map((h) => fmt(d.values[String(h.id)] ?? 0)),
@@ -146,6 +165,16 @@ export default function ProductionLedger() {
       filename: `${ledger.product.code}_${month}.pdf`,
     });
   };
+
+  const formDefaultDate = today >= range.from && today <= range.to ? today : range.to;
+  const columns: DataColumn<Day>[] = [
+    { key: 'date', header: 'Date', sortValue: (d) => d.date, render: (d) => ddmmyyyy(d.date) },
+    { key: 'ob', header: 'Opening', align: 'right', render: (d) => fmt(d.ob, 1) },
+    { key: 'in', header: 'Received', align: 'right', render: (d) => fmt(d.total_receipts, 1) },
+    { key: 'out', header: 'Used / sold', align: 'right', render: (d) => fmt(d.total_disposals, 1) },
+    { key: 'cb', header: 'Closing', align: 'right', render: (d) => <strong style={{ color: d.cb < 0 ? 'var(--danger)' : undefined }}>{fmt(d.cb, 1)}</strong> },
+    { key: 'edit', header: '', align: 'right', render: (d) => <button type="button" className="btn-secondary" onClick={() => openForm(d.date)}>Edit</button> },
+  ];
 
   return (
     <Page>
@@ -176,41 +205,63 @@ export default function ProductionLedger() {
       {loading ? (
         <PageLoader />
       ) : ledger && (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-            <thead>
-              <tr>
-                <th style={{ ...head, textAlign: 'left' }}>Date</th>
-                <th style={head}>O/B</th>
-                {receipts.map((h) => <th key={h.id} style={head}>{h.name}</th>)}
-                <th style={head}>Total receipts</th>
-                {disposals.map((h) => <th key={h.id} style={head}>{h.name}</th>)}
-                <th style={head}>Total disposals</th>
-                <th style={head}>C/B</th>
-                <th style={head} />
-              </tr>
-            </thead>
-            <tbody>
-              {ledger.days.map((d) => (
-                <tr key={d.date}>
-                  <td style={{ ...cell, textAlign: 'left' }}>{`${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`}</td>
-                  <td style={cell}>{fmt(d.ob)}</td>
-                  {receipts.map((h) => renderHead(h, d))}
-                  <td style={{ ...cell, fontWeight: 600 }}>{fmt(d.total_receipts)}</td>
-                  {disposals.map((h) => renderHead(h, d))}
-                  <td style={{ ...cell, fontWeight: 600 }}>{fmt(d.total_disposals)}</td>
-                  <td style={{ ...cell, fontWeight: 700, color: d.cb < 0 ? 'var(--danger)' : undefined }}>{fmt(d.cb)}</td>
-                  <td style={cell}>
-                    {edits[d.date] && (
-                      <button type="button" className="rp-pdf" disabled={saving === d.date} onClick={() => void saveDay(d)}>
-                        {saving === d.date ? 'Saving…' : 'Save'}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <>
+          <div className="stats-grid">
+            <StatCard label="Opening balance" value={`${fmt(summary.opening, 1)} ${unit}`} sub={`Start of ${month}`} />
+            {summary.today && <StatCard label="Received today" value={`${fmt(summary.today.total_receipts, 1)} ${unit}`} sub={`Used / sold today: ${fmt(summary.today.total_disposals, 1)} ${unit}`} valueTone="positive" />}
+            <StatCard label="Received this month" value={`${fmt(summary.receivedMonth, 1)} ${unit}`} sub="Total receipts so far" />
+            <StatCard label="Used / sold this month" value={`${fmt(summary.usedMonth, 1)} ${unit}`} sub="Total disposals so far" />
+            <StatCard label="Closing balance" value={`${fmt(summary.closing, 1)} ${unit}`} sub="Stock in hand now" valueTone={summary.closing < 0 ? 'negative' : undefined} />
+          </div>
+          <DataTable<Day>
+            rows={shownDays}
+            columns={columns}
+            getRowKey={(d) => d.date}
+            searchable={false}
+            pageSize={31}
+            emptyMessage="No entries this month yet."
+            emptyActionLabel="Add entry"
+            onEmptyAction={() => openForm(formDefaultDate)}
+            filterActions={<button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => openForm(formDefaultDate)}>+ Add entry</button>}
+          />
+        </>
+      )}
+
+      {formDate != null && ledger && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setFormDate(null)}>
+          <div className="modal-card" style={{ maxWidth: 720 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">{ledger.product.name}: entry for {ddmmyyyy(formDate)}</div>
+            <label style={{ ...labelStyle, maxWidth: 220, marginBottom: 12 }}>
+              Date
+              <input type="date" value={formDate} min={range.from} max={today < range.to ? today : range.to}
+                onChange={(e) => e.target.value && openForm(e.target.value)} style={input} />
+            </label>
+            {([['Receipts', receipts], ['Used / sold / disposals', disposals]] as const).map(([title, heads]) => (
+              <div key={title} style={{ marginBottom: 12 }}>
+                <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>{title} ({unit})</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+                  {heads.map((h) => {
+                    const auto = ledger.days.find((d) => d.date === formDate)?.values[h.id];
+                    return (
+                      <label key={h.id} style={labelStyle}>
+                        {h.name}{h.source ? ' (automatic)' : ''}
+                        {h.source ? (
+                          <input readOnly value={fmt(auto, 3)} style={{ ...input, background: '#f1f5f9' }} />
+                        ) : (
+                          <input value={formValues[h.id] ?? ''} inputMode="decimal"
+                            onChange={(e) => setFormValues((v) => ({ ...v, [h.id]: e.target.value }))} style={input} />
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <div className="modal-actions">
+              <button type="button" className="btn-secondary" onClick={() => setFormDate(null)}>Cancel</button>
+              <button type="button" className="btn-primary" disabled={saving} onClick={() => void saveForm()}>{saving ? 'Saving…' : 'Save'}</button>
+            </div>
+          </div>
         </div>
       )}
     </Page>
