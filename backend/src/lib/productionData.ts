@@ -2,8 +2,9 @@ import ExcelJS from 'exceljs';
 import { supabase } from '../supabase';
 import { chunk, fetchAllPages } from './paging';
 import { loadSentByDate } from './transferStore';
+import { loadAckDays } from './milkAckData';
 import {
-  buildLedger, addDays, summariseReceipts,
+  buildLedger, addDays, summariseAckReceipts,
   type BmcReceiptDay, type LedgerDay, type LedgerEntry, type LedgerHead, type LedgerOpening,
 } from './productionLedger';
 
@@ -30,18 +31,10 @@ export async function loadHeads(productId: number): Promise<LedgerHead[]> {
   return (data ?? []) as LedgerHead[];
 }
 
-/** Milk received from BMCs per day (accepted loads only), straight from the app's tanker trips. */
+/** Milk received from BMCs per day, on the ACKNOWLEDGED quantity (the Milk ACK statement), not the invoice quantity. */
 export async function loadBmcReceipts(dairyUnitId: string, from: string, to: string): Promise<Map<string, BmcReceiptDay>> {
-  const { data, error } = await fetchAllPages<{ trip_date: string; received_litres: number | null; received_fat_pct: number | null; received_snf_pct: number | null }>((a, b) =>
-    supabase.from('tanker_trips')
-      .select('trip_date, received_litres, received_fat_pct, received_snf_pct')
-      .eq('dairy_unit_id', dairyUnitId).eq('qc_status', 'accepted')
-      .gte('trip_date', from).lte('trip_date', to).order('id').range(a, b));
-  if (error) throw new Error(error.message);
-  return summariseReceipts((data ?? []).map((t) => ({
-    date: String(t.trip_date), litres: Number(t.received_litres ?? 0),
-    fat_pct: Number(t.received_fat_pct ?? 0), snf_pct: Number(t.received_snf_pct ?? 0),
-  })));
+  const days = await loadAckDays(dairyUnitId, from, to);
+  return summariseAckReceipts(days.flatMap((d) => d.rows));
 }
 
 export interface LedgerResult { product: ProductRow; heads: LedgerHead[]; opening: LedgerOpening | null; days: LedgerDay[] }
