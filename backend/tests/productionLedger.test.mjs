@@ -40,13 +40,35 @@ test('a later month starts from the balance carried over from earlier months', a
   assert.equal(days[0].cb, 115);
 });
 
-test('day values: blanks and zeros clear, automatic columns are skipped, bad numbers are refused', async () => {
-  const { validateDayValues } = await import('../dist/lib/productionLedger.js');
-  const ok = validateDayValues(heads, { 1: 999, 2: '40', 3: '' });
-  assert.deepEqual(ok.upserts, [{ head_id: 2, qty: 40 }]);
-  assert.deepEqual(ok.clears, [3]);
-  assert.ok(validateDayValues(heads, { 2: -5 }).error);
-  assert.ok(validateDayValues(heads, { 99: 5 }).error);
+const types = [
+  { code: 'SALE', direction: 'out', label: 'Sale', needs_party: true, needs_remark: false, is_auto: false, sort_order: 20 },
+  { code: 'WASTAGE', direction: 'out', label: 'Wastage', needs_party: false, needs_remark: true, is_auto: false, sort_order: 26 },
+  { code: 'BMC_RECEIPT', direction: 'in', label: 'BMC', needs_party: false, needs_remark: false, is_auto: true, sort_order: 1 },
+  { code: 'PRODUCTION_IN', direction: 'in', label: 'Production output', needs_party: false, needs_remark: false, is_auto: false, sort_order: 2 },
+];
+
+test('stock line: a sale needs a party, wastage needs a reason, automatic types and bad numbers are refused', async () => {
+  const { validateLine } = await import('../dist/lib/productionLedger.js');
+  assert.ok(validateLine(types, { type_code: 'SALE', qty: 10 }).error, 'sale without party');
+  const ok = validateLine(types, { type_code: 'SALE', qty: '12.3456', party_id: 4, account: 'SALEM', reference: ' DC-1 ' });
+  assert.deepEqual(ok.line, { type_code: 'SALE', qty: 12.346, party_id: 4, account: 'SALEM', reference: 'DC-1', remark: null });
+  assert.ok(validateLine(types, { type_code: 'WASTAGE', qty: 5 }).error, 'wastage without reason');
+  assert.equal(validateLine(types, { type_code: 'WASTAGE', qty: 5, remark: 'spilled' }).error, undefined);
+  assert.ok(validateLine(types, { type_code: 'BMC_RECEIPT', qty: 5 }).error, 'automatic type');
+  assert.ok(validateLine(types, { type_code: 'PRODUCTION_IN', qty: 0 }).error);
+  assert.ok(validateLine(types, { type_code: 'PRODUCTION_IN', qty: -2 }).error);
+  assert.ok(validateLine(types, { type_code: 'NOPE', qty: 2 }).error);
+  assert.ok(validateLine(types, { type_code: 'PRODUCTION_IN', qty: 2, account: 'XYZ' }).error);
+});
+
+test('ledger columns are one per movement type; BMC receipts only for whole milk', async () => {
+  const { typeHeads } = await import('../dist/lib/productionLedger.js');
+  const whole = typeHeads(types, { wholeMilk: true });
+  const other = typeHeads(types, { wholeMilk: false });
+  assert.equal(whole[0].code, 'BMC_RECEIPT');
+  assert.equal(whole[0].source, 'bmc_receipts');
+  assert.ok(!other.some((h) => h.code === 'BMC_RECEIPT'));
+  assert.deepEqual(other.map((h) => h.id), [1, 2, 3]);
 });
 
 test('milk received from BMCs is summed per day with its solids', async () => {

@@ -12,7 +12,19 @@ import SearchSelect from '../../components/SearchSelect';
 import { toOptions } from '../../lib/searchOptions';
 
 interface Product { id: number; code: string; name: string; unit: string }
-interface Head { id: number; kind: 'receipt' | 'disposal'; name: string; source: string | null }
+interface Head { id: number; kind: 'receipt' | 'disposal'; name: string; source: string | null; code: string }
+interface MType { code: string; direction: 'in' | 'out'; label: string; needs_party: boolean; needs_remark: boolean }
+interface Party { id: number; name: string; kind: string; is_active: boolean }
+interface Line {
+  id: number; entry_date: string; type_code: string; qty: number; party_id: number | null; party_name: string | null;
+  account: string | null; reference: string | null; remark: string | null; status: 'active' | 'void'; void_reason: string | null;
+  created_by_name: string | null;
+}
+interface LineForm { id: number | null; date: string; type_code: string; qty: string; party_id: string; account: string; reference: string; remark: string; reason: string }
+interface AuditRow { id: number; line_id: number | null; action: string; reason: string | null; user_name: string | null; at: string; old_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null }
+const PARTY_KINDS = [['union', 'Union'], ['dairy', 'Dairy'], ['customer', 'Customer'], ['godown', 'Godown'], ['plant', 'Plant'], ['other', 'Other']];
+const ACCOUNTS = ['TCMPF', 'SALEM', 'CUDDALORE', 'OTHER'];
+const emptyForm = (date: string): LineForm => ({ id: null, date, type_code: '', qty: '', party_id: '', account: '', reference: '', remark: '', reason: '' });
 interface Day { date: string; ob: number; values: Record<string, number>; total_receipts: number; total_disposals: number; cb: number }
 interface Ledger { product: Product; heads: Head[]; opening: { as_of: string; qty: number } | null; days: Day[] }
 
@@ -26,8 +38,14 @@ export default function ProductionLedger() {
   const [productId, setProductId] = useState<number | null>(null);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [ledger, setLedger] = useState<Ledger | null>(null);
-  const [formDate, setFormDate] = useState<string | null>(null); // the day being added or edited
-  const [formValues, setFormValues] = useState<Record<number, string>>({});
+  const [types, setTypes] = useState<MType[]>([]);
+  const [parties, setParties] = useState<Party[]>([]);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [dayOpen, setDayOpen] = useState<string | null>(null); // the day whose entries are listed
+  const [form, setForm] = useState<LineForm | null>(null);
+  const [cancelling, setCancelling] = useState<{ id: number; reason: string } | null>(null);
+  const [newParty, setNewParty] = useState<{ name: string; kind: string } | null>(null);
+  const [audit, setAudit] = useState<AuditRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -40,19 +58,29 @@ export default function ProductionLedger() {
     return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
   }, [month]);
 
+  const loadParties = useCallback(async () => {
+    const r = await api.get<Party[]>('/production/parties');
+    setParties(r.data);
+  }, []);
   useEffect(() => {
+    api.get<MType[]>('/production/movement-types').then((r) => setTypes(r.data)).catch(() => undefined);
+    void loadParties().catch(() => undefined);
     api.get<Product[]>('/production/products')
       .then((r) => { setProducts(r.data); if (r.data[0]) setProductId(r.data[0].id); else setLoading(false); })
       .catch((err) => { setError(getApiErrorMessage(err, 'Could not load products.')); setLoading(false); });
-  }, []);
+  }, [loadParties]);
 
   const load = useCallback(async () => {
     if (productId == null) return;
     setLoading(true);
     setError('');
     try {
-      const res = await api.get<Ledger>(`/production/ledger/${productId}`, { params: range });
+      const [res, ln] = await Promise.all([
+        api.get<Ledger>(`/production/ledger/${productId}`, { params: range }),
+        api.get<Line[]>(`/production/ledger/${productId}/lines`, { params: range }),
+      ]);
       setLedger(res.data);
+      setLines(ln.data);
       if (res.data.opening) { setOpenDate(res.data.opening.as_of); setOpenQty(String(res.data.opening.qty)); }
       else { setOpenDate(range.from); setOpenQty(''); }
     } catch (err) {
@@ -90,29 +118,69 @@ export default function ProductionLedger() {
     };
   }, [ledger, today]);
 
-  const openForm = (date: string) => {
-    const day = ledger?.days.find((d) => d.date === date);
-    const v: Record<number, string> = {};
-    for (const h of ledger?.heads ?? []) {
-      const q = day?.values[h.id];
-      if (!h.source && q != null && q !== 0) v[h.id] = String(q);
-    }
-    setFormValues(v);
-    setFormDate(date);
-  };
+  const typeOf = (code: string) => types.find((t) => t.code === code);
+  const typeLabel = (code: string) => typeOf(code)?.label ?? code;
+  const dayLines = useMemo(() => lines.filter((l) => l.entry_date === dayOpen), [lines, dayOpen]);
+
+  const openNew = (date: string) => setForm(emptyForm(date));
+  const openEdit = (l: Line) => setForm({
+    id: l.id, date: l.entry_date, type_code: l.type_code, qty: String(l.qty), party_id: l.party_id == null ? '' : String(l.party_id),
+    account: l.account ?? '', reference: l.reference ?? '', remark: l.remark ?? '', reason: '',
+  });
 
   const saveForm = async () => {
-    if (formDate == null || productId == null) return;
+    if (!form || productId == null) return;
     setSaving(true);
     setError('');
     try {
-      await api.put(`/production/ledger/${productId}/entries`, { date: formDate, values: formValues });
-      setFormDate(null);
+      const body = { date: form.date, type_code: form.type_code, qty: form.qty, party_id: form.party_id, account: form.account, reference: form.reference, remark: form.remark };
+      if (form.id == null) await api.post(`/production/ledger/${productId}/lines`, body);
+      else await api.put(`/production/lines/${form.id}`, { ...body, reason: form.reason });
+      setForm(null);
+      setDayOpen(form.date);
       await load();
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not save this day.'));
+      setError(getApiErrorMessage(err, 'Could not save this entry.'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const cancelLine = async () => {
+    if (!cancelling) return;
+    setSaving(true);
+    setError('');
+    try {
+      await api.post(`/production/lines/${cancelling.id}/void`, { reason: cancelling.reason });
+      setCancelling(null);
+      await load();
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not cancel this entry.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addParty = async () => {
+    if (!newParty) return;
+    setError('');
+    try {
+      const r = await api.post<Party>('/production/parties', newParty);
+      await loadParties();
+      setForm((f) => (f ? { ...f, party_id: String(r.data.id) } : f));
+      setNewParty(null);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not add the party.'));
+    }
+  };
+
+  const showAudit = async () => {
+    setError('');
+    try {
+      const r = await api.get<AuditRow[]>('/production/audit', { params: range });
+      setAudit(r.data);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not load the change history.'));
     }
   };
 
@@ -173,7 +241,7 @@ export default function ProductionLedger() {
     { key: 'in', header: 'Received', align: 'right', render: (d) => fmt(d.total_receipts, 1) },
     { key: 'out', header: 'Used / sold', align: 'right', render: (d) => fmt(d.total_disposals, 1) },
     { key: 'cb', header: 'Closing', align: 'right', render: (d) => <strong style={{ color: d.cb < 0 ? 'var(--danger)' : undefined }}>{fmt(d.cb, 1)}</strong> },
-    { key: 'edit', header: '', align: 'right', render: (d) => <button type="button" className="btn-secondary" onClick={() => openForm(d.date)}>Edit</button> },
+    { key: 'edit', header: '', align: 'right', render: (d) => <button type="button" className="btn-secondary" onClick={() => setDayOpen(d.date)}>Entries</button> },
   ];
 
   return (
@@ -221,46 +289,176 @@ export default function ProductionLedger() {
             pageSize={31}
             emptyMessage="No entries this month yet."
             emptyActionLabel="Add entry"
-            onEmptyAction={() => openForm(formDefaultDate)}
-            filterActions={<button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => openForm(formDefaultDate)}>+ Add entry</button>}
+            onEmptyAction={() => openNew(formDefaultDate)}
+            filterActions={<><button type="button" className="btn-secondary" onClick={() => void showAudit()}>Change history</button><button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => openNew(formDefaultDate)}>+ Add entry</button></>}
           />
         </>
       )}
 
-      {formDate != null && ledger && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setFormDate(null)}>
-          <div className="modal-card" style={{ maxWidth: 720 }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-title">{ledger.product.name}: entry for {ddmmyyyy(formDate)}</div>
-            <label style={{ ...labelStyle, maxWidth: 220, marginBottom: 12 }}>
-              Date
-              <input type="date" value={formDate} min={range.from} max={today < range.to ? today : range.to}
-                onChange={(e) => e.target.value && openForm(e.target.value)} style={input} />
-            </label>
-            {([['Receipts', receipts], ['Used / sold / disposals', disposals]] as const).map(([title, heads]) => (
-              <div key={title} style={{ marginBottom: 12 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>{title} ({unit})</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
-                  {heads.map((h) => {
-                    const auto = ledger.days.find((d) => d.date === formDate)?.values[h.id];
-                    return (
-                      <label key={h.id} style={labelStyle}>
-                        {h.name}{h.source ? ' (automatic)' : ''}
-                        {h.source ? (
-                          <input readOnly value={fmt(auto, 3)} style={{ ...input, background: '#f1f5f9' }} />
-                        ) : (
-                          <input value={formValues[h.id] ?? ''} inputMode="decimal"
-                            onChange={(e) => setFormValues((v) => ({ ...v, [h.id]: e.target.value }))} style={input} />
+      {dayOpen != null && ledger && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setDayOpen(null)}>
+          <div className="modal-card" style={{ maxWidth: 860 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">{ledger.product.name}: entries for {ddmmyyyy(dayOpen)}</div>
+            {ledger.heads.filter((h) => h.source).map((h) => {
+              const q = ledger.days.find((d) => d.date === dayOpen)?.values[h.id];
+              return q ? <div key={h.id} style={{ fontSize: '0.85rem', marginBottom: 6 }}>{h.name}: <strong>{fmt(q, 3)} {unit}</strong> <span style={{ color: 'var(--text-muted)' }}>(automatic)</span></div> : null;
+            })}
+            <div className="table-scroll-container">
+              <table className="data-table">
+                <thead><tr><th>Type</th><th>Party</th><th>Account</th><th style={{ textAlign: 'right' }}>Qty ({unit})</th><th>Reference / remark</th><th>Entered by</th><th /></tr></thead>
+                <tbody>
+                  {dayLines.length === 0 && <tr><td colSpan={7} style={{ color: 'var(--text-muted)' }}>No manual entries on this day.</td></tr>}
+                  {dayLines.map((l) => (
+                    <tr key={l.id} style={l.status === 'void' ? { opacity: 0.55, textDecoration: 'line-through' } : undefined}>
+                      <td>{typeLabel(l.type_code)}</td>
+                      <td>{l.party_name ?? ''}</td>
+                      <td>{l.account ?? ''}</td>
+                      <td style={{ textAlign: 'right' }}>{fmt(l.qty, 3)}</td>
+                      <td>{[l.reference, l.remark].filter(Boolean).join(' · ')}{l.status === 'void' && l.void_reason ? ` (cancelled: ${l.void_reason})` : ''}</td>
+                      <td>{l.created_by_name ?? ''}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {l.status === 'active' && (
+                          <>
+                            <button type="button" className="btn-secondary" onClick={() => openEdit(l)}>Edit</button>{' '}
+                            <button type="button" className="btn-secondary" onClick={() => setCancelling({ id: l.id, reason: '' })}>Cancel</button>
+                          </>
                         )}
-                      </label>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn-secondary" onClick={() => setDayOpen(null)}>Close</button>
+              <button type="button" className="btn-primary" onClick={() => openNew(dayOpen)}>+ Add entry</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {form && ledger && (() => {
+        const t = typeOf(form.type_code);
+        const set = (patch: Partial<LineForm>) => setForm((f) => (f ? { ...f, ...patch } : f));
+        const ok = !!t && Number(form.qty) > 0 && (!t.needs_party || form.party_id) && (!t.needs_remark || form.remark.trim()) && (form.id == null || form.reason.trim());
+        return (
+          <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setForm(null)}>
+            <div className="modal-card" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+              <div className="modal-title">{form.id == null ? 'Add entry' : 'Edit entry'}: {ledger.product.name}</div>
+              <div style={{ display: 'grid', gap: 10 }}>
+                <label style={labelStyle}>Date
+                  <input type="date" value={form.date} max={today} onChange={(e) => e.target.value && set({ date: e.target.value })} style={input} />
+                </label>
+                <label style={labelStyle}>Type of entry
+                  <SearchSelect value={form.type_code} onChange={(v) => set({ type_code: v })} placeholder="Choose…"
+                    options={[
+                      ...toOptions(types.filter((x) => x.direction === 'in'), (x) => x.code, (x) => `IN · ${x.label}`),
+                      ...toOptions(types.filter((x) => x.direction === 'out'), (x) => x.code, (x) => `OUT · ${x.label}`),
+                    ]} />
+                </label>
+                <label style={labelStyle}>Quantity ({unit})
+                  <input value={form.qty} inputMode="decimal" onChange={(e) => set({ qty: e.target.value })} style={input} />
+                </label>
+                <div style={labelStyle}>
+                  <span>Party{t?.needs_party ? ' (required)' : ' (optional)'}</span>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <div style={{ flex: 1 }}>
+                      <SearchSelect value={form.party_id} onChange={(v) => set({ party_id: v })} placeholder="Choose…"
+                        options={toOptions(parties.filter((p) => p.is_active), (p) => String(p.id), (p) => p.name)} />
+                    </div>
+                    <button type="button" className="btn-secondary" onClick={() => setNewParty({ name: '', kind: 'union' })}>+ New party</button>
+                  </div>
+                </div>
+                <label style={labelStyle}>Account (optional)
+                  <select value={form.account} onChange={(e) => set({ account: e.target.value })} style={input}>
+                    <option value="">None</option>
+                    {ACCOUNTS.map((a) => <option key={a} value={a}>{a}</option>)}
+                  </select>
+                </label>
+                <label style={labelStyle}>Reference (invoice / DC number, optional)
+                  <input value={form.reference} onChange={(e) => set({ reference: e.target.value })} style={input} maxLength={100} />
+                </label>
+                <label style={labelStyle}>Remark{t?.needs_remark ? ' (reason required)' : ' (optional)'}
+                  <input value={form.remark} onChange={(e) => set({ remark: e.target.value })} style={input} maxLength={500} />
+                </label>
+                {form.id != null && (
+                  <label style={labelStyle}>Reason for this change (required)
+                    <input value={form.reason} onChange={(e) => set({ reason: e.target.value })} style={input} maxLength={500} />
+                  </label>
+                )}
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="btn-secondary" onClick={() => setForm(null)}>Cancel</button>
+                <button type="button" className="btn-primary" disabled={saving || !ok} onClick={() => void saveForm()}>{saving ? 'Saving…' : 'Save'}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {newParty && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setNewParty(null)}>
+          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">New party</div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <label style={labelStyle}>Name
+                <input value={newParty.name} onChange={(e) => setNewParty({ ...newParty, name: e.target.value })} style={input} maxLength={120} />
+              </label>
+              <label style={labelStyle}>Kind
+                <select value={newParty.kind} onChange={(e) => setNewParty({ ...newParty, kind: e.target.value })} style={input}>
+                  {PARTY_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn-secondary" onClick={() => setNewParty(null)}>Cancel</button>
+              <button type="button" className="btn-primary" disabled={!newParty.name.trim()} onClick={() => void addParty()}>Add party</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {cancelling && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setCancelling(null)}>
+          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">Cancel this entry?</div>
+            <p style={{ fontSize: '0.85rem', margin: '0 0 8px' }}>The entry stays in the history but no longer counts in the stock.</p>
+            <label style={labelStyle}>Reason (required)
+              <input value={cancelling.reason} onChange={(e) => setCancelling({ ...cancelling, reason: e.target.value })} style={input} maxLength={500} />
+            </label>
+            <div className="modal-actions">
+              <button type="button" className="btn-secondary" onClick={() => setCancelling(null)}>Keep entry</button>
+              <button type="button" className="btn-primary" disabled={saving || !cancelling.reason.trim()} onClick={() => void cancelLine()}>Cancel entry</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {audit && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setAudit(null)}>
+          <div className="modal-card" style={{ maxWidth: 900 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">Change history: {month}</div>
+            <div className="table-scroll-container">
+              <table className="data-table">
+                <thead><tr><th>When</th><th>By</th><th>Action</th><th>Entry</th><th>Reason</th></tr></thead>
+                <tbody>
+                  {audit.length === 0 && <tr><td colSpan={5} style={{ color: 'var(--text-muted)' }}>No changes recorded this month.</td></tr>}
+                  {audit.map((a) => {
+                    const n = a.new_values ?? a.old_values;
+                    return (
+                      <tr key={a.id}>
+                        <td>{new Date(a.at).toLocaleString('en-IN')}</td>
+                        <td>{a.user_name ?? ''}</td>
+                        <td>{a.action === 'create' ? 'Added' : a.action === 'edit' ? 'Edited' : 'Cancelled'}</td>
+                        <td>{n ? `${ddmmyyyy(String(n.entry_date))} · ${typeLabel(String(n.type_code))} · ${fmt(Number(n.qty), 3)}${a.action === 'edit' && a.old_values ? ` (was ${fmt(Number(a.old_values.qty), 3)})` : ''}` : ''}</td>
+                        <td>{a.reason ?? ''}</td>
+                      </tr>
                     );
                   })}
-                </div>
-              </div>
-            ))}
-            <div className="modal-actions">
-              <button type="button" className="btn-secondary" onClick={() => setFormDate(null)}>Cancel</button>
-              <button type="button" className="btn-primary" disabled={saving} onClick={() => void saveForm()}>{saving ? 'Saving…' : 'Save'}</button>
+                </tbody>
+              </table>
             </div>
+            <div className="modal-actions"><button type="button" className="btn-secondary" onClick={() => setAudit(null)}>Close</button></div>
           </div>
         </div>
       )}

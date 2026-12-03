@@ -4,8 +4,8 @@ import { chunk, fetchAllPages } from './paging';
 import { loadSentByDate } from './transferStore';
 import { loadAckDays } from './milkAckData';
 import {
-  buildLedger, addDays, summariseAckReceipts,
-  type BmcReceiptDay, type LedgerDay, type LedgerEntry, type LedgerHead, type LedgerOpening,
+  buildLedger, addDays, summariseAckReceipts, typeHeads,
+  type BmcReceiptDay, type LedgerDay, type LedgerEntry, type LedgerHead, type LedgerOpening, type MovementType,
 } from './productionLedger';
 
 export interface ProductRow { id: number; code: string; name: string; unit: string; sort_order: number }
@@ -24,11 +24,11 @@ export async function getProduct(dairyUnitId: string, id: number): Promise<Produ
   return (data as ProductRow | null) ?? null;
 }
 
-export async function loadHeads(productId: number): Promise<LedgerHead[]> {
-  const { data, error } = await supabase.from('production_ledger_heads')
-    .select('id, kind, name, source, sort_order').eq('product_id', productId).order('sort_order').order('id');
+export async function loadTypes(): Promise<MovementType[]> {
+  const { data, error } = await supabase.from('production_movement_types')
+    .select('code, direction, label, needs_party, needs_remark, is_auto, sort_order').order('sort_order');
   if (error) throw new Error(error.message);
-  return (data ?? []) as LedgerHead[];
+  return (data ?? []) as MovementType[];
 }
 
 /** Milk received from BMCs per day, on the ACKNOWLEDGED quantity (the Milk ACK statement), not the invoice quantity. */
@@ -37,32 +37,33 @@ export async function loadBmcReceipts(dairyUnitId: string, from: string, to: str
   return summariseAckReceipts(days.flatMap((d) => d.rows));
 }
 
-export interface LedgerResult { product: ProductRow; heads: LedgerHead[]; opening: LedgerOpening | null; days: LedgerDay[] }
+export interface LedgerResult { product: ProductRow; heads: Array<LedgerHead & { code: string }>; opening: LedgerOpening | null; days: LedgerDay[] }
 
 export async function loadLedger(dairyUnitId: string, product: ProductRow, from: string, to: string): Promise<LedgerResult> {
-  const heads = await loadHeads(product.id);
+  const heads = typeHeads(await loadTypes(), { wholeMilk: product.code === 'WHOLE_MILK' });
+  const headOf = new Map(heads.map((h) => [h.code, h]));
   const { data: op, error: opErr } = await supabase.from('production_ledger_openings')
     .select('as_of, qty').eq('product_id', product.id).maybeSingle();
   if (opErr) throw new Error(opErr.message);
   const opening: LedgerOpening | null = op ? { as_of: String(op.as_of), qty: Number(op.qty) } : null;
 
   const entries: LedgerEntry[] = [];
-  const headIds = heads.map((h) => h.id);
   const lo = opening && opening.as_of < from ? opening.as_of : from;
-  for (const ids of chunk(headIds, 50)) {
-    const { data, error } = await fetchAllPages<{ head_id: number; entry_date: string; qty: number }>((a, b) =>
-      supabase.from('production_ledger_entries').select('head_id, entry_date, qty')
-        .in('head_id', ids).lte('entry_date', to).order('id').range(a, b));
-    if (error) throw new Error(error.message);
-    for (const e of data ?? []) entries.push({ head_id: e.head_id, entry_date: String(e.entry_date), qty: Number(e.qty) });
+  const { data: lines, error } = await fetchAllPages<{ type_code: string; entry_date: string; qty: number }>((a, b) =>
+    supabase.from('production_stock_lines').select('type_code, entry_date, qty')
+      .eq('product_id', product.id).eq('status', 'active').lte('entry_date', to).order('id').range(a, b));
+  if (error) throw new Error(error.message);
+  for (const l of lines ?? []) {
+    const h = headOf.get(l.type_code);
+    if (h) entries.push({ head_id: h.id, entry_date: String(l.entry_date), qty: Number(l.qty) });
   }
-  // Automatic columns come from the app, not from typed entries.
-  const auto = heads.filter((h) => h.source === 'bmc_receipts');
-  if (auto.length) {
+  // Automatic columns come from the app, not from typed lines.
+  const bmc = headOf.get('BMC_RECEIPT');
+  if (bmc) {
     const rec = await loadBmcReceipts(dairyUnitId, lo, to);
-    for (const [date, r] of rec) entries.push({ head_id: auto[0].id, entry_date: date, qty: r.litres });
+    for (const [date, r] of rec) entries.push({ head_id: bmc.id, entry_date: date, qty: r.litres });
   }
-  const out = heads.find((h) => h.source === 'transfers_out');
+  const out = headOf.get('DAIRY_TRANSFER');
   if (out) {
     const sent = await loadSentByDate(dairyUnitId, product.id, to);
     for (const [date, qty] of sent) entries.push({ head_id: out.id, entry_date: date, qty });

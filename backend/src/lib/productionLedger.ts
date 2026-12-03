@@ -67,24 +67,47 @@ export function buildLedger(input: {
   return days;
 }
 
-/** Validates the quantities typed for one day: positive numbers or blank, only for this product's own heads. */
-export function validateDayValues(
-  heads: LedgerHead[],
-  values: Record<string, unknown>,
-): { error?: string; upserts: Array<{ head_id: number; qty: number }>; clears: number[] } {
-  const byId = new Map(heads.map((h) => [String(h.id), h]));
-  const upserts: Array<{ head_id: number; qty: number }> = [];
-  const clears: number[] = [];
-  for (const [key, raw] of Object.entries(values)) {
-    const head = byId.get(key);
-    if (!head) return { error: 'Unknown column for this product.', upserts: [], clears: [] };
-    if (head.source) continue; // filled automatically from the app
-    if (raw === null || raw === undefined || String(raw).trim() === '') { clears.push(head.id); continue; }
-    const qty = Number(raw);
-    if (!Number.isFinite(qty) || qty < 0) return { error: `Enter a valid quantity for ${head.name}.`, upserts: [], clears: [] };
-    if (qty === 0) clears.push(head.id); else upserts.push({ head_id: head.id, qty: r3(qty) });
-  }
-  return { upserts, clears };
+export interface MovementType {
+  code: string; direction: 'in' | 'out'; label: string;
+  needs_party: boolean; needs_remark: boolean; is_auto: boolean; sort_order: number;
+}
+export const ACCOUNTS = ['TCMPF', 'SALEM', 'CUDDALORE', 'OTHER'] as const;
+export interface CleanLine {
+  type_code: string; qty: number; party_id: number | null; account: string | null; reference: string | null; remark: string | null;
+}
+
+/** Ledger columns for one product: one per movement type, in the type's order (ids are positions, 1-based). */
+export function typeHeads(types: MovementType[], opts: { wholeMilk: boolean }): Array<LedgerHead & { code: string }> {
+  return types
+    .filter((t) => t.code !== 'BMC_RECEIPT' || opts.wholeMilk)
+    .slice().sort((a, b) => a.sort_order - b.sort_order)
+    .map((t, i) => ({
+      id: i + 1, kind: t.direction === 'in' ? 'receipt' as const : 'disposal' as const, name: t.label, code: t.code,
+      source: t.code === 'BMC_RECEIPT' ? 'bmc_receipts' : t.code === 'DAIRY_TRANSFER' ? 'transfers_out' : null,
+      sort_order: t.sort_order,
+    }));
+}
+
+const clip = (v: unknown, max: number): string | null => {
+  const t = typeof v === 'string' ? v.trim() : '';
+  return t ? t.slice(0, max) : null;
+};
+
+/** Validates one stock line typed by the operator against its movement type's rules. */
+export function validateLine(types: MovementType[], body: Record<string, unknown>): { error?: string; line?: CleanLine } {
+  const type = types.find((t) => t.code === body.type_code);
+  if (!type) return { error: 'Choose what kind of entry this is.' };
+  if (type.is_auto) return { error: `${type.label} is filled in automatically and cannot be entered by hand.` };
+  const qty = Number(body.qty);
+  if (body.qty === '' || body.qty == null || !Number.isFinite(qty) || qty <= 0) return { error: 'Enter a quantity greater than zero.' };
+  const party = body.party_id === '' || body.party_id == null ? null : Number(body.party_id);
+  if (party != null && !Number.isInteger(party)) return { error: 'Choose a valid party.' };
+  if (type.needs_party && party == null) return { error: `Choose the party for ${type.label}.` };
+  const remark = clip(body.remark, 500);
+  if (type.needs_remark && !remark) return { error: `Give a reason for ${type.label}.` };
+  const account = body.account === '' || body.account == null ? null : String(body.account);
+  if (account != null && !(ACCOUNTS as readonly string[]).includes(account)) return { error: 'Choose a valid account.' };
+  return { line: { type_code: type.code, qty: r3(qty), party_id: party, account, reference: clip(body.reference, 100), remark } };
 }
 
 /** Milk received from BMCs on a day: litres and the solids that came with it. */

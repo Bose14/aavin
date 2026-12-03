@@ -3,11 +3,14 @@ import { supabase } from '../supabase';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 import { MAX_DOWNLOAD_DAYS, validateRange } from '../lib/bmcReceiptsData';
-import { validateDayValues } from '../lib/productionLedger';
+import { validateLine } from '../lib/productionLedger';
+import {
+  createLine, createParty, editLine, listAudit, listLines, listParties, partyAllowed, updateParty, voidLine,
+} from '../lib/productionLines';
 import { loadAckDays } from '../lib/milkAckData';
 import { buildBmcLoss, buildBmcLossWorkbook, buildReceiptRegister, buildRegisterWorkbook } from '../lib/productionReports';
 import {
-  buildLedgerWorkbook, buildStatementWorkbook, getProduct, listProducts, loadHeads, loadLedger, loadStatement,
+  buildLedgerWorkbook, buildStatementWorkbook, getProduct, listProducts, loadLedger, loadStatement, loadTypes,
 } from '../lib/productionData';
 
 const router = Router();
@@ -53,30 +56,90 @@ router.get('/ledger/:productId/xlsx', async (req, res) => {
   } catch (err) { fail(res, req, err); }
 });
 
-// PUT /production/ledger/:productId/entries  { date, values: { [headId]: qty | '' } }
-router.put('/ledger/:productId/entries', async (req, res) => {
-  const { date, values } = req.body ?? {};
-  if (typeof date !== 'string' || !DATE_RE.test(date) || !values || typeof values !== 'object') {
-    res.status(400).json({ error: 'A date and the values for that day are required.' }); return;
-  }
+// GET /production/movement-types, /production/parties
+router.get('/movement-types', async (req, res) => {
+  try { res.json((await loadTypes()).filter((t) => !t.is_auto)); } catch (err) { fail(res, req, err); }
+});
+router.get('/parties', async (req, res) => {
+  try { res.json(await listParties(req.profile.dairy_unit_id)); } catch (err) { fail(res, req, err); }
+});
+router.post('/parties', async (req, res) => {
+  try {
+    const r = await createParty(req.profile.dairy_unit_id, req.profile.id, req.body?.name, req.body?.kind);
+    if (r.error) { res.status(400).json({ error: r.error }); return; }
+    res.status(201).json(r.party);
+  } catch (err) { fail(res, req, err); }
+});
+router.put('/parties/:id', async (req, res) => {
+  try {
+    const r = await updateParty(req.profile.dairy_unit_id, Number(req.params.id), req.body ?? {});
+    if (r.error) { res.status(400).json({ error: r.error }); return; }
+    res.json({ ok: true });
+  } catch (err) { fail(res, req, err); }
+});
+
+const reasonOf = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 500) : '');
+
+// GET /production/ledger/:productId/lines?from=&to=   (cancelled entries are included, marked)
+router.get('/ledger/:productId/lines', async (req, res) => {
+  const { from, to } = req.query as Record<string, string | undefined>;
+  const bad = validateRange(from, to);
+  if (bad) { res.status(400).json({ error: bad }); return; }
   try {
     const product = await getProduct(req.profile.dairy_unit_id, Number(req.params.productId));
     if (!product) { res.status(404).json({ error: 'Product not found' }); return; }
-    const heads = await loadHeads(product.id);
-    const plan = validateDayValues(heads, values as Record<string, unknown>);
-    if (plan.error) { res.status(400).json({ error: plan.error }); return; }
-    if (plan.upserts.length) {
-      const { error } = await supabase.from('production_ledger_entries').upsert(
-        plan.upserts.map((u) => ({ head_id: u.head_id, entry_date: date, qty: u.qty, updated_at: new Date().toISOString() })),
-        { onConflict: 'head_id,entry_date' });
-      if (error) throw new Error(error.message);
-    }
-    if (plan.clears.length) {
-      const { error } = await supabase.from('production_ledger_entries').delete().in('head_id', plan.clears).eq('entry_date', date);
-      if (error) throw new Error(error.message);
-    }
-    res.json({ ok: true, saved: plan.upserts.length, cleared: plan.clears.length });
+    res.json(await listLines(req.profile.dairy_unit_id, product.id, from!, to!));
   } catch (err) { fail(res, req, err); }
+});
+
+// POST /production/ledger/:productId/lines  { date, type_code, qty, party_id?, account?, reference?, remark? }
+router.post('/ledger/:productId/lines', async (req, res) => {
+  const body = req.body ?? {};
+  if (typeof body.date !== 'string' || !DATE_RE.test(body.date)) { res.status(400).json({ error: 'A date is required.' }); return; }
+  try {
+    const product = await getProduct(req.profile.dairy_unit_id, Number(req.params.productId));
+    if (!product) { res.status(404).json({ error: 'Product not found' }); return; }
+    const v = validateLine(await loadTypes(), body);
+    if (v.error || !v.line) { res.status(400).json({ error: v.error }); return; }
+    if (!(await partyAllowed(req.profile.dairy_unit_id, v.line.party_id))) { res.status(400).json({ error: 'Choose a valid party.' }); return; }
+    const id = await createLine(req.profile.dairy_unit_id, req.profile.id, product.id, body.date, v.line);
+    res.status(201).json({ id });
+  } catch (err) { fail(res, req, err); }
+});
+
+// PUT /production/lines/:id  { date, type_code, qty, ..., reason }  (a reason for the change is required)
+router.put('/lines/:id', async (req, res) => {
+  const body = req.body ?? {};
+  const reason = reasonOf(body.reason);
+  if (typeof body.date !== 'string' || !DATE_RE.test(body.date)) { res.status(400).json({ error: 'A date is required.' }); return; }
+  if (!reason) { res.status(400).json({ error: 'Give a reason for the change.' }); return; }
+  try {
+    const v = validateLine(await loadTypes(), body);
+    if (v.error || !v.line) { res.status(400).json({ error: v.error }); return; }
+    if (!(await partyAllowed(req.profile.dairy_unit_id, v.line.party_id))) { res.status(400).json({ error: 'Choose a valid party.' }); return; }
+    const r = await editLine(req.profile.dairy_unit_id, req.profile.id, Number(req.params.id), body.date, v.line, reason);
+    if (r.error) { res.status(r.status ?? 400).json({ error: r.error }); return; }
+    res.json({ ok: true });
+  } catch (err) { fail(res, req, err); }
+});
+
+// POST /production/lines/:id/void  { reason }   (an entry is cancelled, never deleted)
+router.post('/lines/:id/void', async (req, res) => {
+  const reason = reasonOf(req.body?.reason);
+  if (!reason) { res.status(400).json({ error: 'Give a reason for cancelling this entry.' }); return; }
+  try {
+    const r = await voidLine(req.profile.dairy_unit_id, req.profile.id, Number(req.params.id), reason);
+    if (r.error) { res.status(r.status ?? 400).json({ error: r.error }); return; }
+    res.json({ ok: true });
+  } catch (err) { fail(res, req, err); }
+});
+
+// GET /production/audit?from=&to=
+router.get('/audit', async (req, res) => {
+  const { from, to } = req.query as Record<string, string | undefined>;
+  const bad = validateRange(from, to, MAX_DOWNLOAD_DAYS);
+  if (bad) { res.status(400).json({ error: bad }); return; }
+  try { res.json(await listAudit(req.profile.dairy_unit_id, from!, to!)); } catch (err) { fail(res, req, err); }
 });
 
 // PUT /production/ledger/:productId/opening  { as_of, qty }
