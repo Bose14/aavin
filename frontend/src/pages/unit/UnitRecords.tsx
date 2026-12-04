@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import TankerDetailsModal from '../../components/TankerDetailsModal';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
 import api from '../../lib/api';
@@ -24,7 +24,6 @@ export default function UnitRecords() {
   const [showDispatch, setShowDispatch] = useState(false);
   const [notice, setNotice] = useState('');
   const { profile } = useAuth();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { settings } = useDairyUnitSettings();
 
