@@ -36,7 +36,7 @@ export interface StageDefinition {
 }
 
 export const TANKER_STAGES: readonly StageDefinition[] = [
-  { key: 'vehicle_entered', stepNumber: 1, title: 'Vehicle Entered', team: 'gate', teamLabel: 'Gate', defaultTimeLimitMin: 15 },
+  { key: 'vehicle_entered', stepNumber: 1, title: 'Security Gate Inward Entry', team: 'gate', teamLabel: 'Gate', defaultTimeLimitMin: 15 },
   { key: 'gross_weight', stepNumber: 2, title: 'Gross Weight', team: 'gate', teamLabel: 'Gate', defaultTimeLimitMin: 15 },
   { key: 'qc_completed', stepNumber: 3, title: 'QC Completed', team: 'qc', teamLabel: 'QC', defaultTimeLimitMin: 30 },
   { key: 'unloaded', stepNumber: 4, title: 'Unloaded', team: 'unloading', teamLabel: 'Unloading', defaultTimeLimitMin: 45 },

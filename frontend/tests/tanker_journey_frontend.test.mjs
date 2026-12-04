@@ -181,7 +181,7 @@ test('Frontend Stage Pipeline: renders connected stepper with all 8 stages, chec
   assert.ok(!html.includes('TANKER-LIVE'));
   assert.ok(html.includes('In Plant :'));
   assert.ok(html.includes('5 tankers'));
-  assert.ok(html.includes('Vehicle Entered'));
+  assert.ok(html.includes('Security Gate Inward Entry'));
   assert.ok(html.includes('Gross Done'));
   assert.ok(html.includes('Vehicle Exit'));
   assert.ok(html.includes('! 1'));

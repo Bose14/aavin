@@ -805,12 +805,12 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
     <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={gateSubTab === 'receipt'
-              ? (lang === 'ta' ? 'டேங்கர் அனுப்புகை படிவம் (Tanker Dispatch Form)' : 'Tanker Dispatch Form')
+              ? (lang === 'ta' ? 'டேங்கர் லோடிங் & சீல் பதிவு' : 'BMC Tanker Loading & Seal Entry')
               : gateSubTab === 'gross'
-              ? (lang === 'ta' ? 'மொத்த எடை பதிவு (Gross Weight Entry)' : 'Vehicle Gross Weight Entry (Weighbridge)')
+              ? (lang === 'ta' ? 'எடை மேடை - முழு எடை' : 'Gross Weighment')
               : gateSubTab === 'tare'
-              ? (lang === 'ta' ? 'வெற்று எடை பதிவு (Tare Weight Entry)' : 'Vehicle Tare Weight Entry (Weighbridge)')
-              : (lang === 'ta' ? 'டேங்கர் வெளியேறுதல் (Tanker Out)' : 'Tanker Out & Exit Pass')} />
+              ? (lang === 'ta' ? 'காலி எடை & நிகர எடை கணக்கீடு' : 'Tare Weighment & Net Weight Calculation')
+              : (lang === 'ta' ? 'வெளியேறுதல்' : 'Security Gate Outward')} />
 
       {error && <ErrorBanner message={error} onRetry={fetchTankers} />}
       {successMsg && (

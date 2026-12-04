@@ -28,7 +28,7 @@ interface PipelineStepDef {
 
 const PIPELINE_STEPS: PipelineStepDef[] = [
   { key: 'on_the_way', title: 'On the way', team: 'transit', teamLabel: 'Transit', iconBg: '#eff6ff', iconColor: '#258bd6' },
-  { key: 'vehicle_entered', title: 'Vehicle Entered', team: 'gate', teamLabel: 'Gate', iconBg: '#fef3c7', iconColor: '#d97706' },
+  { key: 'vehicle_entered', title: 'Security Gate Inward Entry', team: 'gate', teamLabel: 'Gate', iconBg: '#fef3c7', iconColor: '#d97706' },
   { key: 'gross_done', title: 'Gross Done', team: 'gate', teamLabel: 'Gate', iconBg: '#fef9c3', iconColor: '#ca8a04' },
   { key: 'qc_done', title: 'QC Done', team: 'qc', teamLabel: 'QC', iconBg: '#ffedd5', iconColor: '#ea580c' },
   { key: 'unloaded', title: 'Unloaded', team: 'unloading', teamLabel: 'Unloading', iconBg: 'var(--primary-light)', iconColor: 'var(--primary)' },

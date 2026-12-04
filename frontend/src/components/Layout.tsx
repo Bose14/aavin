@@ -18,9 +18,10 @@ const adminNav: NavItem[] = [
   { to: '/admin/tanker', labelKey: 'navTankerRecords', fallbackLabel: 'Tanker Records' },
   {
     to: '/admin/reports',
-    fallbackLabel: 'Reports',
+    labelKey: 'navReports',
+    fallbackLabel: 'REPORTS',
     children: [
-      { to: '/admin/milk-ack', fallbackLabel: 'Milk Ack Report' },
+      { to: '/admin/milk-ack', labelKey: 'navMilkAckReport', fallbackLabel: 'Tanker Milk Acknowledgement' },
       { to: '/admin/dmr-report', fallbackLabel: 'DMR Report' },
       { to: '/admin/reports/ack', fallbackLabel: 'Milk ACK (Analytical) Report' },
       { to: '/admin/reports/recon', fallbackLabel: 'Reconciliation Report' },
@@ -31,15 +32,15 @@ const adminNav: NavItem[] = [
     to: '/admin/operations',
     fallbackLabel: 'Plant Operations',
     children: [
-      { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Daily Milk Entry' },
-      { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Tanker Dispatch Form' },
-      { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
-      { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Inspection' },
-      { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Unloading Queue' },
-      { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weight Entry' },
-      { to: '/qc/cip', labelKey: 'navCipSanitization', fallbackLabel: 'CIP Sanitization' },
-      { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'Gate Pass' },
-      { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Tanker Out' },
+      { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'BMCs Milk Receipt' },
+      { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'BMC Tanker Loading & Seal Entry' },
+      { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weighment' },
+      { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Sampling & Testing' },
+      { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Milk Unloading / Reception' },
+      { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weighment & Net Weight Calculation' },
+      { to: '/qc/cip', labelKey: 'navCipSanitization', fallbackLabel: 'CIP - Cleaning In Place' },
+      { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'GATE PASS' },
+      { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Security Gate Outward' },
     ],
   },
   {
@@ -66,23 +67,23 @@ const adminNav: NavItem[] = [
 ];
 
 const unitNav: NavItem[] = [
-  { to: '/bmc/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'Milk Entry' },
+  { to: '/bmc/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'BMCs Milk Receipt' },
   { to: '/bmc/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
   { to: '/bmc/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
 ];
 
 const gateNav: NavItem[] = [
-  { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'Tanker Dispatch Form' },
-  { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weight Entry' },
-  { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weight Entry' },
-  { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Tanker Out' },
+  { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'BMC Tanker Loading & Seal Entry' },
+  { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weighment' },
+  { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weighment & Net Weight Calculation' },
+  { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Security Gate Outward' },
   { to: '/gate/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
 ];
 
 const qcNav: NavItem[] = [
-  { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Inspection' },
-  { to: '/qc/cip', labelKey: 'navCipSanitization', fallbackLabel: 'CIP Sanitization' },
-  { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'Gate Pass' },
+  { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Sampling & Testing' },
+  { to: '/qc/cip', labelKey: 'navCipSanitization', fallbackLabel: 'CIP - Cleaning In Place' },
+  { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'GATE PASS' },
   { to: '/qc/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
 ];
 
@@ -94,7 +95,7 @@ const productionNav: NavItem[] = [
 ];
 
 const unloadingNav: NavItem[] = [
-  { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Unloading Queue' },
+  { to: '/unloading', labelKey: 'navUnloadingQueue', fallbackLabel: 'Milk Unloading / Reception' },
   { to: '/unloading/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
 ];
 

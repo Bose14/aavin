@@ -494,7 +494,7 @@ export default function MilkEntry() {
   return (
     <Page>
       <PageHeader
-        title={<>Daily Milk Entry {isAdmin ? '(Admin Portal)' : '(BMC Collection)'}</>}
+        title={<>{t('navMilkEntry')} {isAdmin ? '(Admin Portal)' : '(BMC Collection)'}</>}
         subtitle={<>
           {isAdmin ? (
             <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>
