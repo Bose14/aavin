@@ -194,7 +194,7 @@ export default function UnitDashboard() {
         <PageLoader />
       ) : data ? (
         <>
-          <div className="stats-grid">
+          <div className="stats-grid motion-stagger">
             <StatCard label="Total Litres Collected" value={formatLitres(totalCollected, 1)} sub="Milk entered in this period" onClick={() => navigate('/bmc/milk-entry')} />
             <StatCard label="Dispatched" value={formatLitres(data.kpis.total_dispatched_litres, 1)} sub={`${data.kpis.total_dispatched_count} tankers`} onClick={() => navigate('/bmc/records')} />
             <StatCard

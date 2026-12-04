@@ -1,3 +1,5 @@
+@import './styles/motion.css';
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
@@ -141,9 +143,9 @@ input[type="checkbox"], input[type="radio"] {
 .brand-logo { height: 36px; width: auto; object-fit: contain; display: block; }
 .brand-name { font-size: 1.05rem; font-weight: 700; color: var(--primary); white-space: nowrap; }
 .sidebar-nav { flex: 1; padding: 0.75rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; overflow-y: auto; }
-.nav-item { display: block; padding: 0.6rem 0.875rem; border-radius: 8px; color: var(--text-muted); font-size: 0.9rem; text-decoration: none; transition: all 0.15s; }
+.nav-item { display: block; padding: 0.58rem 0.9rem 0.58rem 0.95rem; border-radius: 10px; color: var(--text-muted); font-size: 0.88rem; font-weight: 500; text-decoration: none; border: 1px solid transparent; transition: all 0.16s; }
 .nav-item:hover { background: var(--bg); color: var(--text); }
-.nav-item.active { background: var(--primary-light); color: var(--primary-dark); font-weight: 600; border-left: 3px solid var(--primary); }
+.nav-item.active { background: linear-gradient(90deg, rgba(37, 139, 214, 0.14), rgba(37, 139, 214, 0.05)); color: var(--primary-dark); font-weight: 600; border-color: rgba(37, 139, 214, 0.22); }
 .sidebar-footer { padding: 1rem; border-top: 1px solid var(--border); }
 .user-pill { margin-bottom: 0.5rem; }
 .user-name { font-size: 0.875rem; font-weight: 500; display: block; }
@@ -762,12 +764,12 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 /* Sidebar group with sub-menu */
-.nav-group-head { width: 100%; display: flex; align-items: center; justify-content: space-between; background: none; border: 0; text-align: left; font: inherit; cursor: pointer; }
-.nav-group-head.active-parent { color: var(--primary); font-weight: 600; }
-.nav-chevron { display: inline-block; transform: rotate(180deg); transition: transform 0.15s; font-size: 0.9rem; opacity: 0.8; }
+.nav-group-head { width: 100%; display: flex; align-items: center; justify-content: space-between; background: none; border: 1px solid transparent; text-align: left; font: inherit; cursor: pointer; }
+.nav-group-head.active-parent { color: var(--primary-dark); font-weight: 600; background: rgba(37, 139, 214, 0.06); }
+.nav-chevron { display: inline-block; transform: rotate(180deg); transition: transform 0.18s; font-size: 0.9rem; opacity: 0.8; }
 .nav-chevron.open { transform: rotate(0deg); }
-.nav-sub { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.25rem 0 0.25rem 0.9rem; padding-left: 0.6rem; border-left: 1px solid var(--border, #e2e8f0); }
-.nav-sub-item { font-size: 0.92em; }
+.nav-sub { display: flex; flex-direction: column; gap: 0.2rem; margin: 0.2rem 0 0.35rem 0.95rem; padding-left: 0.65rem; border-left: 2px solid var(--border, #e2e8f0); }
+.nav-sub-item { font-size: 0.84rem; padding: 0.46rem 0.75rem 0.46rem 0.85rem; }
 
 /* Common table look: bordered, grid lines, bold headers, full pager (shared by every DataTable) */
 .data-table-wrapper { border: 1px solid var(--border); border-radius: 8px; background: var(--white); overflow: hidden; }

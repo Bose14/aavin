@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import api from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
+import { MotionModal } from './Motion';
 
 export const VEHICLE_CAPACITIES_KG = [
   1400, 5000, 8000, 9000, 9100, 9200, 9500, 10000, 11000, 11600,
@@ -109,35 +110,20 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Create New Tanker"
-      onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.55)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex,
-        padding: '1rem',
+    <MotionModal
+      onClose={onClose}
+      ariaLabel="Create New Tanker"
+      backdropStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex }}
+      panelStyle={{
+        width: '100%',
+        maxWidth: '540px',
+        backgroundColor: '#ffffff',
+        borderRadius: '8px',
+        overflow: 'hidden',
+        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)',
+        border: '1px solid #cbd5e1',
       }}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: '540px',
-          backgroundColor: '#ffffff',
-          borderRadius: '8px',
-          overflow: 'hidden',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)',
-          border: '1px solid #cbd5e1',
-        }}
-      >
         <div
           style={{
             backgroundColor: '#52525b',
@@ -312,7 +298,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </MotionModal>
   );
 }

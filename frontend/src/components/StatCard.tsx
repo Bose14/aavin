@@ -1,4 +1,5 @@
 import { InfoTooltip } from './UiPrimitives';
+import { AnimatedStatValue } from './Motion';
 
 export interface StatCardProps {
   label: string;
@@ -39,7 +40,7 @@ export function StatCard({ label, value, sub, positive, valueTone, tooltip, onCl
         <p className="stat-label">{label}</p>
         {tooltip && <InfoTooltip text={tooltip} label={label} />}
       </div>
-      <p className={valueClass}>{value}</p>
+      <p className={valueClass}><AnimatedStatValue value={value} /></p>
       {sub && <p className={`stat-sub ${positive === true ? 'up' : positive === false ? 'down' : ''}`}>{sub}</p>}
     </div>
   );

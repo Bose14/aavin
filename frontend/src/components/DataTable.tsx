@@ -186,7 +186,7 @@ export function DataTable<T>({
         <>
           {/* Desktop / Tablet sticky table */}
       <div className="table-scroll-container desktop-table-wrap">
-        <table className="data-table sticky-header">
+        <table className="data-table sticky-header motion-table">
           <thead>
             <tr>
               {columns.map(col => {

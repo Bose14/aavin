@@ -207,7 +207,7 @@ export default function AdminDashboard() {
         <PageLoader />
       ) : data ? (
         <>
-          <div className="stats-grid">
+          <div className="stats-grid motion-stagger">
             <StatCard label="Total Litres Collected" value={formatLitres(totalCollected, 1)} sub="At the BMCs (net of rejections)" onClick={() => navigate('/admin/milk')} />
             {available && (
               <StatCard

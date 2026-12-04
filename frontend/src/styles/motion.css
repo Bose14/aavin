@@ -1,0 +1,415 @@
+/* Centralized Futuristic Motion System — strictly preserves Aavin color palette & layouts */
+
+:root {
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* 1. Page & Route Entry + Subtle Top Scanline Sweep */
+@keyframes aavin-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes aavin-top-scan {
+  0% { transform: scaleX(0); opacity: 0.9; transform-origin: left; }
+  65% { transform: scaleX(1); opacity: 0.9; transform-origin: left; }
+  100% { transform: scaleX(1); opacity: 0; transform-origin: right; }
+}
+
+.motion-page {
+  position: relative;
+  animation: aavin-page-enter 380ms var(--ease-out-expo) both;
+}
+
+.motion-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary), var(--accent), transparent);
+  animation: aavin-top-scan 750ms var(--ease-out-expo) both;
+  pointer-events: none;
+}
+
+/* 2. Staggered Grid / Card / Section Reveal */
+@keyframes aavin-item-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.motion-stagger > * {
+  animation: aavin-item-enter 420ms var(--ease-out-expo) both;
+}
+.motion-stagger > *:nth-child(1) { animation-delay: 30ms; }
+.motion-stagger > *:nth-child(2) { animation-delay: 90ms; }
+.motion-stagger > *:nth-child(3) { animation-delay: 150ms; }
+.motion-stagger > *:nth-child(4) { animation-delay: 210ms; }
+.motion-stagger > *:nth-child(5) { animation-delay: 270ms; }
+.motion-stagger > *:nth-child(6) { animation-delay: 330ms; }
+.motion-stagger > *:nth-child(n + 7) { animation-delay: 380ms; }
+
+.motion-item,
+.chart-card {
+  animation: aavin-item-enter 400ms var(--ease-out-expo) both;
+}
+
+/* 3. Futuristic Card Elevation & Top-Edge Accent Sweep (uses existing palette) */
+.stat-card,
+.card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 220ms var(--ease-out-expo), box-shadow 220ms var(--ease-out-expo), border-color 220ms ease;
+}
+
+.stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--primary), var(--accent));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 280ms var(--ease-out-expo);
+  pointer-events: none;
+}
+
+.stat-card:hover::after {
+  transform: scaleX(1);
+}
+
+.stat-card:hover,
+.stat-card-clickable:hover,
+.motion-card-interactive:hover {
+  transform: translateY(-3px);
+  border-color: var(--primary);
+  box-shadow: 0 10px 26px rgba(37, 139, 214, 0.14);
+}
+
+/* 4. Frosted-Glass Modal Backdrop + Spring Pop-In (covers all modals globally) */
+@keyframes aavin-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes aavin-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.motion-modal-backdrop,
+.modal-backdrop {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: aavin-backdrop-in 200ms ease-out both;
+}
+
+.motion-modal-panel,
+.modal-card {
+  animation: aavin-modal-pop 280ms var(--ease-spring) both;
+}
+
+/* 5. Buttons & Filter Pills: Specular Sheen + Tactile Press */
+.btn-primary,
+.btn,
+.rp-pdf,
+.rp-chip {
+  position: relative;
+  overflow: hidden;
+  transition: transform 160ms var(--ease-out-expo), box-shadow 200ms ease, background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.btn-primary::after,
+.rp-pdf::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.28) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 450ms var(--ease-out-expo);
+  pointer-events: none;
+}
+
+.btn-primary:not(:disabled):hover::after,
+.rp-pdf:not(:disabled):hover::after {
+  transform: translateX(120%);
+}
+
+.btn-primary:not(:disabled):active,
+.btn-secondary:not(:disabled):active,
+.btn:not(:disabled):active,
+.rp-pdf:not(:disabled):active,
+.rp-chip:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+/* 6. Sidebar Navigation Smoothness + Glowing Active Accent */
+.nav-item {
+  position: relative;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms var(--ease-out-expo);
+}
+
+.nav-item:hover {
+  transform: translateX(4px);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--primary);
+  box-shadow: 0 0 8px rgba(37, 139, 214, 0.45);
+}
+
+.nav-group-items {
+  animation: aavin-item-enter 220ms var(--ease-out-expo) both;
+}
+
+/* 7. Table Row Staggered Reveal & Hover Highlight */
+@keyframes aavin-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-table tbody tr {
+  animation: aavin-row-in 260ms var(--ease-out-expo) both;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.motion-table tbody tr:nth-child(1) { animation-delay: 20ms; }
+.motion-table tbody tr:nth-child(2) { animation-delay: 45ms; }
+.motion-table tbody tr:nth-child(3) { animation-delay: 70ms; }
+.motion-table tbody tr:nth-child(4) { animation-delay: 95ms; }
+.motion-table tbody tr:nth-child(5) { animation-delay: 120ms; }
+.motion-table tbody tr:nth-child(n + 6) { animation-delay: 145ms; }
+
+/* 8. Badges, Banners & Tooltips Pop-In */
+@keyframes aavin-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.error-banner,
+.success-banner,
+.info-tooltip-pop {
+  animation: aavin-pop-in 200ms var(--ease-out-expo) both;
+}
+
+/* 9. StagePipeline Active Stage Pulse + Flowing Connector Shimmer */
+@keyframes aavin-stage-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 139, 214, 0.5);
+  }
+  70%, 100% {
+    box-shadow: 0 0 0 10px rgba(37, 139, 214, 0);
+  }
+}
+
+@keyframes aavin-pipeline-flow {
+  from { background-position: 200% 0; }
+  to { background-position: 0% 0; }
+}
+
+.motion-stage-active {
+  animation: aavin-stage-pulse 1.8s infinite;
+}
+
+.motion-pipeline-line {
+  background-image: linear-gradient(90deg, #16a34a 0%, #4ade80 50%, #16a34a 100%);
+  background-size: 200% 100%;
+  animation: aavin-pipeline-flow 2.4s linear infinite;
+}
+
+/* 10. Tanker Flow Card Helpers */
+@keyframes aavin-ping {
+  0% { box-shadow: 0 0 0 0 rgba(37, 139, 214, 0.45); }
+  70%, 100% { box-shadow: 0 0 0 8px rgba(37, 139, 214, 0); }
+}
+
+.tanker-flow-phase-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: aavin-ping 1.6s infinite;
+  flex-shrink: 0;
+}
+
+.tanker-flow-clickable {
+  cursor: pointer;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+.tanker-flow-clickable:hover {
+  filter: brightness(1.05);
+}
+
+.tanker-flow-stepper {
+  margin-top: 14px;
+  padding: 12px 8px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tanker-flow-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 8px 4px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.tanker-flow-step::before,
+.tanker-flow-step::after {
+  content: '';
+  position: absolute;
+  top: 25px;
+  height: 3px;
+  background: #cbd5e1;
+  z-index: 0;
+  transition: background-color 200ms ease;
+}
+.tanker-flow-step::before { left: 0; right: 50%; }
+.tanker-flow-step::after { left: 50%; right: 0; }
+.tanker-flow-step:first-child::before { display: none; }
+.tanker-flow-step:last-child::after { display: none; }
+.tanker-flow-step.has-data::before,
+.tanker-flow-step.has-data::after { background: #86efac; }
+.tanker-flow-step:hover {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: var(--border);
+}
+.tanker-flow-step.active {
+  background: var(--white);
+  border-color: var(--primary);
+  box-shadow: 0 4px 14px rgba(37, 139, 214, 0.14);
+}
+
+.tanker-flow-node {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--white);
+  border: 2px solid #cbd5e1;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  transition: all 200ms ease;
+}
+.tanker-flow-step.has-data .tanker-flow-node {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--white);
+}
+.tanker-flow-step.active .tanker-flow-node {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--white);
+  transform: scale(1.1);
+  box-shadow: 0 0 0 5px rgba(37, 139, 214, 0.22);
+}
+
+.tanker-flow-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  border: 1px solid rgba(37, 139, 214, 0.25);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: all 180ms ease;
+}
+.tanker-flow-step.active .tanker-flow-cnt {
+  background: var(--primary);
+  color: var(--white);
+  border-color: var(--primary);
+}
+
+@media (max-width: 900px) {
+  .tanker-flow-stepper { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tanker-flow-step::before, .tanker-flow-step::after { display: none; }
+}
+@media (max-width: 540px) {
+  .tanker-flow-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .motion-page,
+  .motion-page::before,
+  .motion-stagger > *,
+  .motion-item,
+  .chart-card,
+  .motion-modal-backdrop,
+  .modal-backdrop,
+  .motion-modal-panel,
+  .modal-card,
+  .motion-table tbody tr,
+  .nav-group-items,
+  .error-banner,
+  .success-banner,
+  .info-tooltip-pop,
+  .motion-stage-active,
+  .motion-pipeline-line,
+  .tanker-flow-phase-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}

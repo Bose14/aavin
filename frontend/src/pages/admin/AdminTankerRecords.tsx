@@ -13,7 +13,7 @@ import type { DataColumn } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { TankerTimeline } from '../../components/TankerTimeline';
 import { TankerDetailDrawer } from '../../components/TankerDetailDrawer';
-import { StagePipeline } from '../../components/StagePipeline';
+import { TankerFlowAnimation } from '../../components/TankerFlowAnimation';
 import { STAGE_COLORS } from '../../lib/tankerJourney';
 import { Page, PageHeader } from '../../components/PageLayout';
 import CcToCcRecords from '../../components/CcToCcRecords';
@@ -697,11 +697,12 @@ export default function AdminTankerRecords() {
 
       {error && <ErrorBanner message={error} onRetry={() => void fetchData()} />}
 
-      {/* 1. STAGE PIPELINE STRIP (top of page overview filter - connected stepper design) */}
-      <StagePipeline
+      {/* Interactive 7-stage plant sequence & live stage filter */}
+      <TankerFlowAnimation
         chips={stats?.chips || {}}
         selectedStage={selectedStageChip}
         onSelectStage={(key) => handleChipClick(key)}
+        records={records}
         inPlantCount={stats?.kpis?.in_plant_count ?? 0}
         waitingTooLongCount={stats?.kpis?.waiting_too_long_count ?? 0}
         qcRejectedCount={stats?.kpis?.qc_rejected_count ?? 0}
