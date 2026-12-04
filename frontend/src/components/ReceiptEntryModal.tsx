@@ -4,6 +4,7 @@ import { getLocalTodayIso } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import CcToCcForm from './CcToCcForm';
 import SearchSelect from './SearchSelect';
+import InlineCreateTanker from './InlineCreateTanker';
 import { toOptions } from '../lib/searchOptions';
 
 interface TankerOption {
@@ -105,6 +106,15 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     })();
     return () => { alive = false; };
   }, []);
+
+  // a tanker created from inside this form: refresh the list and pick it
+  const addedTanker = async (vehicleNumber: string) => {
+    try {
+      const t = await api.get<TankerOption[]>('/tanker/registered');
+      setTankers(Array.isArray(t.data) ? t.data : []);
+    } catch { /* the new tanker is still selected below */ }
+    setVehicle(vehicleNumber);
+  };
 
   const tanker = useMemo(() => {
     const key = vehicle.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -235,7 +245,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
               <div style={section}>Tanker</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div>
-                  <label style={label}>Tanker number *</label>
+                  <label style={label}>Tanker number * <InlineCreateTanker onCreated={addedTanker} /></label>
                   <SearchSelect value={tanker?.vehicle_number ?? ''} onChange={chooseVehicle} required placeholder="Select a registered tanker"
                     options={toOptions(tankers, (t) => t.vehicle_number, (t) => `${t.vehicle_number}${t.is_at_plant ? ' (at plant)' : ''}`)} />
                   {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found. Register the tanker first.</div>}

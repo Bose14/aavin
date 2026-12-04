@@ -18,9 +18,11 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (tanker: { vehicle_number: string }) => void;
+  /** Raise above another modal when opened from inside a form. */
+  zIndex?: number;
 }
 
-export default function CreateTankerModal({ isOpen, onClose, onSuccess }: Props) {
+export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex = 1050 }: Props) {
   const [vehicleNo, setVehicleNo] = useState('');
   const [ownershipType, setOwnershipType] = useState<(typeof OWNERSHIP_TYPES)[number]>('Private');
   const [contractor, setContractor] = useState('');
@@ -38,6 +40,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess }: Props)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation(); // when opened inside another form, do not submit that one
     if (!vehicleNo.trim()) {
       setError('Vehicle No is required.');
       return;
@@ -110,7 +113,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess }: Props)
     <MotionModal
       onClose={onClose}
       ariaLabel="Create New Tanker"
-      backdropStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 1050 }}
+      backdropStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex }}
       panelStyle={{
         width: '100%',
         maxWidth: '540px',

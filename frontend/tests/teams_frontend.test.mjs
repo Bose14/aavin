@@ -274,7 +274,7 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
   assert.ok(createModalSrc.includes('1400') && createModalSrc.includes('30000') && createModalSrc.includes('200000'), 'Vehicle Capacity(Kgs) must include uploaded values');
   assert.ok(createModalSrc.includes('[1, 2, 3]'), 'No.of Cells must have 1, 2, 3');
   assert.ok(createModalSrc.includes("'/tanker/create'"), 'CreateTankerModal must post to /tanker/create');
-  assert.ok(tankerRouteSrc.includes("router.post('/create', requireRole('admin')"), 'Backend must expose admin-only POST /tanker/create');
+  assert.ok(tankerRouteSrc.includes("router.post('/create', requireRole('admin', 'gate', 'bmc')"), 'Backend must expose POST /tanker/create to admin, gate and bmc (forms create a missing tanker in place)');
 
   // Copyright footer in Layout and Login
   const layoutSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
@@ -373,4 +373,28 @@ test('Common motion system and TankerFlowAnimation are centralized and reused wi
   const flowSrc = read('components/TankerFlowAnimation.tsx');
   assert.ok(flowSrc.includes('TankerFlowAnimation'), 'TankerFlowAnimation component exists');
   assert.ok(read('pages/admin/AdminTankerRecords.tsx').includes('<TankerFlowAnimation'), 'AdminTankerRecords renders TankerFlowAnimation');
+});
+
+test('popups and pages fit phone screens: scrollable popups, dvh heights, bounded inputs', () => {
+  const css = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('[aria-modal="true"], .modal-backdrop'), 'every popup is scrollable');
+  assert.ok(css.includes('100dvh'), 'uses the visible height on phones');
+  assert.ok(css.includes('input[type="date"]'), 'date and time inputs are bounded');
+});
+
+test('Production ledger: summary cards and a standard table of entered days only', () => {
+  const src = fs.readFileSync(new URL('../src/pages/production/ProductionLedger.tsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('<DataTable<Day>'), 'uses the shared table');
+  assert.ok(src.includes('Received today') && src.includes('Closing balance') && src.includes('Received this month'), 'summary cards');
+  assert.ok(src.includes('d.date <= today'), 'no rows for dates that have not happened');
+  assert.ok(src.includes('+ Add entry'), 'entries are added from a form');
+});
+
+test('Production ledger: entries are lines with a party, a reason for edits and cancel instead of delete', () => {
+  const src = fs.readFileSync(new URL('../src/pages/production/ProductionLedger.tsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('/production/ledger/${productId}/lines'), 'lines are posted');
+  assert.ok(src.includes('/production/lines/${form.id}') && src.includes('Reason for this change (required)'), 'edits need a reason');
+  assert.ok(src.includes('/void') && src.includes('Cancel entry'), 'entries are cancelled, not deleted');
+  assert.ok(src.includes('+ New party') && src.includes('/production/parties'), 'parties can be added in the form');
+  assert.ok(src.includes('Change history'), 'change history is visible');
 });
