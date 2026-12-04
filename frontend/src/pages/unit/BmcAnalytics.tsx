@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api, { getApiErrorMessage } from '../../lib/api';
@@ -35,6 +36,7 @@ async function fetchPeriod(key: PeriodKey, bmcId: string): Promise<Result> {
 /** Milk collected, cans, fat and SNF for a chosen period, set against another period (week or month). */
 export default function BmcAnalytics() {
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const isAdmin = profile?.role === 'admin';
   const [periodA, setPeriodA] = useState<PeriodKey>('this_month');
   const [periodB, setPeriodB] = useState<PeriodKey>('last_month');
@@ -97,6 +99,7 @@ export default function BmcAnalytics() {
             {PERIODS.filter((k) => k !== periodA).map((k) => <option key={k} value={k}>{PERIOD_LABELS[k]}</option>)}
           </select>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => void load()} disabled={loading} style={{ height: 34, padding: '0 14px' }}>{loading ? 'Loading…' : 'Refresh'}</button>
+          {!isAdmin && <button type="button" className="btn-secondary btn-sm" onClick={() => navigate('/bmc/dispatch-analytics')} style={{ height: 34, padding: '0 14px' }}>Dispatch analytics</button>}
         </div>
       </PageHeader>
 
