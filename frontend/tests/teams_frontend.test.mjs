@@ -409,10 +409,11 @@ test('Portal milk sync lives on the BMC Receipts page, in the shared table, with
 
 test('BMC Abstract and Detail reports: cans, litres, fat and SNF from the portal, admin sync, BMC read-only', () => {
   const abs = fs.readFileSync(new URL('../src/pages/unit/BmcAbstractReport.tsx', import.meta.url), 'utf8');
-  assert.ok(abs.includes('Cans') && abs.includes('Fat %') && abs.includes('SNF %') && abs.includes('Net Total'));
+  assert.ok(abs.includes('StatusBadge') && abs.includes('Cans') && abs.includes('Fat %') && abs.includes('SNF %') && abs.includes('Net Total'));
   assert.ok(abs.includes('/portal-sync/abstract') && abs.includes('Sync milk entry') && abs.includes('isAdmin'));
   const det = fs.readFileSync(new URL('../src/pages/unit/BmcDetailReport.tsx', import.meta.url), 'utf8');
-  assert.ok(det.includes('/portal-sync/detail') && det.includes('Society') && det.includes('Fat (kg)') && det.includes('Net Total'));
+  assert.ok(det.includes('/portal-sync/detail') && det.includes('Cluster') && det.includes('Lt Fat') && det.includes('Net Total') && det.includes('StatusBadge'));
+  assert.ok(!fs.existsSync(new URL('../src/pages/admin/AdminBmcReport.tsx', import.meta.url)), 'the old report is gone');
   const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   for (const r of ['/admin/bmc-abstract', '/bmc/abstract', '/admin/bmc-detail', '/bmc/detail']) assert.ok(app.includes(r), r);
 });

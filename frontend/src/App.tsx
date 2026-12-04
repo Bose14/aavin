@@ -22,7 +22,6 @@ import AdminTankers from './pages/admin/AdminTankers';
 import AdminRateChart from './pages/admin/AdminRateChart';
 import AdminSettings from './pages/admin/AdminSettings';
 
-import AdminBmcReport from './pages/admin/AdminBmcReport';
 import AdminBmcReceipts from './pages/admin/AdminBmcReceipts';
 import AdminMilkAck from './pages/admin/AdminMilkAck';
 import AdminBmcDmr from './pages/admin/AdminBmcDmr';
@@ -105,7 +104,7 @@ export default function App() {
             <Route path="/admin/dmr-report" element={<ProtectedRoute role="admin"><Layout><AdminDmrReport /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-dmr" element={<ProtectedRoute role="admin"><Layout><AdminBmcDmr /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-receipts" element={<ProtectedRoute role="admin"><Layout><AdminBmcReceipts /></Layout></ProtectedRoute>} />
-            <Route path="/admin/bmc-report" element={<ProtectedRoute role="admin"><Layout><AdminBmcReport /></Layout></ProtectedRoute>} />
+            <Route path="/admin/bmc-report" element={<Navigate to="/admin/bmc-detail" replace />} />
             <Route path="/admin/bmcs" element={<ProtectedRoute role="admin"><Layout><AdminBmcs /></Layout></ProtectedRoute>} />
             <Route path="/admin/teams" element={<ProtectedRoute role="admin"><Layout><AdminTeams /></Layout></ProtectedRoute>} />
             <Route path="/admin/users" element={<ProtectedRoute role="admin"><Layout><AdminUsers /></Layout></ProtectedRoute>} />
