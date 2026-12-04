@@ -31,6 +31,7 @@ import AdminTransfers from './pages/admin/AdminTransfers';
 import ProductionStatement from './pages/production/ProductionStatement';
 import ProductionLedger from './pages/production/ProductionLedger';
 import BmcAbstractReport from './pages/unit/BmcAbstractReport';
+import BmcDetailReport from './pages/unit/BmcDetailReport';
 import ProductionReceiptRegister from './pages/production/ProductionReceiptRegister';
 import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
 import AdminNorms from './pages/admin/AdminNorms';
@@ -89,6 +90,8 @@ export default function App() {
             <Route path="/admin" element={<Navigate to="/admin/tanker" replace />} />
             <Route path="/admin/tanker" element={<ProtectedRoute role="admin"><Layout><AdminTankerRecords /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-abstract" element={<ProtectedRoute role="admin"><Layout><BmcAbstractReport /></Layout></ProtectedRoute>} />
+            <Route path="/admin/bmc-detail" element={<ProtectedRoute role="admin"><Layout><BmcDetailReport /></Layout></ProtectedRoute>} />
+            <Route path="/bmc/detail" element={<ProtectedRoute role="bmc"><Layout><BmcDetailReport /></Layout></ProtectedRoute>} />
             <Route path="/bmc/abstract" element={<ProtectedRoute role="bmc"><Layout><BmcAbstractReport /></Layout></ProtectedRoute>} />
             <Route path="/admin/milk-entry" element={<ProtectedRoute role="admin"><Layout><MilkEntry /></Layout></ProtectedRoute>} />
             <Route path="/admin/dispatch" element={<Navigate to="/gate" replace />} />

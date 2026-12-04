@@ -8,15 +8,15 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { StatCard } from '../../components/StatCard';
 
-interface Row {
-  bmc_id: number | null; bmc_code: string; bmc_name: string;
-  morning_cans: number; morning_litres: number; evening_cans: number; evening_litres: number; all_cans: number; all_litres: number;
-}
+interface Figures { cans: number; litres: number; kg_fat: number; kg_snf: number; avg_fat: number; avg_snf: number }
+interface Row { bmc_id: number | null; bmc_code: string; bmc_name: string; morning: Figures; evening: Figures; all: Figures }
 interface BmcOption { id: string; name: string; bmc_code: string }
-interface SyncResult { fetched: number; inserted: number; updated: number; unchanged: number; unmatched: Array<{ code: string; name: string }> }
+interface SyncResult { fetched: number; inserted: number; updated: number; unchanged: number; removed: number; unmatched: Array<{ code: string; name: string }> }
 
 const nf = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const lt = (v: number) => v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (kg: number, litres: number) => (litres > 0 ? ((kg / litres) * 100).toFixed(2) : '0.00');
+const SHIFTS = [['morning', 'Morning'], ['evening', 'Evening'], ['all', 'All']] as const;
 
 /** Milk collected per BMC on a day (cans and litres, morning / evening / all), as recorded on the portal. */
 export default function BmcAbstractReport() {
@@ -70,31 +70,38 @@ export default function BmcAbstractReport() {
     }
   };
 
-  const sum = (k: keyof Row) => rows.reduce((t, r) => t + Number(r[k] ?? 0), 0);
+  // Totals at the foot: cans, litres and kilograms add up; the average fat / SNF is recalculated from the kilograms (litre-weighted).
+  const total = (w: 'morning' | 'evening' | 'all') => rows.reduce((t, r) => ({
+    cans: t.cans + r[w].cans, litres: t.litres + r[w].litres, kg_fat: t.kg_fat + r[w].kg_fat, kg_snf: t.kg_snf + r[w].kg_snf,
+  }), { cans: 0, litres: 0, kg_fat: 0, kg_snf: 0 });
   const columns: DataColumn<Row>[] = useMemo(() => [
     { key: 'sno', header: 'S No.', render: (r) => rows.indexOf(r) + 1 },
     { key: 'bmc', header: 'BMC', sortValue: (r) => r.bmc_name, searchValue: (r) => `${r.bmc_name} ${r.bmc_code}`, render: (r) => r.bmc_name, footerCell: <strong>Net Total</strong> },
-    { key: 'mc', header: 'Morning: Total Cans', align: 'right', sortValue: (r) => r.morning_cans, render: (r) => nf(r.morning_cans), footerCell: <strong>{nf(sum('morning_cans'))}</strong> },
-    { key: 'ml', header: 'Morning: Total Litres', align: 'right', sortValue: (r) => r.morning_litres, render: (r) => lt(r.morning_litres), footerCell: <strong>{lt(sum('morning_litres'))}</strong> },
-    { key: 'ec', header: 'Evening: Total Cans', align: 'right', sortValue: (r) => r.evening_cans, render: (r) => nf(r.evening_cans), footerCell: <strong>{nf(sum('evening_cans'))}</strong> },
-    { key: 'el', header: 'Evening: Total Litres', align: 'right', sortValue: (r) => r.evening_litres, render: (r) => lt(r.evening_litres), footerCell: <strong>{lt(sum('evening_litres'))}</strong> },
-    { key: 'ac', header: 'All: Total Cans', align: 'right', sortValue: (r) => r.all_cans, render: (r) => nf(r.all_cans), footerCell: <strong>{nf(sum('all_cans'))}</strong> },
-    { key: 'al', header: 'All: Total Litres', align: 'right', sortValue: (r) => r.all_litres, render: (r) => <strong>{lt(r.all_litres)}</strong>, footerCell: <strong>{lt(sum('all_litres'))}</strong> },
+    ...SHIFTS.flatMap(([w, label]) => {
+      const t = total(w);
+      return [
+        { key: `${w}c`, header: `${label}: Cans`, align: 'right' as const, sortValue: (r: Row) => r[w].cans, render: (r: Row) => nf(r[w].cans), footerCell: <strong>{nf(t.cans)}</strong> },
+        { key: `${w}l`, header: `${label}: Litres`, align: 'right' as const, sortValue: (r: Row) => r[w].litres, render: (r: Row) => (w === 'all' ? <strong>{lt(r[w].litres)}</strong> : lt(r[w].litres)), footerCell: <strong>{lt(t.litres)}</strong> },
+        { key: `${w}f`, header: `${label}: Fat %`, align: 'right' as const, sortValue: (r: Row) => r[w].avg_fat, render: (r: Row) => r[w].avg_fat.toFixed(2), footerCell: <strong>{pct(t.kg_fat, t.litres)}</strong> },
+        { key: `${w}s`, header: `${label}: SNF %`, align: 'right' as const, sortValue: (r: Row) => r[w].avg_snf, render: (r: Row) => r[w].avg_snf.toFixed(2), footerCell: <strong>{pct(t.kg_snf, t.litres)}</strong> },
+      ];
+    }),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [rows]);
 
   return (
     <Page>
-      <PageHeader title="BMC Abstract Report" subtitle="Milk collected by each BMC on the day: cans and litres, morning, evening and total." />
+      <PageHeader title="BMC Abstract Report" subtitle="Milk collected by each BMC on the day: cans, litres, fat % and SNF % for the morning, the evening and the day. Average fat and SNF are weighted by litres." />
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {isAdmin && portal?.allowed && !portal.configured && <ErrorBanner message="The portal login is not configured on the server yet (PORTAL_EMAIL and PORTAL_PASSWORD)." />}
       {result && (
         <>
           <div className="stats-grid">
-            <StatCard label="Fetched from portal" value={String(result.fetched)} sub="BMC rows" />
+            <StatCard label="Fetched from portal" value={String(result.fetched)} sub="Society lines" />
             <StatCard label="New" value={String(result.inserted)} valueTone={result.inserted ? 'positive' : undefined} />
             <StatCard label="Corrected" value={String(result.updated)} sub="Portal figure changed" valueTone={result.updated ? 'warning' : undefined} />
             <StatCard label="Unchanged" value={String(result.unchanged)} sub="Nothing written" />
+            {result.removed > 0 && <StatCard label="Removed" value={String(result.removed)} sub="No longer on the portal" valueTone="warning" />}
           </div>
           {result.unmatched.length > 0 && (
             <ErrorBanner message={`${result.unmatched.length} portal BMC(s) are not matched to a BMC here: ${result.unmatched.map((u) => `${u.name} (${u.code})`).join(', ')}`} />
@@ -105,6 +112,7 @@ export default function BmcAbstractReport() {
         rows={rows}
         columns={columns}
         getRowKey={(r) => r.bmc_code}
+        singleLine
         loading={loading}
         searchable={false}
         pageSize={50}

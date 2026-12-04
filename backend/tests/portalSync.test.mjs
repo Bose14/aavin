@@ -3,36 +3,53 @@ import assert from 'node:assert/strict';
 
 const core = () => import('../dist/lib/portalSyncCore.js');
 const sample = [
-  { bmccode: '42455', bmcname: 'Akkiyampatty', date: '2026-12-02', morningtotalcans: 85, morningtotallitres: 2960, eveningtotalcans: null, eveningtotallitres: null },
-  { bmccode: 3875, bmcname: 'Mangalam', date: '2026-12-02', morningtotalcans: 95, morningtotallitres: 2864, eveningtotalcans: null, eveningtotallitres: null },
-  { bmcname: 'No code', date: '2026-12-02' },
-  { bmccode: '1', bmcname: 'Bad date', date: 'x' },
+  { bmccode: '42455', date: '2026-12-04', shift: 'M', code: '42455', cluster: 'Akkiyampatty', cans: 17, litres: 630, fat: 4.5, snf: 8.6, ltfat: 28.35, ltsnf: 54.18, bmcname: 'Akkiyampatty' },
+  { bmccode: '42455', date: '2026-12-04', shift: 'M', code: '45128', cluster: 'Arasadikkombai', cans: 2, litres: 63, fat: 4, snf: 8, ltfat: 2.52, ltsnf: 5.04, bmcname: 'Akkiyampatty' },
+  { bmccode: 42455, date: '2026-12-04', shift: 'E', code: '42366', cluster: 'Gandhipuram', cans: 3, litres: 104, fat: 4.2, snf: 8.3, ltfat: 4.37, ltsnf: 8.63, bmcname: 'Akkiyampatty' },
+  { bmccode: '1', date: '2026-12-04', shift: 'X', code: '9', cluster: 'Bad shift' },
+  { bmccode: '1', date: 'x', shift: 'M', code: '9' },
+  { date: '2026-12-04', shift: 'M', code: '9' },
 ];
 
-test('portal rows are read, numeric codes become text, bad rows are skipped', async () => {
-  const { normalisePortalRows } = await core();
-  const { rows, skipped } = normalisePortalRows(sample);
-  assert.equal(rows.length, 2);
-  assert.equal(skipped, 2);
-  assert.equal(rows[1].bmc_code, '3875');
-  assert.equal(rows[0].evening_litres, null);
-  assert.deepEqual(normalisePortalRows({ nope: 1 }), { rows: [], skipped: 0 });
+test('portal detail lines are read; numeric codes become text; bad lines are skipped', async () => {
+  const { normaliseDetailRows } = await core();
+  const { rows, skipped } = normaliseDetailRows(sample);
+  assert.equal(rows.length, 3);
+  assert.equal(skipped, 3);
+  assert.equal(rows[2].bmc_code, '42455');
+  assert.equal(rows[0].kg_fat, 28.35);
+  assert.deepEqual(normaliseDetailRows({ nope: 1 }), { rows: [], skipped: 0 });
 });
 
-test('a second sync of the same data writes nothing; only changed rows are updated', async () => {
-  const { normalisePortalRows, planUpsert, rowHash, rowKey } = await core();
-  const { rows } = normalisePortalRows(sample);
-  const first = planUpsert(new Map(), rows);
-  assert.equal(first.inserts.length, 2);
-  const existing = new Map(rows.map((r, i) => [rowKey(r), { id: i + 1, row_hash: rowHash(r) }]));
-  const again = planUpsert(existing, rows);
-  assert.deepEqual([again.inserts.length, again.updates.length, again.unchanged], [0, 0, 2]);
-  const changed = rows.map((r, i) => (i === 0 ? { ...r, morning_litres: 3000 } : r));
-  const third = planUpsert(existing, changed);
-  assert.deepEqual([third.inserts.length, third.updates.length, third.unchanged], [0, 1, 1]);
-  assert.equal(third.updates[0].id, 1);
-  const dup = planUpsert(new Map(), [rows[0], rows[0]]);
-  assert.equal(dup.inserts.length, 1, 'a row repeated in one response counts once');
+test('a second sync of the same data writes nothing; changed lines update; vanished lines are removed only on days that returned data', async () => {
+  const { normaliseDetailRows, planDetailUpsert, detailHash, detailKey } = await core();
+  const { rows } = normaliseDetailRows(sample);
+  assert.equal(planDetailUpsert(new Map(), rows).inserts.length, 3);
+  const existing = new Map(rows.map((r, i) => [detailKey(r), { id: i + 1, row_hash: detailHash(r), collection_date: r.collection_date }]));
+  const again = planDetailUpsert(existing, rows);
+  assert.deepEqual([again.inserts.length, again.updates.length, again.unchanged, again.removed.length], [0, 0, 3, 0]);
+  const changed = rows.map((r, i) => (i === 0 ? { ...r, litres: 640 } : r));
+  const third = planDetailUpsert(existing, changed);
+  assert.deepEqual([third.updates.length, third.unchanged], [1, 2]);
+  const fewer = planDetailUpsert(existing, rows.slice(0, 2));
+  assert.deepEqual(fewer.removed, [{ id: 3, key: detailKey(rows[2]) }]);
+  const empty = planDetailUpsert(existing, []);
+  assert.equal(empty.removed.length, 0, 'an empty response removes nothing');
+  const otherDay = planDetailUpsert(new Map([...existing, ['9|2026-12-03|M|1', { id: 9, row_hash: 'x', collection_date: '2026-12-03' }]]), rows);
+  assert.equal(otherDay.removed.length, 0, 'days the portal did not return are left alone');
+  assert.equal(planDetailUpsert(new Map(), [rows[0], rows[0]]).inserts.length, 1, 'a repeated line counts once');
+});
+
+test('shift totals use the litre-weighted fat and SNF, not a plain average of the percentages', async () => {
+  const { normaliseDetailRows, summariseShifts } = await core();
+  const { rows } = normaliseDetailRows(sample);
+  const s = summariseShifts(rows);
+  const m = s.find((x) => x.shift === 'M');
+  assert.deepEqual([m.societies, m.cans, m.litres], [2, 19, 693]);
+  assert.equal(m.kg_fat, 30.87);
+  assert.equal(m.avg_fat, 4.45); // 30.87 / 693, whereas the plain average of 4.5 and 4.0 would be 4.25
+  assert.equal(m.avg_snf, 8.55); // 59.22 kg SNF / 693 L
+  assert.equal(s.find((x) => x.shift === 'E').litres, 104);
 });
 
 test('portal date format, day list and range limits', async () => {
