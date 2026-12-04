@@ -1,5 +1,7 @@
 import { supabase } from '../supabase';
 import { fetchAllPages } from './paging';
+import { getChartFor, lookupRate } from './rateChart';
+import type { MilkType, RateChart } from './rateChart';
 
 /** A portal shift total shaped like the old per-entry rows, so reports built on them keep working. */
 export interface PortalMilkRow {
@@ -13,6 +15,8 @@ export interface PortalMilkRow {
   fat_pct: number;
   snf_pct: number;
   rate_per_litre: number;
+  /** False when no rate chart covers the date or the fat/SNF falls outside it. */
+  rate_found: boolean;
   status: 'portal';
   bmcs: { name: string; bmc_code: string } | null;
 }
@@ -45,22 +49,49 @@ export async function loadPortalMilkRows(f: PortalRowFilter): Promise<{ data: Po
   };
   const res = await fetchAllPages<Record<string, unknown>>((a, b) => run().range(a, b) as never);
   if (res.error) return { data: [], error: res.error.message };
-  const data = (res.data ?? []).map((r) => {
+  const raw = res.data ?? [];
+
+  // Rate = rate chart lookup on the shift's fat / SNF, by the BMC's milk type and the date's chart.
+  const ids = [...new Set(raw.map((r) => String(r.bmc_id)))];
+  const typeById = new Map<string, MilkType>();
+  if (ids.length > 0) {
+    const t = await supabase.from('bmcs').select('id, milk_type').in('id', ids);
+    if (t.error) return { data: [], error: t.error.message };
+    for (const b of t.data ?? []) typeById.set(String(b.id), b.milk_type === 'BUFFALO' ? 'BUFFALO' : 'COW');
+  }
+  const charts = new Map<string, RateChart | null>();
+  const chartFor = async (type: MilkType, date: string) => {
+    const key = `${type}:${date}`;
+    if (!charts.has(key)) charts.set(key, await getChartFor(String(f.dairyUnitId), type, date));
+    return charts.get(key) ?? null;
+  };
+
+  const data: PortalMilkRow[] = [];
+  for (const r of raw) {
     const b = r.bmcs as { name?: string; bmc_code?: string } | null;
-    return {
+    const date = String(r.collection_date);
+    const fat = Number(r.avg_fat);
+    const snf = Number(r.avg_snf);
+    let rate: number | null = null;
+    try {
+      const chart = await chartFor(typeById.get(String(r.bmc_id)) ?? 'COW', date);
+      rate = chart ? lookupRate(chart, fat, snf) : null;
+    } catch { rate = null; }
+    data.push({
       id: `p${r.id}`,
       bmc_id: r.bmc_id as number,
-      date: String(r.collection_date),
+      date,
       shift: r.shift === 'M' ? 'AM' : 'PM',
       quantity_litres: Number(r.litres),
       cans: Number(r.cans),
       rejection_qty: 0,
-      fat_pct: Number(r.avg_fat),
-      snf_pct: Number(r.avg_snf),
-      rate_per_litre: 0,
+      fat_pct: fat,
+      snf_pct: snf,
+      rate_per_litre: rate ?? 0,
+      rate_found: rate != null,
       status: 'portal',
-      bmcs: b ? { name: String(b.name ?? r.bmc_name), bmc_code: String(b.bmc_code ?? r.bmc_code) } : { name: String(r.bmc_name), bmc_code: String(r.bmc_code) },
-    } as PortalMilkRow;
-  });
+      bmcs: { name: String(b?.name ?? r.bmc_name), bmc_code: String(b?.bmc_code ?? r.bmc_code) },
+    });
+  }
   return { data, error: null };
 }
