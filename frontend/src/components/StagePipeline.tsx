@@ -364,6 +364,7 @@ export function StagePipeline({
 
                   {/* Circular Node (Green with checkmark ✓ like reference image) */}
                   <div
+                    className={hasTankers || isSelected ? 'motion-stage-active' : undefined}
                     style={{
                       width: '38px',
                       height: '38px',

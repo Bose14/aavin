@@ -14,6 +14,7 @@ import { ErrorBanner } from '../../components/UiPrimitives';
 import { TankerTimeline } from '../../components/TankerTimeline';
 import { TankerDetailDrawer } from '../../components/TankerDetailDrawer';
 import { StagePipeline } from '../../components/StagePipeline';
+import { TankerFlowAnimation } from '../../components/TankerFlowAnimation';
 import { STAGE_COLORS } from '../../lib/tankerJourney';
 import { Page, PageHeader } from '../../components/PageLayout';
 import CcToCcRecords from '../../components/CcToCcRecords';
@@ -696,6 +697,9 @@ export default function AdminTankerRecords() {
         </div></PageHeader>
 
       {error && <ErrorBanner message={error} onRetry={() => void fetchData()} />}
+
+      {/* Live 7-stage plant sequence showcase */}
+      <TankerFlowAnimation />
 
       {/* 1. STAGE PIPELINE STRIP (top of page overview filter - connected stepper design) */}
       <StagePipeline

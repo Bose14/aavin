@@ -353,3 +353,24 @@ test('admin has a Transfer to Other Dairy section (dispatch + acknowledgement) a
   assert.ok(app.includes('<AdminTransfers view="ack" />'), 'acknowledgement route');
   assert.ok(!app.includes('AdminStockNow'), 'Stock Now page removed');
 });
+
+test('Common motion system and TankerFlowAnimation are centralized and reused without redundancy', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  assert.ok(read('index.css').includes("@import './styles/motion.css';"), 'index.css imports centralized motion.css');
+  const motionCss = read('styles/motion.css');
+  assert.ok(motionCss.includes('prefers-reduced-motion'), 'motion.css respects reduced motion');
+  const motionTsx = read('components/Motion.tsx');
+  for (const sym of ['MotionPage', 'MotionStagger', 'MotionItem', 'MotionModal', 'AnimatedNumber']) {
+    assert.ok(motionTsx.includes(`export function ${sym}`), `Motion.tsx exports ${sym}`);
+  }
+  assert.ok(read('components/PageLayout.tsx').includes('motion-page'), 'Page wrapper applies motion-page globally');
+  assert.ok(read('components/DataTable.tsx').includes('motion-table'), 'DataTable applies motion-table globally');
+  assert.ok(read('components/StagePipeline.tsx').includes('motion-stage-active'), 'StagePipeline pulses active stage');
+  assert.ok(read('components/CreateTankerModal.tsx').includes('MotionModal'), 'CreateTankerModal uses shared MotionModal');
+  assert.ok(read('components/TankerDetailsModal.tsx').includes('motion-modal-backdrop'), 'TankerDetailsModal uses shared modal motion classes');
+  assert.ok(read('pages/admin/AdminDashboard.tsx').includes('motion-stagger'), 'AdminDashboard staggers KPI grid');
+  assert.ok(read('pages/unit/UnitDashboard.tsx').includes('motion-stagger'), 'UnitDashboard staggers KPI grid');
+  const flowSrc = read('components/TankerFlowAnimation.tsx');
+  assert.ok(flowSrc.includes('TankerFlowAnimation'), 'TankerFlowAnimation component exists');
+  assert.ok(read('pages/admin/AdminTankerRecords.tsx').includes('<TankerFlowAnimation'), 'AdminTankerRecords renders TankerFlowAnimation');
+});
