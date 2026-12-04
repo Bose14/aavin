@@ -407,11 +407,12 @@ test('Portal milk sync lives on the BMC Receipts page, in the shared table, with
   assert.ok(!app.includes('/admin/portal-sync'), 'no separate route');
 });
 
-test('BMC Abstract Report shows cans and litres only, with Sync, for admin and read-only for a BMC', () => {
-  const src = fs.readFileSync(new URL('../src/pages/unit/BmcAbstractReport.tsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('Morning: Total Cans') && src.includes('Evening: Total Litres') && src.includes('All: Total Litres') && src.includes('Net Total'));
-  assert.ok(src.includes('/portal-sync/abstract') && src.includes('Sync milk entry') && src.includes('isAdmin'));
-  assert.ok(!src.includes('fat') && !src.includes('snf'), 'no fat or SNF');
+test('BMC Abstract and Detail reports: cans, litres, fat and SNF from the portal, admin sync, BMC read-only', () => {
+  const abs = fs.readFileSync(new URL('../src/pages/unit/BmcAbstractReport.tsx', import.meta.url), 'utf8');
+  assert.ok(abs.includes('Cans') && abs.includes('Fat %') && abs.includes('SNF %') && abs.includes('Net Total'));
+  assert.ok(abs.includes('/portal-sync/abstract') && abs.includes('Sync milk entry') && abs.includes('isAdmin'));
+  const det = fs.readFileSync(new URL('../src/pages/unit/BmcDetailReport.tsx', import.meta.url), 'utf8');
+  assert.ok(det.includes('/portal-sync/detail') && det.includes('Society') && det.includes('Fat (kg)') && det.includes('Net Total'));
   const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  assert.ok(app.includes('/admin/bmc-abstract') && app.includes('/bmc/abstract'));
+  for (const r of ['/admin/bmc-abstract', '/bmc/abstract', '/admin/bmc-detail', '/bmc/detail']) assert.ok(app.includes(r), r);
 });

@@ -4,11 +4,6 @@
  */
 import { createHash } from 'node:crypto';
 
-export interface PortalRow {
-  bmc_code: string; bmc_name: string; collection_date: string;
-  morning_cans: number | null; morning_litres: number | null; evening_cans: number | null; evening_litres: number | null;
-}
-
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 2026-12-02 -> 02-Dec-2026 (the portal's date format). */
@@ -38,50 +33,102 @@ const num = (v: unknown): number | null => {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/** Reads the portal's response. Rows without a BMC code or a valid date are skipped and counted. */
-export function normalisePortalRows(raw: unknown): { rows: PortalRow[]; skipped: number } {
+/** One line of the portal's detail response: a BMC's milk from one collection society in one shift. */
+export interface DetailRow {
+  bmc_code: string; bmc_name: string; collection_date: string; shift: 'M' | 'E';
+  society_code: string; society_name: string;
+  cans: number; litres: number; fat: number; snf: number; kg_fat: number; kg_snf: number;
+}
+
+/** Reads the portal's detail response. Lines without a BMC, society, date or shift are skipped and counted. */
+export function normaliseDetailRows(raw: unknown): { rows: DetailRow[]; skipped: number } {
   if (!Array.isArray(raw)) return { rows: [], skipped: 0 };
-  const rows: PortalRow[] = [];
+  const rows: DetailRow[] = [];
   let skipped = 0;
   for (const r of raw as Array<Record<string, unknown>>) {
-    const code = r?.bmccode == null ? '' : String(r.bmccode).trim();
+    const bmc = r?.bmccode == null ? '' : String(r.bmccode).trim();
+    const society = r?.code == null ? '' : String(r.code).trim();
     const date = typeof r?.date === 'string' ? r.date.slice(0, 10) : '';
-    if (!code || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { skipped += 1; continue; }
+    const shift = String(r?.shift ?? '').trim().toUpperCase().slice(0, 1);
+    if (!bmc || !society || !/^\d{4}-\d{2}-\d{2}$/.test(date) || (shift !== 'M' && shift !== 'E')) { skipped += 1; continue; }
+    const litres = num(r.litres) ?? 0;
+    const fat = num(r.fat) ?? 0;
+    const snf = num(r.snf) ?? 0;
     rows.push({
-      bmc_code: code, bmc_name: String(r.bmcname ?? '').trim() || code, collection_date: date,
-      morning_cans: num(r.morningtotalcans), morning_litres: num(r.morningtotallitres),
-      evening_cans: num(r.eveningtotalcans), evening_litres: num(r.eveningtotallitres),
+      bmc_code: bmc, bmc_name: String(r.bmcname ?? '').trim() || bmc, collection_date: date, shift,
+      society_code: society, society_name: String(r.cluster ?? '').trim() || society,
+      cans: Math.round(num(r.cans) ?? 0), litres, fat, snf,
+      kg_fat: num(r.ltfat) ?? r3((litres * fat) / 100), kg_snf: num(r.ltsnf) ?? r3((litres * snf) / 100),
     });
   }
   return { rows, skipped };
 }
 
-export const rowKey = (r: { bmc_code: string; collection_date: string }) => `${r.bmc_code}|${r.collection_date}`;
+export const detailKey = (r: { bmc_code: string; collection_date: string; shift: string; society_code: string }) =>
+  `${r.bmc_code}|${r.collection_date}|${r.shift}|${r.society_code}`;
 
-/** Fingerprint of everything we store, so an unchanged row is recognised without comparing field by field. */
-export function rowHash(r: PortalRow): string {
+/** Fingerprint of everything we store, so an unchanged line is recognised without comparing field by field. */
+export function detailHash(r: DetailRow): string {
   return createHash('sha1')
-    .update(JSON.stringify([r.bmc_name, r.morning_cans, r.morning_litres, r.evening_cans, r.evening_litres]))
+    .update(JSON.stringify([r.bmc_name, r.society_name, r.cans, r.litres, r.fat, r.snf, r.kg_fat, r.kg_snf]))
     .digest('hex');
 }
 
-/** Splits incoming rows into new, changed and unchanged, against what is already stored (key -> stored hash). */
-export function planUpsert<T extends PortalRow>(existing: Map<string, { id: number; row_hash: string }>, incoming: T[]) {
-  const inserts: T[] = [];
-  const updates: Array<{ id: number; row: T }> = [];
+/**
+ * Splits incoming lines into new, changed and unchanged against what is stored (key -> id and hash).
+ * Stored lines of a day the portal returned lines for, but missing from the new response, are `removed`.
+ * A day with no incoming lines at all removes nothing (an empty or failed response must not wipe data).
+ */
+export function planDetailUpsert(existing: Map<string, { id: number; row_hash: string; collection_date: string }>, incoming: DetailRow[]) {
+  const inserts: DetailRow[] = [];
+  const updates: Array<{ id: number; row: DetailRow }> = [];
   let unchanged = 0;
   const seen = new Set<string>();
+  const daysWithData = new Set<string>();
   for (const r of incoming) {
-    const k = rowKey(r);
-    if (seen.has(k)) continue; // the portal repeated a row within one response
+    const k = detailKey(r);
+    if (seen.has(k)) continue; // the portal repeated a line within one response
     seen.add(k);
+    daysWithData.add(r.collection_date);
     const have = existing.get(k);
     if (!have) inserts.push(r);
-    else if (have.row_hash !== rowHash(r)) updates.push({ id: have.id, row: r });
+    else if (have.row_hash !== detailHash(r)) updates.push({ id: have.id, row: r });
     else unchanged += 1;
   }
-  return { inserts, updates, unchanged };
+  const removed: Array<{ id: number; key: string }> = [];
+  for (const [key, have] of existing) if (!seen.has(key) && daysWithData.has(have.collection_date)) removed.push({ id: have.id, key });
+  return { inserts, updates, unchanged, removed };
+}
+
+export interface ShiftSummary {
+  bmc_code: string; bmc_name: string; collection_date: string; shift: 'M' | 'E';
+  societies: number; cans: number; litres: number; kg_fat: number; kg_snf: number; avg_fat: number; avg_snf: number;
+}
+
+/** Fat or SNF percentage of a quantity of milk: kilograms of solids over litres (litre-weighted, not a plain average of percentages). */
+export const weightedPct = (kg: number, litres: number) => (litres > 0 ? r2((kg / litres) * 100) : 0);
+
+/** Totals per BMC, day and shift: cans, litres, kg fat, kg SNF and the litre-weighted average fat and SNF. */
+export function summariseShifts(rows: DetailRow[]): ShiftSummary[] {
+  const map = new Map<string, ShiftSummary>();
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const dk = detailKey(r);
+    if (seen.has(dk)) continue;
+    seen.add(dk);
+    const k = `${r.bmc_code}|${r.collection_date}|${r.shift}`;
+    const s = map.get(k) ?? { bmc_code: r.bmc_code, bmc_name: r.bmc_name, collection_date: r.collection_date, shift: r.shift, societies: 0, cans: 0, litres: 0, kg_fat: 0, kg_snf: 0, avg_fat: 0, avg_snf: 0 };
+    s.societies += 1; s.cans += r.cans; s.litres += r.litres; s.kg_fat += r.kg_fat; s.kg_snf += r.kg_snf;
+    map.set(k, s);
+  }
+  for (const s of map.values()) {
+    s.litres = r2(s.litres); s.kg_fat = r3(s.kg_fat); s.kg_snf = r3(s.kg_snf);
+    s.avg_fat = weightedPct(s.kg_fat, s.litres); s.avg_snf = weightedPct(s.kg_snf, s.litres);
+  }
+  return [...map.values()];
 }
 
 /** Finds the login token in the portal's login response, whatever it is called. */

@@ -49,6 +49,7 @@ const adminNav: NavItem[] = [
       { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
       { to: '/admin/bmc-report', fallbackLabel: 'Detailed BMC Report' },
       { to: '/admin/bmc-abstract', fallbackLabel: 'BMC Abstract Report' },
+      { to: '/admin/bmc-detail', fallbackLabel: 'BMC Detail Report' },
       { to: '/admin/bmc-receipts', fallbackLabel: 'BMC Receipts' },
       { to: '/admin/bmc-dmr', fallbackLabel: 'BMC DMR Loss Report' },
     ],
@@ -69,6 +70,7 @@ const adminNav: NavItem[] = [
 
 const unitNav: NavItem[] = [
   { to: '/bmc/abstract', fallbackLabel: 'BMC Abstract Report' },
+  { to: '/bmc/detail', fallbackLabel: 'BMC Detail Report' },
   { to: '/bmc/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'BMCs Milk Receipt' },
   { to: '/bmc/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
   { to: '/bmc/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },

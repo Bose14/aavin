@@ -138,14 +138,19 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
 
 /** Adds the portal's morning / evening litres (from the last sync) to each BMC row, and their sum to each day's total. */
 async function attachPortalFigures(dairyUnitId: string, bmcs: ReceiptBmc[], days: ReceiptDay[], from: string, to: string) {
-  const { data, error } = await fetchAllPages<{ bmc_id: number | null; collection_date: string; morning_litres: number | null; evening_litres: number | null }>((a, b) =>
-    supabase.from('portal_milk_collections').select('bmc_id, collection_date, morning_litres, evening_litres')
+  const { data, error } = await fetchAllPages<{ bmc_id: number | null; collection_date: string; shift: string; litres: number | null }>((a, b) =>
+    supabase.from('portal_milk_shifts').select('bmc_id, collection_date, shift, litres')
       .eq('dairy_unit_id', dairyUnitId).not('bmc_id', 'is', null).gte('collection_date', from).lte('collection_date', to)
       .order('id').range(a, b) as never);
   if (error) throw new Error(error.message);
   const byCc = new Map(bmcs.map((b) => [b.cc_code, b.id]));
   const figs = new Map<string, { am: number | null; pm: number | null }>();
-  for (const r of data ?? []) figs.set(`${r.bmc_id}|${String(r.collection_date)}`, { am: r.morning_litres == null ? null : Number(r.morning_litres), pm: r.evening_litres == null ? null : Number(r.evening_litres) });
+  for (const r of data ?? []) {
+    const k = `${r.bmc_id}|${String(r.collection_date)}`;
+    const f = figs.get(k) ?? { am: null, pm: null };
+    if (r.shift === 'M') f.am = Number(r.litres); else f.pm = Number(r.litres);
+    figs.set(k, f);
+  }
   for (const d of days) {
     let am = 0; let pm = 0; let any = false;
     for (const row of d.rows) {

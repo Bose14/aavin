@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
-import { listRuns, loadAbstract, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
+import { listRuns, loadAbstract, loadDetail, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
 import { validateSyncRange } from '../lib/portalSyncCore';
 
 const router = Router();
@@ -35,6 +35,18 @@ router.get('/abstract', requireRole('admin', 'bmc'), async (req, res) => {
   const own = req.profile.role === 'bmc';
   if (own && !req.profile.bmc_id) { res.json({ union: '', rows: [] }); return; }
   try { res.json(await loadAbstract(req.profile.dairy_unit_id, date, own ? req.profile.bmc_id : (bmcId || null))); } catch (err) {
+    console.error('[api]', req.method, req.originalUrl, (err as Error).message);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+});
+
+// GET /portal-sync/detail?date=&bmc_id=&shift=M|E  (admin: any BMC; a BMC login sees only its own)
+router.get('/detail', requireRole('admin', 'bmc'), async (req, res) => {
+  const { date, bmc_id: bmcId, shift } = req.query as Record<string, string | undefined>;
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { res.status(400).json({ error: 'Choose a date.' }); return; }
+  const own = req.profile.role === 'bmc';
+  if (own && !req.profile.bmc_id) { res.json({ union: '', rows: [] }); return; }
+  try { res.json(await loadDetail(req.profile.dairy_unit_id, date, own ? req.profile.bmc_id : (bmcId || null), shift || null)); } catch (err) {
     console.error('[api]', req.method, req.originalUrl, (err as Error).message);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
