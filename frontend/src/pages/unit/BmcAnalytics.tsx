@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
@@ -43,7 +43,6 @@ export default function BmcAnalytics() {
   const [bmcId, setBmcId] = useState('');
   const [bmcs, setBmcs] = useState<BmcOption[]>([]);
   const [metric, setMetric] = useState<Metric>('litres');
-  const [kind, setKind] = useState<'line' | 'bar'>('line');
   const [a, setA] = useState<Result | null>(null);
   const [b, setB] = useState<Result | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,9 +118,6 @@ export default function BmcAnalytics() {
             <div className="lang-toggle" role="group" aria-label="Measure">
               {METRICS.map((m) => <button key={m.key} type="button" className={`lang-btn ${metric === m.key ? 'active' : ''}`} onClick={() => setMetric(m.key)}>{m.label}</button>)}
             </div>
-            <div className="lang-toggle" role="group" aria-label="Chart type">
-              {(['line', 'bar'] as const).map((k) => <button key={k} type="button" className={`lang-btn ${kind === k ? 'active' : ''}`} onClick={() => setKind(k)}>{k === 'line' ? 'Line' : 'Bar'}</button>)}
-            </div>
           </div>
         </div>
         {!loading && !hasData ? (
@@ -129,17 +125,6 @@ export default function BmcAnalytics() {
         ) : (
           <div style={{ width: '100%', height: 360 }}>
             <ResponsiveContainer>
-              {kind === 'line' ? (
-                <LineChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
-                  <CartesianGrid stroke={CHART_COLORS.grid} strokeDasharray="3 3" />
-                  <XAxis dataKey="day" {...axis} label={{ value: 'Day', position: 'insideBottom', offset: -2, fontSize: 12, fill: '#64748b' }} />
-                  <YAxis {...axis} domain={metric === 'avg_fat' || metric === 'avg_snf' ? ['auto', 'auto'] : [0, 'auto']} />
-                  <Tooltip content={tip as never} />
-                  <Legend />
-                  <Line type="monotone" dataKey="a" name={nameA} stroke={CHART_COLORS.primary} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
-                  <Line type="monotone" dataKey="b" name={nameB} stroke={CHART_COLORS.amber} strokeWidth={2.5} dot={{ r: 3 }} strokeDasharray="5 4" connectNulls={false} />
-                </LineChart>
-              ) : (
                 <BarChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
                   <CartesianGrid stroke={CHART_COLORS.grid} strokeDasharray="3 3" />
                   <XAxis dataKey="day" {...axis} label={{ value: 'Day', position: 'insideBottom', offset: -2, fontSize: 12, fill: '#64748b' }} />
@@ -149,7 +134,6 @@ export default function BmcAnalytics() {
                   <Bar dataKey="a" name={nameA} fill={CHART_COLORS.primary} radius={[3, 3, 0, 0]} />
                   <Bar dataKey="b" name={nameB} fill={CHART_COLORS.amber} radius={[3, 3, 0, 0]} />
                 </BarChart>
-              )}
             </ResponsiveContainer>
           </div>
         )}
