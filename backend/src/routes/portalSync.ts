@@ -1,22 +1,21 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
-import { listRuns, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
+import { listRuns, loadAbstract, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
 import { validateSyncRange } from '../lib/portalSyncCore';
 
 const router = Router();
 router.use(authMiddleware);
-router.use(requireRole('admin'));
 
 const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
 // GET /portal-sync/status
-router.get('/status', (req, res) => {
+router.get('/status', requireRole('admin'), (req, res) => {
   res.json({ configured: portalConfigured(), allowed: portalAllowedFor(req.profile.dairy_unit_id) });
 });
 
 // POST /portal-sync/milk  { from, to }
-router.post('/milk', async (req, res) => {
+router.post('/milk', requireRole('admin'), async (req, res) => {
   if (!portalAllowedFor(req.profile.dairy_unit_id)) { res.status(403).json({ error: 'Portal sync is not set up for this dairy unit.' }); return; }
   if (!portalConfigured()) { res.status(503).json({ error: 'The portal login is not configured on the server yet.' }); return; }
   const bad = validateSyncRange(req.body?.from, req.body?.to, todayIst());
@@ -29,8 +28,20 @@ router.post('/milk', async (req, res) => {
   }
 });
 
+// GET /portal-sync/abstract?date=YYYY-MM-DD&bmc_id=  (admin: any BMC; a BMC login sees only its own)
+router.get('/abstract', requireRole('admin', 'bmc'), async (req, res) => {
+  const { date, bmc_id: bmcId } = req.query as Record<string, string | undefined>;
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { res.status(400).json({ error: 'Choose a date.' }); return; }
+  const own = req.profile.role === 'bmc';
+  if (own && !req.profile.bmc_id) { res.json({ union: '', rows: [] }); return; }
+  try { res.json(await loadAbstract(req.profile.dairy_unit_id, date, own ? req.profile.bmc_id : (bmcId || null))); } catch (err) {
+    console.error('[api]', req.method, req.originalUrl, (err as Error).message);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+});
+
 // GET /portal-sync/runs
-router.get('/runs', async (req, res) => {
+router.get('/runs', requireRole('admin'), async (req, res) => {
   try { res.json(await listRuns(req.profile.dairy_unit_id)); } catch (err) {
     console.error('[api]', req.method, req.originalUrl, (err as Error).message);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });

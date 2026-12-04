@@ -54,3 +54,11 @@ test('login token is found whatever the field is called', async () => {
   assert.equal(extractToken({ message: 'ok' }), null);
   assert.equal(tokenExpiry(jwt), 1796254788);
 });
+
+test('abstract routes: admin or a BMC may read, only admin may sync', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../src/routes/portalSync.ts', import.meta.url), 'utf8');
+  assert.ok(/router\.get\('\/abstract', requireRole\('admin', 'bmc'\)/.test(src));
+  assert.ok(/router\.post\('\/milk', requireRole\('admin'\)/.test(src));
+  assert.ok(src.includes("own ? req.profile.bmc_id"), 'a BMC login is limited to its own BMC');
+});

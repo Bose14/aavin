@@ -145,3 +145,30 @@ export async function listRuns(dairyUnitId: string) {
   }
   return (data ?? []).map((r) => ({ ...r, started_by_name: r.started_by ? names.get(r.started_by as number) ?? null : null }));
 }
+
+export interface AbstractRow {
+  bmc_id: number | null; bmc_code: string; bmc_name: string;
+  morning_cans: number; morning_litres: number; evening_cans: number; evening_litres: number; all_cans: number; all_litres: number;
+}
+
+/** The BMC Abstract Report: milk collected per BMC on one day, as synced from the portal (cans and litres only). */
+export async function loadAbstract(dairyUnitId: string, date: string, bmcId: string | null): Promise<{ union: string; rows: AbstractRow[] }> {
+  let q = supabase.from('portal_milk_collections')
+    .select('bmc_id, bmc_code, bmc_name, morning_cans, morning_litres, evening_cans, evening_litres')
+    .eq('dairy_unit_id', dairyUnitId).eq('collection_date', date);
+  if (bmcId) q = q.eq('bmc_id', Number(bmcId));
+  const [{ data, error }, unit] = await Promise.all([
+    q.order('bmc_name'),
+    supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
+  ]);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []).map((r) => {
+    const mc = Number(r.morning_cans ?? 0); const ml = Number(r.morning_litres ?? 0);
+    const ec = Number(r.evening_cans ?? 0); const el = Number(r.evening_litres ?? 0);
+    return {
+      bmc_id: (r.bmc_id as number | null) ?? null, bmc_code: String(r.bmc_code), bmc_name: String(r.bmc_name),
+      morning_cans: mc, morning_litres: ml, evening_cans: ec, evening_litres: el, all_cans: mc + ec, all_litres: Math.round((ml + el) * 100) / 100,
+    };
+  });
+  return { union: String(unit.data?.name ?? ''), rows };
+}
