@@ -79,3 +79,19 @@ test('abstract routes: admin or a BMC may read, only admin may sync', async () =
   assert.ok(/router\.post\('\/milk', requireRole\('admin'\)/.test(src));
   assert.ok(src.includes("own ? req.profile.bmc_id"), 'a BMC login is limited to its own BMC');
 });
+
+test('analytics day totals add both shifts and BMCs, with litre-weighted fat and SNF', async () => {
+  const { summariseDays } = await core();
+  const { days, totals } = summariseDays([
+    { date: '2026-12-01', shift: 'M', cans: 10, litres: 300, kg_fat: 12, kg_snf: 24 },
+    { date: '2026-12-01', shift: 'E', cans: 5, litres: 100, kg_fat: 5, kg_snf: 8 },
+    { date: '2026-12-01', shift: 'M', cans: 2, litres: 100, kg_fat: 4, kg_snf: 8 },
+    { date: '2026-12-02', shift: 'M', cans: 1, litres: 50, kg_fat: 2, kg_snf: 4 },
+  ]);
+  assert.equal(days.length, 2);
+  assert.deepEqual([days[0].cans, days[0].litres, days[0].am_litres, days[0].pm_litres], [17, 500, 400, 100]);
+  assert.equal(days[0].avg_fat, 4.2); // 21 kg fat / 500 L
+  assert.equal(days[0].avg_snf, 8); // 40 / 500
+  assert.equal(totals.litres, 550);
+  assert.equal(totals.avg_fat, 4.18); // 23 / 550
+});

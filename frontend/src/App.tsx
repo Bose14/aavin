@@ -34,6 +34,7 @@ import ProductionReceiptRegister from './pages/production/ProductionReceiptRegis
 import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
 import AdminNorms from './pages/admin/AdminNorms';
 import UnitDashboard from './pages/unit/UnitDashboard';
+import BmcAnalytics from './pages/unit/BmcAnalytics';
 import UnitRecords from './pages/unit/UnitRecords';
 
 import GateOperations from './pages/plant/GateOperations';
@@ -105,6 +106,7 @@ export default function App() {
             <Route path="/admin/bmcs" element={<ProtectedRoute role="admin"><Layout><AdminBmcs /></Layout></ProtectedRoute>} />
             <Route path="/admin/teams" element={<ProtectedRoute role="admin"><Layout><AdminTeams /></Layout></ProtectedRoute>} />
             <Route path="/admin/users" element={<ProtectedRoute role="admin"><Layout><AdminUsers /></Layout></ProtectedRoute>} />
+            <Route path="/admin/bmc-analytics" element={<ProtectedRoute role="admin"><Layout><BmcAnalytics /></Layout></ProtectedRoute>} />
             <Route path="/admin/analytics" element={<ProtectedRoute role="admin"><Layout><AdminDashboard /></Layout></ProtectedRoute>} />
             <Route path="/admin/milk" element={<Navigate to="/admin/bmc-detail" replace />} />
             <Route path="/admin/settings" element={<ProtectedRoute role="admin"><Layout><AdminSettings /></Layout></ProtectedRoute>} />
@@ -121,7 +123,8 @@ export default function App() {
             <Route path="/admin/milk-entry" element={<Navigate to="/admin/bmc-abstract" replace />} />
             <Route path="/bmc/milk-entry" element={<Navigate to="/bmc/abstract" replace />} />
             <Route path="/bmc" element={<Navigate to="/bmc/abstract" replace />} />
-            <Route path="/bmc/analytics" element={<ProtectedRoute role="bmc"><Layout><UnitDashboard /></Layout></ProtectedRoute>} />
+            <Route path="/bmc/analytics" element={<ProtectedRoute role="bmc"><Layout><BmcAnalytics /></Layout></ProtectedRoute>} />
+            <Route path="/bmc/dispatch-analytics" element={<ProtectedRoute role="bmc"><Layout><UnitDashboard /></Layout></ProtectedRoute>} />
             <Route path="/bmc/records" element={<ProtectedRoute role="bmc"><Layout><UnitRecords /></Layout></ProtectedRoute>} />
             <Route path="/bmc/tanker" element={<Navigate to="/bmc/records" replace />} />
 
