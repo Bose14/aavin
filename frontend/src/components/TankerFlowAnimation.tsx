@@ -608,6 +608,7 @@ export function TankerFlowAnimation({
           {/* 2. 3D Beveled Weighbridge Deck + Glowing LED Board */}
           <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'gross_done' ? '' : 'gross_done')}>
             <title>Click to filter: Gross Weighment</title>
+            <rect x="160" y="262" width="475" height="66" fill="transparent" />
             <rect x="163" y="274" width="470" height="8" rx="3" fill="#0f172a" opacity="0.22" />
             <rect x="165" y="271" width="465" height="6" rx="2" fill="#1e293b" />
             <rect x="168" y="266" width="459" height="6" rx="2" fill={`url(#${uid}-hazard)`} filter={`url(#${uid}-shadowSoft)`} />
@@ -680,7 +681,7 @@ export function TankerFlowAnimation({
           </g>
 
           {/* 5. 3D Shaded 3-Compartment Tanker Truck with Aavin Logo */}
-          <g ref={truckRef} transform="translate(175, 0)" filter={`url(#${uid}-shadowDeep)`}>
+          <g ref={truckRef} transform="translate(175, 0)" filter={`url(#${uid}-shadowDeep)`} style={{ pointerEvents: 'none' }}>
             <ellipse cx="235" cy="274" rx="236" ry="8" fill="#0f172a" opacity="0.28" />
             <polygon points="8,171 -64,154 -64,190" fill={`url(#${uid}-headlight)`} />
             <rect x="108" y="88" width="7" height="44" rx="3" fill="#475569" />
@@ -712,7 +713,7 @@ export function TankerFlowAnimation({
             <image href={aavinLogo} x="255" y="149" width="74" height="42" preserveAspectRatio="xMidYMid meet" />
 
             {/* 3 Top Manhole Hatches -> CIP */}
-            <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'cip_done' ? '' : 'cip_done')}>
+            <g className="tanker-flow-clickable" style={{ pointerEvents: 'auto' }} onClick={() => handleStageSelect(activeStageKey === 'cip_done' ? '' : 'cip_done')}>
               <title>Click to filter: CIP - Cleaning In Place</title>
               <rect x="174" y="110" width="22" height="12" rx="3" fill={`url(#${uid}-tank3d)`} stroke="#64748b" />
               <rect x="281" y="110" width="22" height="12" rx="3" fill={`url(#${uid}-tank3d)`} stroke="#64748b" />
@@ -735,7 +736,7 @@ export function TankerFlowAnimation({
             </g>
 
             {/* QC Badges */}
-            <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'qc_done' ? '' : 'qc_done')} filter={`url(#${uid}-shadowSoft)`}>
+            <g className="tanker-flow-clickable" style={{ pointerEvents: 'auto' }} onClick={() => handleStageSelect(activeStageKey === 'qc_done' ? '' : 'qc_done')} filter={`url(#${uid}-shadowSoft)`}>
               <title>Click to filter: QC Sampling & Testing</title>
               {[185, 292, 398].map((cx, idx) => (
                 <g key={cx} transform={`translate(${cx} 84)`}>
