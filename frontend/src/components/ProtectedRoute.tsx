@@ -15,7 +15,7 @@ export function roleHome(role: string) {
   if (r === 'qc') return '/qc';
   if (r === 'unloading') return '/unloading';
   if (r === 'production') return '/production/statement';
-  return '/bmc/milk-entry';
+  return '/bmc/abstract';
 }
 
 export default function ProtectedRoute({ children, role, allowPasswordChange = false }: Props) {

@@ -1,3 +1,4 @@
+import { loadPortalMilkRows } from '../lib/portalMilkRows';
 import { fetchAllPages, fetchAllByIds } from '../lib/paging';
 import { Router } from 'express';
 import * as XLSX from '../lib/spreadsheet';
@@ -66,50 +67,6 @@ interface ExportMilkRow {
   bmcs?: { name: string; bmc_code: string } | null;
 }
 
-// GET /export/milk/template — Excel / CSV template for Admin daily milk import: one line per BMC, morning and evening side by side
-router.get('/milk/template', async (req, res) => {
-  const format = String(req.query.format || 'xlsx').toLowerCase();
-  const { data: bmcs, error } = await supabase
-    .from('bmcs')
-    .select('bmc_code, name')
-    .eq('dairy_unit_id', req.profile.dairy_unit_id)
-    .eq('kind', 'BMC')
-    .eq('is_active', true)
-    .order('name');
-  if (error) {
-    console.error('[api]', req.method, req.originalUrl, error.message);
-    res.status(500).json({ error: 'Something went wrong. Please try again.' });
-    return;
-  }
-  const today = formatDateDDMMYYYY(new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10));
-  const list = (bmcs ?? []).length > 0 ? bmcs! : [{ bmc_code: 'BMC-001', name: 'Sample BMC' }];
-  const sheetRows = list.map((b) => {
-    const row: Record<string, string | number> = {};
-    for (const h of TEMPLATE_HEADERS) row[h] = '';
-    row['BMC Code'] = String(b.bmc_code);
-    row['BMC Name'] = String(b.name);
-    row['Date'] = today;
-    return row;
-  });
-
-  const wb = XLSX.book_new();
-  const ws = XLSX.json_to_sheet(sheetRows);
-  XLSX.book_append_sheet(wb, ws, 'Daily Milk');
-
-  if (format === 'csv') {
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename="daily_milk_entry_template.csv"');
-    res.send(XLSX.sheet_to_csv(ws));
-    return;
-  }
-
-  const buf = await XLSX.writeXlsx(wb);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', 'attachment; filename="daily_milk_entry_template.xlsx"');
-  res.send(buf);
-});
-
-
 // GET /export/milk/pdf?from=&to=&bmc_id=&shift=&quality=
 router.get('/milk/pdf', async (req, res) => {
   const { from, to, bmc_id, shift, quality } = req.query as Record<string, string>;
@@ -123,27 +80,11 @@ router.get('/milk/pdf', async (req, res) => {
     resolveFilePrefix(dairyUnitId, effectiveUnitId),
   ]);
 
-  const runQ = (sel: string) => {
-    let q = supabase
-      .from('milk_entries')
-      .select(sel)
-      .eq('dairy_unit_id', dairyUnitId)
-      .order('date', { ascending: true })
-      .order('shift', { ascending: true })
-      .order('id', { ascending: true });
-    if (effectiveUnitId) q = q.eq('bmc_id', effectiveUnitId);
-    if (from) q = q.gte('date', from);
-    if (to) q = q.lte('date', to);
-    if (shift && (shift === 'AM' || shift === 'PM')) q = q.eq('shift', shift);
-    return q;
-  };
-  const runAllQ = (sel: string) => fetchAllPages<Record<string, unknown>>((a, b) => runQ(sel).range(a, b) as never);
-
-  let resQ = await runAllQ('date, shift, fat_pct, snf_pct, quantity_litres, rejection_qty, rate_per_litre, selling_rate_applied, status, bmcs(name, bmc_code)');
-  if (resQ.error && isMissingSchemaError(resQ.error)) {
-    resQ = await runAllQ('date, shift, fat_pct, snf_pct, quantity_litres, rejection_qty, rate_per_litre, bmcs(name, bmc_code)');
-  }
-  if (resQ.error) { console.error('[api]', req.method, req.originalUrl, resQ.error.message); res.status(500).json({ error: 'Something went wrong. Please try again.' }); return; }
+  const resQ = await loadPortalMilkRows({
+    dairyUnitId, from, to, bmcId: effectiveUnitId || null,
+    shift: shift === 'AM' || shift === 'PM' ? shift : null,
+  });
+  if (resQ.error) { console.error('[api]', req.method, req.originalUrl, resQ.error); res.status(500).json({ error: 'Something went wrong. Please try again.' }); return; }
 
   const hideProfit = req.profile.role === 'bmc' && !settings.show_unit_profit;
   const rows = ((resQ.data ?? []) as unknown as ExportMilkRow[]).filter(r => {
@@ -223,36 +164,11 @@ router.get('/milk', async (req, res) => {
     nameMap.set(p.auth_user_id, p.full_name || 'Staff');
   }
 
-  const runQ = (sel: string) => {
-    let q = supabase
-      .from('milk_entries')
-      .select(sel)
-      .eq('dairy_unit_id', dairyUnitId)
-      .order('date', { ascending: true })
-      .order('shift', { ascending: true })
-      .order('id', { ascending: true });
-    if (effectiveUnitId) q = q.eq('bmc_id', effectiveUnitId);
-    if (from) q = q.gte('date', from);
-    if (to) q = q.lte('date', to);
-    if (shift && (shift === 'AM' || shift === 'PM')) q = q.eq('shift', shift);
-    return q;
-  };
-  const runAllQ = (sel: string) => fetchAllPages<Record<string, unknown>>((a, b) => runQ(sel).range(a, b) as never);
-
-  let resQ = await runAllQ(`
-    date, shift, fat_pct, snf_pct, quantity_litres,
-    rejection_qty, rejection_reason, temperature, rate_per_litre,
-    selling_rate_applied, status, created_by,
-    bmcs(name, bmc_code)
-  `);
-  if (resQ.error && isMissingSchemaError(resQ.error)) {
-    resQ = await runAllQ(`
-      date, shift, fat_pct, snf_pct, quantity_litres,
-      rejection_qty, temperature, rate_per_litre, created_by,
-      bmcs(name, bmc_code)
-    `);
-  }
-  if (resQ.error) { console.error('[api]', req.method, req.originalUrl, resQ.error.message); res.status(500).json({ error: 'Something went wrong. Please try again.' }); return; }
+  const resQ = await loadPortalMilkRows({
+    dairyUnitId, from, to, bmcId: effectiveUnitId || null,
+    shift: shift === 'AM' || shift === 'PM' ? shift : null,
+  });
+  if (resQ.error) { console.error('[api]', req.method, req.originalUrl, resQ.error); res.status(500).json({ error: 'Something went wrong. Please try again.' }); return; }
 
   const hideProfit = req.profile.role === 'bmc' && !settings.show_unit_profit;
   const searchLower = search?.trim().toLowerCase() ?? '';
