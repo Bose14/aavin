@@ -184,7 +184,7 @@ export default function AdminBmcReceipts() {
 
   return (
     <Page>
-      <PageHeader title="BMC Receipts" subtitle="Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day. The morning and evening figures come from the portal (use Sync milk entry on the BMC Abstract Report)." />
+      <PageHeader title="BMC Receipts" subtitle="Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day. The morning and evening figures come from the portal (synced from the BMC Abstract Report)." />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
