@@ -8,10 +8,10 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 
 interface Row {
-  id: number; bmc_id: number | null; bmc_code: string; bmc_name: string; shift: 'M' | 'E'; society_code: string; society_name: string;
+  id: number; bmc_id: number | null; bmc_code: string; code: string; bmc_name: string; shift: 'M' | 'E'; society_code: string; society_name: string;
   cans: number; litres: number; fat: number; snf: number; kg_fat: number; kg_snf: number;
 }
-interface BmcOption { id: string; name: string; code_no?: number | null }
+interface BmcOption { id: string; name: string; bmc_code?: string | null; code_no?: number | null }
 
 const nf = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const lt = (v: number) => v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -51,7 +51,7 @@ export default function BmcDetailReport() {
 
   const t = useMemo(() => rows.reduce((a, r) => ({ cans: a.cans + r.cans, litres: a.litres + r.litres, kg_fat: a.kg_fat + r.kg_fat, kg_snf: a.kg_snf + r.kg_snf }), { cans: 0, litres: 0, kg_fat: 0, kg_snf: 0 }), [rows]);
   const columns: DataColumn<Row>[] = [
-    { key: 'bmc', header: 'BMC', sortValue: (r) => r.bmc_name, searchValue: (r) => `${r.bmc_name} ${r.bmc_code} ${r.society_name}`, render: (r) => r.bmc_name, footerCell: <strong>Net Total</strong> },
+    { key: 'bmc', header: 'BMC', sortValue: (r) => r.bmc_name, searchValue: (r) => `${r.bmc_name} ${r.code} ${r.bmc_code} ${r.society_name}`, render: (r) => `${r.bmc_name} (${r.code})`, footerCell: <strong>Net Total</strong> },
     { key: 'shift', header: 'Shift', align: 'center', sortValue: (r) => r.shift, render: (r) => <StatusBadge tone={r.shift === 'M' ? 'green' : 'amber'}>{r.shift === 'M' ? 'Morning' : 'Evening'}</StatusBadge> },
     { key: 'society', header: 'Cluster', sortValue: (r) => r.society_name, render: (r) => r.society_name },
     { key: 'cans', header: 'Cans', align: 'right', sortValue: (r) => r.cans, render: (r) => nf(r.cans), footerCell: <strong>{nf(t.cans)}</strong> },
@@ -80,7 +80,7 @@ export default function BmcDetailReport() {
           { key: 'union', label: 'Select Union', type: 'select', value: 'u', onChange: () => undefined, options: [{ value: 'u', label: union || profile?.dairy_units?.name || '' }], disabled: true },
           ...(isAdmin ? [{
             key: 'bmc', label: 'Select BMC', type: 'select' as const, value: bmcId, onChange: setBmcId,
-            options: [{ value: '', label: '-- All --' }, ...bmcs.filter((b) => b.code_no != null).map((b) => ({ value: String(b.id), label: `${b.name} (${b.code_no})` }))],
+            options: [{ value: '', label: '-- All --' }, ...bmcs.filter((b) => b.code_no != null).map((b) => ({ value: String(b.id), label: `${b.name} (${b.bmc_code})` }))],
           }] : []),
           { key: 'shift', label: 'Shift', type: 'select', value: shift, onChange: setShift, options: [{ value: '', label: 'Morning and Evening' }, { value: 'M', label: 'Morning' }, { value: 'E', label: 'Evening' }] },
           { key: 'date', label: 'Select Date', type: 'date', value: date, max: getLocalTodayIso(), onChange: (v) => v && setDate(v) },

@@ -52,7 +52,7 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
 
   const [firstHistory, firstMilk] = await Promise.all([
     earliestDate('bmc_receipt_history', 'receipt_date', dairyUnitId),
-    earliestDate('milk_entries', 'date', dairyUnitId),
+    earliestDate('portal_milk_shifts', 'collection_date', dairyUnitId),
   ]);
   let chainFrom = [firstHistory, firstMilk].filter((d): d is string => !!d).sort()[0] ?? from;
   const earliestAllowed = addDays(from, -MAX_CHAIN_DAYS);
@@ -72,11 +72,12 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
     ),
     fetchAllPages<any>((a, b) =>
       supabase
-        .from('milk_entries')
-        .select('bmc_id, date, shift, quantity_litres')
+        .from('portal_milk_shifts')
+        .select('bmc_id, collection_date, shift, litres')
         .eq('dairy_unit_id', dairyUnitId)
-        .gte('date', chainFrom)
-        .lte('date', to)
+        .not('bmc_id', 'is', null)
+        .gte('collection_date', chainFrom)
+        .lte('collection_date', to)
         .order('id')
         .range(a, b) as never,
     ),
@@ -112,7 +113,7 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
     });
   }
   const liveKeys = new Set<string>();
-  for (const m of milk.data ?? []) liveKeys.add(figureKey(String(m.bmc_id), String(m.date)));
+  for (const m of milk.data ?? []) liveKeys.add(figureKey(String(m.bmc_id), String(m.collection_date)));
   for (const l of loadings.data ?? []) {
     const trip = Array.isArray(l.tanker_trips) ? l.tanker_trips[0] : l.tanker_trips;
     liveKeys.add(figureKey(String(l.bmc_id), String(trip?.trip_date)));
@@ -122,47 +123,16 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
     figures.set(k, { am: 0, pm: 0, loaded: 0, opening: prev?.opening ?? null });
   }
   for (const m of milk.data ?? []) {
-    const f = get(String(m.bmc_id), String(m.date));
-    if (m.shift === 'AM') f.am += Number(m.quantity_litres);
-    else if (m.shift === 'PM') f.pm += Number(m.quantity_litres);
+    const f = get(String(m.bmc_id), String(m.collection_date));
+    if (m.shift === 'M') f.am += Number(m.litres);
+    else if (m.shift === 'E') f.pm += Number(m.litres);
   }
   for (const l of loadings.data ?? []) {
     const trip = Array.isArray(l.tanker_trips) ? l.tanker_trips[0] : l.tanker_trips;
     get(String(l.bmc_id), String(trip?.trip_date)).loaded += Number(l.quantity_litres);
   }
 
-  const days = buildReceiptDays(bmcs, figures, chainFrom, from, to);
-  await attachPortalFigures(dairyUnitId, bmcs, days, from, to);
-  return days;
-}
-
-/** Adds the portal's morning / evening litres (from the last sync) to each BMC row, and their sum to each day's total. */
-async function attachPortalFigures(dairyUnitId: string, bmcs: ReceiptBmc[], days: ReceiptDay[], from: string, to: string) {
-  const { data, error } = await fetchAllPages<{ bmc_id: number | null; collection_date: string; shift: string; litres: number | null }>((a, b) =>
-    supabase.from('portal_milk_shifts').select('bmc_id, collection_date, shift, litres')
-      .eq('dairy_unit_id', dairyUnitId).not('bmc_id', 'is', null).gte('collection_date', from).lte('collection_date', to)
-      .order('id').range(a, b) as never);
-  if (error) throw new Error(error.message);
-  const byCc = new Map(bmcs.map((b) => [b.cc_code, b.id]));
-  const figs = new Map<string, { am: number | null; pm: number | null }>();
-  for (const r of data ?? []) {
-    const k = `${r.bmc_id}|${String(r.collection_date)}`;
-    const f = figs.get(k) ?? { am: null, pm: null };
-    if (r.shift === 'M') f.am = Number(r.litres); else f.pm = Number(r.litres);
-    figs.set(k, f);
-  }
-  for (const d of days) {
-    let am = 0; let pm = 0; let any = false;
-    for (const row of d.rows) {
-      const id = row.cc_code == null ? undefined : byCc.get(row.cc_code);
-      const f = id ? figs.get(`${id}|${d.date}`) : undefined;
-      row.portal_am = f ? f.am : null;
-      row.portal_pm = f ? f.pm : null;
-      if (f) { any = true; am += f.am ?? 0; pm += f.pm ?? 0; }
-    }
-    d.total.portal_am = any ? am : null;
-    d.total.portal_pm = any ? pm : null;
-  }
+  return buildReceiptDays(bmcs, figures, chainFrom, from, to);
 }
 
 export function validateRange(from?: string, to?: string, maxDays: number = MAX_VIEW_DAYS): string | null {

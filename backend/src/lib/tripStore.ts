@@ -1258,14 +1258,14 @@ export async function computeStock(dairyUnitId: string, bmcId?: string | null) {
  */
 export async function availableQuality(bmcId: string, available: number): Promise<{ fat: number | null; snf: number | null }> {
   const { data, error } = await supabase
-    .from('milk_entries')
-    .select('quantity_litres, rejection_qty, fat_pct, snf_pct')
+    .from('portal_milk_shifts')
+    .select('litres, avg_fat, avg_snf')
     .eq('bmc_id', bmcId)
-    .order('date', { ascending: false })
-    .order('shift', { ascending: false }) // PM before AM, so the latest shift comes first
+    .order('collection_date', { ascending: false })
+    .order('shift', { ascending: true }) // 'E' sorts before 'M', so the latest shift (evening) comes first
     .limit(60);
   if (error) throw new Error(error.message);
-  return weightedQuality(data ?? [], available);
+  return weightedQuality((data ?? []).map((r) => ({ quantity_litres: r.litres, rejection_qty: 0, fat_pct: r.avg_fat, snf_pct: r.avg_snf })), available);
 }
 
 export function weightedQuality(
