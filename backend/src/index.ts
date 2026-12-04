@@ -12,6 +12,7 @@ import settingsRouter from './routes/settings';
 import ratesRouter from './routes/rates';
 import receiptsRouter from './routes/receipts';
 import productionRouter from './routes/production';
+import portalSyncRouter from './routes/portalSync';
 import transfersRouter from './routes/transfers';
 import teamsRouter from './routes/teams';
 import { clearAuthCache } from './middleware/auth';
@@ -160,6 +161,7 @@ app.use('/settings', settingsRouter);
 app.use('/rates', ratesRouter);
 app.use('/receipts', receiptsRouter);
 app.use('/production', productionRouter);
+app.use('/portal-sync', portalSyncRouter);
 app.use('/transfers', transfersRouter);
 
 // Unknown routes
