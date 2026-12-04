@@ -399,12 +399,10 @@ test('Production ledger: entries are lines with a party, a reason for edits and 
   assert.ok(src.includes('Change history'), 'change history is visible');
 });
 
-test('Portal milk sync: admin page with a Sync milk entry button, result counts and run history', () => {
-  const src = fs.readFileSync(new URL('../src/pages/admin/AdminPortalSync.tsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('Sync milk entry') && src.includes('/portal-sync/milk'));
-  assert.ok(src.includes('Unchanged') && src.includes('Corrected') && src.includes('Recent syncs'));
+test('Portal milk sync lives on the BMC Receipts page, in the shared table, with no separate page', () => {
+  const src = fs.readFileSync(new URL('../src/pages/admin/AdminBmcReceipts.tsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('Sync milk entry') && src.includes('/portal-sync/milk'), 'sync button');
+  assert.ok(src.includes('<DataTable<FlatRow>') && src.includes('Portal AM') && src.includes('Sync history'));
   const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  assert.ok(app.includes('/admin/portal-sync'), 'route');
-  const nav = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
-  assert.ok(nav.includes("'/admin/portal-sync'"), 'nav entry');
+  assert.ok(!app.includes('/admin/portal-sync'), 'no separate route');
 });

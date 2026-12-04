@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
-import { validateRange } from '../lib/bmcReceiptsData';
-import { listCollections, listRuns, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
+import { listRuns, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
 import { validateSyncRange } from '../lib/portalSyncCore';
 
 const router = Router();
@@ -27,17 +26,6 @@ router.post('/milk', async (req, res) => {
   } catch (err) {
     console.error('[portal-sync]', (err as Error).message);
     res.status(502).json({ error: (err as Error).message });
-  }
-});
-
-// GET /portal-sync/milk?from=&to=
-router.get('/milk', async (req, res) => {
-  const { from, to } = req.query as Record<string, string | undefined>;
-  const bad = validateRange(from, to);
-  if (bad) { res.status(400).json({ error: bad }); return; }
-  try { res.json(await listCollections(req.profile.dairy_unit_id, from!, to!)); } catch (err) {
-    console.error('[api]', req.method, req.originalUrl, (err as Error).message);
-    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 

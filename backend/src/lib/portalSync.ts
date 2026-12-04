@@ -132,16 +132,6 @@ export async function runMilkSync(dairyUnitId: string, userId: string, from: str
   }
 }
 
-export async function listCollections(dairyUnitId: string, from: string, to: string) {
-  const { data, error } = await fetchAllPages<Record<string, unknown>>((a, b) =>
-    supabase.from('portal_milk_collections')
-      .select('id, bmc_code, bmc_id, bmc_name, collection_date, morning_cans, morning_litres, evening_cans, evening_litres, last_changed_at')
-      .eq('dairy_unit_id', dairyUnitId).gte('collection_date', from).lte('collection_date', to)
-      .order('collection_date', { ascending: false }).order('id').range(a, b));
-  if (error) throw new Error(error.message);
-  return data ?? [];
-}
-
 export async function listRuns(dairyUnitId: string) {
   const { data, error } = await supabase.from('portal_sync_runs')
     .select('id, range_from, range_to, status, fetched, inserted, updated, unchanged, unmatched, error, started_by, started_at, finished_at')
