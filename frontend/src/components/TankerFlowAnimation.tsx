@@ -504,8 +504,10 @@ export function TankerFlowAnimation({ className = '' }: { className?: string }) 
             {/* QC Badges */}
             {[200, 260, 320].map((cx, idx) => (
               <g key={cx} transform={`translate(${cx} 66)`}>
-                <circle ref={(el) => { qcDotRefs.current[idx] = el; }} r="12" fill="#16a34a" transform="scale(0)" />
-                <path d="M-5 0 L-1.5 4 L5 -4" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <g ref={(el) => { qcDotRefs.current[idx] = el as unknown as SVGCircleElement | null; }} transform="scale(0)">
+                  <circle r="12" fill="#16a34a" />
+                  <path d="M-5 0 L-1.5 4 L5 -4" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                </g>
               </g>
             ))}
             <g ref={qcLabelsRef} opacity="0" fontSize="10.5" fontWeight="700" fill="#0f172a" textAnchor="middle">

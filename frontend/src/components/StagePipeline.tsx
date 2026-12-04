@@ -354,6 +354,7 @@ export function StagePipeline({
                 >
                   {/* Left Connector Line */}
                   <div
+                    className={idx > 0 && isLeftLineGreen ? 'motion-pipeline-line' : undefined}
                     style={{
                       flex: 1,
                       height: '6px',
