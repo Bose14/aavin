@@ -9,8 +9,8 @@ import type { DataColumn } from '../../components/DataTable';
 import { StatCard } from '../../components/StatCard';
 
 interface Figures { cans: number; litres: number; kg_fat: number; kg_snf: number; avg_fat: number; avg_snf: number }
-interface Row { bmc_id: number | null; bmc_code: string; bmc_name: string; morning: Figures; evening: Figures; all: Figures }
-interface BmcOption { id: string; name: string; code_no?: number | null }
+interface Row { bmc_id: number | null; bmc_code: string; code: string; bmc_name: string; morning: Figures; evening: Figures; all: Figures }
+interface BmcOption { id: string; name: string; bmc_code?: string | null; code_no?: number | null }
 interface SyncResult { fetched: number; inserted: number; updated: number; unchanged: number; removed: number; unmatched: Array<{ code: string; name: string }> }
 
 const nf = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 0 });
@@ -77,7 +77,7 @@ export default function BmcAbstractReport() {
   }), { cans: 0, litres: 0, kg_fat: 0, kg_snf: 0 });
   const columns: DataColumn<Row>[] = useMemo(() => [
     { key: 'sno', header: 'S No.', render: (r) => rows.indexOf(r) + 1 },
-    { key: 'bmc', header: 'BMC', sortValue: (r) => r.bmc_name, searchValue: (r) => `${r.bmc_name} ${r.bmc_code}`, render: (r) => r.bmc_name, footerCell: <strong>Net Total</strong> },
+    { key: 'bmc', header: 'BMC', sortValue: (r) => r.bmc_name, searchValue: (r) => `${r.bmc_name} ${r.code} ${r.bmc_code}`, render: (r) => `${r.bmc_name} (${r.code})`, footerCell: <strong>Net Total</strong> },
     ...SHIFTS.flatMap(([w, label, tone]) => {
       const t = total(w);
       return [
@@ -123,7 +123,7 @@ export default function BmcAbstractReport() {
           { key: 'union', label: 'Select Union', type: 'select', value: 'u', onChange: () => undefined, options: [{ value: 'u', label: union || profile?.dairy_units?.name || '' }], disabled: true },
           ...(isAdmin ? [{
             key: 'bmc', label: 'Select BMC', type: 'select' as const, value: bmcId, onChange: setBmcId,
-            options: [{ value: '', label: '-- All --' }, ...bmcs.filter((b) => b.code_no != null).map((b) => ({ value: String(b.id), label: `${b.name} (${b.code_no})` }))],
+            options: [{ value: '', label: '-- All --' }, ...bmcs.filter((b) => b.code_no != null).map((b) => ({ value: String(b.id), label: `${b.name} (${b.bmc_code})` }))],
           }] : []),
           { key: 'date', label: 'Select Date', type: 'date', value: date, max: getLocalTodayIso(), onChange: (v) => v && setDate(v) },
         ]}

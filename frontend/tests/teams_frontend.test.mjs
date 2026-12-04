@@ -399,12 +399,10 @@ test('Production ledger: entries are lines with a party, a reason for edits and 
   assert.ok(src.includes('Change history'), 'change history is visible');
 });
 
-test('Portal milk sync lives on the BMC Receipts page, in the shared table, with no separate page', () => {
+test('BMC Receipts reads the portal figures in the shared table, with no sync or portal columns of its own', () => {
   const src = fs.readFileSync(new URL('../src/pages/admin/AdminBmcReceipts.tsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('Sync milk entry') && src.includes('/portal-sync/milk'), 'sync button');
-  assert.ok(src.includes('<DataTable<FlatRow>') && src.includes('Portal AM') && src.includes('Sync history'));
-  const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  assert.ok(!app.includes('/admin/portal-sync'), 'no separate route');
+  assert.ok(src.includes('<DataTable<FlatRow>'));
+  assert.ok(!src.includes('Sync milk entry') && !src.includes('Portal AM') && !src.includes('portal_am'));
 });
 
 test('BMC Abstract and Detail reports: cans, litres, fat and SNF from the portal, admin sync, BMC read-only', () => {

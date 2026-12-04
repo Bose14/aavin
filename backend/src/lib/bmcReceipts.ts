@@ -48,9 +48,6 @@ export interface ReceiptRow {
   diff: number;
   util: number;
   flag: '' | 'CB';
-  /** Morning / evening litres as recorded on the external portal (null when not synced). */
-  portal_am?: number | null;
-  portal_pm?: number | null;
 }
 
 export interface ReceiptDay {

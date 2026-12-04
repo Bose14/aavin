@@ -6,7 +6,7 @@ import type { DmrSheet } from './dmrSheet';
 
 const one = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
 
-/** Loads the DMR statement for a date range: Milk Ack rows plus the BMC fat/SNF (imported periods or live entries). */
+/** Loads the DMR statement for a date range: Milk Ack rows plus the BMC fat/SNF (imported periods or the portal's milk data). */
 export async function loadDmrSheet(dairyUnitId: string, from: string, to: string): Promise<DmrSheet> {
   const [days, history, entries] = await Promise.all([
     loadAckDays(dairyUnitId, from, to),
@@ -18,11 +18,11 @@ export async function loadDmrSheet(dairyUnitId: string, from: string, to: string
       .gte('period_to', from),
     fetchAllPages<any>((a, b) =>
       supabase
-        .from('milk_entries')
-        .select('id, quantity_litres, fat_pct, snf_pct, bmcs(cc_code)')
+        .from('portal_milk_shifts')
+        .select('id, litres, avg_fat, avg_snf, bmcs(cc_code)')
         .eq('dairy_unit_id', dairyUnitId)
-        .gte('date', from)
-        .lte('date', to)
+        .gte('collection_date', from)
+        .lte('collection_date', to)
         .order('id')
         .range(a, b),
     ),
@@ -36,7 +36,7 @@ export async function loadDmrSheet(dairyUnitId: string, from: string, to: string
     })),
     (entries.data ?? []).map((e: any) => ({
       code: one<any>(e.bmcs)?.cc_code != null ? Number(one<any>(e.bmcs).cc_code) : null,
-      qty: Number(e.quantity_litres ?? 0), fat_pct: Number(e.fat_pct ?? 0), snf_pct: Number(e.snf_pct ?? 0),
+      qty: Number(e.litres ?? 0), fat_pct: Number(e.avg_fat ?? 0), snf_pct: Number(e.avg_snf ?? 0),
     })),
   );
   return buildDmrSheet(days, pct);

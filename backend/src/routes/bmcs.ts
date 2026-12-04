@@ -30,9 +30,9 @@ router.get('/', async (req, res) => {
     .select('bmc_id')
     .not('bmc_id', 'is', null);
   let entriesQuery = supabase
-    .from('milk_entries')
-    .select('bmc_id, date')
-    .order('date', { ascending: false });
+    .from('portal_milk_shifts')
+    .select('bmc_id, date:collection_date')
+    .order('collection_date', { ascending: false });
 
   if (dairyUnitId) {
     unitsQuery = unitsQuery.eq('dairy_unit_id', dairyUnitId);

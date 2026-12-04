@@ -170,8 +170,18 @@ export async function runMilkSync(dairyUnitId: string, userId: string, from: str
 }
 
 export interface ShiftFigures { cans: number; litres: number; kg_fat: number; kg_snf: number; avg_fat: number; avg_snf: number }
+/** The BMC code used inside the app (for example 80), by BMC id. The portal's own code (for example 42455) stays the sync key. */
+async function appCodes(dairyUnitId: string, ids: number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (!ids.length) return out;
+  const { data, error } = await supabase.from('bmcs').select('id, bmc_code').eq('dairy_unit_id', dairyUnitId).in('id', ids);
+  if (error) throw new Error(error.message);
+  for (const b of data ?? []) out.set(b.id as number, String(b.bmc_code ?? ''));
+  return out;
+}
+
 export interface AbstractRow {
-  bmc_id: number | null; bmc_code: string; bmc_name: string; morning: ShiftFigures; evening: ShiftFigures; all: ShiftFigures;
+  bmc_id: number | null; bmc_code: string; code: string; bmc_name: string; morning: ShiftFigures; evening: ShiftFigures; all: ShiftFigures;
 }
 const zero = (): ShiftFigures => ({ cans: 0, litres: 0, kg_fat: 0, kg_snf: 0, avg_fat: 0, avg_snf: 0 });
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -193,17 +203,19 @@ export async function loadAbstract(dairyUnitId: string, date: string, bmcId: str
   if (error) throw new Error(error.message);
   const byBmc = new Map<string, AbstractRow>();
   for (const r of data ?? []) {
-    const row = byBmc.get(String(r.bmc_code)) ?? { bmc_id: (r.bmc_id as number | null) ?? null, bmc_code: String(r.bmc_code), bmc_name: String(r.bmc_name), morning: zero(), evening: zero(), all: zero() };
+    const row = byBmc.get(String(r.bmc_code)) ?? { bmc_id: (r.bmc_id as number | null) ?? null, bmc_code: String(r.bmc_code), code: '', bmc_name: String(r.bmc_name), morning: zero(), evening: zero(), all: zero() };
     const f: ShiftFigures = { cans: Number(r.cans), litres: Number(r.litres), kg_fat: Number(r.kg_fat), kg_snf: Number(r.kg_snf), avg_fat: Number(r.avg_fat), avg_snf: Number(r.avg_snf) };
     if (r.shift === 'M') row.morning = f; else row.evening = f;
     byBmc.set(row.bmc_code, row);
   }
-  const rows = [...byBmc.values()].map((r) => ({ ...r, all: combine(r.morning, r.evening) })).sort((a, b) => a.bmc_name.localeCompare(b.bmc_name));
+  const codes = await appCodes(dairyUnitId, [...byBmc.values()].map((r) => r.bmc_id).filter((x): x is number => x != null));
+  const rows = [...byBmc.values()].map((r) => ({ ...r, code: (r.bmc_id != null ? codes.get(r.bmc_id) : '') || r.bmc_code, all: combine(r.morning, r.evening) }))
+    .sort((a, b) => a.bmc_name.localeCompare(b.bmc_name));
   return { union: String(unit.data?.name ?? ''), rows };
 }
 
 export interface DetailOut {
-  id: number; bmc_id: number | null; bmc_code: string; bmc_name: string; shift: 'M' | 'E'; society_code: string; society_name: string;
+  id: number; bmc_id: number | null; bmc_code: string; code: string; bmc_name: string; shift: 'M' | 'E'; society_code: string; society_name: string;
   cans: number; litres: number; fat: number; snf: number; kg_fat: number; kg_snf: number;
 }
 
@@ -219,8 +231,10 @@ export async function loadDetail(dairyUnitId: string, date: string, bmcId: strin
     supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
   ]);
   if (error) throw new Error(error.message);
+  const codes = await appCodes(dairyUnitId, [...new Set((data ?? []).map((r) => r.bmc_id).filter((x): x is number => typeof x === 'number'))]);
   const rows = (data ?? []).map((r) => ({
-    id: r.id as number, bmc_id: (r.bmc_id as number | null) ?? null, bmc_code: String(r.bmc_code), bmc_name: String(r.bmc_name), shift: r.shift as 'M' | 'E',
+    id: r.id as number, bmc_id: (r.bmc_id as number | null) ?? null, bmc_code: String(r.bmc_code),
+    code: (r.bmc_id != null ? codes.get(r.bmc_id as number) : '') || String(r.bmc_code), bmc_name: String(r.bmc_name), shift: r.shift as 'M' | 'E',
     society_code: String(r.society_code), society_name: String(r.society_name), cans: Number(r.cans), litres: Number(r.litres),
     fat: Number(r.fat), snf: Number(r.snf), kg_fat: Number(r.kg_fat), kg_snf: Number(r.kg_snf),
   }));
