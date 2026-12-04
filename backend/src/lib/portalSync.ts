@@ -1,7 +1,7 @@
 import { supabase } from '../supabase';
 import { fetchAllPages } from './paging';
 import {
-  detailHash, detailKey, eachDay, extractToken, normaliseDetailRows, planDetailUpsert, summariseShifts, toPortalDate, tokenExpiry, weightedPct,
+  detailHash, detailKey, eachDay, extractToken, normaliseDetailRows, planDetailUpsert, summariseDays, summariseShifts, toPortalDate, tokenExpiry, weightedPct,
   type DetailRow,
 } from './portalSyncCore';
 
@@ -253,4 +253,21 @@ export async function listRuns(dairyUnitId: string) {
     for (const u of us ?? []) names.set(u.id as number, (u.full_name as string) ?? '');
   }
   return (data ?? []).map((r) => ({ ...r, started_by_name: r.started_by ? names.get(r.started_by as number) ?? null : null }));
+}
+
+/** BMC Analytics: day-by-day totals for a date range (all BMCs, or one), from the synced portal data. */
+export async function loadAnalytics(dairyUnitId: string, from: string, to: string, bmcId: string | null) {
+  const run = () => {
+    let q = supabase.from('portal_milk_shifts')
+      .select('collection_date, shift, cans, litres, kg_fat, kg_snf')
+      .eq('dairy_unit_id', dairyUnitId).gte('collection_date', from).lte('collection_date', to)
+      .order('collection_date').order('id');
+    if (bmcId) q = q.eq('bmc_id', Number(bmcId));
+    return q;
+  };
+  const res = await fetchAllPages<Record<string, unknown>>((a, b) => run().range(a, b) as never);
+  if (res.error) throw new Error(res.error.message);
+  return summariseDays((res.data ?? []).map((r) => ({
+    date: String(r.collection_date), shift: String(r.shift), cans: Number(r.cans), litres: Number(r.litres), kg_fat: Number(r.kg_fat), kg_snf: Number(r.kg_snf),
+  })));
 }

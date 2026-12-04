@@ -148,3 +148,31 @@ export function tokenExpiry(token: string): number | null {
     return typeof p.exp === 'number' ? p.exp : null;
   } catch { return null; }
 }
+
+export interface DayShiftRow { date: string; shift: string; cans: number; litres: number; kg_fat: number; kg_snf: number }
+export interface DaySummary { date: string; cans: number; litres: number; am_litres: number; pm_litres: number; kg_fat: number; kg_snf: number; avg_fat: number; avg_snf: number }
+
+/** One figure set per day (morning + evening, all BMCs given), with litre-weighted fat and SNF. Days with no milk are left out. */
+export function summariseDays(rows: DayShiftRow[]): { days: DaySummary[]; totals: Omit<DaySummary, 'date'> } {
+  const map = new Map<string, DaySummary>();
+  const blank = (date: string): DaySummary => ({ date, cans: 0, litres: 0, am_litres: 0, pm_litres: 0, kg_fat: 0, kg_snf: 0, avg_fat: 0, avg_snf: 0 });
+  const total = blank('');
+  for (const r of rows) {
+    const d = map.get(r.date) ?? blank(r.date);
+    for (const t of [d, total]) {
+      t.cans += Number(r.cans); t.litres += Number(r.litres);
+      t.kg_fat += Number(r.kg_fat); t.kg_snf += Number(r.kg_snf);
+      if (r.shift === 'M') t.am_litres += Number(r.litres); else t.pm_litres += Number(r.litres);
+    }
+    map.set(r.date, d);
+  }
+  const fin = (s: DaySummary) => {
+    s.litres = r2(s.litres); s.am_litres = r2(s.am_litres); s.pm_litres = r2(s.pm_litres);
+    s.avg_fat = weightedPct(s.kg_fat, s.litres); s.avg_snf = weightedPct(s.kg_snf, s.litres);
+    s.kg_fat = Math.round(s.kg_fat * 1000) / 1000; s.kg_snf = Math.round(s.kg_snf * 1000) / 1000;
+    return s;
+  };
+  const days = [...map.values()].map(fin).sort((a, b) => a.date.localeCompare(b.date));
+  const { date: _d, ...totals } = fin(total);
+  return { days, totals };
+}
