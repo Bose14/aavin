@@ -50,6 +50,7 @@ const adminNav: NavItem[] = [
       { to: '/admin/bmc-report', fallbackLabel: 'Detailed BMC Report' },
       { to: '/admin/bmc-receipts', fallbackLabel: 'BMC Receipts' },
       { to: '/admin/bmc-dmr', fallbackLabel: 'BMC DMR Loss Report' },
+      { to: '/admin/portal-sync', fallbackLabel: 'Portal Milk Sync' },
     ],
   },
   { to: '/admin/norms', fallbackLabel: 'Norms' },
