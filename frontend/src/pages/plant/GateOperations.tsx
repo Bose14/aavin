@@ -810,7 +810,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
               ? (lang === 'ta' ? 'எடை மேடை - முழு எடை' : 'Gross Weighment')
               : gateSubTab === 'tare'
               ? (lang === 'ta' ? 'காலி எடை & நிகர எடை கணக்கீடு' : 'Tare Weighment & Net Weight Calculation')
-              : (lang === 'ta' ? 'வெளியேறுதல்' : 'Security Gate Outward / GATE PASS')} />
+              : (lang === 'ta' ? 'வெளியேறுதல்' : 'Security Gate Outward')} />
 
       {error && <ErrorBanner message={error} onRetry={fetchTankers} />}
       {successMsg && (

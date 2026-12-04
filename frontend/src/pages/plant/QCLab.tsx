@@ -1326,7 +1326,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
     <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={qcSubTab === 'gate-pass'
-              ? (lang === 'ta' ? 'வெளியேறுதல்' : 'Security Gate Outward / GATE PASS')
+              ? (lang === 'ta' ? 'வாயில் அனுமதிச் சீட்டு' : 'GATE PASS')
               : qcSubTab === 'cip'
               ? (lang === 'ta' ? 'டேங்கர் சுத்தம் செய்தல்' : 'CIP - Cleaning In Place')
               : (lang === 'ta' ? 'தரக்கட்டுப்பாட்டுப் பரிசோதனை' : 'QC Sampling & Testing')} />

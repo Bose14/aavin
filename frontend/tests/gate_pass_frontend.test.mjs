@@ -23,8 +23,8 @@ test('1. Gate Pass routing and navigation configuration', () => {
 test('2. Gate Pass translations in English and Tamil', () => {
   const transPath = path.join(frontendDir, 'src', 'i18n', 'translations.ts');
   const transContent = fs.readFileSync(transPath, 'utf8');
-  assert.ok(transContent.includes("navGatePass: 'Security Gate Outward / GATE PASS'"), 'English translation must define navGatePass');
-  assert.ok(transContent.includes("navGatePass: 'வெளியேறுதல்'"), 'Tamil translation must define Gate Pass translation');
+  assert.ok(transContent.includes("navGatePass: 'GATE PASS'"), 'English translation must define navGatePass');
+  assert.ok(transContent.includes("navGatePass: 'வாயில் அனுமதிச் சீட்டு'"), 'Tamil translation must define Gate Pass translation');
 });
 
 test('3. QCLab Gate Pass sub-tab, queue conditions and authentic yellow modal slip', () => {
