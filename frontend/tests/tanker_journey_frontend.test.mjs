@@ -502,7 +502,7 @@ test('5. Additional Forms: Tare Weight, Tanker Out, and CIP waiting conditions',
 test('long pick lists use the searchable dropdown', () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
   assert.ok(read('components/SearchSelect.tsx').includes('Type to search'), 'SearchSelect has a search box');
-  for (const f of ['components/ReceiptEntryModal.tsx', 'components/CcToCcForm.tsx', 'pages/admin/AdminTransfers.tsx', 'pages/production/ProductionLedger.tsx', 'pages/unit/MilkEntry.tsx', 'pages/admin/AdminTeams.tsx']) {
+  for (const f of ['components/ReceiptEntryModal.tsx', 'components/CcToCcForm.tsx', 'pages/admin/AdminTransfers.tsx', 'pages/production/ProductionLedger.tsx', 'pages/admin/AdminTeams.tsx']) {
     assert.ok(read(f).includes('<SearchSelect'), `${f} uses SearchSelect`);
   }
 });

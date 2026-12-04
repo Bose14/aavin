@@ -15,7 +15,6 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminBmcs from './pages/admin/AdminBmcs';
 import AdminTeams from './pages/admin/AdminTeams';
 import AdminUsers from './pages/admin/AdminUsers';
-import AdminMilkRecords from './pages/admin/AdminMilkRecords';
 import AdminTankerRecords from './pages/admin/AdminTankerRecords';
 import AdminReports from './pages/admin/AdminReports';
 import AdminTankers from './pages/admin/AdminTankers';
@@ -35,7 +34,6 @@ import ProductionReceiptRegister from './pages/production/ProductionReceiptRegis
 import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
 import AdminNorms from './pages/admin/AdminNorms';
 import UnitDashboard from './pages/unit/UnitDashboard';
-import MilkEntry from './pages/unit/MilkEntry';
 import UnitRecords from './pages/unit/UnitRecords';
 
 import GateOperations from './pages/plant/GateOperations';
@@ -92,7 +90,6 @@ export default function App() {
             <Route path="/admin/bmc-detail" element={<ProtectedRoute role="admin"><Layout><BmcDetailReport /></Layout></ProtectedRoute>} />
             <Route path="/bmc/detail" element={<ProtectedRoute role="bmc"><Layout><BmcDetailReport /></Layout></ProtectedRoute>} />
             <Route path="/bmc/abstract" element={<ProtectedRoute role="bmc"><Layout><BmcAbstractReport /></Layout></ProtectedRoute>} />
-            <Route path="/admin/milk-entry" element={<ProtectedRoute role="admin"><Layout><MilkEntry /></Layout></ProtectedRoute>} />
             <Route path="/admin/dispatch" element={<Navigate to="/gate" replace />} />
             <Route path="/admin/reports" element={<ProtectedRoute role="admin"><Layout><AdminReports /></Layout></ProtectedRoute>} />
             <Route path="/admin/reports/ack" element={<ProtectedRoute role="admin"><Layout><AdminReports defaultTab="ack" /></Layout></ProtectedRoute>} />
@@ -109,7 +106,7 @@ export default function App() {
             <Route path="/admin/teams" element={<ProtectedRoute role="admin"><Layout><AdminTeams /></Layout></ProtectedRoute>} />
             <Route path="/admin/users" element={<ProtectedRoute role="admin"><Layout><AdminUsers /></Layout></ProtectedRoute>} />
             <Route path="/admin/analytics" element={<ProtectedRoute role="admin"><Layout><AdminDashboard /></Layout></ProtectedRoute>} />
-            <Route path="/admin/milk" element={<ProtectedRoute role="admin"><Layout><AdminMilkRecords /></Layout></ProtectedRoute>} />
+            <Route path="/admin/milk" element={<Navigate to="/admin/bmc-detail" replace />} />
             <Route path="/admin/settings" element={<ProtectedRoute role="admin"><Layout><AdminSettings /></Layout></ProtectedRoute>} />
             <Route path="/admin/gate" element={<ProtectedRoute role="admin"><Layout><GateOperations activeView="receipt" /></Layout></ProtectedRoute>} />
             <Route path="/admin/gate/gross-weight" element={<ProtectedRoute role="admin"><Layout><GateOperations activeView="gross" /></Layout></ProtectedRoute>} />
@@ -121,8 +118,9 @@ export default function App() {
             <Route path="/admin/unloading" element={<ProtectedRoute role="admin"><Layout><UnloadingBay /></Layout></ProtectedRoute>} />
 
             {/* BMC portal */}
-            <Route path="/bmc" element={<Navigate to="/bmc/milk-entry" replace />} />
-            <Route path="/bmc/milk-entry" element={<ProtectedRoute role={['bmc', 'admin']}><Layout><MilkEntry /></Layout></ProtectedRoute>} />
+            <Route path="/admin/milk-entry" element={<Navigate to="/admin/bmc-abstract" replace />} />
+            <Route path="/bmc/milk-entry" element={<Navigate to="/bmc/abstract" replace />} />
+            <Route path="/bmc" element={<Navigate to="/bmc/abstract" replace />} />
             <Route path="/bmc/analytics" element={<ProtectedRoute role="bmc"><Layout><UnitDashboard /></Layout></ProtectedRoute>} />
             <Route path="/bmc/records" element={<ProtectedRoute role="bmc"><Layout><UnitRecords /></Layout></ProtectedRoute>} />
             <Route path="/bmc/tanker" element={<Navigate to="/bmc/records" replace />} />

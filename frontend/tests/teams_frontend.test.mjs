@@ -66,7 +66,7 @@ test('1. Role-based redirect routing in frontend ProtectedRoute', () => {
   const protectedRoutePath = path.resolve(__dirname, '../src/components/ProtectedRoute.tsx');
   const { roleHome } = loadTsModule(protectedRoutePath);
 
-  assert.equal(roleHome('bmc'), '/bmc/milk-entry');
+  assert.equal(roleHome('bmc'), '/bmc/abstract');
   assert.equal(roleHome('admin'), '/admin/tanker');
   assert.equal(roleHome('gate'), '/gate');
   assert.equal(roleHome('GATE'), '/gate');
@@ -74,7 +74,7 @@ test('1. Role-based redirect routing in frontend ProtectedRoute', () => {
   assert.equal(roleHome('QC'), '/qc');
   assert.equal(roleHome('unloading'), '/unloading');
   assert.equal(roleHome('UNLOADING'), '/unloading');
-  assert.equal(roleHome('bmc'), '/bmc/milk-entry');
+  assert.equal(roleHome('bmc'), '/bmc/abstract');
 });
 
 test('2. StagePipeline renders team names & active user counts in stage chip tooltips', () => {
@@ -164,31 +164,15 @@ test('4. AdminTeams page structure: top Add User button, entire team list table,
   assert.ok(!teamsPageSrc.includes('setAddUserType'), 'No separate plant/BMC form toggle');
 });
 
-test('5. Daily Milk Entry in Admin & BMC: available in navigation, constant template download, bulk import and BMC selection', () => {
+test('5. Manual milk entry is gone: no entry page, no queue, no entry routes', () => {
   const layoutSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
   const appSrc = fs.readFileSync(path.resolve(__dirname, '../src/App.tsx'), 'utf8');
-  const milkEntrySrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/MilkEntry.tsx'), 'utf8');
-
-  // 1. Navigation and Routing for Admin and BMC
-  assert.ok(layoutSrc.includes("to: '/admin/milk-entry'"), 'Layout adminNav must include /admin/milk-entry');
-  assert.ok(appSrc.includes('path="/admin/milk-entry"'), 'App.tsx must register route for /admin/milk-entry');
-  assert.ok(appSrc.includes('path="/bmc/milk-entry"'), 'App.tsx must register route for /bmc/milk-entry');
-
-  // 2. Constant Template File download (.xlsx and .csv)
-  assert.ok(milkEntrySrc.includes('handleDownloadTemplate'), 'MilkEntry must have template download handler');
-  assert.ok(milkEntrySrc.includes('/export/milk/template'), 'MilkEntry must fetch constant template from /export/milk/template');
-  assert.ok(milkEntrySrc.includes('Download Template (.xlsx)'), 'MilkEntry must provide .xlsx template download button');
-  assert.ok(milkEntrySrc.includes('Download Template (.csv)'), 'MilkEntry must provide .csv template download button');
-
-  // 3. Import and Process File
-  assert.ok(milkEntrySrc.includes('handleImportFile'), 'MilkEntry must have file import handler');
-  assert.ok(milkEntrySrc.includes('/milk/bulk'), 'MilkEntry must submit imported file to /milk/bulk');
-  assert.ok(milkEntrySrc.includes('Import & Process File'), 'MilkEntry must provide Import & Process File button');
-
-  // 4. Source BMC selection and BMC column for Admin
-  assert.ok(milkEntrySrc.includes('Source BMC'), 'Modal must have Source BMC dropdown for admin');
-  assert.ok(milkEntrySrc.includes('Filter by BMC:'), 'Register header must have BMC filter for admin');
-  assert.ok(milkEntrySrc.includes('BMC / UNIT'), 'Register table must show BMC column for admin');
+  const milkRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/milk.ts'), 'utf8');
+  assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/pages/unit/MilkEntry.tsx')), 'MilkEntry page removed');
+  assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/lib/offlineQueue.ts')), 'offline queue removed');
+  assert.ok(!layoutSrc.includes('BMCs Milk Receipt'), 'no milk entry nav item');
+  assert.ok(appSrc.includes('<Navigate to="/bmc/abstract" replace />'), 'old BMC entry links land on the abstract report');
+  assert.ok(!milkRouteSrc.includes('router.post') && !milkRouteSrc.includes('router.delete'), '/milk is read-only');
 });
 
 test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspection, CIP sanitization, gate pass and tanker out in the working flow', () => {
@@ -236,7 +220,6 @@ test('7. Admin-only data modification: edit/modify/delete actions are restricted
   const gateSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/GateOperations.tsx'), 'utf8');
   const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
   const unloadSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/UnloadingBay.tsx'), 'utf8');
-  const milkEntrySrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/MilkEntry.tsx'), 'utf8');
   const milkRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/milk.ts'), 'utf8');
   const tankerRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/tanker.ts'), 'utf8');
 
@@ -244,12 +227,8 @@ test('7. Admin-only data modification: edit/modify/delete actions are restricted
   assert.ok(gateSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'GateOperations must derive isAdmin');
   assert.ok(qcSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'QCLab must derive isAdmin');
   assert.ok(unloadSrc.includes("const isAdmin = (profile?.role || '').toLowerCase() === 'admin'"), 'UnloadingBay must derive isAdmin');
-  assert.ok(!milkEntrySrc.includes("if (!r.is_locked) loadForEdit"), 'MilkEntry row click must require isAdmin');
-  assert.ok(milkEntrySrc.includes("if (isAdmin && !r.is_locked) loadForEdit"), 'MilkEntry row click must check isAdmin');
 
   // Backend route guards
-  assert.ok(milkRouteSrc.includes("router.patch('/:id', requireRole('admin')"), 'PATCH /milk/:id must be admin-only');
-  assert.ok(milkRouteSrc.includes("router.delete('/:id', requireRole('admin')"), 'DELETE /milk/:id must be admin-only');
   assert.ok(tankerRouteSrc.includes("router.post('/:id/correct', requireRole('admin')"), 'POST /tanker/:id/correct must be admin-only');
   assert.ok(tankerRouteSrc.includes("router.delete('/:id', requireRole('admin')"), 'DELETE /tanker/:id must be admin-only');
 
@@ -307,7 +286,6 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
     '../src/pages/admin/AdminDmrReport.tsx',
     '../src/pages/admin/AdminBmcDmr.tsx',
     '../src/pages/admin/AdminBmcReceipts.tsx',
-    '../src/pages/admin/AdminMilkRecords.tsx',
     '../src/pages/production/ProductionLedger.tsx',
     '../src/pages/production/ProductionStatement.tsx',
   ]) {
