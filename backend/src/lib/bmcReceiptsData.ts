@@ -131,7 +131,33 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
     get(String(l.bmc_id), String(trip?.trip_date)).loaded += Number(l.quantity_litres);
   }
 
-  return buildReceiptDays(bmcs, figures, chainFrom, from, to);
+  const days = buildReceiptDays(bmcs, figures, chainFrom, from, to);
+  await attachPortalFigures(dairyUnitId, bmcs, days, from, to);
+  return days;
+}
+
+/** Adds the portal's morning / evening litres (from the last sync) to each BMC row, and their sum to each day's total. */
+async function attachPortalFigures(dairyUnitId: string, bmcs: ReceiptBmc[], days: ReceiptDay[], from: string, to: string) {
+  const { data, error } = await fetchAllPages<{ bmc_id: number | null; collection_date: string; morning_litres: number | null; evening_litres: number | null }>((a, b) =>
+    supabase.from('portal_milk_collections').select('bmc_id, collection_date, morning_litres, evening_litres')
+      .eq('dairy_unit_id', dairyUnitId).not('bmc_id', 'is', null).gte('collection_date', from).lte('collection_date', to)
+      .order('id').range(a, b) as never);
+  if (error) throw new Error(error.message);
+  const byCc = new Map(bmcs.map((b) => [b.cc_code, b.id]));
+  const figs = new Map<string, { am: number | null; pm: number | null }>();
+  for (const r of data ?? []) figs.set(`${r.bmc_id}|${String(r.collection_date)}`, { am: r.morning_litres == null ? null : Number(r.morning_litres), pm: r.evening_litres == null ? null : Number(r.evening_litres) });
+  for (const d of days) {
+    let am = 0; let pm = 0; let any = false;
+    for (const row of d.rows) {
+      const id = row.cc_code == null ? undefined : byCc.get(row.cc_code);
+      const f = id ? figs.get(`${id}|${d.date}`) : undefined;
+      row.portal_am = f ? f.am : null;
+      row.portal_pm = f ? f.pm : null;
+      if (f) { any = true; am += f.am ?? 0; pm += f.pm ?? 0; }
+    }
+    d.total.portal_am = any ? am : null;
+    d.total.portal_pm = any ? pm : null;
+  }
 }
 
 export function validateRange(from?: string, to?: string, maxDays: number = MAX_VIEW_DAYS): string | null {

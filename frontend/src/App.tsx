@@ -30,7 +30,6 @@ import AdminDmrReport from './pages/admin/AdminDmrReport';
 import AdminTransfers from './pages/admin/AdminTransfers';
 import ProductionStatement from './pages/production/ProductionStatement';
 import ProductionLedger from './pages/production/ProductionLedger';
-import AdminPortalSync from './pages/admin/AdminPortalSync';
 import ProductionReceiptRegister from './pages/production/ProductionReceiptRegister';
 import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
 import AdminNorms from './pages/admin/AdminNorms';
@@ -74,7 +73,6 @@ export default function App() {
             />
 
             {/* Production unit (also open to admin) */}
-            <Route path="/admin/portal-sync" element={<ProtectedRoute role="admin"><Layout><AdminPortalSync /></Layout></ProtectedRoute>} />
             <Route path="/production" element={<Navigate to="/production/statement" replace />} />
             <Route path="/production/statement" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionStatement /></Layout></ProtectedRoute>} />
             <Route path="/production/ledger" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionLedger /></Layout></ProtectedRoute>} />

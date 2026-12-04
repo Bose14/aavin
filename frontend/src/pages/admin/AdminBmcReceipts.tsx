@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
-import { getApiErrorMessage } from '../../lib/api';
+import { queryClient } from '../../lib/queryClient';
+import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
+import { StatCard } from '../../components/StatCard';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface ReceiptRow {
@@ -25,6 +29,13 @@ interface ReceiptRow {
   diff: number;
   util: number;
   flag: '' | 'CB';
+  portal_am?: number | null;
+  portal_pm?: number | null;
+}
+interface SyncResult { run_id: number; fetched: number; inserted: number; updated: number; unchanged: number; skipped: number; unmatched: Array<{ code: string; name: string }> }
+interface SyncRun {
+  id: number; range_from: string; range_to: string; status: 'running' | 'ok' | 'failed'; inserted: number; updated: number; unchanged: number;
+  error: string | null; started_by_name: string | null; started_at: string;
 }
 interface ReceiptDay { date: string; rows: ReceiptRow[]; total: ReceiptRow }
 
@@ -43,8 +54,6 @@ const addDays = (iso: string, n: number) => {
 
 const HEAD = ['S.NO', 'Date', 'Team', 'CC Code', 'BMC', 'Capacity (Lts)', 'O/B', 'AM', 'PM', 'Total', 'To be sent', 'C/B (book)', 'Loaded Qty', 'ACT-CB', 'Diff', 'Cap. %', ''];
 
-const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const, textAlign: 'right' as const };
-const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminBmcReceipts() {
   const today = getLocalTodayIso();
@@ -54,6 +63,12 @@ export default function AdminBmcReceipts() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
+  const [runs, setRuns] = useState<SyncRun[] | null>(null);
+  const [portal, setPortal] = useState<{ configured: boolean; allowed: boolean } | null>(null);
+
+  useEffect(() => { api.get<{ configured: boolean; allowed: boolean }>('/portal-sync/status').then((r) => setPortal(r.data)).catch(() => undefined); }, []);
 
   const span = spanDays(from, to);
   const invalid = !from || !to || from > to;
@@ -82,6 +97,26 @@ export default function AdminBmcReceipts() {
   }, [from, to, invalid, tooLongToView]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const sync = async () => {
+    setSyncing(true);
+    setError('');
+    setSyncResult(null);
+    try {
+      const r = await api.post<SyncResult>('/portal-sync/milk', { from, to }, { timeout: 180_000 });
+      setSyncResult(r.data);
+      queryClient.removeQueries({ queryKey: ['api', '/receipts/bmc'] });
+      await load();
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'The sync did not complete.'));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const showRuns = async () => {
+    try { setRuns((await api.get<SyncRun[]>('/portal-sync/runs')).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the sync history.')); }
+  };
 
   const download = async () => {
     setDownloading(true);
@@ -158,9 +193,38 @@ export default function AdminBmcReceipts() {
     }
   };
 
+  // One row per BMC per day (latest day first); the per-day TOTAL rows become the totals at the foot of the table.
+  type FlatRow = ReceiptRow;
+  const flat: FlatRow[] = useMemo(() => days.slice().reverse().flatMap((d) => d.rows), [days]);
+  const sum = (k: 'am' | 'pm' | 'loaded' | 'portal_am' | 'portal_pm') => flat.reduce((t, r) => t + (r[k] ?? 0), 0);
+  const portalCount = flat.filter((r) => r.portal_am != null || r.portal_pm != null).length;
+  const differs = (app: number, portal: number | null | undefined) => portal != null && Math.round(portal) !== Math.round(app);
+  const columns: DataColumn<FlatRow>[] = [
+    { key: 'date', header: 'Date', sortValue: (r) => r.date, render: (r) => ddmmyyyy(r.date) },
+    { key: 'team', header: 'Team', sortValue: (r) => r.team, searchValue: (r) => r.team, render: (r) => r.team },
+    { key: 'cc', header: 'CC Code', sortValue: (r) => r.cc_code ?? 0, render: (r) => r.cc_code ?? '' },
+    { key: 'name', header: 'BMC', sortValue: (r) => r.name, searchValue: (r) => r.name, render: (r) => r.name },
+    { key: 'cap', header: 'Capacity (Lts)', align: 'right', sortValue: (r) => r.capacity, render: (r) => nf(r.capacity) },
+    { key: 'ob', header: 'O/B', align: 'right', sortValue: (r) => r.ob, render: (r) => nf(r.ob) },
+    { key: 'am', header: 'AM', align: 'right', sortValue: (r) => r.am, render: (r) => nf(r.am), footerCell: nf(sum('am')) },
+    { key: 'pm', header: 'PM', align: 'right', sortValue: (r) => r.pm, render: (r) => nf(r.pm), footerCell: nf(sum('pm')) },
+    { key: 'total', header: 'Total', align: 'right', sortValue: (r) => r.total, render: (r) => <strong>{nf(r.total)}</strong>, footerCell: nf(sum('am') + sum('pm')) },
+    ...(portalCount > 0 ? [
+      { key: 'pam', header: 'Portal AM', align: 'right' as const, sortValue: (r: FlatRow) => r.portal_am ?? -1, render: (r: FlatRow) => (r.portal_am == null ? '' : <span style={{ color: differs(r.am, r.portal_am) ? 'var(--danger)' : undefined }}>{nf(r.portal_am)}</span>), footerCell: nf(sum('portal_am')) },
+      { key: 'ppm', header: 'Portal PM', align: 'right' as const, sortValue: (r: FlatRow) => r.portal_pm ?? -1, render: (r: FlatRow) => (r.portal_pm == null ? '' : <span style={{ color: differs(r.pm, r.portal_pm) ? 'var(--danger)' : undefined }}>{nf(r.portal_pm)}</span>), footerCell: nf(sum('portal_pm')) },
+    ] : []),
+    { key: 'send', header: 'To be sent', align: 'right', sortValue: (r) => r.to_send, render: (r) => nf(r.to_send) },
+    { key: 'cb', header: 'C/B (book)', align: 'right', sortValue: (r) => r.cb, render: (r) => nf(r.cb) },
+    { key: 'loaded', header: 'Loaded Qty', align: 'right', sortValue: (r) => r.loaded, render: (r) => nf(r.loaded), footerCell: nf(sum('loaded')) },
+    { key: 'actcb', header: 'ACT-CB', align: 'right', sortValue: (r) => r.act_cb, render: (r) => nf(r.act_cb) },
+    { key: 'diff', header: 'Diff', align: 'right', sortValue: (r) => r.diff, render: (r) => <span style={{ color: r.diff !== 0 ? 'var(--danger)' : undefined }}>{nf(r.diff)}</span> },
+    { key: 'util', header: 'Cap. %', align: 'right', sortValue: (r) => r.util, render: (r) => r.util },
+    { key: 'flag', header: '', render: (r) => <span style={{ color: 'var(--danger)', fontWeight: 700 }}>{r.flag}</span> },
+  ];
+
   return (
     <Page>
-      <PageHeader title="BMC Receipts" subtitle="Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day." />
+      <PageHeader title="BMC Receipts" subtitle="Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day. Sync milk entry brings in the portal's morning and evening figures to compare." />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -177,6 +241,15 @@ export default function AdminBmcReceipts() {
         <button type="button" className="rp-pdf" onClick={() => void downloadPdf()} disabled={invalid || downloading || tooLongToDownload}>
           {downloading ? 'Preparing…' : 'Download PDF'}
         </button>
+        {portal?.allowed && (
+          <>
+            <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} disabled={invalid || tooLongToView || syncing || !portal.configured} onClick={() => void sync()}
+              title={portal.configured ? 'Fetch the milk collected from the portal for the dates above' : 'The portal login is not configured on the server yet'}>
+              {syncing ? 'Syncing…' : 'Sync milk entry'}
+            </button>
+            <button type="button" className="rp-pdf" onClick={() => void showRuns()}>Sync history</button>
+          </>
+        )}
         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Downloads can cover up to a year. The table below shows up to 31 days.</span>
       </div>
 
@@ -187,49 +260,69 @@ export default function AdminBmcReceipts() {
       {loading && <PageLoader />}
       {!loading && !error && !invalid && !tooLongToView && days.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No BMCs with a CC code to report.</p>}
 
-      {!loading && days.map((day) => (
-        <section key={day.date} style={{ marginBottom: 24 }}>
-          <h3 style={{ fontSize: '0.95rem', margin: '0 0 6px' }}>{ddmmyyyy(day.date)}</h3>
-          <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--white)' }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.8rem' }}>
-              <thead>
-                <tr style={{ background: 'var(--bg)' }}>
-                  {HEAD.map((h, i) => (
-                    <th key={i} style={{ ...cell, textAlign: i >= 5 ? 'right' : 'left', fontWeight: 600, whiteSpace: 'normal' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...day.rows, day.total].map((r) => {
-                  const isTotal = r.name === 'TOTAL';
-                  const flagged = r.flag === 'CB';
-                  return (
-                    <tr key={`${r.date}-${r.cc_code ?? 'total'}`} style={{ fontWeight: isTotal ? 700 : 400, background: isTotal ? 'var(--primary-light)' : flagged ? '#fef2f2' : undefined }}>
-                      <td style={left}>{r.sno ?? ''}</td>
-                      <td style={left}>{ddmmyyyy(r.date)}</td>
-                      <td style={left}>{r.team}</td>
-                      <td style={left}>{r.cc_code ?? ''}</td>
-                      <td style={left}>{r.name}</td>
-                      <td style={cell}>{nf(r.capacity)}</td>
-                      <td style={cell}>{nf(r.ob)}</td>
-                      <td style={cell}>{nf(r.am)}</td>
-                      <td style={cell}>{nf(r.pm)}</td>
-                      <td style={cell}>{nf(r.total)}</td>
-                      <td style={cell}>{nf(r.to_send)}</td>
-                      <td style={cell}>{nf(r.cb)}</td>
-                      <td style={cell}>{nf(r.loaded)}</td>
-                      <td style={cell}>{nf(r.act_cb)}</td>
-                      <td style={{ ...cell, color: r.diff !== 0 ? 'var(--danger)' : undefined }}>{nf(r.diff)}</td>
-                      <td style={cell}>{r.util}</td>
-                      <td style={{ ...cell, color: 'var(--danger)', fontWeight: 700 }}>{r.flag}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      {syncResult && (
+        <>
+          <div className="stats-grid">
+            <StatCard label="Fetched from portal" value={String(syncResult.fetched)} sub="BMC-day rows" />
+            <StatCard label="New" value={String(syncResult.inserted)} valueTone={syncResult.inserted ? 'positive' : undefined} />
+            <StatCard label="Corrected" value={String(syncResult.updated)} sub="Portal figure changed" valueTone={syncResult.updated ? 'warning' : undefined} />
+            <StatCard label="Unchanged" value={String(syncResult.unchanged)} sub="Nothing written" />
           </div>
-        </section>
-      ))}
+          {syncResult.unmatched.length > 0 && (
+            <ErrorBanner message={`${syncResult.unmatched.length} portal BMC(s) are not matched to a BMC here: ${syncResult.unmatched.map((u) => `${u.name} (${u.code})`).join(', ')}`} />
+          )}
+        </>
+      )}
+
+      {!loading && !invalid && !tooLongToView && days.length > 0 && (
+        <>
+          <div className="stats-grid">
+            <StatCard label="Collected AM (app)" value={`${nf(sum('am'))} L`} sub="Entered by BMCs" />
+            <StatCard label="Collected PM (app)" value={`${nf(sum('pm'))} L`} sub="Entered by BMCs" />
+            {portalCount > 0 && <StatCard label="Collected AM (portal)" value={`${nf(sum('portal_am'))} L`} sub={`${portalCount} BMC-days synced`} />}
+            {portalCount > 0 && <StatCard label="Collected PM (portal)" value={`${nf(sum('portal_pm'))} L`} sub={`${portalCount} BMC-days synced`} />}
+            <StatCard label="Loaded on tankers" value={`${nf(sum('loaded'))} L`} />
+          </div>
+          <DataTable<FlatRow>
+            rows={flat}
+            columns={columns}
+            getRowKey={(r) => `${r.date}-${r.cc_code ?? r.name}`}
+            getRowClassName={(r) => (r.flag === 'CB' ? 'row-warn' : '')}
+            searchPlaceholder="Search BMC or team…"
+            pageSize={50}
+            showTotalsRow
+            emptyMessage="No BMCs with a CC code to report."
+          />
+        </>
+      )}
+
+      {runs && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setRuns(null)}>
+          <div className="modal-card" style={{ maxWidth: 800 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">Portal sync history</div>
+            <div className="table-scroll-container">
+              <table className="data-table">
+                <thead><tr><th>When</th><th>By</th><th>Range</th><th>Result</th><th style={{ textAlign: 'right' }}>New</th><th style={{ textAlign: 'right' }}>Corrected</th><th style={{ textAlign: 'right' }}>Unchanged</th></tr></thead>
+                <tbody>
+                  {runs.length === 0 && <tr><td colSpan={7} style={{ color: 'var(--text-muted)' }}>No syncs yet.</td></tr>}
+                  {runs.map((r) => (
+                    <tr key={r.id}>
+                      <td>{new Date(r.started_at).toLocaleString('en-IN')}</td>
+                      <td>{r.started_by_name ?? ''}</td>
+                      <td>{ddmmyyyy(r.range_from)}{r.range_to !== r.range_from ? ` to ${ddmmyyyy(r.range_to)}` : ''}</td>
+                      <td>{r.status === 'ok' ? 'Done' : r.status === 'running' ? 'Running' : `Failed${r.error ? `: ${r.error}` : ''}`}</td>
+                      <td style={{ textAlign: 'right' }}>{r.inserted}</td>
+                      <td style={{ textAlign: 'right' }}>{r.updated}</td>
+                      <td style={{ textAlign: 'right' }}>{r.unchanged}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="modal-actions"><button type="button" className="btn-secondary" onClick={() => setRuns(null)}>Close</button></div>
+          </div>
+        </div>
+      )}
     </Page>
   );
 }
