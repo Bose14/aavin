@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../context/LanguageContext';
 import type { StageChipData } from './StagePipeline';
+import aavinLogo from '../assets/aavin-logo.png';
 
 export interface TankerFlowAnimationProps {
   chips?: Record<string, StageChipData>;
@@ -124,7 +125,7 @@ function numField(r: Record<string, any>, ...keys: string[]): number {
 }
 
 /**
- * Common interactive, responsive 7-stage plant tanker flow visualization & stage filter.
+ * Common 3D & shadow-enhanced interactive 7-stage plant tanker flow visualization & stage filter.
  * Drives table filtering via onSelectStage and displays live plant metrics when records are passed.
  */
 export function TankerFlowAnimation({
@@ -152,7 +153,6 @@ export function TankerFlowAnimation({
     if (onSelectStage) onSelectStage(key);
   };
 
-  // Cycle through stages automatically when Auto Demo is toggled ON
   useEffect(() => {
     if (!demoOn) return;
     let idx = 0;
@@ -164,7 +164,6 @@ export function TankerFlowAnimation({
     return () => window.clearInterval(timer);
   }, [demoOn]);
 
-  // Compute live Gross, Net, Fat, SNF, and Silo fill from real records (or clean demo values in Auto Demo)
   const metrics = useMemo(() => {
     if (demoOn) {
       const demoGross = activeStageKey === 'tare_done' || activeStageKey === 'cip_done' || activeStageKey === 'exited' ? 6120 : 14820;
@@ -218,7 +217,6 @@ export function TankerFlowAnimation({
     };
   }, [demoOn, activeStageKey, activeSpec, records, chips, totalTankersCount]);
 
-  // SVG element refs for smooth 60fps requestAnimationFrame transitions
   const truckRef = useRef<SVGGElement>(null);
   const gateArmRef = useRef<SVGGElement>(null);
   const tankFillRef = useRef<SVGRectElement>(null);
@@ -285,6 +283,8 @@ export function TankerFlowAnimation({
       cur.siloP += (tgt.siloP - cur.siloP) * 0.1;
       cur.gate += (tgt.gate - cur.gate) * 0.12;
 
+      const bounce = Math.abs(dx) > 1.2 ? Math.sin(t * 18) * 1.1 : 0;
+
       if (Math.abs(dx) > 0.6) {
         cur.wheelAngle = (cur.wheelAngle - dx * 1.4) % 360;
         spinRefs.current.forEach((w) => {
@@ -293,7 +293,7 @@ export function TankerFlowAnimation({
         if (roadDashRef.current) roadDashRef.current.setAttribute('stroke-dashoffset', ((t * 40) % 42).toFixed(1));
       }
 
-      if (truckRef.current) truckRef.current.setAttribute('transform', `translate(${cur.truckX.toFixed(1)},0)`);
+      if (truckRef.current) truckRef.current.setAttribute('transform', `translate(${cur.truckX.toFixed(1)},${bounce.toFixed(2)})`);
       if (gateArmRef.current) gateArmRef.current.setAttribute('transform', `rotate(${cur.gate.toFixed(1)} 68 242)`);
       if (tankFillRef.current) tankFillRef.current.setAttribute('y', cur.tankY.toFixed(1));
       if (tankWaveRef.current) tankWaveRef.current.setAttribute('d', wavePath(cur.tankY, 3, t * 2.4, 132, 320, 234));
@@ -367,7 +367,13 @@ export function TankerFlowAnimation({
     : `LIVE OVERVIEW (${totalTankersCount || records.length})`;
 
   return (
-    <section className={`card card-body motion-item ${className}`.trim()} style={{ marginBottom: '1rem' }}>
+    <section
+      className={`card card-body motion-item ${className}`.trim()}
+      style={{
+        marginBottom: '1rem',
+        boxShadow: '0 14px 36px -8px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(37, 139, 214, 0.05)',
+      }}
+    >
       {/* Top Bar: Title + Filter Summary Pills + Auto Demo */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         <div>
@@ -401,7 +407,7 @@ export function TankerFlowAnimation({
         </div>
       </div>
 
-      {/* Dedicated Live Metrics Strip (above SVG so nothing overlaps) */}
+      {/* Dedicated Live Metrics Strip */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <div
@@ -411,7 +417,14 @@ export function TankerFlowAnimation({
             onClick={() => handleStageSelect(activeStageKey === 'gross_done' ? '' : 'gross_done')}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleStageSelect(activeStageKey === 'gross_done' ? '' : 'gross_done'); }}
             className="tanker-flow-clickable"
-            style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 14px', minWidth: 132 }}
+            style={{
+              background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+              border: '1px solid var(--border)',
+              borderRadius: 12,
+              padding: '7px 14px',
+              minWidth: 136,
+              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
+            }}
           >
             <small style={{ display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
               Gross Weight (kg)
@@ -428,7 +441,14 @@ export function TankerFlowAnimation({
             onClick={() => handleStageSelect(activeStageKey === 'tare_done' ? '' : 'tare_done')}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleStageSelect(activeStageKey === 'tare_done' ? '' : 'tare_done'); }}
             className="tanker-flow-clickable"
-            style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 14px', minWidth: 132 }}
+            style={{
+              background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+              border: '1px solid var(--border)',
+              borderRadius: 12,
+              padding: '7px 14px',
+              minWidth: 136,
+              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
+            }}
           >
             <small style={{ display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
               Net Milk (L)
@@ -448,10 +468,12 @@ export function TankerFlowAnimation({
             fontWeight: 700,
             letterSpacing: '0.05em',
             color: '#ffffff',
-            background: activeStageKey === 'exited' ? 'var(--success)' : 'var(--primary)',
-            padding: '7px 14px',
+            background: activeStageKey === 'exited'
+              ? 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)'
+              : 'linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%)',
+            padding: '8px 15px',
             borderRadius: 999,
-            boxShadow: '0 4px 14px rgba(37, 139, 214, 0.22)',
+            boxShadow: '0 6px 18px rgba(37, 139, 214, 0.28), inset 0 1px 0 rgba(255,255,255,0.25)',
           }}
         >
           <span className="tanker-flow-phase-dot" style={{ background: '#ffffff' }} />
@@ -459,48 +481,86 @@ export function TankerFlowAnimation({
         </div>
       </div>
 
-      {/* Realistic Plant SVG */}
-      <div style={{ border: '1px solid var(--border)', borderRadius: 14, background: 'linear-gradient(180deg, #f8fbff 0%, #f1f5f9 100%)', overflow: 'hidden' }}>
-        <svg viewBox="0 0 960 330" style={{ display: 'block', width: '100%', height: 'auto' }} role="img" aria-label="Realistic milk tanker plant sequence">
+      {/* 3D & Shadow Realistic Plant SVG */}
+      <div
+        style={{
+          border: '1px solid var(--border)',
+          borderRadius: 16,
+          background: 'linear-gradient(180deg, #eef6fd 0%, #f8fafc 68%, #e2e8f0 100%)',
+          boxShadow: 'inset 0 2px 10px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05)',
+          overflow: 'hidden',
+        }}
+      >
+        <svg viewBox="0 0 960 336" style={{ display: 'block', width: '100%', height: 'auto' }} role="img" aria-label="3D Milk tanker plant sequence">
           <defs>
+            <filter id={`${uid}-shadowSoft`} x="-15%" y="-15%" width="130%" height="140%">
+              <feDropShadow dx="2" dy="5" stdDeviation="4" floodColor="#0f172a" floodOpacity="0.16" />
+            </filter>
+            <filter id={`${uid}-shadowDeep`} x="-20%" y="-20%" width="145%" height="150%">
+              <feDropShadow dx="4" dy="8" stdDeviation="6" floodColor="#0f172a" floodOpacity="0.24" />
+            </filter>
+            <filter id={`${uid}-glowBlue`} x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#258bd6" floodOpacity="0.65" />
+            </filter>
+
             <pattern id={`${uid}-grid`} width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="1.5" cy="1.5" r="1" fill="#cbd5e1" opacity="0.45" />
+              <circle cx="1.5" cy="1.5" r="1" fill="#94a3b8" opacity="0.28" />
             </pattern>
             <pattern id={`${uid}-hazard`} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="7" height="14" fill="#f59e0b" />
               <rect x="7" width="7" height="14" fill="#1e293b" />
             </pattern>
-            <linearGradient id={`${uid}-steelV`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#ffffff" />
-              <stop offset="0.28" stopColor="#e2e8f0" />
-              <stop offset="0.68" stopColor="#94a3b8" />
+
+            <linearGradient id={`${uid}-tank3d`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#cbd5e1" />
+              <stop offset="0.14" stopColor="#ffffff" />
+              <stop offset="0.32" stopColor="#f1f5f9" />
+              <stop offset="0.65" stopColor="#94a3b8" />
+              <stop offset="0.86" stopColor="#64748b" />
               <stop offset="1" stopColor="#cbd5e1" />
             </linearGradient>
-            <linearGradient id={`${uid}-steelH`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="#94a3b8" />
-              <stop offset="0.3" stopColor="#ffffff" />
-              <stop offset="0.72" stopColor="#cbd5e1" />
-              <stop offset="1" stopColor="#64748b" />
+            <linearGradient id={`${uid}-silo3d`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#64748b" />
+              <stop offset="0.18" stopColor="#e2e8f0" />
+              <stop offset="0.34" stopColor="#ffffff" />
+              <stop offset="0.62" stopColor="#cbd5e1" />
+              <stop offset="0.88" stopColor="#64748b" />
+              <stop offset="1" stopColor="#475569" />
             </linearGradient>
-            <linearGradient id={`${uid}-cab`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#38a0ea" />
-              <stop offset="0.55" stopColor="#258bd6" />
-              <stop offset="1" stopColor="#175d96" />
+            <linearGradient id={`${uid}-cab3d`} x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#60b5f7" />
+              <stop offset="0.45" stopColor="#258bd6" />
+              <stop offset="1" stopColor="#134e82" />
             </linearGradient>
-            <linearGradient id={`${uid}-glass`} x1="0" x2="1" y1="0" y2="1">
-              <stop offset="0" stopColor="#e0f2fe" />
-              <stop offset="0.6" stopColor="#7dd3fc" />
-              <stop offset="1" stopColor="#0284c7" />
+            <linearGradient id={`${uid}-glass3d`} x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#f0f9ff" />
+              <stop offset="0.5" stopColor="#7dd3fc" />
+              <stop offset="1" stopColor="#0369a1" />
             </linearGradient>
-            <linearGradient id={`${uid}-milk`} x1="0" x2="0" y1="0" y2="1">
+            <linearGradient id={`${uid}-milk3d`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor="#ffffff" />
-              <stop offset="1" stopColor="#f3ebd8" />
+              <stop offset="0.6" stopColor="#faf6ed" />
+              <stop offset="1" stopColor="#e7dec8" />
+            </linearGradient>
+            <linearGradient id={`${uid}-headlight`} x1="1" x2="0" y1="0.5" y2="0.5">
+              <stop offset="0" stopColor="#fef08a" stopOpacity="0.55" />
+              <stop offset="1" stopColor="#fef08a" stopOpacity="0" />
             </linearGradient>
             <linearGradient id={`${uid}-scan`} x1="0" x2="1">
               <stop offset="0" stopColor="#258bd6" stopOpacity="0" />
-              <stop offset="0.5" stopColor="#258bd6" stopOpacity="0.95" />
+              <stop offset="0.5" stopColor="#38bdf8" stopOpacity="0.95" />
               <stop offset="1" stopColor="#258bd6" stopOpacity="0" />
             </linearGradient>
+            <linearGradient id={`${uid}-apron`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#cbd5e1" />
+              <stop offset="1" stopColor="#94a3b8" />
+            </linearGradient>
+            <radialGradient id={`${uid}-wheelRim`} cx="40%" cy="35%" r="60%">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="0.55" stopColor="#cbd5e1" />
+              <stop offset="1" stopColor="#64748b" />
+            </radialGradient>
+
             <clipPath id={`${uid}-tankClip`}>
               <rect x="132" y="122" width="320" height="106" rx="22" />
             </clipPath>
@@ -509,159 +569,173 @@ export function TankerFlowAnimation({
             </clipPath>
           </defs>
 
-          <rect width="960" height="330" fill={`url(#${uid}-grid)`} />
-          <rect x="150" y="20" width="460" height="8" rx="4" fill="#cbd5e1" opacity="0.6" />
-          <line x1="180" y1="28" x2="180" y2="275" stroke="#cbd5e1" strokeWidth="3" opacity="0.45" />
-          <line x1="580" y1="28" x2="580" y2="275" stroke="#cbd5e1" strokeWidth="3" opacity="0.45" />
+          {/* 3D Bay Canopy & Concrete Road Apron */}
+          <rect width="960" height="336" fill={`url(#${uid}-grid)`} />
+          <polygon points="155,26 605,26 590,38 170,38" fill="#64748b" opacity="0.16" />
+          <rect x="148" y="18" width="464" height="10" rx="4" fill={`url(#${uid}-tank3d)`} stroke="#94a3b8" filter={`url(#${uid}-shadowSoft)`} />
+          <line x1="180" y1="28" x2="180" y2="275" stroke="#94a3b8" strokeWidth="4" opacity="0.45" />
+          <line x1="580" y1="28" x2="580" y2="275" stroke="#94a3b8" strokeWidth="4" opacity="0.45" />
 
-          <rect x="0" y="275" width="960" height="55" fill="#e2e8f0" opacity="0.55" />
-          <line x1="0" y1="275" x2="960" y2="275" stroke="#94a3b8" strokeWidth="2" />
-          <line ref={roadDashRef} x1="0" y1="292" x2="960" y2="292" stroke="#64748b" strokeWidth="2.5" strokeDasharray="24 18" />
+          <polygon points="0,275 960,275 960,336 0,336" fill={`url(#${uid}-apron)`} opacity="0.48" />
+          <line x1="0" y1="275" x2="960" y2="275" stroke="#64748b" strokeWidth="2" />
+          <line ref={roadDashRef} x1="0" y1="294" x2="960" y2="294" stroke="#475569" strokeWidth="2.5" strokeDasharray="24 18" />
 
-          {/* 1. Security Gate Cabin & Boom Barrier */}
-          <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'vehicle_entered' ? '' : 'vehicle_entered')}>
+          {/* 1. 3D Isometric Security Gate Cabin & Boom Barrier */}
+          <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'vehicle_entered' ? '' : 'vehicle_entered')} filter={`url(#${uid}-shadowSoft)`}>
             <title>Click to filter: Security Gate Inward Entry</title>
-            <rect x="18" y="182" width="44" height="93" rx="4" fill="#334155" />
-            <rect x="24" y="192" width="32" height="24" rx="3" fill={`url(#${uid}-glass)`} />
-            <rect x="14" y="176" width="52" height="8" rx="2" fill="#1e293b" />
+            <ellipse cx="44" cy="277" rx="34" ry="5" fill="#0f172a" opacity="0.22" />
+            <rect x="16" y="182" width="38" height="93" rx="3" fill="#334155" />
+            <polygon points="54,182 66,188 66,275 54,275" fill="#1e293b" />
+            <rect x="21" y="192" width="28" height="24" rx="3" fill={`url(#${uid}-glass3d)`} />
+            <polygon points="10,182 58,182 70,188 18,188" fill="#0f172a" />
+            <rect x="10" y="175" width="48" height="7" rx="2" fill="#1e293b" />
             <g ref={gateArmRef}>
-              <rect x="68" y="238" width="96" height="7" rx="3.5" fill={`url(#${uid}-hazard)`} />
+              <rect x="68" y="238" width="96" height="7" rx="3.5" fill={`url(#${uid}-hazard)`} stroke="#1e293b" strokeWidth="0.6" />
             </g>
-            <circle cx="68" cy="242" r="6" fill="#475569" />
-            <text x="40" y="315" textAnchor="middle" fontSize="10" fontWeight="700" fill="#64748b">SECURITY GATE</text>
+            <circle cx="68" cy="242" r="6.5" fill="#475569" stroke="#1e293b" />
+            <text x="40" y="320" textAnchor="middle" fontSize="10" fontWeight="700" fill="#475569">SECURITY GATE</text>
           </g>
 
-          {/* Traffic Signal -> Exit */}
-          <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'exited' ? '' : 'exited')}>
+          {/* 3D Traffic Signal -> Exit */}
+          <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'exited' ? '' : 'exited')} filter={`url(#${uid}-shadowSoft)`}>
             <title>Click to filter: Security Gate Outward</title>
-            <rect x="64" y="168" width="14" height="34" rx="4" fill="#0f172a" />
-            <circle ref={sigRedRef} cx="71" cy="177" r="3.8" fill="#ef4444" />
-            <circle ref={sigGreenRef} cx="71" cy="191" r="3.8" fill="#334155" />
-            <text x="71" y="162" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#16a34a">EXIT</text>
+            <rect x="64" y="168" width="16" height="35" rx="4" fill="#0f172a" stroke="#334155" />
+            <circle ref={sigRedRef} cx="72" cy="177" r="4" fill="#ef4444" />
+            <circle ref={sigGreenRef} cx="72" cy="191" r="4" fill="#334155" />
+            <text x="72" y="161" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#16a34a">EXIT</text>
           </g>
 
-          {/* 2. Weighbridge Deck + LED Board */}
+          {/* 2. 3D Beveled Weighbridge Deck + Glowing LED Board */}
           <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'gross_done' ? '' : 'gross_done')}>
             <title>Click to filter: Gross Weighment</title>
-            <rect x="165" y="272" width="465" height="8" rx="2" fill="#334155" />
-            <rect x="168" y="268" width="459" height="6" rx="2" fill={`url(#${uid}-hazard)`} />
-            <rect x="16" y="16" width="214" height="34" rx="7" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
-            <text x="123" y="33" textAnchor="middle" dominantBaseline="central" fontSize="11.5" fontWeight="700" fill="#38bdf8" fontFamily="monospace">
-              WEIGHBRIDGE: {metrics.gross.toLocaleString('en-IN')} KG
-            </text>
-            <text x="320" y="315" textAnchor="middle" fontSize="10" fontWeight="700" fill="#64748b">WEIGHBRIDGE DECK</text>
+            <rect x="163" y="274" width="470" height="8" rx="3" fill="#0f172a" opacity="0.22" />
+            <rect x="165" y="271" width="465" height="6" rx="2" fill="#1e293b" />
+            <rect x="168" y="266" width="459" height="6" rx="2" fill={`url(#${uid}-hazard)`} filter={`url(#${uid}-shadowSoft)`} />
+            <g filter={`url(#${uid}-shadowDeep)`}>
+              <rect x="16" y="16" width="218" height="36" rx="8" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
+              <rect x="19" y="19" width="212" height="30" rx="6" fill="none" stroke="#38bdf8" strokeOpacity="0.25" />
+              <text x="125" y="34" textAnchor="middle" dominantBaseline="central" fontSize="11.5" fontWeight="700" fill="#38bdf8" fontFamily="monospace" filter={`url(#${uid}-glowBlue)`}>
+                WEIGHBRIDGE: {metrics.gross.toLocaleString('en-IN')} KG
+              </text>
+            </g>
+            <text x="320" y="320" textAnchor="middle" fontSize="10" fontWeight="700" fill="#475569">WEIGHBRIDGE DECK</text>
           </g>
 
           {/* 3. QC Lab Bay Post */}
           <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'qc_done' ? '' : 'qc_done')}>
             <title>Click to filter: QC Sampling & Testing</title>
-            <rect x="557" y="28" width="6" height="247" fill="#64748b" opacity="0.35" />
-            <text x="560" y="315" textAnchor="middle" fontSize="10" fontWeight="700" fill="#64748b">QC LAB BAY</text>
+            <rect x="557" y="28" width="7" height="247" fill={`url(#${uid}-tank3d)`} opacity="0.75" />
+            <text x="560" y="320" textAnchor="middle" fontSize="10" fontWeight="700" fill="#475569">QC LAB BAY</text>
           </g>
 
-          {/* 4. Hose, Pump & Silo */}
-          <path ref={hoseOuterRef} d="M582 222 C 625 222 630 250 676 250" fill="none" stroke="#64748b" strokeWidth="8" strokeLinecap="round" opacity="0" />
+          {/* 4. Hose, Pump & 3D Silo */}
+          <path ref={hoseOuterRef} d="M582 222 C 625 222 630 250 676 250" fill="none" stroke="#475569" strokeWidth="9" strokeLinecap="round" opacity="0" filter={`url(#${uid}-shadowSoft)`} />
           <path ref={hoseInnerRef} d="M582 222 C 625 222 630 250 676 250" fill="none" stroke="#e2e8f0" strokeWidth="2" strokeDasharray="5 5" opacity="0" />
           <g>
             {Array.from({ length: 12 }).map((_, i) => (
-              <circle key={i} ref={(el) => { particleRefs.current[i] = el; }} r={2.8} fill="#fffdf6" stroke="#cbd5e1" strokeWidth="0.8" opacity="0" />
+              <circle key={i} ref={(el) => { particleRefs.current[i] = el; }} r={2.8} fill="#fffdf6" stroke="#94a3b8" strokeWidth="0.8" opacity="0" />
             ))}
           </g>
 
-          <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'unloaded' ? '' : 'unloaded')} transform="translate(674, 232)">
+          <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'unloaded' ? '' : 'unloaded')} transform="translate(674, 232)" filter={`url(#${uid}-shadowSoft)`}>
             <title>Click to filter: Milk Unloading / Reception</title>
-            <rect x="0" y="0" width="44" height="42" rx="6" fill="#334155" stroke="#1e293b" />
+            <rect x="0" y="0" width="44" height="42" rx="7" fill="#334155" stroke="#1e293b" />
             <circle cx="22" cy="21" r="11" fill="#0f172a" />
             <g ref={impellerRef} transform="translate(22,21)">
               <line x1="-7" y1="0" x2="7" y2="0" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" />
               <line x1="0" y1="-7" x2="0" y2="7" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" />
             </g>
-            <path d="M44 20 H98" stroke="#64748b" strokeWidth="6" />
+            <path d="M44 20 H98" stroke="#475569" strokeWidth="7" />
           </g>
-          <g ref={flowMeterRef} opacity="0">
-            <rect x="650" y="192" width="92" height="26" rx="8" fill="#ffffff" stroke="#cbd5e1" />
-            <text x="696" y="209" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">1,250 L/min</text>
+          <g ref={flowMeterRef} opacity="0" filter={`url(#${uid}-shadowSoft)`}>
+            <rect x="650" y="190" width="92" height="26" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+            <text x="696" y="203" dominantBaseline="central" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">1,250 L/min</text>
           </g>
 
-          {/* Silo */}
-          <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'unloaded' ? '' : 'unloaded')}>
+          {/* 3D Cylindrical Plant Silo */}
+          <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'unloaded' ? '' : 'unloaded')} filter={`url(#${uid}-shadowDeep)`}>
             <title>Click to filter: Milk Unloading / Reception</title>
-            <line x1="784" y1="254" x2="776" y2="275" stroke="#475569" strokeWidth="5" />
-            <line x1="858" y1="254" x2="866" y2="275" stroke="#475569" strokeWidth="5" />
-            <path d="M770 250 L872 250 L842 273 L800 273 Z" fill={`url(#${uid}-steelH)`} stroke="#64748b" strokeWidth="1.2" />
-            <rect x="768" y="76" width="106" height="176" rx="4" fill={`url(#${uid}-steelH)`} stroke="#64748b" strokeWidth="1.2" />
-            <path d="M768 78 Q821 38 874 78 Z" fill={`url(#${uid}-steelH)`} stroke="#64748b" strokeWidth="1.2" />
-            <rect x="811" y="34" width="20" height="16" rx="3" fill="#258bd6" />
+            <ellipse cx="834" cy="276" rx="68" ry="8" fill="#0f172a" opacity="0.24" />
+            <line x1="784" y1="254" x2="776" y2="275" stroke="#334155" strokeWidth="6" />
+            <line x1="858" y1="254" x2="866" y2="275" stroke="#334155" strokeWidth="6" />
+            <path d="M770 250 L872 250 L842 273 L800 273 Z" fill={`url(#${uid}-silo3d)`} stroke="#64748b" strokeWidth="1.2" />
+            <rect x="768" y="76" width="106" height="176" rx="4" fill={`url(#${uid}-silo3d)`} stroke="#64748b" strokeWidth="1.2" />
+            <path d="M768 78 Q821 36 874 78 Z" fill={`url(#${uid}-silo3d)`} stroke="#64748b" strokeWidth="1.2" />
+            <rect x="810" y="32" width="22" height="17" rx="4" fill={`url(#${uid}-cab3d)`} />
             <g clipPath={`url(#${uid}-siloClip)`}>
-              <rect ref={siloFillRef} x="774" y="254" width="94" height="0" fill={`url(#${uid}-milk)`} />
+              <rect ref={siloFillRef} x="774" y="254" width="94" height="0" fill={`url(#${uid}-milk3d)`} />
               <path ref={siloWaveRef} fill="#ffffff" />
             </g>
-            <rect x="778" y="94" width="6" height="146" rx="3" fill="#0f172a" opacity="0.2" />
-            <line x1="768" y1="134" x2="874" y2="134" stroke="#64748b" strokeOpacity="0.45" />
-            <line x1="768" y1="194" x2="874" y2="194" stroke="#64748b" strokeOpacity="0.45" />
-            <line x1="878" y1="88" x2="878" y2="252" stroke="#475569" strokeWidth="2" />
-            <line x1="886" y1="88" x2="886" y2="252" stroke="#475569" strokeWidth="2" />
-            <g stroke="#475569" strokeWidth="1.5">
+            <rect x="778" y="94" width="7" height="146" rx="3.5" fill="#0f172a" opacity="0.22" />
+            <line x1="768" y1="134" x2="874" y2="134" stroke="#475569" strokeOpacity="0.45" />
+            <line x1="768" y1="194" x2="874" y2="194" stroke="#475569" strokeOpacity="0.45" />
+            <line x1="878" y1="88" x2="878" y2="252" stroke="#334155" strokeWidth="2.2" />
+            <line x1="886" y1="88" x2="886" y2="252" stroke="#334155" strokeWidth="2.2" />
+            <g stroke="#334155" strokeWidth="1.5">
               {[108, 128, 148, 168, 188, 208, 228].map((y) => (
                 <line key={y} x1="878" y1={y} x2="886" y2={y} />
               ))}
             </g>
-            <text x="821" y="315" textAnchor="middle" fontSize="10" fontWeight="700" fill="#64748b" letterSpacing="1.2">SILO</text>
+            <text x="821" y="320" textAnchor="middle" fontSize="10" fontWeight="700" fill="#475569" letterSpacing="1.2">SILO</text>
           </g>
 
-          {/* 5. 3-Compartment Insulated Tanker */}
-          <g ref={truckRef} transform="translate(175, 0)">
-            <ellipse cx="235" cy="274" rx="238" ry="6" fill="#0f172a" opacity="0.1" />
+          {/* 5. 3D Shaded 3-Compartment Tanker Truck with Aavin Logo */}
+          <g ref={truckRef} transform="translate(175, 0)" filter={`url(#${uid}-shadowDeep)`}>
+            <ellipse cx="235" cy="274" rx="236" ry="8" fill="#0f172a" opacity="0.28" />
+            <polygon points="8,171 -64,154 -64,190" fill={`url(#${uid}-headlight)`} />
             <rect x="108" y="88" width="7" height="44" rx="3" fill="#475569" />
-            <rect x="14" y="232" width="444" height="12" rx="3" fill="#1e293b" />
+            <rect x="14" y="232" width="444" height="12" rx="3" fill="#0f172a" />
             <rect x="6" y="214" width="12" height="24" rx="3" fill="#334155" />
-            <rect x="6" y="164" width="6" height="14" rx="2" fill="#fde68a" />
+            <rect x="5" y="164" width="7" height="14" rx="2" fill="#fef08a" filter={`url(#${uid}-glowBlue)`} />
 
-            <path d="M16 164 Q16 130 38 126 L74 120 Q100 118 114 140 L120 232 L16 232 Z" fill={`url(#${uid}-cab)`} />
-            <path d="M26 148 Q28 134 46 132 L72 129 Q88 129 98 148 L98 164 L26 164 Z" fill={`url(#${uid}-glass)`} />
-            <path d="M32 142 L56 138" stroke="#ffffff" strokeWidth="2" opacity="0.65" strokeLinecap="round" />
-            <rect x="62" y="194" width="18" height="3.5" rx="1.5" fill="#0f172a" opacity="0.4" />
-            <rect x="16" y="214" width="104" height="18" fill="#0f172a" opacity="0.18" />
+            <path d="M16 164 Q16 130 38 126 L74 120 Q100 118 114 140 L120 232 L16 232 Z" fill={`url(#${uid}-cab3d)`} />
+            <path d="M26 148 Q28 134 46 132 L72 129 Q88 129 98 148 L98 164 L26 164 Z" fill={`url(#${uid}-glass3d)`} />
+            <path d="M32 142 L56 138" stroke="#ffffff" strokeWidth="2" opacity="0.7" strokeLinecap="round" />
+            <rect x="62" y="194" width="18" height="3.5" rx="1.5" fill="#0f172a" opacity="0.45" />
+            <rect x="16" y="214" width="104" height="18" fill="#0f172a" opacity="0.22" />
 
-            <rect x="132" y="122" width="320" height="106" rx="22" fill={`url(#${uid}-steelV)`} stroke="#64748b" strokeWidth="1.4" />
+            <rect x="132" y="122" width="320" height="106" rx="22" fill={`url(#${uid}-tank3d)`} stroke="#64748b" strokeWidth="1.4" />
             <g clipPath={`url(#${uid}-tankClip)`}>
-              <rect x="132" y="122" width="320" height="106" fill="#0f172a" opacity="0.05" />
-              <rect ref={tankFillRef} x="132" y="152" width="320" height="82" fill={`url(#${uid}-milk)`} />
+              <rect x="132" y="122" width="320" height="106" fill="#0f172a" opacity="0.06" />
+              <rect ref={tankFillRef} x="132" y="152" width="320" height="82" fill={`url(#${uid}-milk3d)`} />
               <path ref={tankWaveRef} fill="#ffffff" />
-              <rect ref={scanRef} x="132" y="122" width="320" height="7" fill={`url(#${uid}-scan)`} opacity="0" />
+              <rect x="132" y="210" width="320" height="18" fill="#0f172a" opacity="0.14" />
+              <rect ref={scanRef} x="132" y="122" width="320" height="7" fill={`url(#${uid}-scan)`} opacity="0" filter={`url(#${uid}-glowBlue)`} />
             </g>
-            <path d="M156 134 Q292 128 432 134" stroke="#ffffff" strokeWidth="3" fill="none" opacity="0.7" strokeLinecap="round" />
-            <line x1="238" y1="123" x2="238" y2="227" stroke="#64748b" strokeWidth="2" strokeDasharray="4 3" opacity="0.65" />
-            <line x1="346" y1="123" x2="346" y2="227" stroke="#64748b" strokeWidth="2" strokeDasharray="4 3" opacity="0.65" />
-            <text x="185" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#475569">FC</text>
-            <text x="292" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#475569">MC</text>
-            <text x="398" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#475569">BC</text>
+            <path d="M156 132 Q292 126 432 132" stroke="#ffffff" strokeWidth="3.5" fill="none" opacity="0.85" strokeLinecap="round" />
+            <line x1="238" y1="123" x2="238" y2="227" stroke="#475569" strokeWidth="2.2" strokeDasharray="4 3" opacity="0.7" />
+            <line x1="346" y1="123" x2="346" y2="227" stroke="#475569" strokeWidth="2.2" strokeDasharray="4 3" opacity="0.7" />
+            <text x="185" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155">FC</text>
+            <text x="292" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155">MC</text>
+            <text x="398" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155">BC</text>
+            {/* Aavin Logo on Center Compartment (MC) */}
+            <image href={aavinLogo} x="255" y="149" width="74" height="42" preserveAspectRatio="xMidYMid meet" />
 
             {/* 3 Top Manhole Hatches -> CIP */}
             <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'cip_done' ? '' : 'cip_done')}>
               <title>Click to filter: CIP - Cleaning In Place</title>
-              <rect x="174" y="110" width="22" height="12" rx="3" fill="#cbd5e1" stroke="#64748b" />
-              <rect x="281" y="110" width="22" height="12" rx="3" fill="#cbd5e1" stroke="#64748b" />
-              <rect x="387" y="110" width="22" height="12" rx="3" fill="#cbd5e1" stroke="#64748b" />
+              <rect x="174" y="110" width="22" height="12" rx="3" fill={`url(#${uid}-tank3d)`} stroke="#64748b" />
+              <rect x="281" y="110" width="22" height="12" rx="3" fill={`url(#${uid}-tank3d)`} stroke="#64748b" />
+              <rect x="387" y="110" width="22" height="12" rx="3" fill={`url(#${uid}-tank3d)`} stroke="#64748b" />
             </g>
 
-            <rect x="406" y="176" width="38" height="46" rx="5" fill="#1e293b" />
+            <rect x="406" y="176" width="38" height="46" rx="6" fill="#1e293b" stroke="#0f172a" />
             <circle cx="425" cy="190" r="4" fill="#f59e0b" />
             <circle ref={pumpLedRef} cx="425" cy="206" r="4.5" fill="#94a3b8" />
 
             {/* CIP 3-Head Spray Jets */}
-            <g ref={sprayRef} opacity="0">
+            <g ref={sprayRef} opacity="0" filter={`url(#${uid}-glowBlue)`}>
               {[185, 292, 398].map((cx, idx) => (
                 <g key={cx} transform={`translate(${cx},110)`}>
-                  <path d="M0 0 L-22 -36 M0 0 L0 -44 M0 0 L22 -36" stroke="#258bd6" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M0 0 L-22 -36 M0 0 L0 -44 M0 0 L22 -36" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" />
                   <circle cy="-3" r="5" fill="#7dd3fc" />
-                  {idx === 1 && <circle ref={cipRingRef} cy="-3" r="14" fill="none" stroke="#258bd6" strokeWidth="2" strokeDasharray="5 5" />}
+                  {idx === 1 && <circle ref={cipRingRef} cy="-3" r="14" fill="none" stroke="#38bdf8" strokeWidth="2" strokeDasharray="5 5" />}
                 </g>
               ))}
             </g>
 
             {/* QC Badges */}
-            <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'qc_done' ? '' : 'qc_done')}>
+            <g className="tanker-flow-clickable" onClick={() => handleStageSelect(activeStageKey === 'qc_done' ? '' : 'qc_done')} filter={`url(#${uid}-shadowSoft)`}>
               <title>Click to filter: QC Sampling & Testing</title>
               {[185, 292, 398].map((cx, idx) => (
                 <g key={cx} transform={`translate(${cx} 84)`}>
@@ -681,7 +755,7 @@ export function TankerFlowAnimation({
               </g>
             </g>
 
-            {/* Mudguards & Alloy Wheels */}
+            {/* Mudguards & 3D Recessed Alloy Wheels */}
             <path d="M28 232 Q50 210 72 232" fill="#0f172a" />
             <path d="M180 232 Q204 208 228 232" fill="#0f172a" />
             <path d="M362 232 Q386 208 410 232" fill="#0f172a" />
@@ -689,11 +763,12 @@ export function TankerFlowAnimation({
 
             {[50, 204, 386, 424].map((wx, idx) => (
               <g key={wx} transform={`translate(${wx} 252)`}>
-                <circle r="19" fill="#111827" />
+                <circle r="19" fill="#0f172a" />
+                <circle r="15" fill="none" stroke="#334155" strokeWidth="2" />
                 <g ref={(el) => { spinRefs.current[idx] = el; }}>
-                  <circle r="11" fill="#e2e8f0" />
-                  <circle r="4" fill="#64748b" />
-                  <g stroke="#64748b" strokeWidth="2.2">
+                  <circle r="11" fill={`url(#${uid}-wheelRim)`} />
+                  <circle r="4" fill="#475569" />
+                  <g stroke="#475569" strokeWidth="2.2">
                     <line x1="-9" y1="0" x2="9" y2="0" />
                     <line x1="0" y1="-9" x2="0" y2="9" />
                   </g>
@@ -708,10 +783,11 @@ export function TankerFlowAnimation({
       <div
         style={{
           marginTop: 12,
-          background: 'var(--primary-light)',
+          background: 'linear-gradient(90deg, var(--primary-light) 0%, #f4f9fe 100%)',
           border: '1px solid rgba(37, 139, 214, 0.22)',
           borderRadius: 10,
           padding: '9px 14px',
+          boxShadow: '0 2px 8px rgba(37, 139, 214, 0.06)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
