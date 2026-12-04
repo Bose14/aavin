@@ -1326,10 +1326,10 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
     <Page embedded={!!embedded}>
       {/* 1. Header */}
       <PageHeader title={qcSubTab === 'gate-pass'
-              ? (lang === 'ta' ? 'வாயில் அனுமதிச் சீட்டு (Gate Pass Details)' : 'Gate Pass Issuance (After CIP)')
+              ? (lang === 'ta' ? 'வெளியேறுதல்' : 'Security Gate Outward / GATE PASS')
               : qcSubTab === 'cip'
-              ? (lang === 'ta' ? 'சி.ஐ.பி சுத்தம் செய்தல் (CIP Details)' : 'Tanker CIP Sanitization Details')
-              : (lang === 'ta' ? 'தரக்கட்டுப்பாட்டு ஆய்வகம் (QC Laboratory)' : 'QC Laboratory Milk Inspection')} />
+              ? (lang === 'ta' ? 'டேங்கர் சுத்தம் செய்தல்' : 'CIP - Cleaning In Place')
+              : (lang === 'ta' ? 'தரக்கட்டுப்பாட்டுப் பரிசோதனை' : 'QC Sampling & Testing')} />
 
       {error && <ErrorBanner message={error} onRetry={fetchTankers} />}
       {successMsg && (

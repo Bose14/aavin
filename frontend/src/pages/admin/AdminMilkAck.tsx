@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { useTranslation } from '../../context/LanguageContext';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
@@ -83,6 +84,7 @@ const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whit
 const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminMilkAck() {
+  const { t } = useTranslation();
   const today = getLocalTodayIso();
   const [month, setMonth] = useState(() => previousMonth(today));
   const [selection, setSelection] = useState<Selection>({ mode: 'period', period: '1-10' });
@@ -186,7 +188,7 @@ export default function AdminMilkAck() {
 
   return (
     <Page>
-      <PageHeader title="Milk Ack Report" subtitle="What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms." />
+      <PageHeader title={t('navMilkAckReport')} subtitle="What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms." />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0 8px' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>

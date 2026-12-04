@@ -412,7 +412,7 @@ export default function UnloadingBay({ embedded }: { embedded?: EmbeddedEdit } =
   return (
     <Page embedded={!!embedded}>
       {/* 1. Header */}
-      <PageHeader title={<>Milk Unloading Bay &amp; Silo Intake</>} />
+      <PageHeader title={lang === 'ta' ? 'பால் இறக்குதல்' : 'Milk Unloading / Reception'} />
 
       {error && <ErrorBanner message={error} onRetry={fetchTankers} />}
       {successMsg && (
