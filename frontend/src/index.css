@@ -847,6 +847,13 @@ input[type="checkbox"], input[type="radio"] {
   overscroll-behavior: contain;
 }
 [aria-modal="true"] > *, .modal-backdrop > * { margin-top: auto; margin-bottom: auto; }
+@media (min-width: 821px) {
+  .main-content [aria-modal="true"],
+  .main-content .modal-backdrop {
+    padding-left: calc(var(--sidebar-w) + 1.5rem) !important;
+    padding-right: 1.5rem !important;
+  }
+}
 @supports (height: 100dvh) {
   [aria-modal="true"] > [style*="max-height: 9"] { max-height: calc(100dvh - 2rem) !important; }
 }
