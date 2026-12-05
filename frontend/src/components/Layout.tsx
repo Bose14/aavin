@@ -66,10 +66,10 @@ const adminNav: NavItem[] = [
 ];
 
 const unitNav: NavItem[] = [
+  { to: '/bmc/dispatch', fallbackLabel: 'Tanker Dispatch' },
   { to: '/bmc/abstract', fallbackLabel: 'BMC Abstract Report' },
   { to: '/bmc/detail', fallbackLabel: 'Detailed BMC Report' },
   { to: '/bmc/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
-  { to: '/bmc/dispatch', fallbackLabel: 'Tanker Dispatch' },
 ];
 
 const gateNav: NavItem[] = [

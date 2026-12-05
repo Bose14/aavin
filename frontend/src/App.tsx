@@ -120,8 +120,8 @@ export default function App() {
 
             {/* BMC portal */}
             <Route path="/admin/milk-entry" element={<Navigate to="/admin/bmc-abstract" replace />} />
-            <Route path="/bmc/milk-entry" element={<Navigate to="/bmc/abstract" replace />} />
-            <Route path="/bmc" element={<Navigate to="/bmc/abstract" replace />} />
+            <Route path="/bmc/milk-entry" element={<Navigate to="/bmc/dispatch" replace />} />
+            <Route path="/bmc" element={<Navigate to="/bmc/dispatch" replace />} />
             <Route path="/bmc/analytics" element={<ProtectedRoute role="bmc"><Layout><BmcAnalytics /></Layout></ProtectedRoute>} />
             <Route path="/bmc/dispatch-analytics" element={<ProtectedRoute role="bmc"><Layout><UnitDashboard /></Layout></ProtectedRoute>} />
             <Route path="/bmc/dispatch" element={<ProtectedRoute role="bmc"><Layout><UnitRecords /></Layout></ProtectedRoute>} />

@@ -4,7 +4,7 @@ import TankerDetailsModal from '../../components/TankerDetailsModal';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { formatLitres, triggerBlobDownload } from '../../lib/format';
+import { formatLitres } from '../../lib/format';
 import { buildTankerColumns, tankerRowTone } from '../../lib/tankerTable';
 import { DataTable } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -73,12 +73,6 @@ export default function UnitRecords() {
     [unionName, serialById],
   );
 
-  const handleExport = async (format: 'xlsx' | 'csv') => {
-    try {
-      await triggerBlobDownload('/export/tanker', { from, to, format }, `${profile?.bmcs?.bmc_code || 'BMC'}_tanker_records.${format}`);
-    } catch (err: unknown) { setError((err as Error)?.message || 'Export failed'); }
-  };
-
   return (
     <Page>
       <PageHeader title={<>{profile?.bmcs ? `${profile.bmcs.name} · ${profile.bmcs.bmc_code} — ` : ''}Tanker Dispatch</>}>
@@ -119,8 +113,6 @@ export default function UnitRecords() {
         filterActions={(
           <>
             <span style={{ fontSize: '0.82rem', color: '#475569', marginRight: 8 }}>Dispatched: <strong>{formatLitres(dispatched, 1)}</strong></span>
-            <button type="button" onClick={() => void handleExport('xlsx')} className="btn btn-secondary btn-sm">Excel</button>
-            <button type="button" onClick={() => void handleExport('csv')} className="btn btn-secondary btn-sm">CSV</button>
           </>
         )}
         loading={loading}
