@@ -4,17 +4,15 @@ import api from '../../lib/api';
 import { cachedGet, STALE } from '../../lib/cachedGet';
 import {
   formatDateDDMMYYYY,
-  formatFatSnf,
-  formatLitres,
   triggerBlobDownload,
 } from '../../lib/format';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { TankerTimeline } from '../../components/TankerTimeline';
+import { useAuth } from '../../context/AuthContext';
 import { TankerDetailDrawer } from '../../components/TankerDetailDrawer';
 import { TankerFlowAnimation } from '../../components/TankerFlowAnimation';
-import { STAGE_COLORS } from '../../lib/tankerJourney';
 import { Page, PageHeader } from '../../components/PageLayout';
 import CcToCcRecords from '../../components/CcToCcRecords';
 
@@ -46,24 +44,6 @@ interface StatsResponse {
 }
 
 const LOCAL_STORAGE_KEY_FILTERS = 'aavin_admin_tanker_filters_v2';
-const LOCAL_STORAGE_KEY_COLUMNS = 'aavin_admin_tanker_columns_v2';
-
-const ALL_COLUMNS = [
-  { id: 'date', label: 'Date / Entry' },
-  { id: 'bmc', label: 'BMC' },
-  { id: 'tanker', label: 'Tanker / Seal' },
-  { id: 'driver', label: 'Driver' },
-  { id: 'dispatched', label: 'Dispatched (L)' },
-  { id: 'stage', label: 'Stage Badge' },
-  { id: 'progress', label: '7-Dot Progress' },
-  { id: 'waiting_on', label: 'Waiting On (Team)' },
-  { id: 'waiting_since', label: 'Waiting Since' },
-  { id: 'weights', label: 'Gross / Tare / Net' },
-  { id: 'qc', label: 'QC (Fat/SNF)' },
-  { id: 'received', label: 'Received (L)' },
-  { id: 'transit_loss', label: 'Transit Loss' },
-];
-
 type DatePreset = 'all' | 'today' | 'yesterday' | 'this_week' | 'last_week' | 'last_month' | 'custom';
 const ymd = (d: Date) => d.toLocaleDateString('en-CA'); // local yyyy-mm-dd
 
@@ -160,16 +140,6 @@ export default function AdminTankerRecords() {
 
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Column visibility
-  const [visibleColumns] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_KEY_COLUMNS);
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    const initial: Record<string, boolean> = {};
-    for (const c of ALL_COLUMNS) initial[c.id] = true;
-    return initial;
-  });
   // Drawer state
   const [selectedTrip, setSelectedTrip] = useState<any | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -358,331 +328,77 @@ export default function AdminTankerRecords() {
     void triggerBlobDownload('/receipts/ack/xlsx', { from: fromDate, to: toDate }, `Milk_ACK_${fromDate}_to_${toDate}.xlsx`);
   };
 
-  // Table Columns Definition
-  const columns: DataColumn<any>[] = useMemo(() => {
-    const cols: DataColumn<any>[] = [];
-
-    if (visibleColumns.date) {
-      cols.push({
-        key: 'date',
-        header: 'Date / Entry',
-        sortValue: (r) => r.date,
-        render: (r) => {
-          const entryTime = r.journey?.timelineSteps?.[0]?.done_at;
-          const stageBorderColor = r.journey?.isOverLimit
-            ? '#ef4444'
-            : r.journey?.tripStatus === 'qc_rejected'
-            ? '#ef4444'
-            : r.journey?.stageColor?.border || '#cbd5e1';
-
-          return (
-            <div style={{ borderLeft: `4px solid ${stageBorderColor}`, paddingLeft: '8px' }}>
-              <div style={{ fontWeight: 600, color: '#1e293b' }}>{formatDateDDMMYYYY(r.date)}</div>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>
-                {entryTime ? `Entered: ${entryTime.slice(11, 16)}` : r.dispatch_time ? `Disp: ${r.dispatch_time}` : 'On the way'}
-              </div>
-            </div>
-          );
-        },
-      });
-    }
-
-    if (visibleColumns.unit) {
-      cols.push({
-        key: 'bmc',
-        header: 'BMC',
-        sortValue: (r) => r.bmcs?.name || '',
-        searchValue: (r) => `${r.bmcs?.name} ${r.bmcs?.bmc_code}`,
-        render: (r) => (
-          <div>
-            <div style={{ fontWeight: 600 }}>{r.bmcs?.name || 'BMC'}</div>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>{r.bmcs?.bmc_code || '—'}</div>
-          </div>
-        ),
-      });
-    }
-
-    if (visibleColumns.tanker) {
-      cols.push({
-        key: 'tanker',
-        header: 'Tanker / Seal',
-        sortValue: (r) => r.tanker_number,
-        searchValue: (r) => `${r.tanker_number} ${r.driver_name || ''} ${r.seal_number || ''} ${r.dc_number || r.stage_data?.dc_number || ''}`,
-        render: (r) => {
-          const dcNo = r.dc_number || r.stage_data?.dc_number || r.stage_data?.vehicle_entered?.dc_number;
-          const comps = r.compartments || r.journey?.compartments || r.stage_data?.compartments;
-          return (
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>{r.tanker_number}</span>
-                {comps && comps.length > 0 && (
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      backgroundColor: '#dcfce7',
-                      color: '#15803d',
-                      padding: '1px 5px',
-                      borderRadius: '4px',
-                      border: '1px solid #bbf7d0',
-                    }}
-                    title={comps.map((c: any) => `${c.compartment_name || 'Comp'}: ${c.quantity_litres}L`).join(', ')}
-                  >
-                    {comps.length} Comp
-                  </span>
-                )}
-              </div>
-              {dcNo && (
-                <div style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600 }}>
-                  DC #{dcNo}
-                </div>
-              )}
-              <div style={{ fontSize: '11px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span>Seal: {r.seal_number || '—'}</span>
-                {r.seal_number && <span title="Seal verified OK" style={{ color: '#16a34a' }}>✓</span>}
-              </div>
-            </div>
-          );
-        },
-      });
-    }
-
-    if (visibleColumns.driver) {
-      cols.push({
-        key: 'driver',
-        header: 'Driver',
-        sortValue: (r) => r.driver_name || '',
-        searchValue: (r) => r.driver_name || '',
-        render: (r) => <span>{r.driver_name || '—'}</span>,
-      });
-    }
-
-    if (visibleColumns.dispatched) {
-      cols.push({
-        key: 'dispatched',
-        header: 'Dispatched (L)',
-        align: 'right',
-        sortValue: (r) => Number(r.quantity_dispatched || 0),
-        render: (r) => <strong>{formatLitres(r.quantity_dispatched)}</strong>,
-      });
-    }
-
-    if (visibleColumns.stage) {
-      cols.push({
-        key: 'stage',
-        header: 'Stage',
-        sortValue: (r) => r.journey?.tripStatus || '',
-        render: (r) => {
-          const color = r.journey?.stageColor || STAGE_COLORS.on_the_way;
-          return (
-            <span
-              style={{
-                display: 'inline-block',
-                padding: '3px 8px',
-                borderRadius: '12px',
-                fontSize: '11px',
-                fontWeight: 700,
-                backgroundColor: color.badgeBg,
-                color: color.badgeText,
-                border: `1px solid ${color.border}`,
-              }}
-            >
-              {r.journey?.tripStatusLabel}
-            </span>
-          );
-        },
-      });
-    }
-
-    if (visibleColumns.progress) {
-      cols.push({
-        key: 'progress',
-        header: '7-Dot Progress',
-        render: (r) => (
-          <TankerTimeline
-            journey={r.journey}
-            variant="mini"
-            onStepClick={() => handleOpenDrawer(r)}
-          />
-        ),
-      });
-    }
-
-    if (visibleColumns.waiting_on) {
-      cols.push({
-        key: 'waiting_on',
-        header: 'Waiting On',
-        sortValue: (r) => r.journey?.waitingTeam || '',
-        render: (r) => {
-          const team = r.journey?.waitingTeam;
-          if (!team || team === 'transit') {
-            return <span style={{ color: '#64748b' }}>Transit</span>;
-          }
-          return (
-            <span
-              style={{
-                padding: '2px 6px',
-                borderRadius: '4px',
-                fontSize: '11px',
-                fontWeight: 700,
-                backgroundColor: '#f1f5f9',
-                color: '#334155',
-                textTransform: 'uppercase',
-              }}
-            >
-              {r.journey?.waitingTeamLabel}
-            </span>
-          );
-        },
-      });
-    }
-
-    if (visibleColumns.waiting_since) {
-      cols.push({
-        key: 'waiting_since',
-        header: 'Waiting Since',
-        sortValue: (r) => r.journey?.waitingSinceMinutes ?? 0,
-        render: (r) => {
-          const mins = r.journey?.waitingSinceMinutes ?? 0;
-          const isOver = r.journey?.isOverLimit;
-          const isDone = r.journey?.tripStatus === 'exited' || r.journey?.tripStatus === 'qc_rejected';
-
-          if (isDone) return <span style={{ color: '#16a34a' }}>Completed</span>;
-
-          return (
-            <span
-              style={{
-                fontWeight: 600,
-                color: isOver ? '#dc2626' : mins > 20 ? '#d97706' : '#475569',
-              }}
-            >
-              {mins} min
-            </span>
-          );
-        },
-      });
-    }
-
-    if (visibleColumns.weights) {
-      cols.push({
-        key: 'weights',
-        header: 'Gross / Tare / Net (kg)',
-        align: 'right',
-        render: (r) => {
-          const c = r.journey?.calculated;
-          if (!c?.gross_weight_kg && !c?.tare_weight_kg) return <span style={{ color: '#94a3b8' }}>—</span>;
-          return (
-            <div style={{ fontSize: '12px' }}>
-              <div>G: {c?.gross_weight_kg ? `${c.gross_weight_kg.toLocaleString('en-IN')}` : '—'}</div>
-              <div>T: {c?.tare_weight_kg ? `${c.tare_weight_kg.toLocaleString('en-IN')}` : '—'}</div>
-              {c?.net_weight_kg != null && (
-                <div style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>
-                  Net: {c.net_weight_kg.toLocaleString('en-IN')} kg
-                </div>
-              )}
-            </div>
-          );
-        },
-      });
-    }
-
-    if (visibleColumns.qc) {
-      cols.push({
-        key: 'qc',
-        header: 'QC (Fat / SNF)',
-        render: (r) => {
-          const isRej = r.journey?.isQcRejected;
-          if (isRej) {
-            return (
-              <span style={{ color: '#dc2626', fontWeight: 700 }}>
-                REJECTED
-              </span>
-            );
-          }
-          if (r.received_fat_pct != null || r.dispatch_fat_pct != null) {
-            return (
-              <div style={{ fontSize: '12px' }}>
-                <div>Fat: {formatFatSnf(r.received_fat_pct ?? r.dispatch_fat_pct)}</div>
-                <div>SNF: {formatFatSnf(r.received_snf_pct ?? r.dispatch_snf_pct)}</div>
-              </div>
-            );
-          }
-          return <span style={{ color: '#94a3b8' }}>Pending</span>;
-        },
-      });
-    }
-
-    if (visibleColumns.received) {
-      cols.push({
-        key: 'received',
-        header: 'Received (L)',
-        align: 'right',
-        sortValue: (r) => Number(r.journey?.calculated?.received_litres ?? 0),
-        render: (r) => {
-          const rec = r.journey?.calculated?.received_litres;
-          return rec != null ? <strong>{formatLitres(rec)}</strong> : <span style={{ color: '#94a3b8' }}>—</span>;
-        },
-      });
-    }
-
-    if (visibleColumns.transit_loss) {
-      cols.push({
-        key: 'transit_loss',
-        header: 'Transit Loss',
-        align: 'right',
-        sortValue: (r) => Number(r.journey?.calculated?.transit_loss_litres ?? 0),
-        render: (r) => {
-          const loss = r.journey?.calculated?.transit_loss_litres;
-          const lossPct = r.journey?.calculated?.transit_loss_pct;
-          if (loss == null) return <span style={{ color: '#94a3b8' }}>—</span>;
-
-          const isHigh = (lossPct ?? 0) > 1.0;
-          return (
-            <span style={{ color: isHigh ? '#dc2626' : '#16a34a', fontWeight: 600 }}>
-              {formatLitres(loss)} ({lossPct}%)
-            </span>
-          );
-        },
-      });
-    }
-
-    // CC to CC rows have no journey: show their own details in the matching columns and a dash elsewhere
-    const STATUS_TEXT: Record<string, string> = { in_transit: 'In transit', received: 'Received', rejected: 'Rejected' };
-    const ccCell = (key: string, r: any) => {
-      switch (key) {
-        case 'date':
-          return (
-            <div style={{ borderLeft: '4px solid #7c3aed', paddingLeft: 8 }}>
-              <div style={{ fontWeight: 700 }}>{String(r.transfer_date).slice(8, 10)}/{String(r.transfer_date).slice(5, 7)}/{String(r.transfer_date).slice(0, 4)}</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{r.sent_at ? new Date(r.sent_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : ''}</div>
-            </div>
-          );
-        case 'bmc':
-          return <div><div style={{ fontWeight: 700 }}>To {r.destination_name}</div><div style={{ fontSize: '0.75rem', color: '#64748b' }}>{r.product_name}</div></div>;
-        case 'tanker':
-          return <div><div style={{ fontWeight: 700 }}>{r.vehicle_number}</div><div style={{ fontSize: '0.75rem', color: '#64748b' }}>DC {r.dc_number ?? '—'}</div></div>;
-        case 'driver':
-          return r.driver_name || '—';
-        case 'dispatched':
-          return `${Number(r.sent_qty).toLocaleString('en-IN')} ${r.unit}`;
-        case 'stage':
-          return <span style={{ background: '#ede9fe', color: '#5b21b6', fontWeight: 700, borderRadius: 4, padding: '2px 8px', fontSize: '0.78rem' }}>Dairy to Dairy · {STATUS_TEXT[r.status] ?? r.status}</span>;
-        case 'received':
-          return r.received_qty != null ? `${Number(r.received_qty).toLocaleString('en-IN')} ${r.unit}` : '—';
-        case 'transit_loss':
-          return r.variance?.qty_diff != null ? Number(r.variance.qty_diff).toLocaleString('en-IN', { maximumFractionDigits: 1 }) : '—';
-        default:
-          return '—';
-      }
-    };
-    return cols.map((c) => ({ ...c, render: (r: any) => (r.is_transfer ? ccCell(c.key, r) : c.render(r)) }));
-  }, [visibleColumns]);
-
   // Tanker rows and CC to CC rows together, newest date first
   const tableRows = useMemo(
     () => (ccRows.length ? [...ccRows, ...records].sort((a, b) => String(b.date).localeCompare(String(a.date))) : records),
     [ccRows, records],
   );
+  const { profile } = useAuth();
+  const unionName = profile?.dairy_units?.name || 'Namakkal';
+  const serialById = useMemo(() => new Map(tableRows.map((r, i) => [r.id, i + 1])), [tableRows]);
+
+  // Table columns: S.No, Tanker, Entry Time, Product, From, To, Purpose, Status, 7-Dot Progress, Last Modified. Everything else is in the row's detail drawer.
+  const columns: DataColumn<any>[] = useMemo(() => {
+    const STATUS_TEXT: Record<string, string> = { in_transit: 'In transit', received: 'Received', rejected: 'Rejected' };
+    const entryAt = (r: any): string | null => {
+      if (r.is_transfer) return r.sent_at || null;
+      const first = r.journey?.timelineSteps?.[0]?.done_at;
+      return first || r.created_at || null;
+    };
+    const entryText = (r: any) => {
+      const at = entryAt(r);
+      if (!at) return r.date ? formatDateDDMMYYYY(r.date) : '—';
+      const d = new Date(at);
+      if (Number.isNaN(d.getTime())) return formatDateDDMMYYYY(r.date);
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
+      const g = (t: string) => parts.find((x) => x.type === t)?.value ?? '';
+      return `${g('day')}/${g('month')}/${g('year')} ${g('hour')}:${g('minute')}`;
+    };
+    // From: every BMC that loaded the tanker (the union itself for a transfer sent out). To: the union, or the other dairy for a transfer.
+    const fromText = (r: any): string => {
+      if (r.is_transfer) return unionName;
+      const comps = (r.compartments || r.journey?.compartments || r.stage_data?.compartments || []) as Array<{ bmc_name?: string }>;
+      const names = [...new Set(comps.map((c) => c.bmc_name).filter((n): n is string => !!n))];
+      if (names.length) return names.join(', ');
+      return r.bmcs?.name ? `${r.bmcs.name}[${r.bmcs.bmc_code ?? ''}]` : 'BMC';
+    };
+    const toText = (r: any): string => (r.is_transfer ? r.destination_name || '—' : unionName);
+    const lastModified = (r: any): string => {
+      if (r.is_transfer) return r.sent_by_name || '—';
+      const steps = (r.journey?.timelineSteps ?? []) as Array<{ status: string; done_at?: string | null; done_by_name?: string | null }>;
+      const done = steps.filter((st) => st.done_at && st.done_by_name).sort((x, y) => String(y.done_at).localeCompare(String(x.done_at)));
+      return done[0]?.done_by_name || '—';
+    };
+    const statusText = (r: any) => (r.is_transfer ? `Dairy to Dairy · ${STATUS_TEXT[r.status] ?? r.status}` : r.journey?.tripStatusLabel || 'On the way');
+
+    return [
+      { key: 'sno', header: 'S.No', sortValue: (r) => serialById.get(r.id) ?? 0, render: (r) => serialById.get(r.id) ?? '' },
+      {
+        key: 'tanker', header: 'Tanker',
+        sortValue: (r) => r.tanker_number || r.vehicle_number || '',
+        searchValue: (r) => `${r.tanker_number || r.vehicle_number || ''} ${r.driver_name || ''} ${r.seal_number || ''} ${r.dc_number || r.stage_data?.dc_number || ''}`,
+        render: (r) => <span className="tk-chip">{r.tanker_number || r.vehicle_number}</span>,
+      },
+      { key: 'entry', header: 'Entry Time', sortValue: (r) => entryAt(r) || String(r.date), render: entryText },
+      { key: 'product', header: 'Product', sortValue: (r) => (r.is_transfer ? r.product_name || '' : 'Milk'), render: (r) => (r.is_transfer ? r.product_name || '—' : 'Milk') },
+      { key: 'from', header: 'From', sortValue: fromText, searchValue: fromText, render: (r) => <span className="tk-wrap">{fromText(r)}</span> },
+      { key: 'to', header: 'To', sortValue: toText, searchValue: toText, render: toText },
+      { key: 'purpose', header: 'Purpose', sortValue: (r) => (r.is_transfer ? 'Transfer' : 'Purchase'), render: (r) => (r.is_transfer ? 'Transfer' : 'Purchase') },
+      { key: 'status', header: 'Status', sortValue: statusText, render: statusText },
+      { key: 'progress', header: '7-Dot Progress', render: (r) => (r.is_transfer ? '—' : <TankerTimeline journey={r.journey} variant="mini" onStepClick={() => handleOpenDrawer(r)} />) },
+      { key: 'modified', header: 'Last Modified', sortValue: lastModified, render: lastModified },
+    ];
+  }, [serialById, unionName]);
+
+  // Row colour by status: green once the tanker has exited, red when QC rejected, amber while it is in the plant
+  const rowTone = (r: any): string => {
+    if (r.is_transfer) return r.status === 'received' ? 'tk-row-green' : r.status === 'rejected' ? 'tk-row-red' : 'tk-row-amber';
+    const st = r.journey?.tripStatus;
+    if (st === 'exited') return 'tk-row-green';
+    if (st === 'qc_rejected') return 'tk-row-red';
+    if (!st || st === 'on_the_way') return 'tk-row-grey';
+    return 'tk-row-amber';
+  };
 
   return (
     <Page>
@@ -834,6 +550,7 @@ export default function AdminTankerRecords() {
         rows={loading ? [] : tableRows}
         columns={columns}
         getRowKey={(r) => r.id}
+        getRowClassName={rowTone}
         searchable={false}
         pageSize={20}
         pageSizeOptions={[20, 50, 100]}

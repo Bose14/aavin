@@ -216,7 +216,7 @@ test('Frontend Tanker UX: All tab first, Total Dispatched removed, BMC column an
   assert.ok(!drawerSrc.includes('AuditLogItem'), 'AuditLogItem interface should not be present');
 
   // 5. Units renamed to BMC
-  assert.ok(recordsSrc.includes("{ id: 'bmc', label: 'BMC' }"), 'Column label must be BMC');
+  assert.ok(recordsSrc.includes("header: 'From'") && recordsSrc.includes("header: 'To'"), 'From and To columns');
   assert.ok(recordsSrc.includes('All BMCs'), 'Filter must say All BMCs');
   assert.ok(drawerSrc.includes('BMC: <strong>'), 'Drawer header must say BMC');
 });
@@ -247,7 +247,7 @@ test('Frontend Plant Teams & Admin DC No integration (Gate, QC, Unloading, Admin
   assert.ok(unloadSrc.includes('UNLOADING STRICTLY BLOCKED (QC REJECTED)'), 'Unloading Bay blocks QC rejected tankers');
 
   // Admin records & drawer display DC No
-  assert.ok(recordsSrc.includes('DC #'), 'Admin tanker records table displays DC No');
+  assert.ok(recordsSrc.includes('r.dc_number || r.stage_data?.dc_number'), 'Admin tanker records search matches the DC No');
   assert.ok(drawerSrc.includes('DC No:'), 'Admin tanker detail drawer header displays DC No');
 });
 
@@ -547,4 +547,16 @@ test('dispatch forms let a missing tanker be created in place', () => {
   for (const f of ['components/ReceiptEntryModal.tsx', 'components/CcToCcForm.tsx']) {
     assert.ok(read(f).includes('<InlineCreateTanker'), `${f} offers it`);
   }
+});
+
+test('Tanker records table: S.No, Tanker, Entry Time, Product, From, To, Purpose, Status, 7-dot progress, Last Modified, coloured by status', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankerRecords.tsx'), 'utf8');
+  for (const h of ["'S.No'", "'Tanker'", "'Entry Time'", "'Product'", "'From'", "'To'", "'Purpose'", "'Status'", "'7-Dot Progress'", "'Last Modified'"]) {
+    assert.ok(src.includes(`header: ${h}`), `column ${h} present`);
+  }
+  for (const gone of ["'Waiting Since'", "'Gross / Tare / Net (kg)'", "'QC (Fat / SNF)'", "'Transit Loss'", "'Driver'"]) {
+    assert.ok(!src.includes(`header: ${gone}`), `column ${gone} removed from the table`);
+  }
+  assert.ok(src.includes('getRowClassName={rowTone}'), 'rows are coloured by status');
+  assert.ok(src.includes('onRowClick={handleOpenDrawer}'), 'row click still opens the detail drawer');
 });
