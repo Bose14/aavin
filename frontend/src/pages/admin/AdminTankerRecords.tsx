@@ -363,11 +363,12 @@ export default function AdminTankerRecords() {
       return r.bmcs?.name ? `${r.bmcs.name}[${r.bmcs.bmc_code ?? ''}]` : 'BMC';
     };
     const toText = (r: any): string => (r.is_transfer ? r.destination_name || '—' : unionName);
+    // The team that did the latest step (Gate, QC, Unloading ...), not the person
     const lastModified = (r: any): string => {
-      if (r.is_transfer) return r.sent_by_name || '—';
-      const steps = (r.journey?.timelineSteps ?? []) as Array<{ status: string; done_at?: string | null; done_by_name?: string | null }>;
-      const done = steps.filter((st) => st.done_at && st.done_by_name).sort((x, y) => String(y.done_at).localeCompare(String(x.done_at)));
-      return done[0]?.done_by_name || '—';
+      if (r.is_transfer) return '—';
+      const steps = (r.journey?.timelineSteps ?? []) as Array<{ done_at?: string | null; teamLabel?: string }>;
+      const done = steps.filter((st) => st.done_at && st.teamLabel).sort((x, y) => String(y.done_at).localeCompare(String(x.done_at)));
+      return done[0]?.teamLabel || '—';
     };
     const statusText = (r: any) => (r.is_transfer ? `Dairy to Dairy · ${STATUS_TEXT[r.status] ?? r.status}` : r.journey?.tripStatusLabel || 'On the way');
 
