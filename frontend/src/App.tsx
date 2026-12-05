@@ -124,8 +124,9 @@ export default function App() {
             <Route path="/bmc" element={<Navigate to="/bmc/abstract" replace />} />
             <Route path="/bmc/analytics" element={<ProtectedRoute role="bmc"><Layout><BmcAnalytics /></Layout></ProtectedRoute>} />
             <Route path="/bmc/dispatch-analytics" element={<ProtectedRoute role="bmc"><Layout><UnitDashboard /></Layout></ProtectedRoute>} />
-            <Route path="/bmc/records" element={<ProtectedRoute role="bmc"><Layout><UnitRecords /></Layout></ProtectedRoute>} />
-            <Route path="/bmc/tanker" element={<Navigate to="/bmc/records" replace />} />
+            <Route path="/bmc/dispatch" element={<ProtectedRoute role="bmc"><Layout><UnitRecords /></Layout></ProtectedRoute>} />
+            <Route path="/bmc/records" element={<Navigate to="/bmc/dispatch" replace />} />
+            <Route path="/bmc/tanker" element={<Navigate to="/bmc/dispatch" replace />} />
 
             {/* Plant Team Portals */}
             <Route path="/gate" element={<ProtectedRoute role={['gate', 'admin']}><Layout><GateOperations activeView="receipt" /></Layout></ProtectedRoute>} />

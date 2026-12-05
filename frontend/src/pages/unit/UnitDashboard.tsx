@@ -180,7 +180,7 @@ export default function UnitDashboard() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => navigate('/bmc/records')}
+            onClick={() => navigate('/bmc/dispatch')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '34px', padding: '0 14px' }}
           >
             View Dispatches
@@ -196,20 +196,20 @@ export default function UnitDashboard() {
         <>
           <div className="stats-grid motion-stagger">
             <StatCard label="Total Litres Collected" value={formatLitres(totalCollected, 1)} sub="Milk received from the portal in this period" onClick={() => navigate('/bmc/abstract')} />
-            <StatCard label="Dispatched" value={formatLitres(data.kpis.total_dispatched_litres, 1)} sub={`${data.kpis.total_dispatched_count} tankers`} onClick={() => navigate('/bmc/records')} />
+            <StatCard label="Dispatched" value={formatLitres(data.kpis.total_dispatched_litres, 1)} sub={`${data.kpis.total_dispatched_count} tankers`} onClick={() => navigate('/bmc/dispatch')} />
             <StatCard
               label="Available to Dispatch"
               value={formatLitres(stock?.available_stock_qty ?? 0, 1)}
               positive={(stock?.available_stock_qty ?? 0) > 0}
               sub="Collected minus dispatched (all time)"
-              onClick={() => navigate('/bmc/records')}
+              onClick={() => navigate('/bmc/dispatch')}
             />
             <StatCard
               label="Transit Loss"
               value={`${formatLitres(data.kpis.transit_loss_litres, 1)} (${data.kpis.transit_loss_pct}%)`}
               valueTone={data.kpis.transit_loss_tone === 'red' ? 'negative' : data.kpis.transit_loss_tone === 'amber' ? 'warning' : 'positive'}
               sub={data.kpis.completed_count > 0 ? `Across ${data.kpis.completed_count} received trips` : 'Waiting for receipts'}
-              onClick={() => navigate('/bmc/records')}
+              onClick={() => navigate('/bmc/dispatch')}
             />
           </div>
 
@@ -217,7 +217,7 @@ export default function UnitDashboard() {
             data={data.daily_trend}
             title="Daily Milk Volume: Dispatched vs Received"
             emptyActionLabel="View Records"
-            onEmptyAction={() => navigate('/bmc/records')}
+            onEmptyAction={() => navigate('/bmc/dispatch')}
           />
 
           <DataTable
