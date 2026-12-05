@@ -216,7 +216,8 @@ test('Frontend Tanker UX: All tab first, Total Dispatched removed, BMC column an
   assert.ok(!drawerSrc.includes('AuditLogItem'), 'AuditLogItem interface should not be present');
 
   // 5. Units renamed to BMC
-  assert.ok(recordsSrc.includes("header: 'From'") && recordsSrc.includes("header: 'To'"), 'From and To columns');
+  const tableSrc0 = fs.readFileSync(path.resolve(__dirname, '../src/lib/tankerTable.tsx'), 'utf8');
+  assert.ok(tableSrc0.includes("header: 'From'") && tableSrc0.includes("header: 'To'"), 'From and To columns');
   assert.ok(recordsSrc.includes('All BMCs'), 'Filter must say All BMCs');
   assert.ok(drawerSrc.includes('BMC: <strong>'), 'Drawer header must say BMC');
 });
@@ -247,7 +248,7 @@ test('Frontend Plant Teams & Admin DC No integration (Gate, QC, Unloading, Admin
   assert.ok(unloadSrc.includes('UNLOADING STRICTLY BLOCKED (QC REJECTED)'), 'Unloading Bay blocks QC rejected tankers');
 
   // Admin records & drawer display DC No
-  assert.ok(recordsSrc.includes('r.dc_number || r.stage_data?.dc_number'), 'Admin tanker records search matches the DC No');
+  assert.ok(fs.readFileSync(path.resolve(__dirname, '../src/lib/tankerTable.tsx'), 'utf8').includes('r.dc_number || r.stage_data?.dc_number'), 'Tanker table search matches the DC No');
   assert.ok(drawerSrc.includes('DC No:'), 'Admin tanker detail drawer header displays DC No');
 });
 
@@ -549,20 +550,30 @@ test('dispatch forms let a missing tanker be created in place', () => {
   }
 });
 
-test('Tanker records table: S.No, Tanker, Entry Time, Product, From, To, Purpose, Status, 7-dot progress, Last Modified, coloured by status', () => {
-  const src = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankerRecords.tsx'), 'utf8');
+test('Tanker table (shared by admin Tanker Records and BMC Tanker Dispatch): columns, colours, row click', () => {
+  const table = fs.readFileSync(path.resolve(__dirname, '../src/lib/tankerTable.tsx'), 'utf8');
+  const admin = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankerRecords.tsx'), 'utf8');
+  const bmc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/UnitRecords.tsx'), 'utf8');
   for (const h of ["'S.No'", "'Tanker'", "'Entry Time'", "'Product'", "'From'", "'To'", "'Purpose'", "'Status'", "'7-Dot Progress'", "'Last Modified'"]) {
-    assert.ok(src.includes(`header: ${h}`), `column ${h} present`);
+    assert.ok(table.includes(`header: ${h}`), `column ${h} present`);
   }
   for (const gone of ["'Waiting Since'", "'Gross / Tare / Net (kg)'", "'QC (Fat / SNF)'", "'Transit Loss'", "'Driver'"]) {
-    assert.ok(!src.includes(`header: ${gone}`), `column ${gone} removed from the table`);
+    assert.ok(!table.includes(`header: ${gone}`), `column ${gone} removed from the table`);
   }
-  assert.ok(src.includes('getRowClassName={rowTone}'), 'rows are coloured by status');
-  assert.ok(src.includes('onRowClick={handleOpenDrawer}'), 'row click still opens the detail drawer');
+  assert.ok(table.includes('done[0]?.teamLabel') && !table.includes('done_by_name'), 'Last Modified shows the team, not a person');
+  for (const [name, src] of [['admin', admin], ['bmc', bmc]]) {
+    assert.ok(src.includes('buildTankerColumns') && src.includes('getRowClassName={tankerRowTone}'), `${name} page uses the shared table and row colours`);
+  }
+  assert.ok(admin.includes('onRowClick={handleOpenDrawer}'), 'admin row click opens the drawer');
+  assert.ok(bmc.includes('onRowClick=') && bmc.includes('TankerDetailsModal'), 'BMC row click opens the details');
 });
 
-test('Tanker records Last Modified shows the team that did the latest step, not a person', () => {
-  const src = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankerRecords.tsx'), 'utf8');
-  assert.ok(src.includes('done[0]?.teamLabel'), 'uses the team label of the latest step');
-  assert.ok(!src.includes('done_by_name'), 'no person names in the table');
+test('BMC login nav: Abstract, Detailed, Analytics, Tanker Dispatch (no My Records)', () => {
+  const layout = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
+  const a = layout.indexOf('const unitNav');
+  const unitNav = layout.slice(a, layout.indexOf('];', a));
+  for (const l of ['BMC Abstract Report', 'Detailed BMC Report', 'Analytics', 'Tanker Dispatch']) assert.ok(unitNav.includes(l), l);
+  assert.ok(!unitNav.includes('My Records'), 'no My Records for BMC');
+  const bmc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/UnitRecords.tsx'), 'utf8');
+  assert.ok(bmc.includes('BMC to CC Tanker Dispatch Form'), 'dispatch form button on the page');
 });
