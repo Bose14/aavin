@@ -576,4 +576,7 @@ test('BMC login nav: Abstract, Detailed, Analytics, Tanker Dispatch (no My Recor
   assert.ok(!unitNav.includes('My Records'), 'no My Records for BMC');
   const bmc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/UnitRecords.tsx'), 'utf8');
   assert.ok(bmc.includes('BMC to CC Tanker Dispatch Form'), 'dispatch form button on the page');
+  assert.ok(!bmc.includes('triggerBlobDownload') && !bmc.includes('>Excel<') && !bmc.includes('>CSV<'), 'no export for BMC logins');
+  assert.ok(unitNav.indexOf('Tanker Dispatch') < unitNav.indexOf('BMC Abstract Report'), 'Tanker Dispatch is the first menu item');
+  assert.ok(fs.readFileSync(path.resolve(__dirname, '../src/components/ProtectedRoute.tsx'), 'utf8').includes("return '/bmc/dispatch'"), 'BMC lands on Tanker Dispatch');
 });

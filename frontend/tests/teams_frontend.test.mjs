@@ -66,7 +66,7 @@ test('1. Role-based redirect routing in frontend ProtectedRoute', () => {
   const protectedRoutePath = path.resolve(__dirname, '../src/components/ProtectedRoute.tsx');
   const { roleHome } = loadTsModule(protectedRoutePath);
 
-  assert.equal(roleHome('bmc'), '/bmc/abstract');
+  assert.equal(roleHome('bmc'), '/bmc/dispatch');
   assert.equal(roleHome('admin'), '/admin/tanker');
   assert.equal(roleHome('gate'), '/gate');
   assert.equal(roleHome('GATE'), '/gate');
@@ -74,7 +74,7 @@ test('1. Role-based redirect routing in frontend ProtectedRoute', () => {
   assert.equal(roleHome('QC'), '/qc');
   assert.equal(roleHome('unloading'), '/unloading');
   assert.equal(roleHome('UNLOADING'), '/unloading');
-  assert.equal(roleHome('bmc'), '/bmc/abstract');
+  assert.equal(roleHome('bmc'), '/bmc/dispatch');
 });
 
 test('2. StagePipeline renders team names & active user counts in stage chip tooltips', () => {
@@ -171,7 +171,7 @@ test('5. Manual milk entry is gone: no entry page, no queue, no entry routes', (
   assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/pages/unit/MilkEntry.tsx')), 'MilkEntry page removed');
   assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/lib/offlineQueue.ts')), 'offline queue removed');
   assert.ok(!layoutSrc.includes('BMCs Milk Receipt'), 'no milk entry nav item');
-  assert.ok(appSrc.includes('<Navigate to="/bmc/abstract" replace />'), 'old BMC entry links land on the abstract report');
+  assert.ok(appSrc.includes('<Navigate to="/bmc/dispatch" replace />'), 'old BMC entry links land on Tanker Dispatch');
   assert.ok(!milkRouteSrc.includes('router.post') && !milkRouteSrc.includes('router.delete'), '/milk is read-only');
 });
 
