@@ -359,6 +359,7 @@ test('Common motion system and TankerFlowAnimation are centralized and reused wi
   assert.ok(read('index.css').includes("@import './styles/motion.css';"), 'index.css imports centralized motion.css');
   const motionCss = read('styles/motion.css');
   assert.ok(motionCss.includes('prefers-reduced-motion'), 'motion.css respects reduced motion');
+  assert.ok(!motionCss.includes('aavin-page-enter 380ms var(--ease-out-expo) both'), 'motion-page must not retain transform/filter after entry so fixed modals never clip');
   const motionTsx = read('components/Motion.tsx');
   for (const sym of ['MotionPage', 'MotionStagger', 'MotionItem', 'MotionModal', 'AnimatedNumber']) {
     assert.ok(motionTsx.includes(`export function ${sym}`), `Motion.tsx exports ${sym}`);
