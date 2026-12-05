@@ -868,3 +868,11 @@ input[type="date"], input[type="time"], input[type="datetime-local"], input[type
   input, select, textarea { font-size: 16px; } /* stops the phone zooming in when a field is tapped */
   [aria-modal="true"] { padding: 0.5rem !important; }
 }
+
+/* Tanker records: row colour by status, tanker number chip */
+.tk-chip { display: inline-block; background: #86d46b; color: #fff; font-weight: 700; padding: 2px 8px; border-radius: 4px; border: 1px solid #5fb946; white-space: nowrap; }
+.tk-wrap { display: block; min-width: 220px; max-width: 420px; white-space: normal; line-height: 1.35; }
+tr.tk-row-green > td { background: #d7f5cc !important; }
+tr.tk-row-amber > td { background: #fdf0dc !important; }
+tr.tk-row-red > td { background: #fde1e1 !important; }
+tr.tk-row-grey > td { background: #f1f5f9 !important; }
