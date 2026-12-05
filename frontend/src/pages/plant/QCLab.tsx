@@ -12,6 +12,8 @@ import { parseDispatchTime } from './GateOperations';
 import aavinLogo from '../../assets/aavin-logo.png';
 import { Page, PageHeader } from '../../components/PageLayout';
 
+const GATE_PASS_DEPTS = ['Stores', 'CC', 'TPT', 'ADM', 'Lab', 'P&I', 'DG', 'QC', 'Engg'] as const;
+
 export interface QcDispatchQuality {
   cell: string; // 'FC' | 'BC' | 'MC'
   fat: string;
@@ -755,7 +757,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
       .slice(-6)
       .split('');
 
-    const depts = ['Stores', 'CC', 'TPT', 'ADM', 'Lab', 'P&I'];
+    const depts = GATE_PASS_DEPTS;
     const selectedDept = passData.issued_by || 'Lab';
     const deptsHtml = depts
       .map((d) => (d.toLowerCase() === selectedDept.toLowerCase() ? `<u style="font-weight:900;border-bottom:2px solid #000;padding-bottom:1px;">${d}</u>` : d))
@@ -3739,7 +3741,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
                       Issued by :
                     </label>
                     <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
-                      {['Stores', 'CC', 'TPT', 'ADM', 'Lab', 'P&I'].map((dept) => {
+                      {GATE_PASS_DEPTS.map((dept) => {
                         const isSelected = gatePassIssuedBy === dept;
                         return (
                           <button

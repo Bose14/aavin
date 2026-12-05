@@ -54,6 +54,9 @@ test('3. QCLab Gate Pass sub-tab, queue conditions and authentic yellow modal sl
   assert.ok(qcContent.includes('TO BMC'), 'Modal voucher must default purpose to TO BMC');
   assert.ok(qcContent.includes('Issuing Officer'), 'Modal voucher must have Issuing Officer signature');
   assert.ok(qcContent.includes('Security'), 'Modal voucher must have Security signature');
+  for (const d of ['Stores', 'CC', 'TPT', 'ADM', 'Lab', 'P&I', 'DG', 'QC', 'Engg']) {
+    assert.ok(qcContent.includes(`'${d}'`), `Gate Pass Issued by must include ${d}`);
+  }
 });
 
 test('4. GateOperations requires Gate Pass before allowing vehicle exit (Tanker Out)', () => {
