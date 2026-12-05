@@ -1,3 +1,4 @@
+import { loadPortalMilkRows } from '../lib/portalMilkRows';
 import { fetchAllPages } from '../lib/paging';
 import { Router } from 'express';
 import { supabase } from '../supabase';
@@ -104,27 +105,10 @@ async function fetchMilkRows(
   profileUnitId: string | null,
   filterUnitId?: string,
 ): Promise<{ data: AnalyticsMilkRow[]; error: string | null }> {
-  const run = (sel: string) => {
-    let q = supabase
-      .from('milk_entries')
-      .select(sel)
-      .eq('dairy_unit_id', dairyUnitId)
-      .gte('date', from)
-      .lte('date', to)
-      .order('date', { ascending: true })
-      .order('id', { ascending: true });
-    if (role === 'bmc') q = q.eq('bmc_id', profileUnitId!);
-    else if (filterUnitId) q = q.eq('bmc_id', filterUnitId);
-    return q;
-  };
-  const runAll = (sel: string) => fetchAllPages<Record<string, unknown>>((a, b) => run(sel).range(a, b) as never);
-
-  let res = await runAll('bmc_id, date, shift, quantity_litres, rejection_qty, fat_pct, snf_pct, rate_per_litre, selling_rate_applied, bmcs(name, bmc_code)');
-  if (res.error && isMissingSchemaError(res.error)) {
-    res = await runAll('bmc_id, date, shift, quantity_litres, rejection_qty, fat_pct, snf_pct, rate_per_litre, bmcs(name, bmc_code)');
-  }
-  if (res.error) return { data: [], error: res.error.message };
-  return { data: (res.data ?? []) as unknown as AnalyticsMilkRow[], error: null };
+  const bmcId = role === 'bmc' ? profileUnitId : (filterUnitId || null);
+  if (role === 'bmc' && !bmcId) return { data: [], error: null };
+  const res = await loadPortalMilkRows({ dairyUnitId, from, to, bmcId });
+  return { data: res.data as unknown as AnalyticsMilkRow[], error: res.error };
 }
 
 // GET /analytics/summary?period=week|month|year|custom&from=&to=&bmc_id=

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
+import { StatCard } from '../../components/StatCard';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface ReceiptRow {
@@ -43,8 +46,6 @@ const addDays = (iso: string, n: number) => {
 
 const HEAD = ['S.NO', 'Date', 'Team', 'CC Code', 'BMC', 'Capacity (Lts)', 'O/B', 'AM', 'PM', 'Total', 'To be sent', 'C/B (book)', 'Loaded Qty', 'ACT-CB', 'Diff', 'Cap. %', ''];
 
-const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const, textAlign: 'right' as const };
-const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminBmcReceipts() {
   const today = getLocalTodayIso();
@@ -158,9 +159,32 @@ export default function AdminBmcReceipts() {
     }
   };
 
+  // One row per BMC per day (latest day first); the per-day TOTAL rows become the totals at the foot of the table.
+  type FlatRow = ReceiptRow;
+  const flat: FlatRow[] = useMemo(() => days.slice().reverse().flatMap((d) => d.rows), [days]);
+  const sum = (k: 'am' | 'pm' | 'loaded') => flat.reduce((t, r) => t + (r[k] ?? 0), 0);
+  const columns: DataColumn<FlatRow>[] = [
+    { key: 'date', header: 'Date', sortValue: (r) => r.date, render: (r) => ddmmyyyy(r.date) },
+    { key: 'team', header: 'Team', sortValue: (r) => r.team, searchValue: (r) => r.team, render: (r) => r.team },
+    { key: 'cc', header: 'CC Code', sortValue: (r) => r.cc_code ?? 0, render: (r) => r.cc_code ?? '' },
+    { key: 'name', header: 'BMC', sortValue: (r) => r.name, searchValue: (r) => r.name, render: (r) => r.name },
+    { key: 'cap', header: 'Capacity (Lts)', align: 'right', sortValue: (r) => r.capacity, render: (r) => nf(r.capacity) },
+    { key: 'ob', header: 'O/B', align: 'right', sortValue: (r) => r.ob, render: (r) => nf(r.ob) },
+    { key: 'am', header: 'AM', align: 'right', sortValue: (r) => r.am, render: (r) => nf(r.am), footerCell: nf(sum('am')) },
+    { key: 'pm', header: 'PM', align: 'right', sortValue: (r) => r.pm, render: (r) => nf(r.pm), footerCell: nf(sum('pm')) },
+    { key: 'total', header: 'Total', align: 'right', sortValue: (r) => r.total, render: (r) => <strong>{nf(r.total)}</strong>, footerCell: nf(sum('am') + sum('pm')) },
+    { key: 'send', header: 'To be sent', align: 'right', sortValue: (r) => r.to_send, render: (r) => nf(r.to_send) },
+    { key: 'cb', header: 'C/B (book)', align: 'right', sortValue: (r) => r.cb, render: (r) => nf(r.cb) },
+    { key: 'loaded', header: 'Loaded Qty', align: 'right', sortValue: (r) => r.loaded, render: (r) => nf(r.loaded), footerCell: nf(sum('loaded')) },
+    { key: 'actcb', header: 'ACT-CB', align: 'right', sortValue: (r) => r.act_cb, render: (r) => nf(r.act_cb) },
+    { key: 'diff', header: 'Diff', align: 'right', sortValue: (r) => r.diff, render: (r) => <span style={{ color: r.diff !== 0 ? 'var(--danger)' : undefined }}>{nf(r.diff)}</span> },
+    { key: 'util', header: 'Cap. %', align: 'right', sortValue: (r) => r.util, render: (r) => r.util },
+    { key: 'flag', header: '', render: (r) => <span style={{ color: 'var(--danger)', fontWeight: 700 }}>{r.flag}</span> },
+  ];
+
   return (
     <Page>
-      <PageHeader title="BMC Receipts" subtitle="Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day." />
+      <PageHeader title="BMC Receipts" subtitle="Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day. The morning and evening figures come from the portal (synced from the BMC Abstract Report)." />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -187,49 +211,26 @@ export default function AdminBmcReceipts() {
       {loading && <PageLoader />}
       {!loading && !error && !invalid && !tooLongToView && days.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No BMCs with a CC code to report.</p>}
 
-      {!loading && days.map((day) => (
-        <section key={day.date} style={{ marginBottom: 24 }}>
-          <h3 style={{ fontSize: '0.95rem', margin: '0 0 6px' }}>{ddmmyyyy(day.date)}</h3>
-          <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--white)' }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.8rem' }}>
-              <thead>
-                <tr style={{ background: 'var(--bg)' }}>
-                  {HEAD.map((h, i) => (
-                    <th key={i} style={{ ...cell, textAlign: i >= 5 ? 'right' : 'left', fontWeight: 600, whiteSpace: 'normal' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...day.rows, day.total].map((r) => {
-                  const isTotal = r.name === 'TOTAL';
-                  const flagged = r.flag === 'CB';
-                  return (
-                    <tr key={`${r.date}-${r.cc_code ?? 'total'}`} style={{ fontWeight: isTotal ? 700 : 400, background: isTotal ? 'var(--primary-light)' : flagged ? '#fef2f2' : undefined }}>
-                      <td style={left}>{r.sno ?? ''}</td>
-                      <td style={left}>{ddmmyyyy(r.date)}</td>
-                      <td style={left}>{r.team}</td>
-                      <td style={left}>{r.cc_code ?? ''}</td>
-                      <td style={left}>{r.name}</td>
-                      <td style={cell}>{nf(r.capacity)}</td>
-                      <td style={cell}>{nf(r.ob)}</td>
-                      <td style={cell}>{nf(r.am)}</td>
-                      <td style={cell}>{nf(r.pm)}</td>
-                      <td style={cell}>{nf(r.total)}</td>
-                      <td style={cell}>{nf(r.to_send)}</td>
-                      <td style={cell}>{nf(r.cb)}</td>
-                      <td style={cell}>{nf(r.loaded)}</td>
-                      <td style={cell}>{nf(r.act_cb)}</td>
-                      <td style={{ ...cell, color: r.diff !== 0 ? 'var(--danger)' : undefined }}>{nf(r.diff)}</td>
-                      <td style={cell}>{r.util}</td>
-                      <td style={{ ...cell, color: 'var(--danger)', fontWeight: 700 }}>{r.flag}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      {!loading && !invalid && !tooLongToView && days.length > 0 && (
+        <>
+          <div className="stats-grid">
+            <StatCard label="Collected AM" value={`${nf(sum('am'))} L`} sub="Morning, from the portal" />
+            <StatCard label="Collected PM" value={`${nf(sum('pm'))} L`} sub="Evening, from the portal" />
+            <StatCard label="Loaded on tankers" value={`${nf(sum('loaded'))} L`} />
           </div>
-        </section>
-      ))}
+          <DataTable<FlatRow>
+            rows={flat}
+            columns={columns}
+            getRowKey={(r) => `${r.date}-${r.cc_code ?? r.name}`}
+            getRowClassName={(r) => (r.flag === 'CB' ? 'row-warn' : '')}
+            searchPlaceholder="Search BMC or team…"
+            pageSize={50}
+            showTotalsRow
+            emptyMessage="No BMCs with a CC code to report."
+          />
+        </>
+      )}
+
     </Page>
   );
 }

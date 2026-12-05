@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../context/LanguageContext';
-import { listOfflineMilkEntries, syncOfflineMilkEntries } from '../lib/offlineQueue';
 import type { TranslationKey } from '../i18n/translations';
 import aavinLogo from '../assets/aavin-logo.png';
 
@@ -32,7 +31,6 @@ const adminNav: NavItem[] = [
     to: '/admin/operations',
     fallbackLabel: 'Plant Operations',
     children: [
-      { to: '/admin/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'BMCs Milk Receipt' },
       { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'BMC Tanker Loading & Seal Entry' },
       { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weighment' },
       { to: '/qc', labelKey: 'navQcInspection', fallbackLabel: 'QC Sampling & Testing' },
@@ -47,7 +45,8 @@ const adminNav: NavItem[] = [
     to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
     children: [
       { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
-      { to: '/admin/bmc-report', fallbackLabel: 'Detailed BMC Report' },
+      { to: '/admin/bmc-abstract', fallbackLabel: 'BMC Abstract Report' },
+      { to: '/admin/bmc-detail', fallbackLabel: 'Detailed BMC Report' },
       { to: '/admin/bmc-receipts', fallbackLabel: 'BMC Receipts' },
       { to: '/admin/bmc-dmr', fallbackLabel: 'BMC DMR Loss Report' },
     ],
@@ -67,7 +66,8 @@ const adminNav: NavItem[] = [
 ];
 
 const unitNav: NavItem[] = [
-  { to: '/bmc/milk-entry', labelKey: 'navMilkEntry', fallbackLabel: 'BMCs Milk Receipt' },
+  { to: '/bmc/abstract', fallbackLabel: 'BMC Abstract Report' },
+  { to: '/bmc/detail', fallbackLabel: 'Detailed BMC Report' },
   { to: '/bmc/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
   { to: '/bmc/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
 ];
@@ -108,34 +108,15 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
-  const [pendingCount, setPendingCount] = useState(() => listOfflineMilkEntries().length);
-  const [syncMsg, setSyncMsg] = useState('');
 
   useEffect(() => {
-    const refreshQueue = () => setPendingCount(listOfflineMilkEntries().length);
-
-    const handleOnline = async () => {
-      setOnline(true);
-      if (listOfflineMilkEntries().length > 0) {
-        const res = await syncOfflineMilkEntries();
-        refreshQueue();
-        if (res.synced > 0) {
-          setSyncMsg(`Synced ${res.synced} offline ${res.synced === 1 ? 'entry' : 'entries'}`);
-          setTimeout(() => setSyncMsg(''), 5000);
-        }
-      }
-    };
-
+    const handleOnline = () => setOnline(true);
     const handleOffline = () => setOnline(false);
-
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
-    window.addEventListener('aavin-offline-queue-changed', refreshQueue);
-
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('aavin-offline-queue-changed', refreshQueue);
     };
   }, []);
 
@@ -152,14 +133,6 @@ export default function Layout({ children }: { children: ReactNode }) {
     navigate('/login');
   };
 
-  const handleManualSync = async () => {
-    const res = await syncOfflineMilkEntries();
-    setPendingCount(res.remaining);
-    if (res.synced > 0) {
-      setSyncMsg(`Synced ${res.synced} ${res.synced === 1 ? 'entry' : 'entries'}`);
-      setTimeout(() => setSyncMsg(''), 4000);
-    }
-  };
 
   const unitLabel = profile?.bmcs ? `${profile.bmcs.name} · ${profile.bmcs.bmc_code}` : null;
 
@@ -188,16 +161,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          {(!online || pendingCount > 0 || syncMsg) && (
-            <span
-              className={`status-pill ${!online || pendingCount > 0 ? 'amber' : 'green'}`}
-              style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem', cursor: online && pendingCount > 0 ? 'pointer' : 'default' }}
-              onClick={online && pendingCount > 0 ? () => void handleManualSync() : undefined}
-              title={online && pendingCount > 0 ? 'Click to sync queued offline entries' : !online ? 'Device is offline' : syncMsg}
-            >
-              {!online ? 'Offline' : pendingCount > 0 ? `${pendingCount} queued` : 'Synced'}
-            </span>
-          )}
+          {!online && <span className="status-pill amber" style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem' }}>Offline</span>}
           <div className="lang-toggle" role="group" aria-label="Language">
             <button type="button" className={`lang-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
             <button type="button" className={`lang-btn ${lang === 'ta' ? 'active' : ''}`} onClick={() => setLang('ta')}>தமிழ்</button>
@@ -273,23 +237,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="sidebar-footer">
-          {(!online || pendingCount > 0 || syncMsg) && (
-            <div style={{ marginBottom: '0.65rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              {!online && (
-                <span className="status-pill amber">{t('offline')}</span>
-              )}
-              {pendingCount > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem' }}>
-                  <span className="status-pill amber">{pendingCount} queued</span>
-                  {online && (
-                    <button type="button" className="btn-link" onClick={handleManualSync}>
-                      {t('syncNow')}
-                    </button>
-                  )}
-                </div>
-              )}
-              {syncMsg && <span className="status-pill green">{syncMsg}</span>}
-            </div>
+          {!online && (
+            <div style={{ marginBottom: '0.65rem' }}><span className="status-pill amber">{t('offline')}</span></div>
           )}
 
           <div className="user-pill">

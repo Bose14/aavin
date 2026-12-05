@@ -146,29 +146,6 @@ test('English and Tamil translation dictionaries share identical keys and non-em
   }
 });
 
-test('offlineQueue persists, lists, and removes queued entries in storage', () => {
-  const store = new Map();
-  globalThis.localStorage = {
-    getItem: k => store.get(k) ?? null,
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: k => store.delete(k),
-  };
-
-  const oq = loadTsModule('lib/offlineQueue.ts');
-  assert.equal(oq.listOfflineMilkEntries().length, 0);
-  const item = oq.enqueueOfflineMilkEntry({
-    date: '2026-11-12',
-    shift: 'AM',
-    fat_pct: 4.5,
-    snf_pct: 8.4,
-    quantity_litres: 200,
-    rejection_qty: 0,
-  });
-  assert.equal(oq.listOfflineMilkEntries().length, 1);
-  oq.removeOfflineMilkEntry(item.localId);
-  assert.equal(oq.listOfflineMilkEntries().length, 0);
-});
-
 test('UI primitives & DataTable render empty state CTA, sticky table & totals row via SSR', () => {
   const { StatCard } = loadTsModule('components/StatCard.tsx');
   const { ConfirmDialog, InfoTooltip, StatusBadge } = loadTsModule('components/UiPrimitives.tsx');
@@ -329,4 +306,30 @@ test('Admin and Unit UI components render without SSR errors and expose responsi
   assert.ok(confirmHtml.includes('modal-actions'));
   assert.ok(confirmHtml.includes('Deactivate Unit'));
   assert.ok(confirmHtml.includes('btn-danger'));
+});
+
+test('analytics periods: weeks start on Monday, months run to today, and days line up for comparison', () => {
+  const p = loadTsModule('lib/analyticsPeriods.ts');
+  // 2026-12-05 is a Saturday
+  assert.deepEqual(p.periodRange('this_week', '2026-12-05'), { from: '2026-11-30', to: '2026-12-05' });
+  assert.deepEqual(p.periodRange('last_week', '2026-12-05'), { from: '2026-11-23', to: '2026-11-29' });
+  assert.deepEqual(p.periodRange('this_month', '2026-12-05'), { from: '2026-12-01', to: '2026-12-05' });
+  assert.deepEqual(p.periodRange('last_month', '2026-12-05'), { from: '2026-11-01', to: '2026-11-30' });
+  assert.deepEqual(p.periodRange('this_week', '2026-11-30'), { from: '2026-11-30', to: '2026-11-30' });
+  assert.equal(p.defaultCompare('this_month'), 'last_month');
+  assert.equal(p.defaultCompare('this_week'), 'last_week');
+  const pt = (date, litres) => ({ date, litres, cans: 0, avg_fat: 0, avg_snf: 0 });
+  const rows = p.alignPeriods(
+    { from: '2026-12-01', to: '2026-12-03', days: [pt('2026-12-01', 10), pt('2026-12-03', 30)] },
+    { from: '2026-11-01', to: '2026-11-30', days: [pt('2026-11-01', 5), pt('2026-11-02', 6)] },
+    'litres',
+  );
+  assert.equal(rows.length, 30);
+  assert.deepEqual([rows[0].a, rows[0].b], [10, 5]);
+  assert.deepEqual([rows[1].a, rows[1].b], [null, 6]);
+  assert.equal(rows[2].a, 30);
+  assert.equal(rows[5].a, null); // past the end of this period
+  assert.equal(p.changeLabel(110, 100, 'Last month'), '↑ 10.0% vs Last month');
+  assert.equal(p.changeLabel(4, 4.5, 'Last week', true), '↓ 0.50 pts vs Last week');
+  assert.equal(p.changeLabel(5, 0, 'x'), null);
 });

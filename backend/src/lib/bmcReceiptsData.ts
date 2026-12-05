@@ -52,7 +52,7 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
 
   const [firstHistory, firstMilk] = await Promise.all([
     earliestDate('bmc_receipt_history', 'receipt_date', dairyUnitId),
-    earliestDate('milk_entries', 'date', dairyUnitId),
+    earliestDate('portal_milk_shifts', 'collection_date', dairyUnitId),
   ]);
   let chainFrom = [firstHistory, firstMilk].filter((d): d is string => !!d).sort()[0] ?? from;
   const earliestAllowed = addDays(from, -MAX_CHAIN_DAYS);
@@ -72,11 +72,12 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
     ),
     fetchAllPages<any>((a, b) =>
       supabase
-        .from('milk_entries')
-        .select('bmc_id, date, shift, quantity_litres')
+        .from('portal_milk_shifts')
+        .select('bmc_id, collection_date, shift, litres')
         .eq('dairy_unit_id', dairyUnitId)
-        .gte('date', chainFrom)
-        .lte('date', to)
+        .not('bmc_id', 'is', null)
+        .gte('collection_date', chainFrom)
+        .lte('collection_date', to)
         .order('id')
         .range(a, b) as never,
     ),
@@ -112,7 +113,7 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
     });
   }
   const liveKeys = new Set<string>();
-  for (const m of milk.data ?? []) liveKeys.add(figureKey(String(m.bmc_id), String(m.date)));
+  for (const m of milk.data ?? []) liveKeys.add(figureKey(String(m.bmc_id), String(m.collection_date)));
   for (const l of loadings.data ?? []) {
     const trip = Array.isArray(l.tanker_trips) ? l.tanker_trips[0] : l.tanker_trips;
     liveKeys.add(figureKey(String(l.bmc_id), String(trip?.trip_date)));
@@ -122,9 +123,9 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
     figures.set(k, { am: 0, pm: 0, loaded: 0, opening: prev?.opening ?? null });
   }
   for (const m of milk.data ?? []) {
-    const f = get(String(m.bmc_id), String(m.date));
-    if (m.shift === 'AM') f.am += Number(m.quantity_litres);
-    else if (m.shift === 'PM') f.pm += Number(m.quantity_litres);
+    const f = get(String(m.bmc_id), String(m.collection_date));
+    if (m.shift === 'M') f.am += Number(m.litres);
+    else if (m.shift === 'E') f.pm += Number(m.litres);
   }
   for (const l of loadings.data ?? []) {
     const trip = Array.isArray(l.tanker_trips) ? l.tanker_trips[0] : l.tanker_trips;
