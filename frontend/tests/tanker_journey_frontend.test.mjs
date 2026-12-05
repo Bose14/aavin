@@ -560,3 +560,9 @@ test('Tanker records table: S.No, Tanker, Entry Time, Product, From, To, Purpose
   assert.ok(src.includes('getRowClassName={rowTone}'), 'rows are coloured by status');
   assert.ok(src.includes('onRowClick={handleOpenDrawer}'), 'row click still opens the detail drawer');
 });
+
+test('Tanker records Last Modified shows the team that did the latest step, not a person', () => {
+  const src = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankerRecords.tsx'), 'utf8');
+  assert.ok(src.includes('done[0]?.teamLabel'), 'uses the team label of the latest step');
+  assert.ok(!src.includes('done_by_name'), 'no person names in the table');
+});
