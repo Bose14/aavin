@@ -9,6 +9,8 @@ import {
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
+import { TankerTimeline } from '../../components/TankerTimeline';
+import { useAuth } from '../../context/AuthContext';
 import { TankerDetailDrawer } from '../../components/TankerDetailDrawer';
 import { TankerFlowAnimation } from '../../components/TankerFlowAnimation';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -331,9 +333,11 @@ export default function AdminTankerRecords() {
     () => (ccRows.length ? [...ccRows, ...records].sort((a, b) => String(b.date).localeCompare(String(a.date))) : records),
     [ccRows, records],
   );
+  const { profile } = useAuth();
+  const unionName = profile?.dairy_units?.name || 'Namakkal';
   const serialById = useMemo(() => new Map(tableRows.map((r, i) => [r.id, i + 1])), [tableRows]);
 
-  // Table columns: S.No, Tanker, Entry Time, Product, CC/BMC, Purpose, Status, Last Modified. Everything else is in the row's detail drawer.
+  // Table columns: S.No, Tanker, Entry Time, Product, From, To, Purpose, Status, 7-Dot Progress, Last Modified. Everything else is in the row's detail drawer.
   const columns: DataColumn<any>[] = useMemo(() => {
     const STATUS_TEXT: Record<string, string> = { in_transit: 'In transit', received: 'Received', rejected: 'Rejected' };
     const entryAt = (r: any): string | null => {
@@ -350,14 +354,15 @@ export default function AdminTankerRecords() {
       const g = (t: string) => parts.find((x) => x.type === t)?.value ?? '';
       return `${g('day')}/${g('month')}/${g('year')} ${g('hour')}:${g('minute')}`;
     };
-    // Every BMC that loaded this tanker, as "NAME[code]"
-    const bmcNames = (r: any): string => {
-      if (r.is_transfer) return `To ${r.destination_name}`;
+    // From: every BMC that loaded the tanker (the union itself for a transfer sent out). To: the union, or the other dairy for a transfer.
+    const fromText = (r: any): string => {
+      if (r.is_transfer) return unionName;
       const comps = (r.compartments || r.journey?.compartments || r.stage_data?.compartments || []) as Array<{ bmc_name?: string }>;
       const names = [...new Set(comps.map((c) => c.bmc_name).filter((n): n is string => !!n))];
       if (names.length) return names.join(', ');
       return r.bmcs?.name ? `${r.bmcs.name}[${r.bmcs.bmc_code ?? ''}]` : 'BMC';
     };
+    const toText = (r: any): string => (r.is_transfer ? r.destination_name || '—' : unionName);
     const lastModified = (r: any): string => {
       if (r.is_transfer) return r.sent_by_name || '—';
       const steps = (r.journey?.timelineSteps ?? []) as Array<{ status: string; done_at?: string | null; done_by_name?: string | null }>;
@@ -376,12 +381,14 @@ export default function AdminTankerRecords() {
       },
       { key: 'entry', header: 'Entry Time', sortValue: (r) => entryAt(r) || String(r.date), render: entryText },
       { key: 'product', header: 'Product', sortValue: (r) => (r.is_transfer ? r.product_name || '' : 'Milk'), render: (r) => (r.is_transfer ? r.product_name || '—' : 'Milk') },
-      { key: 'bmc', header: 'CC/BMC', sortValue: bmcNames, searchValue: bmcNames, render: (r) => <span className="tk-wrap">{bmcNames(r)}</span> },
+      { key: 'from', header: 'From', sortValue: fromText, searchValue: fromText, render: (r) => <span className="tk-wrap">{fromText(r)}</span> },
+      { key: 'to', header: 'To', sortValue: toText, searchValue: toText, render: toText },
       { key: 'purpose', header: 'Purpose', sortValue: (r) => (r.is_transfer ? 'Transfer' : 'Purchase'), render: (r) => (r.is_transfer ? 'Transfer' : 'Purchase') },
       { key: 'status', header: 'Status', sortValue: statusText, render: statusText },
+      { key: 'progress', header: '7-Dot Progress', render: (r) => (r.is_transfer ? '—' : <TankerTimeline journey={r.journey} variant="mini" onStepClick={() => handleOpenDrawer(r)} />) },
       { key: 'modified', header: 'Last Modified', sortValue: lastModified, render: lastModified },
     ];
-  }, [serialById]);
+  }, [serialById, unionName]);
 
   // Row colour by status: green once the tanker has exited, red when QC rejected, amber while it is in the plant
   const rowTone = (r: any): string => {

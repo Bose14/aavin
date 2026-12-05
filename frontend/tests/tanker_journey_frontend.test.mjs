@@ -216,7 +216,7 @@ test('Frontend Tanker UX: All tab first, Total Dispatched removed, BMC column an
   assert.ok(!drawerSrc.includes('AuditLogItem'), 'AuditLogItem interface should not be present');
 
   // 5. Units renamed to BMC
-  assert.ok(recordsSrc.includes("header: 'CC/BMC'"), 'Column label must be CC/BMC');
+  assert.ok(recordsSrc.includes("header: 'From'") && recordsSrc.includes("header: 'To'"), 'From and To columns');
   assert.ok(recordsSrc.includes('All BMCs'), 'Filter must say All BMCs');
   assert.ok(drawerSrc.includes('BMC: <strong>'), 'Drawer header must say BMC');
 });
@@ -549,12 +549,12 @@ test('dispatch forms let a missing tanker be created in place', () => {
   }
 });
 
-test('Tanker records table: S.No, Tanker, Entry Time, Product, CC/BMC, Purpose, Status, Last Modified, coloured by status', () => {
+test('Tanker records table: S.No, Tanker, Entry Time, Product, From, To, Purpose, Status, 7-dot progress, Last Modified, coloured by status', () => {
   const src = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankerRecords.tsx'), 'utf8');
-  for (const h of ["'S.No'", "'Tanker'", "'Entry Time'", "'Product'", "'CC/BMC'", "'Purpose'", "'Status'", "'Last Modified'"]) {
+  for (const h of ["'S.No'", "'Tanker'", "'Entry Time'", "'Product'", "'From'", "'To'", "'Purpose'", "'Status'", "'7-Dot Progress'", "'Last Modified'"]) {
     assert.ok(src.includes(`header: ${h}`), `column ${h} present`);
   }
-  for (const gone of ["'7-Dot Progress'", "'Waiting Since'", "'Gross / Tare / Net (kg)'", "'QC (Fat / SNF)'", "'Transit Loss'", "'Driver'"]) {
+  for (const gone of ["'Waiting Since'", "'Gross / Tare / Net (kg)'", "'QC (Fat / SNF)'", "'Transit Loss'", "'Driver'"]) {
     assert.ok(!src.includes(`header: ${gone}`), `column ${gone} removed from the table`);
   }
   assert.ok(src.includes('getRowClassName={rowTone}'), 'rows are coloured by status');
