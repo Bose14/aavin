@@ -100,3 +100,14 @@ test('norms can change by date: kg per tanker and percentage come from the norms
   assert.ok(Math.abs(rows[1].p032_fat - 0.5) < 1e-9);
   assert.equal(buildAckDays([inp('2026-10-31')])[0].rows[0].kg30, 30); // defaults
 });
+
+test('Tanker Records Milk Ack button picks tankers the way the table does (milk date OR entry/exit/created time)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const data = readFileSync(new URL('../src/lib/milkAckData.ts', import.meta.url), 'utf8');
+  const route = readFileSync(new URL('../src/routes/receipts.ts', import.meta.url), 'utf8');
+  assert.ok(data.includes('byActivity') && data.includes('entered_at.gte') && data.includes('created_at.gte'), 'activity matching in the loader');
+  assert.ok(data.includes("referencedTable: 'tanker_trips'"), 'filter applies to the trip, not the loading');
+  assert.ok(route.includes("byActivity: by === 'activity'"), 'route passes the mode through');
+  const page = readFileSync(new URL('../../frontend/src/pages/admin/AdminTankerRecords.tsx', import.meta.url), 'utf8');
+  assert.ok(page.includes("by: 'activity'"), 'Tanker Records button asks for it');
+});

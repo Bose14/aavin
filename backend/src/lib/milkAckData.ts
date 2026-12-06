@@ -12,9 +12,18 @@ const one = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(
 const num = (v: unknown) => (v == null ? 0 : Number(v));
 
 /** Loads the statement rows for a date range: live loadings + acknowledgements, imported history for the other dates. */
-export async function loadAckDays(dairyUnitId: string, from: string, to: string): Promise<AckDay[]> {
+/**
+ * `byActivity`: pick tankers the way the Tanker Records page does, by milk date OR gate entry, exit or creation time
+ * falling in the range, so every tanker listed there is in the statement (under its own milk date).
+ */
+export async function loadAckDays(dairyUnitId: string, from: string, to: string, opts: { byActivity?: boolean } = {}): Promise<AckDay[]> {
   // Received tankers get their acknowledgement filled in on first use, the same as the older export did.
   await ensureAcknowledgements(dairyUnitId, from, to);
+  const fromIso = new Date(`${from}T00:00:00+05:30`).toISOString();
+  const toIso = new Date(`${to}T23:59:59.999+05:30`).toISOString();
+  const activityFilter = opts.byActivity
+    ? `and(trip_date.gte.${from},trip_date.lte.${to}),and(entered_at.gte.${fromIso},entered_at.lte.${toIso}),and(exited_at.gte.${fromIso},exited_at.lte.${toIso}),and(created_at.gte.${fromIso},created_at.lte.${toIso})`
+    : `and(trip_date.gte.${from},trip_date.lte.${to})`;
   const [history, loadings] = await Promise.all([
     fetchAllPages<any>((a, b) =>
       supabase
@@ -33,8 +42,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
         .select('id, trip_id, bmc_id, dc_number, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
         .eq('tanker_trips.dairy_unit_id', dairyUnitId)
         .neq('tanker_trips.status', 'cancelled')
-        .gte('tanker_trips.trip_date', from)
-        .lte('tanker_trips.trip_date', to)
+        .or(activityFilter, { referencedTable: 'tanker_trips' })
         .order('id')
         .range(a, b) as never,
     ),
