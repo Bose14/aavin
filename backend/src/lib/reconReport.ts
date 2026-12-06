@@ -48,7 +48,7 @@ export interface ReconLine {
   snf: number;
   /** Ack at union: only on the last line of each cell */
   union: { litres: number; fat: number; snf: number; temp: number | null; mbrt: string } | null;
-  /** Ack to BMC numbers: only on the first line of each BMC (the Locations name repeats on every line) */
+  /** Ack to BMC numbers per line: a BMC in several cells has its acknowledgement split between them */
   to_bmc: { litres: number; fat: number; snf: number } | null;
 }
 
@@ -110,7 +110,11 @@ export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<strin
 
     const lastRowOfCell = new Map<string, number>();
     rows.forEach((r, i) => lastRowOfCell.set(r.cell, i));
-    const seenBmc = new Set<string>();
+    // Ack to BMC is split per cell like the dispatch: a BMC in FC and BC gets one line each, the rounded
+    // shares adding back to its acknowledged litres (the last cell takes the remainder).
+    const lastRowOfBmc = new Map<string, number>();
+    rows.forEach((r, i) => lastRowOfBmc.set(`${r.bmc_id}|${r.dc}`, i));
+    const givenBmc = new Map<string, number>();
 
     const lines: ReconLine[] = rows.map((r, i) => {
       let union: ReconLine['union'] = null;
@@ -127,10 +131,15 @@ export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<strin
       }
       const key = `${r.bmc_id}|${r.dc}`;
       let to_bmc: ReconLine['to_bmc'] = null;
-      if (!seenBmc.has(key)) {
-        seenBmc.add(key);
-        const a = ackBy.get(key);
-        if (a) to_bmc = { litres: Math.round(n(a.ack_litres)), fat: n(a.ack_fat_pct), snf: n(a.ack_snf_pct) };
+      const a = ackBy.get(key);
+      if (a) {
+        const total = Math.round(n(a.ack_litres));
+        const given = givenBmc.get(key) ?? 0;
+        const litres = lastRowOfBmc.get(key) === i
+          ? total - given
+          : Math.round((n(a.ack_litres) * r.litres) / (bmcTotal.get(key) || 1));
+        givenBmc.set(key, given + litres);
+        to_bmc = { litres, fat: n(a.ack_fat_pct), snf: n(a.ack_snf_pct) };
       }
       return {
         cell: r.cell,

@@ -23,7 +23,7 @@ const trip = {
   received_quality: [{ cell: 'FC', fat: 4.32, snf: 8.3, temp: 6, mbrt: '01:40' }, { cell: 'BC', fat: 4.25, snf: 8.2, temp: 6, mbrt: '01:50' }],
 };
 
-test('reconciliation: cells, ack at union per cell, ack to BMC once per BMC', () => {
+test('reconciliation: cells, ack at union per cell, ack to BMC split per cell', () => {
   const [t] = buildReconciliation([trip], names);
   assert.equal(t.vehicle_number, 'TN15U2098');
   assert.equal(t.dc_number, '031431');
@@ -33,9 +33,9 @@ test('reconciliation: cells, ack at union per cell, ack to BMC once per BMC', ()
   assert.equal(t.lines[1].union.fat, 4.32);
   assert.equal(t.lines[1].union.mbrt, '01:40');
   assert.equal(t.lines[2].union.fat, 4.25);
-  // a BMC in two cells gets its ack numbers on its first line only
-  assert.equal(t.lines[1].to_bmc.litres, 4676);
-  assert.equal(t.lines[2].to_bmc, null);
+  // a BMC in two cells gets its ack split per cell, adding back to its total
+  assert.equal(t.lines[1].to_bmc.litres, Math.round((4676 * 3476) / 4718));
+  assert.equal(t.lines[1].to_bmc.litres + t.lines[2].to_bmc.litres, 4676);
   assert.equal(t.lines[2].bmc_name, 'V. PUTHUPALAYAM BMC');
   // cell ack litres: FC = verivukal 3988 + puthupalayam share of FC (4676 * 3476/4718)
   assert.equal(t.lines[1].union.litres, Math.round(3988 + (4676 * 3476) / 4718));
