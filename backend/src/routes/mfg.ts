@@ -6,6 +6,7 @@ import {
   saveChart, setRequestStatus, buildInputs, type ChartBody,
 } from '../lib/mfgStore';
 import { suggestMix, specificGravity } from '../lib/prepChart';
+import { getDaily, getClose, saveClose, confirmClose } from '../lib/mfgCloseStore';
 import { packTemplates, updateTemplate, weighmentTolerance, setTolerance, listPacking, savePacking, confirmPacking, listDispatches, saveDispatch, confirmDispatch } from '../lib/mfgPackStore';
 import {
   acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
@@ -128,5 +129,11 @@ router.get('/dispatches', async (req, res) => { try { res.json(await listDispatc
 router.post('/dispatches', async (req, res) => { try { const w = who(req); res.status(201).json(await saveDispatch(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.put('/dispatches/:id', async (req, res) => { try { const w = who(req); res.json(await saveDispatch(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/dispatches/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmDispatch(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+
+// ---- daily ledger and day close ----
+router.get('/daily-ledger', async (req, res) => { try { res.json(await getDaily(who(req).unit, String(req.query.date ?? ''))); } catch (err) { fail(res, req, err); } });
+router.get('/day-close/:date', async (req, res) => { try { res.json(await getClose(who(req).unit, req.params.date)); } catch (err) { fail(res, req, err); } });
+router.put('/day-close/:date', async (req, res) => { try { const w = who(req); res.json(await saveClose(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/day-close/:date/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmClose(w.unit, w.id, w.name, req.params.date)); } catch (err) { fail(res, req, err); } });
 
 export default router;

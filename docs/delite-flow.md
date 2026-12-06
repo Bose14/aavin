@@ -1,0 +1,20 @@
+# Delite end-to-end flow (Production login)
+
+Order of work: Production Requests → Preparation Charts → (Stock check) → Issue to production → Production Batch (actuals, lab test, post) → Packing → Dispatch → Day Close → Delite Daily Ledger.
+
+Every stock movement carries quantity, total fat and total SNF. Fat % and SNF % are always calculated from those totals; they are never typed.
+
+## Settings (table `mfg_settings`, one row per dairy unit)
+`ok_band_pct`, `self_approve`, `approver_user_id`, `deviation_tolerance_kg`, `cmpdd_loss_norm_pct`, `allow_negative_stock`, `weighment_tolerance_kg` (blank = no check). The film standard (KG per 1000 pouches) is on the Packing screen.
+
+## Adding a new product (a second milk variant, say)
+1. Add a row in `production_products` with `kind = 'milk_variant'`, unit `L`.
+2. Add a row in `product_templates` (target fat/SNF, batch SG, allowance factor, balancing product).
+3. Add its ingredients in `product_template_ingredients` (role `balancing` for the whole-milk line, `free` for the others; `qty_uom` L or kg).
+4. For packing, add the pouch product (`kind = 'finished'`, unit `Nos`) and a row in `mfg_pack_templates`.
+The screens read these tables, so no code change is needed.
+
+## Rules
+- Posted entries are never edited; corrections are new entries. A closed day takes no new postings.
+- Posting is atomic (`mfg_post_batch`, `mfg_post_doc`) and safe to repeat.
+- Production postings are also copied into the older quantity-only Daily Statement and Product Ledgers.

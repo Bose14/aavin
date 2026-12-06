@@ -1,0 +1,50 @@
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+export interface Qty { kg: number; fat: number; snf: number; l: number; nos: number }
+const zero = (): Qty => ({ kg: 0, fat: 0, snf: 0, l: 0, nos: 0 });
+const add = (a: Qty, b: Qty): Qty => ({ kg: a.kg + b.kg, fat: a.fat + b.fat, snf: a.snf + b.snf, l: a.l + b.l, nos: a.nos + b.nos });
+
+export interface LedgerRaw { product_id: number; entry_date: string; movement_type: string; qty_kg: number; kg_fat: number; kg_snf: number; qty_l: number | null; qty_nos: number }
+export interface DailyRow { product_id: number; opening: Qty; moves: Record<string, Qty>; in_kg: number; out_kg: number; closing: Qty }
+
+/** The daily ledger for one date: opening (everything before), the day's movements by type, closing. */
+export function dailyLedger(rows: LedgerRaw[], date: string, productIds: number[]): DailyRow[] {
+  const by = new Map<number, DailyRow>();
+  for (const id of productIds) by.set(id, { product_id: id, opening: zero(), moves: {}, in_kg: 0, out_kg: 0, closing: zero() });
+  for (const r of rows) {
+    const d = by.get(Number(r.product_id));
+    if (!d || r.entry_date > date) continue;
+    const q: Qty = { kg: Number(r.qty_kg), fat: Number(r.kg_fat), snf: Number(r.kg_snf), l: Number(r.qty_l ?? 0), nos: Number(r.qty_nos ?? 0) };
+    if (r.entry_date < date) d.opening = add(d.opening, q);
+    else {
+      d.moves[r.movement_type] = add(d.moves[r.movement_type] ?? zero(), q);
+      if (q.kg >= 0) d.in_kg += q.kg; else d.out_kg += -q.kg;
+    }
+  }
+  for (const d of by.values()) {
+    let c = d.opening;
+    for (const m of Object.values(d.moves)) c = add(c, m);
+    d.closing = c;
+    const round = (q: Qty): Qty => ({ kg: r3(q.kg), fat: r3(q.fat), snf: r3(q.snf), l: r3(q.l), nos: r3(q.nos) });
+    d.opening = round(d.opening); d.closing = round(d.closing); d.in_kg = r3(d.in_kg); d.out_kg = r3(d.out_kg);
+    for (const k of Object.keys(d.moves)) d.moves[k] = round(d.moves[k]);
+  }
+  return [...by.values()];
+}
+
+/** The quantity that is counted physically, in the product's own unit. */
+export function countedQty(unit: string, q: Qty): number {
+  const u = unit.toLowerCase();
+  return r3(u === 'l' ? q.l : u === 'nos' ? q.nos : q.kg);
+}
+
+/** Ledger row that brings the system stock to the physical count. Fat and SNF follow the stock's own average. */
+export function adjustmentRow(productId: number, unit: string, diff: number, stock: Qty, note: string) {
+  const u = unit.toLowerCase();
+  const base = u === 'l' ? stock.l : u === 'nos' ? stock.nos : stock.kg;
+  const s = base > 0 ? diff / base : 0;
+  const kg = u === 'kg' ? diff : stock.kg * s;
+  return {
+    product_id: productId, movement_type: 'PHYSICAL_ADJUSTMENT', qty_kg: r3(kg), kg_fat: r3(stock.fat * s), kg_snf: r3(stock.snf * s),
+    qty_l: u === 'l' ? r3(diff) : r3(stock.l * s), qty_nos: u === 'nos' ? r3(diff) : r3(stock.nos * s), note,
+  };
+}

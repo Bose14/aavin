@@ -1,5 +1,5 @@
 import { supabase } from '../supabase';
-import { MfgError, audit } from './mfgStore';
+import { MfgError, assertDayOpen, audit } from './mfgStore';
 import { stockBalances } from './mfgBatchStore';
 import { dispatchCalc, dispatchRows, num, packCalc, packingRows, type PackInput, type StockAvg } from './mfgPack';
 
@@ -89,6 +89,7 @@ export async function confirmPacking(unit: string, userId: string, userName: str
   const { data: r } = await supabase.from('mfg_packing_runs').select('*').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
   if (!r) throw new MfgError('Packing run not found', 404);
   if (r.status === 'confirmed') return { id, already: true };
+  await assertDayOpen(unit, String(r.entry_date));
   const t = await tplOf(unit, Number(r.template_id));
   const c = packCalc(packInput(t, r));
   // the reason is needed for any packing loss, burst pouches, or a film / crate difference
@@ -144,6 +145,7 @@ export async function confirmDispatch(unit: string, userId: string, userName: st
   const { data: r } = await supabase.from('mfg_dispatches').select('*').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
   if (!r) throw new MfgError('Dispatch not found', 404);
   if (r.status === 'confirmed') return { id, already: true };
+  await assertDayOpen(unit, String(r.entry_date));
   if (r.gross_kg == null || r.tare_kg == null) throw new MfgError('Enter the gross and tare weights from the weighbridge.');
   const tol = await weighmentTolerance(unit);
   if (tol != null && Math.abs(num(r.diff_kg)) > tol && !String(r.reason ?? '').trim()) throw new MfgError(`The net weight differs from the expected weight by ${num(r.diff_kg).toFixed(1)} KG. Give the reason.`);
