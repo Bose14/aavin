@@ -169,10 +169,10 @@ export function formatFatSnf(value: number | string | null | undefined, withPct 
   return `${num.toFixed(2)}${withPct ? '%' : ''}`;
 }
 
-/** Format volume in Indian numbering with 1–2 decimals + L suffix (e.g. 1,250.5 L). */
+/** Format volume in Indian numbering with 1–2 decimals + Lit suffix (e.g. 1,250.5 Lit). */
 export function formatLitres(value: number, maximumFractionDigits = 2): string {
   const safe = Math.abs(value) < 0.005 ? 0 : value;
-  return `${safe.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits })} L`;
+  return `${safe.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits })} Lit`;
 }
 
 /** Calculate per-litre rate from configurable dairy unit chart formula. */

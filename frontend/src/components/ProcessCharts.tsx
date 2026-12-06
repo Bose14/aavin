@@ -100,8 +100,8 @@ export function MilkVolumeChart({
   ) : undefined;
 
   const legendItems = [
-    { color: '#258bd6', label: 'Dispatched Milk (L)' },
-    { color: '#10b981', label: 'Silo Received Milk (L)' },
+    { color: '#258bd6', label: 'Dispatched Milk (Lit)' },
+    { color: '#10b981', label: 'Silo Received Milk (Lit)' },
   ];
 
   return (
@@ -130,7 +130,7 @@ export function MilkVolumeChart({
               stroke={CHART_COLORS.axis}
               fontSize={12}
               tickLine={false}
-              tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k L` : `${v} L`)}
+              tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k Lit` : `${v} Lit`)}
             />
             <Tooltip content={<VolumeTooltip />} />
             <Bar

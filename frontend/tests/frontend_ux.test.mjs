@@ -99,7 +99,7 @@ test('frontend formatters enforce dd-mm-yyyy, 2-dec fat/snf, Indian ₹ grouping
   assert.equal(fmt.formatINR(125000), '₹1,25,000');
   assert.equal(fmt.formatINR(-1930), '-₹1,930');
   assert.equal(fmt.formatCompactINR(2000), '₹2k');
-  assert.equal(fmt.formatLitres(250, 1), '250.0 L');
+  assert.equal(fmt.formatLitres(250, 1), '250.0 Lit');
   assert.equal(fmt.normalizeIndianPhone('9876543210'), '+91 98765 43210');
   assert.equal(fmt.calcRateFromChart(4.2, 8.5), 30);
 });

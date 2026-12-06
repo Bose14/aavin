@@ -19,7 +19,7 @@ interface Result { from: string; to: string; days: DayPoint[]; totals: Totals }
 interface BmcOption { id: string; name: string; bmc_code?: string | null; code_no?: number | null }
 
 const METRICS: Array<{ key: Metric; label: string; unit: string }> = [
-  { key: 'litres', label: 'Litres', unit: 'L' },
+  { key: 'litres', label: 'Litres', unit: 'Lit' },
   { key: 'cans', label: 'Cans', unit: '' },
   { key: 'avg_fat', label: 'Fat %', unit: '%' },
   { key: 'avg_snf', label: 'SNF %', unit: '%' },
@@ -109,7 +109,7 @@ export default function BmcAnalytics() {
 
       <div className="stats-grid motion-stagger">
         <StatCard label={isTa ? 'மொத்த கேன்கள்' : 'Total Cans'} value={nf(ta.cans)} sub={changeLabel(ta.cans, tb.cans, nameB) ?? `${nameB}: ${nf(tb.cans)}`} />
-        <StatCard label={isTa ? 'மொத்த லிட்டர்கள்' : 'Total Litres'} value={nf(ta.litres, 1)} sub={changeLabel(ta.litres, tb.litres, nameB) ?? `${nameB}: ${nf(tb.litres, 1)}`} />
+        <StatCard label={isTa ? 'மொத்த லிட்டர்கள்' : 'Total Litres'} value={`${nf(ta.litres, 1)} Lit`} sub={changeLabel(ta.litres, tb.litres, nameB) ?? `${nameB}: ${nf(tb.litres, 1)} Lit`} />
         <StatCard label={isTa ? 'சராசரி கொழுப்பு' : 'Avg Fat'} value={`${nf(ta.avg_fat, 2)}%`} sub={changeLabel(ta.avg_fat, tb.avg_fat, nameB, true) ?? `${nameB}: ${nf(tb.avg_fat, 2)}%`} />
         <StatCard label={isTa ? 'சராசரி SNF' : 'Avg SNF'} value={`${nf(ta.avg_snf, 2)}%`} sub={changeLabel(ta.avg_snf, tb.avg_snf, nameB, true) ?? `${nameB}: ${nf(tb.avg_snf, 2)}%`} />
       </div>
