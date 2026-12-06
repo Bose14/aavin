@@ -451,7 +451,7 @@ export function TankerFlowAnimation({
             }}
           >
             <small style={{ display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-              Net Milk (L)
+              Net Milk (kg)
             </small>
             <b style={{ fontSize: 18, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums' }}>
               {metrics.net.toLocaleString('en-IN')}
