@@ -6,6 +6,7 @@ import {
   saveChart, setRequestStatus, buildInputs, type ChartBody,
 } from '../lib/mfgStore';
 import { suggestMix, specificGravity } from '../lib/prepChart';
+import { packTemplates, updateTemplate, weighmentTolerance, setTolerance, listPacking, savePacking, confirmPacking, listDispatches, saveDispatch, confirmDispatch } from '../lib/mfgPackStore';
 import {
   acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
   stockBalances, stockLedger, type BatchBody,
@@ -114,5 +115,18 @@ router.post('/batches/:id/lab', async (req, res) => {
 router.post('/batches/:id/confirm', async (req, res) => {
   try { const w = who(req); res.json(await confirmBatch(w.unit, w.id, w.name, Number(req.params.id), String(req.body?.date ?? ''))); } catch (err) { fail(res, req, err); }
 });
+
+// ---- packing and dispatch ----
+router.get('/pack-templates', async (req, res) => { try { const u = who(req).unit; res.json({ templates: await packTemplates(u), weighment_tolerance_kg: await weighmentTolerance(u) }); } catch (err) { fail(res, req, err); } });
+router.put('/pack-templates/:id', async (req, res) => { try { await updateTemplate(who(req).unit, Number(req.params.id), req.body ?? {}); res.json({ ok: true }); } catch (err) { fail(res, req, err); } });
+router.put('/weighment-tolerance', async (req, res) => { try { await setTolerance(who(req).unit, req.body?.value); res.json({ ok: true }); } catch (err) { fail(res, req, err); } });
+router.get('/packing', async (req, res) => { try { res.json(await listPacking(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.post('/packing', async (req, res) => { try { const w = who(req); res.status(201).json(await savePacking(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.put('/packing/:id', async (req, res) => { try { const w = who(req); res.json(await savePacking(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/packing/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmPacking(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.get('/dispatches', async (req, res) => { try { res.json(await listDispatches(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.post('/dispatches', async (req, res) => { try { const w = who(req); res.status(201).json(await saveDispatch(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.put('/dispatches/:id', async (req, res) => { try { const w = who(req); res.json(await saveDispatch(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/dispatches/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmDispatch(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 
 export default router;
