@@ -258,3 +258,9 @@ export async function moveChart(dairyUnitId: string, userId: string, userName: s
   await audit(dairyUnitId, 'chart', id, action, c.status, move.to, userId, userName);
   return move.to;
 }
+
+/** No posting into a day that has been closed. */
+export async function assertDayOpen(unit: string, date: string) {
+  const { data } = await supabase.from('mfg_day_close').select('close_date').eq('dairy_unit_id', unit).eq('status', 'confirmed').gte('close_date', date).limit(1);
+  if (data && data.length > 0) throw new MfgError(`The day ${date} is already closed. Post it on a later date.`);
+}

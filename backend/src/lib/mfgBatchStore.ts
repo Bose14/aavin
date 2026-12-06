@@ -1,5 +1,5 @@
 import { supabase } from '../supabase';
-import { MfgError, audit, getSettings, listTemplates, type Template } from './mfgStore';
+import { MfgError, assertDayOpen, audit, getSettings, listTemplates, type Template } from './mfgStore';
 import { actualLine, batchTotals, postingRows, stockEntry } from './mfgBatch';
 
 const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? 0 : Number(v));
@@ -52,6 +52,7 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   if (!DATE_RE.test(String(body.entry_date ?? ''))) throw new MfgError('Choose the date.');
   const qty = num(body.qty);
   if (!(qty > 0)) throw new MfgError('Enter the quantity.');
+  await assertDayOpen(unit, String(body.entry_date));
   const fat = num(body.fat_pct); const snf = num(body.snf_pct);
   if (fat < 0 || fat > 100 || snf < 0 || snf > 100) throw new MfgError('Fat and SNF must be between 0 and 100.');
   const direction = body.direction === 'out' ? 'out' : 'in';
@@ -237,6 +238,7 @@ export async function addLab(unit: string, userId: string, userName: string, id:
 /** Post the batch: validates, works out the numbers, then one database call writes everything. */
 export async function confirmBatch(unit: string, userId: string, userName: string, id: number, date: string) {
   if (!DATE_RE.test(date)) throw new MfgError('Choose the production date.');
+  await assertDayOpen(unit, date);
   const b = await getBatch(unit, id);
   if (b.status === 'confirmed') return { id, already: true };
   const settings = await getSettings(unit);

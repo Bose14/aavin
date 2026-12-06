@@ -34,6 +34,7 @@ function table(name) {
     select: () => o, not: () => o, limit: () => o,
     eq: (k, v) => { filters.push((r) => String(r[k]) === String(v)); return o; },
     in: (k, vs) => { filters.push((r) => vs.map(String).includes(String(r[k]))); return o; },
+    gte: (k, v) => { filters.push((r) => String(r[k]) >= String(v)); return o; },
     order: (k) => { ord = k; return o; },
     insert: (p) => { op = 'insert'; payload = p; return o; }, update: (p) => { op = 'update'; payload = p; return o; },
     maybeSingle: () => { one = 'maybe'; return o; }, single: () => { one = 'single'; return o; },
