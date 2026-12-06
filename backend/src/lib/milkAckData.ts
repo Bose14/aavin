@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { supabase } from '../supabase';
 import { chunk, fetchAllPages } from './paging';
-import { ensureAcknowledgements } from './ack';
+import { ensureAcknowledgementsFor } from './ack';
 import { buildAckDays } from './milkAck';
 import { loadNormsFor } from './normStore';
 import type { AckDay, AckInput, AckRow } from './milkAck';
@@ -11,10 +11,67 @@ import { transfersToAckInputs } from './transferAck';
 const one = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
 const num = (v: unknown) => (v == null ? 0 : Number(v));
 
-/** Loads the statement rows for a date range: live loadings + acknowledgements, imported history for the other dates. */
+const istDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+/** trip id -> the IST day its acknowledgement was complete, for the trips whose day falls in the range. */
+async function ackDatesInRange(dairyUnitId: string, from: string, to: string): Promise<Map<string, string>> {
+  const fromIso = new Date(`${from}T00:00:00+05:30`).toISOString();
+  const toIso = new Date(`${to}T23:59:59.999+05:30`).toISOString();
+  // trips with one of the two steps inside the range (a superset), then look at both steps of each
+  const near = await fetchAllPages<any>((a, b) =>
+    supabase
+      .from('trip_stages')
+      .select('trip_id, tanker_trips!inner(dairy_unit_id, status)')
+      .in('stage_key', ['qc_completed', 'tare_weight'])
+      .eq('status', 'done')
+      .eq('tanker_trips.dairy_unit_id', dairyUnitId)
+      .neq('tanker_trips.status', 'cancelled')
+      .gte('done_at', fromIso)
+      .lte('done_at', toIso)
+      .order('id')
+      .range(a, b) as never,
+  );
+  if (near.error) throw new Error(near.error.message);
+  const candidates = [...new Set((near.data ?? []).map((r) => String(r.trip_id)))];
+  const out = new Map<string, string>();
+  for (const ids of chunk(candidates)) {
+    const [stages, trips] = await Promise.all([
+      fetchAllPages<any>((a, b) => supabase.from('trip_stages').select('trip_id, stage_key, done_at').in('trip_id', ids).in('stage_key', ['qc_completed', 'tare_weight']).eq('status', 'done').order('id').range(a, b) as never),
+      fetchAllPages<any>((a, b) => supabase.from('tanker_trips').select('id, qc_status').in('id', ids).order('id').range(a, b) as never),
+    ]);
+    if (stages.error) throw new Error(stages.error.message);
+    if (trips.error) throw new Error(trips.error.message);
+    const qcStatus = new Map((trips.data ?? []).map((t) => [String(t.id), t.qc_status as string | null]));
+    const at = new Map<string, { qc?: string; tare?: string }>();
+    for (const r of stages.data ?? []) {
+      const e = at.get(String(r.trip_id)) ?? {};
+      if (r.stage_key === 'qc_completed') e.qc = String(r.done_at); else e.tare = String(r.done_at);
+      at.set(String(r.trip_id), e);
+    }
+    for (const [id, e] of at) {
+      if (!e.qc) continue;                                   // no QC yet: not acknowledged
+      if (qcStatus.get(id) !== 'rejected' && !e.tare) continue; // accepted but the received quantity is not known yet
+      const done = [e.qc, e.tare].filter((x): x is string => !!x).sort().pop()!;
+      const day = istDay(done);
+      if (day >= from && day <= to) out.set(id, day);
+    }
+  }
+  return out;
+}
+
+
+/**
+ * Loads the statement rows for a date range: live loadings + acknowledgements, imported history for the other dates.
+ * A tanker is in the statement once, on the day its acknowledgement was complete: the later of QC completed and the
+ * tare weight (which gives the received quantity). Entry, CIP and exit times do not move it, so a tanker that enters
+ * on the 5th and exits on the 6th is still on one date. Tankers still waiting for QC or tare weight are not in it yet.
+ */
 export async function loadAckDays(dairyUnitId: string, from: string, to: string): Promise<AckDay[]> {
+  const ackDateByTrip = await ackDatesInRange(dairyUnitId, from, to);
+  const ackedTripIds = [...ackDateByTrip.keys()];
+
   // Received tankers get their acknowledgement filled in on first use, the same as the older export did.
-  await ensureAcknowledgements(dairyUnitId, from, to);
+  await ensureAcknowledgementsFor(ackedTripIds);
   const [history, loadings] = await Promise.all([
     fetchAllPages<any>((a, b) =>
       supabase
@@ -27,17 +84,23 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
         .order('seq')
         .range(a, b) as never,
     ),
-    fetchAllPages<any>((a, b) =>
-      supabase
-        .from('trip_loadings')
-        .select('id, trip_id, bmc_id, dc_number, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
-        .eq('tanker_trips.dairy_unit_id', dairyUnitId)
-        .neq('tanker_trips.status', 'cancelled')
-        .gte('tanker_trips.trip_date', from)
-        .lte('tanker_trips.trip_date', to)
-        .order('id')
-        .range(a, b) as never,
-    ),
+    (async () => {
+      const all: any[] = [];
+      for (const ids of chunk(ackedTripIds)) {
+        const r = await fetchAllPages<any>((a, b) =>
+          supabase
+            .from('trip_loadings')
+            .select('id, trip_id, bmc_id, dc_number, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
+            .in('trip_id', ids)
+            .order('id')
+            .range(a, b) as never,
+        );
+        if (r.error) return { data: null, error: r.error };
+        all.push(...(r.data ?? []));
+      }
+      all.sort((x, y) => Number(x.id) - Number(y.id));
+      return { data: all, error: null };
+    })(),
   ]);
   for (const r of [history, loadings]) if (r.error) throw new Error(r.error.message);
 
@@ -61,7 +124,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
     const tanker = one<any>(trip?.tankers);
     const isCc = bmc?.kind === 'CC';
     return {
-      date: String(trip?.trip_date),
+      date: ackDateByTrip.get(String(l.trip_id)) ?? String(trip?.trip_date),
       shift: l.shift ?? 'EVE/MOR',
       kind: String(bmc?.kind ?? 'BMC'),
       route: isCc ? '' : String(tanker?.route_name ?? bmc?.route_name ?? ''),

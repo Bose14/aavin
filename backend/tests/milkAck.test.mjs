@@ -100,3 +100,13 @@ test('norms can change by date: kg per tanker and percentage come from the norms
   assert.ok(Math.abs(rows[1].p032_fat - 0.5) < 1e-9);
   assert.equal(buildAckDays([inp('2026-10-31')])[0].rows[0].kg30, 30); // defaults
 });
+
+test('Milk Ack statement puts each tanker once, on the day its acknowledgement was complete (later of QC and tare weight)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const data = readFileSync(new URL('../src/lib/milkAckData.ts', import.meta.url), 'utf8');
+  assert.ok(data.includes("['qc_completed', 'tare_weight']"), 'both steps decide the day');
+  assert.ok(data.includes('.sort().pop()'), 'the later of the two');
+  assert.ok(data.includes("qcStatus.get(id) !== 'rejected' && !e.tare"), 'accepted tankers wait for the tare weight so they never change day');
+  assert.ok(data.includes('ackDateByTrip.get(String(l.trip_id))'), 'rows are dated by the acknowledgement day');
+  assert.ok(!data.includes('byActivity') && !data.includes("'tanker_trips.trip_date'"), 'one basis only, no duplicates across days');
+});

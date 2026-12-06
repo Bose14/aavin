@@ -177,3 +177,23 @@ export async function ensureAcknowledgements(dairyUnitId: string, from?: string,
     }
   }
 }
+
+/** Fill in acknowledgements for these trips if they do not have any yet (accepted and received only). */
+export async function ensureAcknowledgementsFor(tripIds: string[]): Promise<void> {
+  for (let i = 0; i < tripIds.length; i += 150) {
+    const { data } = await supabase
+      .from('tanker_trips')
+      .select('id, trip_acknowledgements(id)')
+      .in('id', tripIds.slice(i, i + 150))
+      .eq('qc_status', 'accepted')
+      .not('received_litres', 'is', null);
+    const missing = (data ?? []).filter((t) => !Array.isArray(t.trip_acknowledgements) || t.trip_acknowledgements.length === 0);
+    for (const t of missing) {
+      try {
+        await syncTripAcknowledgements(String(t.id));
+      } catch (e) {
+        console.error('[ack] sync failed for trip', t.id, (e as Error).message);
+      }
+    }
+  }
+}
