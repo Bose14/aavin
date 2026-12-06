@@ -13,30 +13,61 @@ const num = (v: unknown) => (v == null ? 0 : Number(v));
 
 const istDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-/**
- * Loads the statement rows for a date range: live loadings + acknowledgements, imported history for the other dates.
- * A tanker belongs to the day its acknowledgement was made (the day QC completed), once, whatever day it was
- * dispatched or entered the gate. Tankers still waiting for QC are not in the statement yet.
- */
-export async function loadAckDays(dairyUnitId: string, from: string, to: string): Promise<AckDay[]> {
+/** trip id -> the IST day its acknowledgement was complete, for the trips whose day falls in the range. */
+async function ackDatesInRange(dairyUnitId: string, from: string, to: string): Promise<Map<string, string>> {
   const fromIso = new Date(`${from}T00:00:00+05:30`).toISOString();
   const toIso = new Date(`${to}T23:59:59.999+05:30`).toISOString();
-  const qcDone = await fetchAllPages<any>((a, b) =>
+  // trips with one of the two steps inside the range (a superset), then look at both steps of each
+  const near = await fetchAllPages<any>((a, b) =>
     supabase
       .from('trip_stages')
-      .select('trip_id, done_at, tanker_trips!inner(dairy_unit_id, status)')
-      .eq('stage_key', 'qc_completed')
+      .select('trip_id, tanker_trips!inner(dairy_unit_id, status)')
+      .in('stage_key', ['qc_completed', 'tare_weight'])
       .eq('status', 'done')
       .eq('tanker_trips.dairy_unit_id', dairyUnitId)
       .neq('tanker_trips.status', 'cancelled')
       .gte('done_at', fromIso)
       .lte('done_at', toIso)
-      .order('trip_id')
+      .order('id')
       .range(a, b) as never,
   );
-  if (qcDone.error) throw new Error(qcDone.error.message);
-  const ackDateByTrip = new Map<string, string>();
-  for (const r of qcDone.data ?? []) ackDateByTrip.set(String(r.trip_id), istDay(String(r.done_at)));
+  if (near.error) throw new Error(near.error.message);
+  const candidates = [...new Set((near.data ?? []).map((r) => String(r.trip_id)))];
+  const out = new Map<string, string>();
+  for (const ids of chunk(candidates)) {
+    const [stages, trips] = await Promise.all([
+      fetchAllPages<any>((a, b) => supabase.from('trip_stages').select('trip_id, stage_key, done_at').in('trip_id', ids).in('stage_key', ['qc_completed', 'tare_weight']).eq('status', 'done').order('id').range(a, b) as never),
+      fetchAllPages<any>((a, b) => supabase.from('tanker_trips').select('id, qc_status').in('id', ids).order('id').range(a, b) as never),
+    ]);
+    if (stages.error) throw new Error(stages.error.message);
+    if (trips.error) throw new Error(trips.error.message);
+    const qcStatus = new Map((trips.data ?? []).map((t) => [String(t.id), t.qc_status as string | null]));
+    const at = new Map<string, { qc?: string; tare?: string }>();
+    for (const r of stages.data ?? []) {
+      const e = at.get(String(r.trip_id)) ?? {};
+      if (r.stage_key === 'qc_completed') e.qc = String(r.done_at); else e.tare = String(r.done_at);
+      at.set(String(r.trip_id), e);
+    }
+    for (const [id, e] of at) {
+      if (!e.qc) continue;                                   // no QC yet: not acknowledged
+      if (qcStatus.get(id) !== 'rejected' && !e.tare) continue; // accepted but the received quantity is not known yet
+      const done = [e.qc, e.tare].filter((x): x is string => !!x).sort().pop()!;
+      const day = istDay(done);
+      if (day >= from && day <= to) out.set(id, day);
+    }
+  }
+  return out;
+}
+
+
+/**
+ * Loads the statement rows for a date range: live loadings + acknowledgements, imported history for the other dates.
+ * A tanker is in the statement once, on the day its acknowledgement was complete: the later of QC completed and the
+ * tare weight (which gives the received quantity). Entry, CIP and exit times do not move it, so a tanker that enters
+ * on the 5th and exits on the 6th is still on one date. Tankers still waiting for QC or tare weight are not in it yet.
+ */
+export async function loadAckDays(dairyUnitId: string, from: string, to: string): Promise<AckDay[]> {
+  const ackDateByTrip = await ackDatesInRange(dairyUnitId, from, to);
   const ackedTripIds = [...ackDateByTrip.keys()];
 
   // Received tankers get their acknowledgement filled in on first use, the same as the older export did.
