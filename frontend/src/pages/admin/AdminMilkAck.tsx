@@ -7,7 +7,7 @@ import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, periodRange, previousMonth, spanDays } from '../../lib/reportPeriods';
+import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, currentPeriod, periodRange, spanDays } from '../../lib/reportPeriods';
 import type { PeriodKey } from '../../lib/reportPeriods';
 
 type DateRangePreset = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month';
@@ -86,10 +86,10 @@ const left = { ...cell, textAlign: 'left' as const };
 export default function AdminMilkAck() {
   const { t } = useTranslation();
   const today = getLocalTodayIso();
-  const [month, setMonth] = useState(() => previousMonth(today));
-  const [selection, setSelection] = useState<Selection>({ mode: 'period', period: '1-10' });
-  const [customFrom, setCustomFrom] = useState(`${previousMonth(today)}-01`);
-  const [customTo, setCustomTo] = useState(`${previousMonth(today)}-10`);
+  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [selection, setSelection] = useState<Selection>({ mode: 'period', period: currentPeriod(today) });
+  const [customFrom, setCustomFrom] = useState(`${today.slice(0, 7)}-01`);
+  const [customTo, setCustomTo] = useState(today);
   const [days, setDays] = useState<AckDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');

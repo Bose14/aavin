@@ -110,3 +110,23 @@ test('Milk Ack statement puts each tanker once, on the day its acknowledgement w
   assert.ok(data.includes('ackDateByTrip.get(String(l.trip_id))'), 'rows are dated by the acknowledgement day');
   assert.ok(!data.includes('byActivity') && !data.includes("'tanker_trips.trip_date'"), 'one basis only, no duplicates across days');
 });
+
+test('a BMC with two compartments on one DC is one line, so the acknowledgement is not repeated', async () => {
+  const { mergeInvoiceLines, buildAckDays } = await load();
+  const mk = (qty, fat, snf, ack) => ({ ...base, route: '', date: '2026-12-06', code: 30, name: 'THOLUR', inv_no: '9012', qty, fat, snf, ack });
+  const ack = { qty: 3336, fat: 4.2, snf: 8.06 };
+  const lines = mergeInvoiceLines([mk(1584, 4.1, 8.0, ack), mk(1764, 4.1, 8.0, ack), { ...mk(5316, 4.2, 8.2, null), code: 12, name: 'KUTTIKAPALAYAM' }]);
+  assert.equal(lines.length, 2);
+  const t = lines.find((l) => l.code === 30);
+  assert.equal(t.qty, 3348);
+  assert.equal(t.fat, 4.1);
+  assert.equal(t.ack.qty, 3336);
+});
+
+test('BMC lines get a TOTAL per tanker even when the BMC has no route; CC lines with no route do not', async () => {
+  const { buildAckDays } = await load();
+  const day = (kind, route) => buildAckDays([{ ...base, kind, route, date: '2026-12-06', code: 7, name: 'X', inv_no: '1', qty: 100, fat: 4, snf: 8, ack: null }])[0].rows;
+  assert.equal(day('BMC', '').filter((r) => r.is_total).length, 1);
+  assert.equal(day('CC', '').filter((r) => r.is_total).length, 0);
+  assert.equal(day('BMC', 'R1').filter((r) => r.is_total).length, 1);
+});

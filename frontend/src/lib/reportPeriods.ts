@@ -34,3 +34,9 @@ export function previousMonth(today: string): string {
   const m = Number(today.slice(5, 7));
   return m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`;
 }
+
+/** The statement period (1-10, 11-20 or 21-end) that today falls in. */
+export function currentPeriod(today: string): '1-10' | '11-20' | '21-end' {
+  const d = Number(today.slice(8, 10));
+  return d <= 10 ? '1-10' : d <= 20 ? '11-20' : '21-end';
+}
