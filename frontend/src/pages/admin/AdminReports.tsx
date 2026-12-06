@@ -4,6 +4,7 @@ import { formatDateDDMMYYYY, getLocalTodayIso, triggerBlobDownload } from '../..
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { useTranslation } from '../../context/LanguageContext';
 
 type AckGroup = 'date' | 'team' | 'bmc' | 'tanker';
 const ACK_GROUPS: { id: AckGroup; label: string; hint: string }[] = [
@@ -28,6 +29,8 @@ interface AckPdfRow {
 }
 
 function MilkAckReportPage() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const today = getLocalTodayIso();
   const [from, setFrom] = useState(() => `${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
@@ -95,48 +98,50 @@ function MilkAckReportPage() {
   return (
     <Page>
       <PageHeader
-        title="Milk ACK (Analytical) Report"
-        subtitle="Milk disposal and acknowledgement statement. Select a date range and grouping to download Excel or PDF."
+        title={ta ? 'பால் ஒப்புகை (பகுப்பாய்வு) அறிக்கை' : 'Milk ACK (Analytical) Report'}
+        subtitle={ta ? 'பால் அனுப்புதல் மற்றும் ஒப்புகை அறிக்கை. Excel அல்லது PDF பதிவிறக்க தேதி மற்றும் தொகுப்பைத் தேர்ந்தெடுக்கவும்.' : 'Milk disposal and acknowledgement statement. Select a date range and grouping to download Excel or PDF.'}
       />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          From
+          {ta ? 'தொடக்கம்' : 'From'}
           <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} style={input} />
         </label>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          To
+          {ta ? 'முடிவு' : 'To'}
           <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} style={input} />
         </label>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          Report by
+          {ta ? 'அறிக்கை வகை' : 'Report by'}
           <select value={group} onChange={(e) => setGroup(e.target.value as AckGroup)} style={input}>
             {ACK_GROUPS.map((g) => (
-              <option key={g.id} value={g.id}>{g.label}</option>
+              <option key={g.id} value={g.id}>{ta ? (g.id === 'date' ? 'தேதி வாரியாக' : g.id === 'team' ? 'குழு வாரியாக' : g.id === 'bmc' ? 'பி.எம்.சி வாரியாக' : 'டேங்கர் வாரியாக') : g.label}</option>
             ))}
           </select>
         </label>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="rp-pdf" onClick={() => void downloadExcel()} disabled={invalid || !!busy}>
-            {busy === 'xlsx' ? 'Preparing…' : 'Download Excel'}
+            {busy === 'xlsx' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}
           </button>
           <button type="button" className="rp-pdf" onClick={() => void downloadPdf()} disabled={invalid || !!busy}>
-            {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
+            {busy === 'pdf' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'PDF பதிவிறக்கம்' : 'Download PDF')}
           </button>
         </div>
       </div>
 
       <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
-        {ACK_GROUPS.find((g) => g.id === group)?.hint}.
+        {ta ? (group === 'date' ? 'தேதி வாரியான அனைத்து பதிவுகள், ஒவ்வொரு டேங்கருக்கும் மொத்தம்.' : group === 'team' ? 'குழு வாரியாக தொகுக்கப்பட்டது.' : group === 'bmc' ? 'பி.எம்.சி வாரியாக தொகுக்கப்பட்டது.' : 'டேங்கர் வாரியாக தொகுக்கப்பட்டது.') : `${ACK_GROUPS.find((g) => g.id === group)?.hint}.`}
       </p>
 
-      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
+      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
       {error && <ErrorBanner message={error} />}
     </Page>
   );
 }
 
 function ReconciliationReportPage() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const today = getLocalTodayIso();
   const [from, setFrom] = useState(() => `${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
@@ -165,17 +170,17 @@ function ReconciliationReportPage() {
   return (
     <Page>
       <PageHeader
-        title="Quantity And Quality Reconciliation Report"
-        subtitle="What each BMC sent on every tanker, what the union received and what was acknowledged back to each BMC."
+        title={ta ? 'அளவு மற்றும் தர சமரச அறிக்கை' : 'Quantity And Quality Reconciliation Report'}
+        subtitle={ta ? 'ஒவ்வொரு பி.எம்.சி-யும் அனுப்பிய பால், பண்ணை பெற்றது மற்றும் பி.எம்.சி-க்கு ஒப்புதல் அளிக்கப்பட்டது.' : 'What each BMC sent on every tanker, what the union received and what was acknowledged back to each BMC.'}
       />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          From
+          {ta ? 'தொடக்கம்' : 'From'}
           <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} style={input} />
         </label>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          To
+          {ta ? 'முடிவு' : 'To'}
           <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} style={input} />
         </label>
         <button
@@ -185,11 +190,11 @@ function ReconciliationReportPage() {
           onClick={() => void downloadPdf()}
           disabled={invalid || busy}
         >
-          {busy ? 'Preparing…' : 'Download PDF'}
+          {busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'PDF பதிவிறக்கம்' : 'Download PDF')}
         </button>
       </div>
 
-      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
+      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
       {error && <ErrorBanner message={error} />}
     </Page>
   );

@@ -6,6 +6,7 @@ import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface Row {
   id: number; bmc_id: number | null; bmc_code: string; code: string; bmc_name: string; shift: 'M' | 'E'; society_code: string; society_name: string;
@@ -19,6 +20,8 @@ const pct = (k: number, litres: number) => (litres > 0 ? ((k / litres) * 100).to
 
 /** Detailed BMC Report: milk collected from each cluster (collection society) on a day, per BMC and shift. */
 export default function BmcDetailReport() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const { profile } = useAuth();
   const isAdmin = profile?.role === 'admin';
   const [date, setDate] = useState(getLocalTodayIso());
@@ -64,26 +67,26 @@ export default function BmcDetailReport() {
 
   return (
     <Page>
-      <PageHeader title="Detailed BMC Report" subtitle="Milk collected from each cluster, per BMC and shift. The footer fat % and SNF % are weighted by litres." />
+      <PageHeader title={ta ? 'விரிவான பி.எம்.சி அறிக்கை' : 'Detailed BMC Report'} subtitle={ta ? 'ஒவ்வொரு பி.எம்.சி மற்றும் வேளை வாரியாக சங்கங்களிலிருந்து சேகரிக்கப்பட்ட பால்.' : 'Milk collected from each cluster, per BMC and shift. The footer fat % and SNF % are weighted by litres.'} />
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       <DataTable<Row>
         rows={rows}
         columns={columns}
         getRowKey={(r) => String(r.id)}
         loading={loading}
-        searchPlaceholder="Search BMC or cluster…"
+        searchPlaceholder={ta ? 'பி.எம்.சி அல்லது சங்கம் தேடு…' : 'Search BMC or cluster…'}
         pageSize={100}
         pageSizeOptions={[50, 100, 200]}
         showTotalsRow
-        emptyMessage="No records found for selected date."
+        emptyMessage={ta ? 'தேர்ந்தெடுக்கப்பட்ட தேதிக்கு பதிவுகள் இல்லை.' : 'No records found for selected date.'}
         filters={[
-          { key: 'union', label: 'Select Union', type: 'select', value: 'u', onChange: () => undefined, options: [{ value: 'u', label: union || profile?.dairy_units?.name || '' }], disabled: true },
+          { key: 'union', label: ta ? 'ஒன்றியம் தேர்வு' : 'Select Union', type: 'select', value: 'u', onChange: () => undefined, options: [{ value: 'u', label: union || profile?.dairy_units?.name || '' }], disabled: true },
           ...(isAdmin ? [{
-            key: 'bmc', label: 'Select BMC', type: 'select' as const, value: bmcId, onChange: setBmcId,
-            options: [{ value: '', label: '-- All --' }, ...bmcs.filter((b) => b.code_no != null).map((b) => ({ value: String(b.id), label: `${b.name} (${b.bmc_code})` }))],
+            key: 'bmc', label: ta ? 'பி.எம்.சி தேர்வு' : 'Select BMC', type: 'select' as const, value: bmcId, onChange: setBmcId,
+            options: [{ value: '', label: ta ? '-- அனைத்தும் --' : '-- All --' }, ...bmcs.filter((b) => b.code_no != null).map((b) => ({ value: String(b.id), label: `${b.name} (${b.bmc_code})` }))],
           }] : []),
-          { key: 'shift', label: 'Shift', type: 'select', value: shift, onChange: setShift, options: [{ value: '', label: 'Morning and Evening' }, { value: 'M', label: 'Morning' }, { value: 'E', label: 'Evening' }] },
-          { key: 'date', label: 'Select Date', type: 'date', value: date, max: getLocalTodayIso(), onChange: (v) => v && setDate(v) },
+          { key: 'shift', label: ta ? 'வேளை' : 'Shift', type: 'select', value: shift, onChange: setShift, options: [{ value: '', label: ta ? 'காலை மற்றும் மாலை' : 'Morning and Evening' }, { value: 'M', label: ta ? 'காலை' : 'Morning' }, { value: 'E', label: ta ? 'மாலை' : 'Evening' }] },
+          { key: 'date', label: ta ? 'தேதி தேர்வு' : 'Select Date', type: 'date', value: date, max: getLocalTodayIso(), onChange: (v) => v && setDate(v) },
         ]}
       />
     </Page>

@@ -7,6 +7,7 @@ import { ConfirmDialog, ErrorBanner, PageLoader } from '../../components/UiPrimi
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { useTranslation } from '../../context/LanguageContext';
 
 type MilkType = 'COW' | 'BUFFALO';
 
@@ -174,6 +175,8 @@ export default function AdminRateChart() {
     }
   };
 
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const range = (v: number[]) => (v.length ? `${Math.min(...v).toFixed(1)}–${Math.max(...v).toFixed(1)}` : '');
   const selected = ofType.find((v) => v.id === selectedId) ?? null;
 
@@ -189,8 +192,8 @@ export default function AdminRateChart() {
 
   return (
     <Page>
-      <PageHeader title="Rate Chart" subtitle="Price per litre by Fat % and SNF %. Milk entries use the chart that was in force on their collection date.">
-        <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={openUpload}>+ Upload New Chart</button>
+      <PageHeader title={ta ? 'விலை அட்டவணை' : 'Rate Chart'} subtitle={ta ? 'கொழுப்பு % மற்றும் SNF % அடிப்படையில் லிட்டர் விலை.' : 'Price per litre by Fat % and SNF %. Milk entries use the chart that was in force on their collection date.'}>
+        <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={openUpload}>+ {ta ? 'புதிய அட்டவணை பதிவேற்று' : 'Upload New Chart'}</button>
       </PageHeader>
 
       {error && <ErrorBanner message={error} onRetry={load} />}
@@ -212,7 +215,7 @@ export default function AdminRateChart() {
               border: '1px solid #cbd5e1', background: tab === t ? 'var(--primary)' : '#f1f5f9', color: tab === t ? '#fff' : '#334155',
             }}
           >
-            {milkTypeLabel(t)} milk
+            {ta ? (t === 'COW' ? 'பசு பால்' : 'எருமை பால்') : `${milkTypeLabel(t)} milk`}
           </button>
         ))}
       </div>
@@ -221,12 +224,12 @@ export default function AdminRateChart() {
         <PageLoader />
       ) : ofType.length === 0 ? (
         <div className="card card-body" style={{ color: '#64748b' }}>
-          No {milkTypeLabel(tab).toLowerCase()} rate chart yet. BMCs set to {milkTypeLabel(tab).toLowerCase()} milk cannot save entries until one is added.
+          {ta ? 'இந்த வகை பாலுக்கு இன்னும் விலை அட்டவணை இல்லை.' : `No ${milkTypeLabel(tab).toLowerCase()} rate chart yet. BMCs set to ${milkTypeLabel(tab).toLowerCase()} milk cannot save entries until one is added.`}
         </div>
       ) : (
         <div className="rc-layout">
           <div className="card card-body rc-versions">
-            <div style={{ fontSize: '0.74rem', textTransform: 'uppercase', color: '#475569', fontWeight: 700, marginBottom: 8 }}>Versions</div>
+            <div style={{ fontSize: '0.74rem', textTransform: 'uppercase', color: '#475569', fontWeight: 700, marginBottom: 8 }}>{ta ? 'பதிப்புகள்' : 'Versions'}</div>
             <div className="rc-version-list">
             {ofType.map((v) => (
               <button
@@ -239,11 +242,11 @@ export default function AdminRateChart() {
                 }}
               >
                 <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>
-                  From {formatDateDDMMYYYY(v.effective_from)}
-                  {v.is_current && <span style={{ marginLeft: 8, fontSize: '0.7rem', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 3 }}>In use</span>}
-                  {v.is_future && <span style={{ marginLeft: 8, fontSize: '0.7rem', background: '#fef3c7', color: '#92400e', padding: '1px 6px', borderRadius: 3 }}>Upcoming</span>}
+                  {ta ? 'முதல்' : 'From'} {formatDateDDMMYYYY(v.effective_from)}
+                  {v.is_current && <span style={{ marginLeft: 8, fontSize: '0.7rem', background: '#dcfce7', color: '#166534', padding: '1px 6px', borderRadius: 3 }}>{ta ? 'நடைமுறையில்' : 'In use'}</span>}
+                  {v.is_future && <span style={{ marginLeft: 8, fontSize: '0.7rem', background: '#fef3c7', color: '#92400e', padding: '1px 6px', borderRadius: 3 }}>{ta ? 'வரவிருக்கும்' : 'Upcoming'}</span>}
                 </div>
-                <div style={{ fontSize: '0.74rem', color: '#64748b' }}>{v.name || 'Rate chart'} · {v.cells} rates</div>
+                <div style={{ fontSize: '0.74rem', color: '#64748b' }}>{v.name || (ta ? 'விலை அட்டவணை' : 'Rate chart')} · {v.cells} {ta ? 'விலைகள்' : 'rates'}</div>
               </button>
             ))}
             </div>
@@ -255,18 +258,18 @@ export default function AdminRateChart() {
             ) : (
               <>
                 <p style={{ fontSize: '0.88rem', color: '#334155', margin: '0 0 0.75rem' }}>
-                  <strong>{milkTypeLabel(detail.milk_type)} milk</strong> · from {formatDateDDMMYYYY(detail.effective_from)} · Fat {range(detail.fat_values)} · SNF {range(detail.snf_values)}
+                  <strong>{ta ? (detail.milk_type === 'COW' ? 'பசு பால்' : 'எருமை பால்') : `${milkTypeLabel(detail.milk_type)} milk`}</strong> · {ta ? 'முதல்' : 'from'} {formatDateDDMMYYYY(detail.effective_from)} · {ta ? 'கொழுப்பு' : 'Fat'} {range(detail.fat_values)} · SNF {range(detail.snf_values)}
                 </p>
                 <DataTable
-                  filters={[{ key: 'fat', label: 'Jump to fat', type: 'text', value: fatFilter, onChange: setFatFilter, placeholder: 'e.g. 4.5' }]}
+                  filters={[{ key: 'fat', label: ta ? 'கொழுப்புக்குச் செல்' : 'Jump to fat', type: 'text', value: fatFilter, onChange: setFatFilter, placeholder: 'e.g. 4.5' }]}
                   filterActions={(
                     <>
                       <button type="button" className="btn-secondary btn-sm" onClick={() => download(`${detail.milk_type.toLowerCase()}-rate-chart-${detail.effective_from}.csv`, gridToCsv(detail))}>
-                        Download CSV
+                        {ta ? 'CSV பதிவிறக்கம்' : 'Download CSV'}
                       </button>
                       {selected?.is_future && (
                         <button type="button" className="btn-secondary btn-sm" style={{ color: '#b91c1c', borderColor: '#fca5a5' }} onClick={() => setDeleteTarget(selected)}>
-                          Delete
+                          {ta ? 'நீக்கு' : 'Delete'}
                         </button>
                       )}
                     </>
@@ -277,7 +280,7 @@ export default function AdminRateChart() {
                   searchable={false}
                   pageSize={50}
                   pageSizeOptions={[25, 50, 100]}
-                  emptyMessage="No fat value matches."
+                  emptyMessage={ta ? 'பொருந்தும் கொழுப்பு மதிப்பு இல்லை.' : 'No fat value matches.'}
                 />
               </>
             )}

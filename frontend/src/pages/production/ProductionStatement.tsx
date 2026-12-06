@@ -5,6 +5,7 @@ import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface Day {
   date: string; trips: number; litres: number; fat_pct: number; snf_pct: number; kg_fat: number; kg_snf: number;
@@ -17,6 +18,8 @@ const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whit
 const left = { ...cell, textAlign: 'left' as const };
 
 export default function ProductionStatement() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const today = getLocalTodayIso();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [days, setDays] = useState<Day[]>([]);
@@ -108,14 +111,14 @@ export default function ProductionStatement() {
 
   return (
     <Page>
-      <PageHeader title="Daily Milk & Solids Statement" subtitle="Milk received from the BMCs each day with its fat and SNF. Filled in automatically from the acknowledged quantity (Milk ACK), not the invoice quantity." />
+      <PageHeader title={ta ? 'தினசரி பால் & திடப்பொருள் அறிக்கை' : 'Daily Milk & Solids Statement'} subtitle={ta ? 'ஒவ்வொரு நாளும் பி.எம்.சி-களிலிருந்து பெறப்பட்ட பால், கொழுப்பு மற்றும் SNF.' : 'Milk received from the BMCs each day with its fat and SNF. Filled in automatically from the acknowledged quantity (Milk ACK), not the invoice quantity.'} />
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          Month
+          {ta ? 'மாதம்' : 'Month'}
           <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} style={input} />
         </label>
-        <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download Excel'}</button>
-        <button type="button" className="rp-pdf" disabled={busy || loading || days.length === 0} onClick={downloadPdf}>Download PDF</button>
+        <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
+        <button type="button" className="rp-pdf" disabled={busy || loading || days.length === 0} onClick={downloadPdf}>{ta ? 'PDF பதிவிறக்கம்' : 'Download PDF'}</button>
       </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (

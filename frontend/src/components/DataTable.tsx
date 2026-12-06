@@ -80,7 +80,8 @@ export function DataTable<T>({
   pageSizeOptions = [15, 25, 50, 100],
   loading = false,
 }: DataTableProps<T>) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const ta = lang === 'ta';
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -254,7 +255,7 @@ export function DataTable<T>({
                 <tr className="totals-row">
                   {columns.map((col, idx) => (
                     <td key={col.key} style={{ textAlign: col.align ?? 'left' }}>
-                      {col.pageFooterCell ? col.pageFooterCell(pageRows) : (idx === 0 ? <strong>Page Total</strong> : '')}
+                      {col.pageFooterCell ? col.pageFooterCell(pageRows) : (idx === 0 ? <strong>{ta ? 'பக்க மொத்தம்' : 'Page Total'}</strong> : '')}
                     </td>
                   ))}
                 </tr>
@@ -262,7 +263,7 @@ export function DataTable<T>({
               <tr className="totals-row">
                 {columns.map((col, idx) => (
                   <td key={col.key} style={{ textAlign: col.align ?? 'left' }}>
-                    {col.footerCell ?? (idx === 0 ? <strong>{hasPageTotals ? 'Net Total' : 'Total'}</strong> : '')}
+                    {col.footerCell ?? (idx === 0 ? <strong>{ta ? (hasPageTotals ? 'நிகர மொத்தம்' : 'மொத்தம்') : (hasPageTotals ? 'Net Total' : 'Total')}</strong> : '')}
                   </td>
                 ))}
               </tr>
@@ -339,7 +340,7 @@ export function DataTable<T>({
           <div className="pagination-controls">
             <button type="button" className="pager-btn" disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="First page">«</button>
             <button type="button" className="pager-btn" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} aria-label="Previous page">‹</button>
-            <span className="pagination-page-num">Go to:</span>
+            <span className="pagination-page-num">{ta ? 'பக்கம்:' : 'Go to:'}</span>
             <input
               type="number"
               className="pager-input"
@@ -354,13 +355,15 @@ export function DataTable<T>({
             <button type="button" className="pager-btn" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} aria-label="Last page">»</button>
           </div>
           <label className="pager-show">
-            <span>Show</span>
+            <span>{ta ? 'காட்டு' : 'Show'}</span>
             <select value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>
               {sizeChoices.map(n => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
           <span className="pagination-info">
-            Showing {startIdx + 1}–{Math.min(startIdx + pageSize, sorted.length)} of {sorted.length} records
+            {ta
+              ? `${startIdx + 1}–${Math.min(startIdx + pageSize, sorted.length)} / ${sorted.length} பதிவுகள்`
+              : `Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, sorted.length)} of ${sorted.length} records`}
           </span>
         </div>
       )}

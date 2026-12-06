@@ -222,7 +222,7 @@ export default function AdminSettings() {
           {/* Validation Checklist Pills */}
           <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '20px', fontSize: '12px' }}>
             <span style={{ color: newPassword.length >= 8 ? '#16a34a' : '#94a3b8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-              {newPassword.length >= 8 ? '✓' : '○'} At least 8 characters
+              {newPassword.length >= 8 ? '✓' : '○'} {lang === 'ta' ? 'குறைந்தது 8 எழுத்துகள்' : 'At least 8 characters'}
             </span>
             <span
               style={{
@@ -233,7 +233,7 @@ export default function AdminSettings() {
                 gap: '4px',
               }}
             >
-              {newPassword && confirmPassword && newPassword === confirmPassword ? '✓' : '○'} Passwords match
+              {newPassword && confirmPassword && newPassword === confirmPassword ? '✓' : '○'} {lang === 'ta' ? 'கடவுச்சொற்கள் பொருந்துகின்றன' : 'Passwords match'}
             </span>
           </div>
 

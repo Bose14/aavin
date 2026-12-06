@@ -57,7 +57,8 @@ type Row = BmcScorecardRow & { collected_litres: number };
 
 export default function AdminDashboard() {
   const { profile } = useAuth();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const ta = lang === 'ta';
   const navigate = useNavigate();
   const { settings } = useDairyUnitSettings();
 
@@ -135,7 +136,7 @@ export default function AdminDashboard() {
   const columns: DataColumn<Row>[] = [
     {
       key: 'name',
-      header: 'Collection Unit (BMC)',
+      header: ta ? 'சேகரிப்பு மையம் (BMC)' : 'Collection Unit (BMC)',
       sortValue: (b) => b.name,
       searchValue: (b) => `${b.name} ${b.bmc_code}`,
       render: (b) => (
@@ -143,15 +144,15 @@ export default function AdminDashboard() {
           {b.name} <span className="unit-code">{b.bmc_code}</span>
         </button>
       ),
-      footerCell: <strong>Total ({rows.length})</strong>,
+      footerCell: <strong>{ta ? `மொத்தம் (${rows.length})` : `Total (${rows.length})`}</strong>,
     },
-    { key: 'collected', header: 'Collected (L)', align: 'right', sortValue: (b) => b.collected_litres, render: (b) => formatLitres(b.collected_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.collected_litres), 1)}</strong> },
-    { key: 'trips', header: 'Tankers', align: 'right', sortValue: (b) => b.dispatched_count, render: (b) => b.dispatched_count, footerCell: <strong>{sum((r) => r.dispatched_count)}</strong> },
-    { key: 'dispatched', header: 'Dispatched (L)', align: 'right', sortValue: (b) => b.dispatched_litres, render: (b) => formatLitres(b.dispatched_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.dispatched_litres), 1)}</strong> },
-    { key: 'received', header: 'Received (L)', align: 'right', sortValue: (b) => b.received_litres, render: (b) => (b.received_litres > 0 ? formatLitres(b.received_litres, 1) : '-'), footerCell: <strong>{formatLitres(sum((r) => r.received_litres), 1)}</strong> },
+    { key: 'collected', header: ta ? 'சேகரிப்பு (லி)' : 'Collected (L)', align: 'right', sortValue: (b) => b.collected_litres, render: (b) => formatLitres(b.collected_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.collected_litres), 1)}</strong> },
+    { key: 'trips', header: ta ? 'டேங்கர்கள்' : 'Tankers', align: 'right', sortValue: (b) => b.dispatched_count, render: (b) => b.dispatched_count, footerCell: <strong>{sum((r) => r.dispatched_count)}</strong> },
+    { key: 'dispatched', header: ta ? 'அனுப்பியது (லி)' : 'Dispatched (L)', align: 'right', sortValue: (b) => b.dispatched_litres, render: (b) => formatLitres(b.dispatched_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.dispatched_litres), 1)}</strong> },
+    { key: 'received', header: ta ? 'பெறப்பட்டது (லி)' : 'Received (L)', align: 'right', sortValue: (b) => b.received_litres, render: (b) => (b.received_litres > 0 ? formatLitres(b.received_litres, 1) : '-'), footerCell: <strong>{formatLitres(sum((r) => r.received_litres), 1)}</strong> },
     {
       key: 'loss',
-      header: 'Transit Loss',
+      header: ta ? 'போக்குவரத்து இழப்பு' : 'Transit Loss',
       align: 'right',
       sortValue: (b) => b.transit_loss_pct,
       render: (b) => {
@@ -168,8 +169,8 @@ export default function AdminDashboard() {
   return (
     <Page>
       <PageHeader
-        title={<>{profile?.dairy_units?.name ?? 'Dairy Plant'} Analytics</>}
-        subtitle={rangeFrom && rangeTo ? <>{formatDateDDMMYYYY(rangeFrom)} to {formatDateDDMMYYYY(rangeTo)}</> : undefined}
+        title={<>{profile?.dairy_units?.name ?? (ta ? 'பால் பண்ணை' : 'Dairy Plant')} {ta ? 'பகுப்பாய்வு' : 'Analytics'}</>}
+        subtitle={rangeFrom && rangeTo ? <>{formatDateDDMMYYYY(rangeFrom)} {ta ? 'முதல்' : 'to'} {formatDateDDMMYYYY(rangeTo)}</> : undefined}
       >
         <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div className="period-tabs" style={{ background: '#f1f5f9', padding: '3px', borderRadius: 8, display: 'flex', gap: '2px' }}>
@@ -184,14 +185,14 @@ export default function AdminDashboard() {
                   backgroundColor: period === pr ? 'var(--primary)' : 'transparent', color: period === pr ? '#ffffff' : '#475569',
                 }}
               >
-                {pr === 'today' ? 'Today' : t(pr as any)}
+                {pr === 'today' ? (ta ? 'இன்று' : 'Today') : t(pr as any)}
               </button>
             ))}
           </div>
           {period === 'custom' && (
             <div className="custom-range-bar" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} style={{ height: 32, padding: '2px 6px', fontSize: '0.8rem', borderRadius: 4, border: '1px solid #cbd5e1' }} />
-              <span className="custom-range-sep" style={{ fontSize: '0.78rem', color: '#64748b' }}>to</span>
+              <span className="custom-range-sep" style={{ fontSize: '0.78rem', color: '#64748b' }}>{ta ? 'முதல்' : 'to'}</span>
               <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} style={{ height: 32, padding: '2px 6px', fontSize: '0.8rem', borderRadius: 4, border: '1px solid #cbd5e1' }} />
               <button type="button" className="btn-secondary btn-sm" onClick={() => setAppliedCustom({ from: customFrom, to: customTo })} style={{ height: 32, padding: '0 8px', fontSize: '0.8rem' }}>
                 {t('apply')}
@@ -208,37 +209,37 @@ export default function AdminDashboard() {
       ) : data ? (
         <>
           <div className="stats-grid motion-stagger">
-            <StatCard label="Total Litres Collected" value={formatLitres(totalCollected, 1)} sub="At the BMCs (net of rejections)" onClick={() => navigate('/admin/milk')} />
+            <StatCard label={ta ? 'மொத்த சேகரிப்பு (லி)' : 'Total Litres Collected'} value={formatLitres(totalCollected, 1)} sub={ta ? 'பி.எம்.சி-களில் (நிராகரிப்பு கழித்து)' : 'At the BMCs (net of rejections)'} onClick={() => navigate('/admin/milk')} />
             {available && (
               <StatCard
-                label="Milk Available in Dairy"
+                label={ta ? 'பண்ணையில் உள்ள பால் இருப்பு' : 'Milk Available in Dairy'}
                 value={formatLitres(available.in_stock ?? 0, 1)}
-                sub={available.in_transit > 0 ? `${formatLitres(available.in_transit, 1)} sent out, not yet acknowledged` : 'Received milk minus sent to other dairies'}
+                sub={available.in_transit > 0 ? (ta ? `${formatLitres(available.in_transit, 1)} அனுப்பப்பட்டது, ஒப்புதல் நிலுவை` : `${formatLitres(available.in_transit, 1)} sent out, not yet acknowledged`) : (ta ? 'பெறப்பட்ட பால் கழித்தல் பிற பண்ணைக்கு அனுப்பியது' : 'Received milk minus sent to other dairies')}
                 valueTone={(available.in_stock ?? 0) < 0 ? 'negative' : undefined}
                 onClick={() => navigate('/admin/transfers')}
               />
             )}
-            <StatCard label="Dispatched from BMCs" value={formatLitres(data.kpis.total_dispatched_litres, 1)} sub={`${data.kpis.total_dispatched_count} tankers`} onClick={() => navigate('/admin/tanker')} />
+            <StatCard label={ta ? 'பி.எம்.சி-களிலிருந்து அனுப்பியது' : 'Dispatched from BMCs'} value={formatLitres(data.kpis.total_dispatched_litres, 1)} sub={ta ? `${data.kpis.total_dispatched_count} டேங்கர்கள்` : `${data.kpis.total_dispatched_count} tankers`} onClick={() => navigate('/admin/tanker')} />
             <StatCard
-              label="Received at Dairy"
+              label={ta ? 'பண்ணையில் பெறப்பட்டது' : 'Received at Dairy'}
               value={formatLitres(data.kpis.completed_litres, 1)}
-              sub={`${data.kpis.completed_count} tankers completed`}
+              sub={ta ? `${data.kpis.completed_count} டேங்கர்கள் முடிந்தது` : `${data.kpis.completed_count} tankers completed`}
               positive={data.kpis.completed_count > 0}
               onClick={() => navigate('/admin/tanker?tab=processed')}
             />
             <StatCard
-              label="Transit Loss"
+              label={ta ? 'போக்குவரத்து இழப்பு' : 'Transit Loss'}
               value={`${formatLitres(data.kpis.transit_loss_litres, 1)} (${data.kpis.transit_loss_pct}%)`}
               valueTone={data.kpis.transit_loss_tone === 'red' ? 'negative' : data.kpis.transit_loss_tone === 'amber' ? 'warning' : 'positive'}
-              sub={data.kpis.completed_count > 0 ? `Across ${data.kpis.completed_count} received trips` : 'Waiting for receipts'}
+              sub={data.kpis.completed_count > 0 ? (ta ? `${data.kpis.completed_count} பெறப்பட்ட பயணங்களில்` : `Across ${data.kpis.completed_count} received trips`) : (ta ? 'வரவுகளுக்காக காத்திருக்கிறது' : 'Waiting for receipts')}
               onClick={() => navigate('/admin/tanker')}
             />
           </div>
 
           <MilkVolumeChart
             data={data.daily_trend}
-            title="Daily Milk Volume: Dispatched vs Received"
-            emptyActionLabel="Go to Tanker Records"
+            title={ta ? 'தினசரி பால் அளவு: அனுப்பியது vs பெறப்பட்டது' : 'Daily Milk Volume: Dispatched vs Received'}
+            emptyActionLabel={ta ? 'டேங்கர் பதிவுகளுக்குச் செல்க' : 'Go to Tanker Records'}
             onEmptyAction={() => navigate('/admin/tanker')}
           />
 
@@ -247,8 +248,8 @@ export default function AdminDashboard() {
             columns={columns}
             getRowKey={(b) => b.bmc_id}
             getRowClassName={(b) => (b.health === 'danger' ? 'row-danger' : b.health === 'warn' ? 'row-warn' : '')}
-            searchPlaceholder="Search BMC name or code…"
-            emptyMessage="No collections or dispatches recorded for this period."
+            searchPlaceholder={ta ? 'பி.எம்.சி பெயர் அல்லது குறியீடு தேடு…' : 'Search BMC name or code…'}
+            emptyMessage={ta ? 'இந்த காலத்திற்கு சேகரிப்பு அல்லது அனுப்புதல் பதிவுகள் இல்லை.' : 'No collections or dispatches recorded for this period.'}
             pageSize={25}
             pageSizeOptions={[25, 50, 100]}
             showTotalsRow

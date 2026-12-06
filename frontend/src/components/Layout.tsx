@@ -21,14 +21,15 @@ const adminNav: NavItem[] = [
     fallbackLabel: 'REPORTS',
     children: [
       { to: '/admin/milk-ack', labelKey: 'navMilkAckReport', fallbackLabel: 'Tanker Milk Acknowledgement' },
-      { to: '/admin/dmr-report', fallbackLabel: 'DMR Report' },
-      { to: '/admin/reports/ack', fallbackLabel: 'Milk ACK (Analytical) Report' },
-      { to: '/admin/reports/recon', fallbackLabel: 'Reconciliation Report' },
+      { to: '/admin/dmr-report', labelKey: 'navDmrReport', fallbackLabel: 'DMR Report' },
+      { to: '/admin/reports/ack', labelKey: 'navMilkAckAnalytical', fallbackLabel: 'Milk ACK (Analytical) Report' },
+      { to: '/admin/reports/recon', labelKey: 'navReconReport', fallbackLabel: 'Reconciliation Report' },
     ],
   },
   { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
   {
     to: '/admin/operations',
+    labelKey: 'navPlantOperations',
     fallbackLabel: 'Plant Operations',
     children: [
       { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'BMC Tanker Loading & Seal Entry' },
@@ -45,18 +46,18 @@ const adminNav: NavItem[] = [
     to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
     children: [
       { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
-      { to: '/admin/bmc-abstract', fallbackLabel: 'BMC Abstract Report' },
-      { to: '/admin/bmc-detail', fallbackLabel: 'Detailed BMC Report' },
-      { to: '/admin/bmc-receipts', fallbackLabel: 'BMC Receipts' },
-      { to: '/admin/bmc-dmr', fallbackLabel: 'BMC DMR Loss Report' },
+      { to: '/admin/bmc-abstract', labelKey: 'navBmcAbstract', fallbackLabel: 'BMC Abstract Report' },
+      { to: '/admin/bmc-detail', labelKey: 'navBmcDetail', fallbackLabel: 'Detailed BMC Report' },
+      { to: '/admin/bmc-receipts', labelKey: 'navBmcReceipts', fallbackLabel: 'BMC Receipts' },
+      { to: '/admin/bmc-dmr', labelKey: 'navBmcDmr', fallbackLabel: 'BMC DMR Loss Report' },
     ],
   },
-  { to: '/admin/norms', fallbackLabel: 'Norms' },
+  { to: '/admin/norms', labelKey: 'navNorms', fallbackLabel: 'Norms' },
   {
-    to: '/admin/transfers', fallbackLabel: 'Transfer to Other Dairy',
+    to: '/admin/transfers', labelKey: 'navTransfers', fallbackLabel: 'Transfer to Other Dairy',
     children: [
-      { to: '/admin/transfers', fallbackLabel: 'Dairy to Dairy Dispatch' },
-      { to: '/admin/transfers/acknowledgement', fallbackLabel: 'Acknowledgement' },
+      { to: '/admin/transfers', labelKey: 'navDairyDispatch', fallbackLabel: 'Dairy to Dairy Dispatch' },
+      { to: '/admin/transfers/acknowledgement', labelKey: 'navTransferAck', fallbackLabel: 'Acknowledgement' },
     ],
   },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
@@ -66,9 +67,9 @@ const adminNav: NavItem[] = [
 ];
 
 const unitNav: NavItem[] = [
-  { to: '/bmc/dispatch', fallbackLabel: 'Tanker Dispatch' },
-  { to: '/bmc/abstract', fallbackLabel: 'BMC Abstract Report' },
-  { to: '/bmc/detail', fallbackLabel: 'Detailed BMC Report' },
+  { to: '/bmc/dispatch', labelKey: 'navTankerDispatch', fallbackLabel: 'Tanker Dispatch' },
+  { to: '/bmc/abstract', labelKey: 'navBmcAbstract', fallbackLabel: 'BMC Abstract Report' },
+  { to: '/bmc/detail', labelKey: 'navBmcDetail', fallbackLabel: 'Detailed BMC Report' },
   { to: '/bmc/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
 ];
 
@@ -88,10 +89,10 @@ const qcNav: NavItem[] = [
 ];
 
 const productionNav: NavItem[] = [
-  { to: '/production/statement', fallbackLabel: 'Daily Statement' },
-  { to: '/production/ledger', fallbackLabel: 'Product Ledgers' },
-  { to: '/production/receipt-register', fallbackLabel: 'Milk Receipt Register' },
-  { to: '/production/bmc-loss', fallbackLabel: 'BMC-wise Receipt & Loss' },
+  { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
+  { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
+  { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
+  { to: '/production/bmc-loss', labelKey: 'navBmcLoss', fallbackLabel: 'BMC-wise Receipt & Loss' },
 ];
 
 const unloadingNav: NavItem[] = [
@@ -161,7 +162,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          {!online && <span className="status-pill amber" style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem' }}>Offline</span>}
+          {!online && <span className="status-pill amber" style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem' }}>{t('offline')}</span>}
           <div className="lang-toggle" role="group" aria-label="Language">
             <button type="button" className={`lang-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
             <button type="button" className={`lang-btn ${lang === 'ta' ? 'active' : ''}`} onClick={() => setLang('ta')}>தமிழ்</button>
@@ -253,7 +254,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             </div>
             {unitLabel && <span className="user-dairy-unit">{unitLabel}</span>}
             {profile?.dairy_units?.name && (
-              <span className="user-dairy-unit">{profile.dairy_units.name} Dairy Unit</span>
+              <span className="user-dairy-unit">{profile.dairy_units.name} {lang === 'ta' ? 'பால் பண்ணை' : 'Dairy Unit'}</span>
             )}
           </div>
           <button onClick={handleSignOut} className="btn-signout">{t('signOut')}</button>

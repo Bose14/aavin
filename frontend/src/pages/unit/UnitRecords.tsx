@@ -4,6 +4,7 @@ import TankerDetailsModal from '../../components/TankerDetailsModal';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../context/LanguageContext';
 import { formatLitres } from '../../lib/format';
 import { buildTankerColumns, tankerRowTone } from '../../lib/tankerTable';
 import { DataTable } from '../../components/DataTable';
@@ -24,6 +25,11 @@ const kindOf = (r: any): Exclude<Tab, 'all'> => {
 /** BMC login: dispatch a tanker, and below it the tankers this BMC has sent. Click a row for the full details. */
 export default function UnitRecords() {
   const { profile } = useAuth();
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
+  const tabs: Array<[Tab, string]> = ta
+    ? [['all', 'அனைத்தும்'], ['transit', 'வழியில்'], ['inside_plant', 'ஆலைக்குள்'], ['completed', 'முடிந்தது'], ['rejected', 'QC நிராகரிப்பு']]
+    : TABS;
   const [searchParams] = useSearchParams();
   const [detailTripId, setDetailTripId] = useState<string | null>(null);
   const [showDispatch, setShowDispatch] = useState(false);
@@ -69,16 +75,16 @@ export default function UnitRecords() {
   const unionName = profile?.dairy_units?.name || 'Namakkal';
   const serialById = useMemo(() => new Map<string, number>(rows.map((r, i) => [r.id, i + 1])), [rows]);
   const columns = useMemo(
-    () => buildTankerColumns({ unionName, serialById, onOpen: (r) => setDetailTripId(String(r.id)) }),
-    [unionName, serialById],
+    () => buildTankerColumns({ unionName, serialById, onOpen: (r) => setDetailTripId(String(r.id)), lang }),
+    [unionName, serialById, lang],
   );
 
   return (
     <Page>
-      <PageHeader title={<>{profile?.bmcs ? `${profile.bmcs.name} · ${profile.bmcs.bmc_code} — ` : ''}Tanker Dispatch</>}>
+      <PageHeader title={<>{profile?.bmcs ? `${profile.bmcs.name} · ${profile.bmcs.bmc_code} — ` : ''}{ta ? 'டேங்கர் அனுப்புதல்' : 'Tanker Dispatch'}</>}>
         <div className="header-actions">
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowDispatch(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '34px', padding: '0 14px' }}>
-            <span>+</span> BMC to CC Tanker Dispatch Form
+            <span>+</span> {ta ? 'BMC முதல் CC டேங்கர் அனுப்புதல் படிவம்' : 'BMC to CC Tanker Dispatch Form'}
           </button>
         </div>
       </PageHeader>
@@ -87,7 +93,7 @@ export default function UnitRecords() {
       {error && <ErrorBanner message={error} onRetry={fetchRecords} />}
 
       <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', marginBottom: '1rem', gap: 8, overflowX: 'auto' }}>
-        {TABS.map(([key, label]) => (
+        {tabs.map(([key, label]) => (
           <button
             key={key}
             type="button"
@@ -106,13 +112,13 @@ export default function UnitRecords() {
       <DataTable
         singleLine
         filters={[
-          { key: 'search', label: 'Search', type: 'text', value: searchQuery, onChange: setSearchQuery, placeholder: 'Tanker, DC, driver, seal…' },
-          { key: 'from', label: 'From', type: 'date', value: from, onChange: setFrom },
-          { key: 'to', label: 'To', type: 'date', value: to, onChange: setTo },
+          { key: 'search', label: ta ? 'தேடு' : 'Search', type: 'text', value: searchQuery, onChange: setSearchQuery, placeholder: ta ? 'டேங்கர், DC, ஓட்டுநர், சீல்…' : 'Tanker, DC, driver, seal…' },
+          { key: 'from', label: ta ? 'தொடக்கம்' : 'From', type: 'date', value: from, onChange: setFrom },
+          { key: 'to', label: ta ? 'முடிவு' : 'To', type: 'date', value: to, onChange: setTo },
         ]}
         filterActions={(
           <>
-            <span style={{ fontSize: '0.82rem', color: '#475569', marginRight: 8 }}>Dispatched: <strong>{formatLitres(dispatched, 1)}</strong></span>
+            <span style={{ fontSize: '0.82rem', color: '#475569', marginRight: 8 }}>{ta ? 'அனுப்பப்பட்டது:' : 'Dispatched:'} <strong>{formatLitres(dispatched, 1)}</strong></span>
           </>
         )}
         loading={loading}
@@ -124,7 +130,7 @@ export default function UnitRecords() {
         searchable={false}
         pageSize={20}
         pageSizeOptions={[20, 50, 100]}
-        emptyMessage={loading ? 'Loading…' : 'No tankers dispatched for the selected filter.'}
+        emptyMessage={loading ? (ta ? 'ஏற்றுகிறது…' : 'Loading…') : (ta ? 'தேர்ந்தெடுக்கப்பட்ட வடிகட்டலுக்கு அனுப்பப்பட்ட டேங்கர்கள் இல்லை.' : 'No tankers dispatched for the selected filter.')}
       />
 
       <TankerDetailsModal tripId={detailTripId} onClose={() => setDetailTripId(null)} />

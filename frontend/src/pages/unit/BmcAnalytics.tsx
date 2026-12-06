@@ -8,6 +8,7 @@ import { CHART_COLORS } from '../../lib/chartTheme';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { StatCard } from '../../components/StatCard';
+import { useTranslation } from '../../context/LanguageContext';
 import {
   PERIOD_LABELS, alignPeriods, changeLabel, defaultCompare, periodRange,
   type DayPoint, type Metric, type PeriodKey,
@@ -80,35 +81,37 @@ export default function BmcAnalytics() {
   };
   const axis = { stroke: CHART_COLORS.axis, fontSize: 12 };
 
+  const { lang } = useTranslation();
+  const isTa = lang === 'ta';
   return (
     <Page>
-      <PageHeader title={unitHeading} subtitle={a ? `${nameA}: ${formatDateDDMMYYYY(a.from)} to ${formatDateDDMMYYYY(a.to)} · ${nameB}: ${formatDateDTo(b)}` : 'Milk collected, from the synced portal data'}>
+      <PageHeader title={unitHeading} subtitle={a ? `${nameA}: ${formatDateDDMMYYYY(a.from)} ${isTa ? 'முதல்' : 'to'} ${formatDateDDMMYYYY(a.to)} · ${nameB}: ${formatDateDTo(b)}` : (isTa ? 'ஒத்திசைக்கப்பட்ட போர்டல் தகவலிலிருந்து சேகரிக்கப்பட்ட பால்' : 'Milk collected, from the synced portal data')}>
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
           {isAdmin && (
             <select value={bmcId} onChange={(e) => setBmcId(e.target.value)} aria-label="BMC" style={{ height: 34 }}>
-              <option value="">All BMCs</option>
+              <option value="">{isTa ? 'அனைத்து பி.எம்.சி-கள்' : 'All BMCs'}</option>
               {bmcs.filter((x) => x.code_no != null).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.bmc_code})</option>)}
             </select>
           )}
           <select value={periodA} onChange={(e) => { const k = e.target.value as PeriodKey; setPeriodA(k); setPeriodB(defaultCompare(k)); }} aria-label="Period" style={{ height: 34 }}>
             {PERIODS.map((k) => <option key={k} value={k}>{PERIOD_LABELS[k]}</option>)}
           </select>
-          <span style={{ color: '#64748b', fontSize: '0.8rem' }}>compare with</span>
+          <span style={{ color: '#64748b', fontSize: '0.8rem' }}>{isTa ? 'ஒப்பீடு' : 'compare with'}</span>
           <select value={periodB} onChange={(e) => setPeriodB(e.target.value as PeriodKey)} aria-label="Compare with" style={{ height: 34 }}>
             {PERIODS.filter((k) => k !== periodA).map((k) => <option key={k} value={k}>{PERIOD_LABELS[k]}</option>)}
           </select>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => void load()} disabled={loading} style={{ height: 34, padding: '0 14px' }}>{loading ? 'Loading…' : 'Refresh'}</button>
-          {!isAdmin && <button type="button" className="btn-secondary btn-sm" onClick={() => navigate('/bmc/dispatch-analytics')} style={{ height: 34, padding: '0 14px' }}>Dispatch analytics</button>}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => void load()} disabled={loading} style={{ height: 34, padding: '0 14px' }}>{loading ? (isTa ? 'ஏற்றுகிறது…' : 'Loading…') : (isTa ? 'புதுப்பி' : 'Refresh')}</button>
+          {!isAdmin && <button type="button" className="btn-secondary btn-sm" onClick={() => navigate('/bmc/dispatch-analytics')} style={{ height: 34, padding: '0 14px' }}>{isTa ? 'அனுப்புதல் பகுப்பாய்வு' : 'Dispatch analytics'}</button>}
         </div>
       </PageHeader>
 
       {error && <ErrorBanner message={error} onRetry={load} />}
 
       <div className="stats-grid motion-stagger">
-        <StatCard label="Total Cans" value={nf(ta.cans)} sub={changeLabel(ta.cans, tb.cans, nameB) ?? `${nameB}: ${nf(tb.cans)}`} />
-        <StatCard label="Total Litres" value={nf(ta.litres, 1)} sub={changeLabel(ta.litres, tb.litres, nameB) ?? `${nameB}: ${nf(tb.litres, 1)}`} />
-        <StatCard label="Avg Fat" value={`${nf(ta.avg_fat, 2)}%`} sub={changeLabel(ta.avg_fat, tb.avg_fat, nameB, true) ?? `${nameB}: ${nf(tb.avg_fat, 2)}%`} />
-        <StatCard label="Avg SNF" value={`${nf(ta.avg_snf, 2)}%`} sub={changeLabel(ta.avg_snf, tb.avg_snf, nameB, true) ?? `${nameB}: ${nf(tb.avg_snf, 2)}%`} />
+        <StatCard label={isTa ? 'மொத்த கேன்கள்' : 'Total Cans'} value={nf(ta.cans)} sub={changeLabel(ta.cans, tb.cans, nameB) ?? `${nameB}: ${nf(tb.cans)}`} />
+        <StatCard label={isTa ? 'மொத்த லிட்டர்கள்' : 'Total Litres'} value={nf(ta.litres, 1)} sub={changeLabel(ta.litres, tb.litres, nameB) ?? `${nameB}: ${nf(tb.litres, 1)}`} />
+        <StatCard label={isTa ? 'சராசரி கொழுப்பு' : 'Avg Fat'} value={`${nf(ta.avg_fat, 2)}%`} sub={changeLabel(ta.avg_fat, tb.avg_fat, nameB, true) ?? `${nameB}: ${nf(tb.avg_fat, 2)}%`} />
+        <StatCard label={isTa ? 'சராசரி SNF' : 'Avg SNF'} value={`${nf(ta.avg_snf, 2)}%`} sub={changeLabel(ta.avg_snf, tb.avg_snf, nameB, true) ?? `${nameB}: ${nf(tb.avg_snf, 2)}%`} />
       </div>
 
       <div className="card" style={{ padding: '1rem 1.25rem', marginTop: '1rem' }}>

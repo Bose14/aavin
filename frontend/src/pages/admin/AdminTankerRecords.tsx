@@ -8,6 +8,7 @@ import {
 import { DataTable } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../context/LanguageContext';
 import { buildTankerColumns, tankerRowTone } from '../../lib/tankerTable';
 import { TankerDetailDrawer } from '../../components/TankerDetailDrawer';
 import { TankerFlowAnimation } from '../../components/TankerFlowAnimation';
@@ -332,18 +333,20 @@ export default function AdminTankerRecords() {
     [ccRows, records],
   );
   const { profile } = useAuth();
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const unionName = profile?.dairy_units?.name || 'Namakkal';
   const serialById = useMemo(() => new Map<string, number>(tableRows.map((r, i) => [r.id, i + 1])), [tableRows]);
-  const columns = useMemo(() => buildTankerColumns({ unionName, serialById, onOpen: handleOpenDrawer }), [unionName, serialById]);
+  const columns = useMemo(() => buildTankerColumns({ unionName, serialById, onOpen: handleOpenDrawer, lang }), [unionName, serialById, lang]);
 
   return (
     <Page>
       {/* Page Title & Auto-refresh header */}
-      <PageHeader title={<>Tanker Journey &amp; Plant Operations</>}>
+      <PageHeader title={ta ? 'டேங்கர் பயணம் & ஆலை செயல்பாடுகள்' : <>Tanker Journey &amp; Plant Operations</>}>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Last updated: <strong>{lastUpdated.toLocaleTimeString()}</strong>
+            {ta ? 'கடைசியாக புதுப்பிக்கப்பட்டது:' : 'Last updated:'} <strong>{lastUpdated.toLocaleTimeString()}</strong>
           </span>
         </div></PageHeader>
 
@@ -385,7 +388,7 @@ export default function AdminTankerRecords() {
             borderBottom: activeTab === 'all' ? '3px solid var(--primary)' : '3px solid transparent',
           }}
         >
-          All ({stats?.tabs.all ?? 0})
+          {ta ? 'அனைத்தும்' : 'All'} ({stats?.tabs.all ?? 0})
         </button>
 
         <button
@@ -401,7 +404,7 @@ export default function AdminTankerRecords() {
             borderBottom: activeTab === 'waiting' ? '3px solid var(--primary)' : '3px solid transparent',
           }}
         >
-          Waiting ({stats?.tabs.waiting ?? 0})
+          {ta ? 'காத்திருப்பவை' : 'Waiting'} ({stats?.tabs.waiting ?? 0})
         </button>
 
         <button
@@ -417,7 +420,7 @@ export default function AdminTankerRecords() {
             borderBottom: activeTab === 'processed' ? '3px solid var(--primary)' : '3px solid transparent',
           }}
         >
-          Processed ({stats?.tabs.processed ?? 0})
+          {ta ? 'செயல்படுத்தப்பட்டது' : 'Processed'} ({stats?.tabs.processed ?? 0})
         </button>
 
         <button
@@ -433,7 +436,7 @@ export default function AdminTankerRecords() {
             borderBottom: activeTab === 'rejected' ? '3px solid var(--primary)' : '3px solid transparent',
           }}
         >
-          QC Rejected ({stats?.tabs.rejected ?? 0})
+          {ta ? 'QC நிராகரிக்கப்பட்டது' : 'QC Rejected'} ({stats?.tabs.rejected ?? 0})
         </button>
 
         <button
@@ -449,7 +452,7 @@ export default function AdminTankerRecords() {
             borderBottom: activeTab === 'cc' ? '3px solid var(--primary)' : '3px solid transparent',
           }}
         >
-          Dairy to Dairy
+          {ta ? 'பண்ணை முதல் பண்ணை' : 'Dairy to Dairy'}
         </button>
       </div>
 
@@ -457,18 +460,18 @@ export default function AdminTankerRecords() {
       <DataTable
         singleLine
         filters={[
-          { key: 'search', label: 'Search', type: 'text', value: searchQuery, onChange: setSearchQuery, placeholder: 'Tanker, seal, driver, gate pass…' },
-          { key: 'bmc', label: 'BMC', type: 'select', value: selectedUnitId, onChange: setSelectedUnitId,
-            options: [{ value: '', label: 'All BMCs' }, ...units.map((u) => ({ value: u.id, label: `${u.name} (${u.bmc_code})` }))] },
-          { key: 'team', label: 'Team', type: 'select', value: waitingTeamFilter, onChange: setWaitingTeamFilter, options: [
-            { value: '', label: 'All Teams' }, { value: 'gate', label: 'Gate' }, { value: 'qc', label: 'QC' },
-            { value: 'unloading', label: 'Unloading' }, { value: 'transit', label: 'Transit' } ] },
-          { key: 'period', label: 'Period', type: 'select', value: datePreset, onChange: (v) => setDatePreset(v as DatePreset), options: [
-            { value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }, { value: 'this_week', label: 'This Week' },
-            { value: 'last_week', label: 'Last Week' }, { value: 'last_month', label: 'Last Month' }, { value: 'all', label: 'All Dates' },
-            { value: 'custom', label: 'Custom…' } ] },
-          { key: 'from', label: 'From', type: 'date', value: customFrom, onChange: setCustomFrom, max: customTo || undefined, hidden: datePreset !== 'custom' },
-          { key: 'to', label: 'To', type: 'date', value: customTo, onChange: setCustomTo, min: customFrom || undefined, hidden: datePreset !== 'custom' },
+          { key: 'search', label: ta ? 'தேடு' : 'Search', type: 'text', value: searchQuery, onChange: setSearchQuery, placeholder: ta ? 'டேங்கர், சீல், ஓட்டுநர், வாயில் சீட்டு…' : 'Tanker, seal, driver, gate pass…' },
+          { key: 'bmc', label: ta ? 'பி.எம்.சி' : 'BMC', type: 'select', value: selectedUnitId, onChange: setSelectedUnitId,
+            options: [{ value: '', label: ta ? 'அனைத்து பி.எம்.சி' : 'All BMCs' }, ...units.map((u) => ({ value: u.id, label: `${u.name} (${u.bmc_code})` }))] },
+          { key: 'team', label: ta ? 'குழு' : 'Team', type: 'select', value: waitingTeamFilter, onChange: setWaitingTeamFilter, options: [
+            { value: '', label: ta ? 'அனைத்து குழுக்கள்' : 'All Teams' }, { value: 'gate', label: ta ? 'நுழைவாயில்' : 'Gate' }, { value: 'qc', label: ta ? 'தரக்கட்டுப்பாடு (QC)' : 'QC' },
+            { value: 'unloading', label: ta ? 'பால் இறக்குதல்' : 'Unloading' }, { value: 'transit', label: ta ? 'பயணம்' : 'Transit' } ] },
+          { key: 'period', label: ta ? 'காலம்' : 'Period', type: 'select', value: datePreset, onChange: (v) => setDatePreset(v as DatePreset), options: [
+            { value: 'today', label: ta ? 'இன்று' : 'Today' }, { value: 'yesterday', label: ta ? 'நேற்று' : 'Yesterday' }, { value: 'this_week', label: ta ? 'இந்த வாரம்' : 'This Week' },
+            { value: 'last_week', label: ta ? 'கடந்த வாரம்' : 'Last Week' }, { value: 'last_month', label: ta ? 'கடந்த மாதம்' : 'Last Month' }, { value: 'all', label: ta ? 'அனைத்து தேதிகள்' : 'All Dates' },
+            { value: 'custom', label: ta ? 'தேதி தேர்வு…' : 'Custom…' } ] },
+          { key: 'from', label: ta ? 'தொடக்கம்' : 'From', type: 'date', value: customFrom, onChange: setCustomFrom, max: customTo || undefined, hidden: datePreset !== 'custom' },
+          { key: 'to', label: ta ? 'முடிவு' : 'To', type: 'date', value: customTo, onChange: setCustomTo, min: customFrom || undefined, hidden: datePreset !== 'custom' },
         ]}
         filterActions={(
           <button
@@ -477,9 +480,9 @@ export default function AdminTankerRecords() {
             disabled={!fromDate || !toDate || fromDate > toDate}
             className="btn btn-primary btn-sm"
             style={{ width: 'auto' }}
-            title="Download the Milk ACK report for the selected dates"
+            title={ta ? 'தேர்ந்தெடுக்கப்பட்ட தேதிகளுக்கான பால் ஒப்புகை அறிக்கையைப் பதிவிறக்கவும்' : 'Download the Milk ACK report for the selected dates'}
           >
-            Milk ACK Report (.xlsx)
+            {ta ? 'பால் ஒப்புகை அறிக்கை (.xlsx)' : 'Milk ACK Report (.xlsx)'}
           </button>
         )}
         loading={loading}
@@ -493,14 +496,14 @@ export default function AdminTankerRecords() {
         onRowClick={handleOpenDrawer}
         emptyMessage={
           loading
-            ? 'Loading…'
+            ? (ta ? 'ஏற்றுகிறது…' : 'Loading…')
             : activeTab === 'waiting'
-            ? 'No tankers waiting. All caught up!'
+            ? (ta ? 'காத்திருக்கும் டேங்கர்கள் இல்லை.' : 'No tankers waiting. All caught up!')
             : activeTab === 'processed'
-            ? 'No processed tankers found for the selected period.'
+            ? (ta ? 'தேர்ந்தெடுக்கப்பட்ட காலத்தில் செயல்படுத்தப்பட்ட டேங்கர்கள் இல்லை.' : 'No processed tankers found for the selected period.')
             : activeTab === 'rejected'
-            ? 'No rejected tankers. Quality checks clean!'
-            : 'No tanker records found.'
+            ? (ta ? 'நிராகரிக்கப்பட்ட டேங்கர்கள் இல்லை.' : 'No rejected tankers. Quality checks clean!')
+            : (ta ? 'டேங்கர் பதிவுகள் இல்லை.' : 'No tanker records found.')
         }
       />
       )}

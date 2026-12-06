@@ -7,6 +7,7 @@ import { ErrorBanner } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface TankerRow {
   id: string;
@@ -31,6 +32,8 @@ interface TankerRow {
 }
 
 export default function AdminTankers() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const [rows, setRows] = useState<TankerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -89,56 +92,56 @@ export default function AdminTankers() {
     : null;
 
   const columns: DataColumn<TankerRow>[] = [
-    { key: 'vehicle', header: 'Vehicle', sortValue: (r) => r.vehicle_number, render: (r) => <strong>{r.vehicle_number}</strong> },
-    { key: 'contractor', header: 'Contractor', sortValue: (r) => r.contractor_name, render: (r) => r.contractor_name },
+    { key: 'vehicle', header: ta ? 'வாகனம்' : 'Vehicle', sortValue: (r) => r.vehicle_number, render: (r) => <strong>{r.vehicle_number}</strong> },
+    { key: 'contractor', header: ta ? 'ஒப்பந்ததாரர்' : 'Contractor', sortValue: (r) => r.contractor_name, render: (r) => r.contractor_name },
     {
-      key: 'capacity', header: 'Capacity (L)', align: 'right', sortValue: (r) => r.total_capacity,
+      key: 'capacity', header: ta ? 'கொள்ளளவு (லி)' : 'Capacity (L)', align: 'right', sortValue: (r) => r.total_capacity,
       render: (r) => (
         <>
           {r.total_capacity.toLocaleString('en-IN')}
-          <div style={{ fontSize: '0.74rem', color: '#64748b' }}>{r.number_of_cells} cell(s)</div>
+          <div style={{ fontSize: '0.74rem', color: '#64748b' }}>{r.number_of_cells} {ta ? 'அறை(கள்)' : 'cell(s)'}</div>
         </>
       ),
     },
     {
-      key: 'driver', header: 'Driver', sortValue: (r) => r.driver_name ?? '',
+      key: 'driver', header: ta ? 'ஓட்டுநர்' : 'Driver', sortValue: (r) => r.driver_name ?? '',
       render: (r) => (
         <>
-          {r.driver_name || <span style={{ color: '#b45309' }}>Not set</span>}
+          {r.driver_name || <span style={{ color: '#b45309' }}>{ta ? 'அமைக்கப்படவில்லை' : 'Not set'}</span>}
           {r.driver_phone && <div style={{ fontSize: '0.76rem', color: '#64748b' }}>{r.driver_phone}</div>}
         </>
       ),
     },
     {
-      key: 'route', header: 'Route', sortValue: (r) => r.route_name ?? '',
+      key: 'route', header: ta ? 'வழித்தடம்' : 'Route', sortValue: (r) => r.route_name ?? '',
       render: (r) => (
         <>
-          <div style={{ fontWeight: 700 }}>{r.route_name || <span style={{ color: '#b45309', fontWeight: 400 }}>Name not set</span>}</div>
+          <div style={{ fontWeight: 700 }}>{r.route_name || <span style={{ color: '#b45309', fontWeight: 400 }}>{ta ? 'பெயர் அமைக்கப்படவில்லை' : 'Name not set'}</span>}</div>
           <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
-            {r.route.length === 0 ? 'No BMCs set (open to all BMCs)' : r.route.map((b) => b.name).join(' → ')}
+            {r.route.length === 0 ? (ta ? 'பி.எம்.சி அமைக்கப்படவில்லை (அனைத்து பி.எம்.சிக்கும் திறந்தது)' : 'No BMCs set (open to all BMCs)') : r.route.map((b) => b.name).join(' → ')}
           </div>
         </>
       ),
     },
     {
-      key: 'destination', header: 'Destination', sortValue: (r) => r.destination_code ?? '',
+      key: 'destination', header: ta ? 'சேருமிடம்' : 'Destination', sortValue: (r) => r.destination_code ?? '',
       render: (r) => (
         r.destination_code
           ? <><strong>{r.destination_code}</strong><div style={{ fontSize: '0.76rem', color: '#64748b' }}>{r.destination_name}</div></>
-          : <span style={{ color: '#b45309' }}>Not set</span>
+          : <span style={{ color: '#b45309' }}>{ta ? 'அமைக்கப்படவில்லை' : 'Not set'}</span>
       ),
     },
     {
       key: 'actions', header: '', align: 'right',
-      render: (r) => <button type="button" className="btn-secondary btn-sm" onClick={() => openEdit(r)}>Edit</button>,
+      render: (r) => <button type="button" className="btn-secondary btn-sm" onClick={() => openEdit(r)}>{ta ? 'திருத்து' : 'Edit'}</button>,
     },
   ];
 
   return (
     <Page>
-      <PageHeader title="Tankers">
+      <PageHeader title={ta ? 'டேங்கர்கள்' : 'Tankers'}>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowCreateModal(true)}>+ Create Tanker</button>
+          <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowCreateModal(true)}>+ {ta ? 'டேங்கர் சேர்' : 'Create Tanker'}</button>
         </div>
       </PageHeader>
 
@@ -150,7 +153,7 @@ export default function AdminTankers() {
       )}
 
       <DataTable
-        filters={[{ key: 'search', label: 'Search', type: 'text', value: search, onChange: setSearch, placeholder: 'Vehicle, driver, BMC…' }]}
+        filters={[{ key: 'search', label: ta ? 'தேடு' : 'Search', type: 'text', value: search, onChange: setSearch, placeholder: ta ? 'வாகனம், ஓட்டுநர், பி.எம்.சி…' : 'Vehicle, driver, BMC…' }]}
         loading={loading}
         rows={loading ? [] : shown}
         columns={columns}
@@ -158,7 +161,7 @@ export default function AdminTankers() {
         searchable={false}
         pageSize={25}
         pageSizeOptions={[25, 50, 100]}
-        emptyMessage={loading ? 'Loading…' : 'No tankers registered yet. Click “+ Create Tanker” to add one.'}
+        emptyMessage={loading ? (ta ? 'ஏற்றுகிறது…' : 'Loading…') : (ta ? 'இதுவரை டேங்கர்கள் பதிவு செய்யப்படவில்லை.' : 'No tankers registered yet. Click “+ Create Tanker” to add one.')}
       />
 
       {showModal && (

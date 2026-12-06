@@ -7,6 +7,7 @@ import { Page, PageHeader } from '../../components/PageLayout';
 import SearchSelect from '../../components/SearchSelect';
 import { toOptions } from '../../lib/searchOptions';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Destination { id: string; code: string; name: string }
@@ -147,22 +148,24 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
   const setR = (k: string, v: string) => setReceipt((r) => (r ? { ...r, v: { ...r.v, [k]: v } } : r));
   const pUnit = products.find((p) => String(p.id) === form?.product_id)?.unit ?? '';
 
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   return (
     <Page>
       <PageHeader
-        title={isAck ? 'Transfer to Other Dairy: Acknowledgement' : 'Transfer to Other Dairy: Dairy to Dairy Dispatch'}
-        subtitle={isAck ? 'Record what the other dairy reports back for each dispatch: quantity received, fat, SNF and their reference.' : 'Milk and products sent from our dairy to another dairy. The other dairy\'s acknowledgement is recorded under Acknowledgement.'}
+        title={isAck ? (ta ? 'பிற பண்ணைக்கு மாற்றம்: ஒப்புதல்' : 'Transfer to Other Dairy: Acknowledgement') : (ta ? 'பிற பண்ணைக்கு மாற்றம்: பண்ணை முதல் பண்ணை அனுப்புதல்' : 'Transfer to Other Dairy: Dairy to Dairy Dispatch')}
+        subtitle={isAck ? (ta ? 'ஒவ்வொரு அனுப்புதலுக்கும் பிற பண்ணை தெரிவிக்கும் விவரங்களைப் பதிவு செய்க: பெறப்பட்ட அளவு, கொழுப்பு, SNF.' : 'Record what the other dairy reports back for each dispatch: quantity received, fat, SNF and their reference.') : (ta ? 'நமது பண்ணையிலிருந்து பிற பண்ணைக்கு அனுப்பப்பட்ட பால் மற்றும் பொருட்கள்.' : 'Milk and products sent from our dairy to another dairy. The other dairy\'s acknowledgement is recorded under Acknowledgement.')}
       />
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <Field label="Month"><input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ ...input, width: 150 }} /></Field>
-        <Field label="Status">
+        <Field label={ta ? 'மாதம்' : 'Month'}><input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ ...input, width: 150 }} /></Field>
+        <Field label={ta ? 'நிலை' : 'Status'}>
           <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ ...input, width: 150 }}>
-            <option value="">All</option><option value="in_transit">In transit</option><option value="received">Received</option><option value="rejected">Rejected</option>
+            <option value="">{ta ? 'அனைத்தும்' : 'All'}</option><option value="in_transit">{ta ? 'பயணத்தில்' : 'In transit'}</option><option value="received">{ta ? 'பெறப்பட்டது' : 'Received'}</option><option value="rejected">{ta ? 'நிராகரிக்கப்பட்டது' : 'Rejected'}</option>
           </select>
         </Field>
-        {!isAck && <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowDispatchForm(true)}>+ Dairy to Dairy Dispatch Form</button>}
+        {!isAck && <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowDispatchForm(true)}>+ {ta ? 'பண்ணை முதல் பண்ணை அனுப்புதல் படிவம்' : 'Dairy to Dairy Dispatch Form'}</button>}
       </div>
-      {destinations.length === 0 && !loading && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No destination dairies are set up for this unit yet.</p>}
+      {destinations.length === 0 && !loading && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{ta ? 'இந்த பிரிவுக்கு இன்னும் சேருமிடப் பண்ணைகள் அமைக்கப்படவில்லை.' : 'No destination dairies are set up for this unit yet.'}</p>}
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {showDispatchForm && (
         <ReceiptEntryModal mode="cc" onClose={() => setShowDispatchForm(false)} onSuccess={() => { void load(); }} />
@@ -173,11 +176,11 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
         <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', fontSize: '0.85rem', minWidth: 1100 }}>
             <thead>
-              <tr>{['Date', 'Product', 'To', 'Vehicle', 'DC no', 'Sent', 'Fat %', 'SNF %', 'Status', ...(isAck ? ['Received', 'Difference'] : []), ''].map((h) => (
+              <tr>{(ta ? ['தேதி', 'பொருள்', 'சேருமிடம்', 'வாகனம்', 'DC எண்', 'அனுப்பியது', 'கொழுப்பு %', 'SNF %', 'நிலை', ...(isAck ? ['பெறப்பட்டது', 'வித்தியாசம்'] : []), ''] : ['Date', 'Product', 'To', 'Vehicle', 'DC no', 'Sent', 'Fat %', 'SNF %', 'Status', ...(isAck ? ['Received', 'Difference'] : []), '']).map((h) => (
                 <th key={h} style={{ ...cell, textAlign: 'left', fontWeight: 600, background: 'var(--surface-2, #f1f5f9)' }}>{h}</th>))}</tr>
             </thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={isAck ? 12 : 10} style={{ ...cell, color: 'var(--text-muted)' }}>No transfers in this period.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={isAck ? 12 : 10} style={{ ...cell, color: 'var(--text-muted)' }}>{ta ? 'இந்த காலத்தில் மாற்றங்கள் இல்லை.' : 'No transfers in this period.'}</td></tr>}
               {rows.map((t) => (
                 <tr key={t.id}>
                   <td style={cell}>{ddmm(t.transfer_date)}</td>
@@ -188,7 +191,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
                   <td style={{ ...cell, textAlign: 'right' }}>{n(t.sent_qty)} {t.unit}</td>
                   <td style={{ ...cell, textAlign: 'right' }}>{n(t.sent_fat_pct, 2)}</td>
                   <td style={{ ...cell, textAlign: 'right' }}>{n(t.sent_snf_pct, 2)}</td>
-                  <td style={cell}><StatusBadge tone={t.status === 'received' ? 'green' : t.status === 'rejected' ? 'red' : 'amber'}>{t.status === 'in_transit' ? 'In transit' : t.status === 'received' ? 'Received' : 'Rejected'}</StatusBadge></td>
+                  <td style={cell}><StatusBadge tone={t.status === 'received' ? 'green' : t.status === 'rejected' ? 'red' : 'amber'}>{t.status === 'in_transit' ? (ta ? 'பயணத்தில்' : 'In transit') : t.status === 'received' ? (ta ? 'பெறப்பட்டது' : 'Received') : (ta ? 'நிராகரிக்கப்பட்டது' : 'Rejected')}</StatusBadge></td>
                   {isAck && <td style={{ ...cell, textAlign: 'right' }}>{t.received_qty == null ? '—' : `${n(t.received_qty)} ${t.unit}`}</td>}
                   {isAck && (
                     <td style={{ ...cell, textAlign: 'right', color: t.variance && t.variance.qty_diff > 0 ? 'var(--danger)' : undefined }}>
@@ -198,13 +201,13 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
                   <td style={{ ...cell, display: 'flex', gap: 6 }}>
                     {isAck ? (
                       <>
-                        <button type="button" className="btn-secondary" onClick={() => openReceipt(t)}>{t.status === 'in_transit' ? 'Record acknowledgement' : 'Edit acknowledgement'}</button>
-                        {t.status !== 'in_transit' && <button type="button" className="btn-secondary" onClick={() => void undoReceipt(t)}>Undo</button>}
+                        <button type="button" className="btn-secondary" onClick={() => openReceipt(t)}>{t.status === 'in_transit' ? (ta ? 'ஒப்புதல் பதிவு' : 'Record acknowledgement') : (ta ? 'ஒப்புதல் திருத்து' : 'Edit acknowledgement')}</button>
+                        {t.status !== 'in_transit' && <button type="button" className="btn-secondary" onClick={() => void undoReceipt(t)}>{ta ? 'ரத்து' : 'Undo'}</button>}
                       </>
                     ) : (
                       <>
-                        <button type="button" className="btn-secondary" onClick={() => openEdit(t)}>Edit</button>
-                        <button type="button" className="btn-secondary" onClick={() => setDeleting(t)}>Delete</button>
+                        <button type="button" className="btn-secondary" onClick={() => openEdit(t)}>{ta ? 'திருத்து' : 'Edit'}</button>
+                        <button type="button" className="btn-secondary" onClick={() => setDeleting(t)}>{ta ? 'நீக்கு' : 'Delete'}</button>
                       </>
                     )}
                   </td>
