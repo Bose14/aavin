@@ -7,6 +7,7 @@ import { Page, PageHeader } from '../../components/PageLayout';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { StatCard } from '../../components/StatCard';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface Figures { cans: number; litres: number; kg_fat: number; kg_snf: number; avg_fat: number; avg_snf: number }
 interface Row { bmc_id: number | null; bmc_code: string; code: string; bmc_name: string; morning: Figures; evening: Figures; all: Figures }
@@ -21,6 +22,8 @@ const head = (label: string, tone: 'green' | 'amber' | 'grey', col: string) => <
 
 /** Milk collected per BMC on a day (cans and litres, morning / evening / all), as recorded on the portal. */
 export default function BmcAbstractReport() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const { profile } = useAuth();
   const isAdmin = profile?.role === 'admin';
   const [date, setDate] = useState(getLocalTodayIso());
@@ -92,20 +95,20 @@ export default function BmcAbstractReport() {
 
   return (
     <Page>
-      <PageHeader title="BMC Abstract Report" subtitle="Milk collected by each BMC on the day: cans, litres, fat % and SNF % for the morning, the evening and the day. Average fat and SNF are weighted by litres." />
+      <PageHeader title={ta ? 'பி.எம்.சி சுருக்க அறிக்கை' : 'BMC Abstract Report'} subtitle={ta ? 'ஒவ்வொரு பி.எம்.சி-யும் அன்றைய தினம் சேகரித்த பால்: கேன்கள், லிட்டர், கொழுப்பு % மற்றும் SNF %.' : 'Milk collected by each BMC on the day: cans, litres, fat % and SNF % for the morning, the evening and the day. Average fat and SNF are weighted by litres.'} />
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
-      {isAdmin && portal?.allowed && !portal.configured && <ErrorBanner message="The portal login is not configured on the server yet (PORTAL_EMAIL and PORTAL_PASSWORD)." />}
+      {isAdmin && portal?.allowed && !portal.configured && <ErrorBanner message={ta ? 'சேவையகத்தில் போர்டல் உள்நுழைவு இன்னும் அமைக்கப்படவில்லை (PORTAL_EMAIL மற்றும் PORTAL_PASSWORD).' : 'The portal login is not configured on the server yet (PORTAL_EMAIL and PORTAL_PASSWORD).'} />}
       {result && (
         <>
           <div className="stats-grid">
-            <StatCard label="Fetched from portal" value={String(result.fetched)} sub="Society lines" />
-            <StatCard label="New" value={String(result.inserted)} valueTone={result.inserted ? 'positive' : undefined} />
-            <StatCard label="Corrected" value={String(result.updated)} sub="Portal figure changed" valueTone={result.updated ? 'warning' : undefined} />
-            <StatCard label="Unchanged" value={String(result.unchanged)} sub="Nothing written" />
-            {result.removed > 0 && <StatCard label="Removed" value={String(result.removed)} sub="No longer on the portal" valueTone="warning" />}
+            <StatCard label={ta ? 'போர்டலில் இருந்து பெறப்பட்டது' : 'Fetched from portal'} value={String(result.fetched)} sub={ta ? 'சங்க வரிகள்' : 'Society lines'} />
+            <StatCard label={ta ? 'புதியது' : 'New'} value={String(result.inserted)} valueTone={result.inserted ? 'positive' : undefined} />
+            <StatCard label={ta ? 'திருத்தப்பட்டது' : 'Corrected'} value={String(result.updated)} sub={ta ? 'போர்டல் மதிப்பு மாறியது' : 'Portal figure changed'} valueTone={result.updated ? 'warning' : undefined} />
+            <StatCard label={ta ? 'மாற்றமில்லை' : 'Unchanged'} value={String(result.unchanged)} sub={ta ? 'எதுவும் எழுதப்படவில்லை' : 'Nothing written'} />
+            {result.removed > 0 && <StatCard label={ta ? 'நீக்கப்பட்டது' : 'Removed'} value={String(result.removed)} sub={ta ? 'போர்டலில் இல்லை' : 'No longer on the portal'} valueTone="warning" />}
           </div>
           {result.unmatched.length > 0 && (
-            <ErrorBanner message={`${result.unmatched.length} portal BMC(s) are not matched to a BMC here: ${result.unmatched.map((u) => `${u.name} (${u.code})`).join(', ')}`} />
+            <ErrorBanner message={ta ? `${result.unmatched.length} போர்டல் பி.எம்.சி-கள் இங்கு பொருந்தவில்லை: ${result.unmatched.map((u) => `${u.name} (${u.code})`).join(', ')}` : `${result.unmatched.length} portal BMC(s) are not matched to a BMC here: ${result.unmatched.map((u) => `${u.name} (${u.code})`).join(', ')}`} />
           )}
         </>
       )}
@@ -118,18 +121,18 @@ export default function BmcAbstractReport() {
         searchable={false}
         pageSize={50}
         showTotalsRow
-        emptyMessage="No records found for selected date."
+        emptyMessage={ta ? 'தேர்ந்தெடுக்கப்பட்ட தேதிக்கு பதிவுகள் இல்லை.' : 'No records found for selected date.'}
         filters={[
-          { key: 'union', label: 'Select Union', type: 'select', value: 'u', onChange: () => undefined, options: [{ value: 'u', label: union || profile?.dairy_units?.name || '' }], disabled: true },
+          { key: 'union', label: ta ? 'ஒன்றியம் தேர்வு' : 'Select Union', type: 'select', value: 'u', onChange: () => undefined, options: [{ value: 'u', label: union || profile?.dairy_units?.name || '' }], disabled: true },
           ...(isAdmin ? [{
-            key: 'bmc', label: 'Select BMC', type: 'select' as const, value: bmcId, onChange: setBmcId,
-            options: [{ value: '', label: '-- All --' }, ...bmcs.filter((b) => b.code_no != null).map((b) => ({ value: String(b.id), label: `${b.name} (${b.bmc_code})` }))],
+            key: 'bmc', label: ta ? 'பி.எம்.சி தேர்வு' : 'Select BMC', type: 'select' as const, value: bmcId, onChange: setBmcId,
+            options: [{ value: '', label: ta ? '-- அனைத்தும் --' : '-- All --' }, ...bmcs.filter((b) => b.code_no != null).map((b) => ({ value: String(b.id), label: `${b.name} (${b.bmc_code})` }))],
           }] : []),
-          { key: 'date', label: 'Select Date', type: 'date', value: date, max: getLocalTodayIso(), onChange: (v) => v && setDate(v) },
+          { key: 'date', label: ta ? 'தேதி தேர்வு' : 'Select Date', type: 'date', value: date, max: getLocalTodayIso(), onChange: (v) => v && setDate(v) },
         ]}
         filterActions={isAdmin && portal?.allowed ? (
           <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} disabled={syncing || !portal.configured} onClick={() => void sync()}>
-            {syncing ? 'Syncing…' : 'Sync milk entry'}
+            {syncing ? (ta ? 'ஒத்திசைக்கிறது…' : 'Syncing…') : (ta ? 'பால் பதிவை ஒத்திசை' : 'Sync milk entry')}
           </button>
         ) : undefined}
       />

@@ -4,6 +4,7 @@ import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface Row {
   code: number | null; name: string; kind: string; loads: number; not_acked: number;
@@ -19,6 +20,8 @@ const diffColor = (v: number | null) => (v == null || v === 0 ? undefined : v < 
 
 /** Audit formats 8 and 9: per BMC over a period, milk sent against milk acknowledged and the loss as a percentage. */
 export default function ProductionBmcLoss() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const today = getLocalTodayIso();
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
@@ -69,17 +72,17 @@ export default function ProductionBmcLoss() {
 
   return (
     <Page>
-      <PageHeader title="BMC-wise Receipt and Loss" subtitle="For each BMC: milk sent on its invoices against milk acknowledged, with the loss in litres, fat and SNF and as a percentage. Only acknowledged loads count towards the difference." />
+      <PageHeader title={ta ? 'பி.எம்.சி வாரியான வரவு & இழப்பு' : 'BMC-wise Receipt and Loss'} subtitle={ta ? 'ஒவ்வொரு பி.எம்.சி-க்கும் அனுப்பப்பட்ட பால் vs ஒப்புக்கொள்ளப்பட்ட பால் மற்றும் இழப்பு சதவீதம்.' : 'For each BMC: milk sent on its invoices against milk acknowledged, with the loss in litres, fat and SNF and as a percentage. Only acknowledged loads count towards the difference.'} />
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>From<input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} style={input} /></label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>To<input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} /></label>
-        <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download Excel'}</button>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ta ? 'தொடக்கம்' : 'From'}<input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} style={input} /></label>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ta ? 'முடிவு' : 'To'}<input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} /></label>
+        <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
       </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (
-        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label="Loading…" /></div>
+        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label={ta ? 'ஏற்றுகிறது…' : 'Loading…'} /></div>
       ) : !data || data.rows.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)' }}>No tanker loads in this period.</p>
+        <p style={{ color: 'var(--text-muted)' }}>{ta ? 'இந்த காலத்தில் டேங்கர் சுமைகள் இல்லை.' : 'No tanker loads in this period.'}</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', fontSize: '0.82rem', minWidth: 1200 }}>

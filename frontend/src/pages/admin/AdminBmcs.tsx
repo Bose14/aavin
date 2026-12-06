@@ -7,6 +7,7 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { ConfirmDialog, ErrorBanner, PageLoader, StatusBadge } from '../../components/UiPrimitives';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface Unit {
   id: string;
@@ -27,6 +28,8 @@ interface Unit {
 }
 
 export default function AdminBmcs() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const { settings } = useDairyUnitSettings();
   const [units, setUnits] = useState<Unit[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -196,52 +199,52 @@ export default function AdminBmcs() {
   const columns: DataColumn<Unit>[] = [
     {
       key: 'name',
-      header: 'Unit Name',
+      header: ta ? 'மையம் பெயர்' : 'Unit Name',
       sortValue: u => u.name,
       render: u => (
         <div>
           <strong>{u.name}</strong>
           {u.is_active && !u.submitted_today && (
             <div style={{ marginTop: 3 }}>
-              <StatusBadge tone="amber">Not submitted today ({formatDateDDMMYYYY(todayISO)})</StatusBadge>
+              <StatusBadge tone="amber">{ta ? `இன்று சமர்ப்பிக்கப்படவில்லை (${formatDateDDMMYYYY(todayISO)})` : `Not submitted today (${formatDateDDMMYYYY(todayISO)})`}</StatusBadge>
             </div>
           )}
         </div>
       ),
     },
-    { key: 'code', header: 'Code', sortValue: u => u.bmc_code, render: u => <code>{u.bmc_code}</code> },
-    { key: 'location', header: 'Taluk / Village', sortValue: u => u.location ?? '', render: u => u.location || '—' },
-    { key: 'users', header: 'Users', sortValue: u => u.users_count, render: u => u.users_count },
+    { key: 'code', header: ta ? 'குறியீடு' : 'Code', sortValue: u => u.bmc_code, render: u => <code>{u.bmc_code}</code> },
+    { key: 'location', header: ta ? 'தாலுகா / கிராமம்' : 'Taluk / Village', sortValue: u => u.location ?? '', render: u => u.location || '—' },
+    { key: 'users', header: ta ? 'பயனர்கள்' : 'Users', sortValue: u => u.users_count, render: u => u.users_count },
     {
       key: 'last_record',
-      header: 'Last Record Date',
+      header: ta ? 'கடைசி பதிவு தேதி' : 'Last Record Date',
       sortValue: u => u.last_record_date ?? '',
-      render: u => (u.last_record_date ? formatDateDDMMYYYY(u.last_record_date) : 'No entries yet'),
+      render: u => (u.last_record_date ? formatDateDDMMYYYY(u.last_record_date) : (ta ? 'இன்னும் பதிவுகள் இல்லை' : 'No entries yet')),
     },
     {
       key: 'status',
-      header: 'Status',
+      header: ta ? 'நிலை' : 'Status',
       sortValue: u => (u.is_active ? 1 : 0),
       render: u => (
         <StatusBadge tone={u.is_active ? 'green' : 'grey'}>
-          {u.is_active ? 'Active' : 'Inactive'}
+          {u.is_active ? (ta ? 'செயலில்' : 'Active') : (ta ? 'செயலற்றது' : 'Inactive')}
         </StatusBadge>
       ),
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: ta ? 'செயல்கள்' : 'Actions',
       render: u => (
         <div className="action-row">
           <button type="button" onClick={() => openEdit(u)} className="btn-secondary btn-sm">
-            Edit
+            {ta ? 'திருத்து' : 'Edit'}
           </button>
           <button
             type="button"
             onClick={() => setToggleTarget(u)}
             className={u.is_active ? 'btn-danger btn-sm' : 'btn-secondary btn-sm'}
           >
-            {u.is_active ? 'Deactivate' : 'Activate'}
+            {u.is_active ? (ta ? 'முடக்கு' : 'Deactivate') : (ta ? 'செயல்படுத்து' : 'Activate')}
           </button>
         </div>
       ),
@@ -250,7 +253,7 @@ export default function AdminBmcs() {
 
   return (
     <Page>
-      <PageHeader title={<>BMC Administration Dashboard</>}>
+      <PageHeader title={ta ? 'பி.எம்.சி நிர்வாகம்' : <>BMC Administration Dashboard</>}>
         <button
           type="button"
           className="btn btn-primary"
@@ -262,7 +265,7 @@ export default function AdminBmcs() {
           }}
           style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', width: 'auto', height: '38px', padding: '0 1rem' }}
         >
-          <span>+ Add New BMC</span>
+          <span>+ {ta ? 'புதிய பி.எம்.சி சேர்' : 'Add New BMC'}</span>
         </button></PageHeader>
 
       {error && <ErrorBanner message={error} onRetry={fetchUnits} />}
@@ -278,25 +281,25 @@ export default function AdminBmcs() {
       >
         <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0', borderLeft: '4px solid var(--primary)', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
           <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            Total Registered BMCs
+            {ta ? 'மொத்த பதிவு செய்யப்பட்ட பி.எம்.சி-கள்' : 'Total Registered BMCs'}
           </div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--primary)', marginTop: '4px' }}>
             {totalBMCs}
           </div>
           <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-            Bulk milk chilling centres
+            {ta ? 'மொத்த பால் குளிரூட்டும் மையங்கள்' : 'Bulk milk chilling centres'}
           </div>
         </div>
 
         <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0', borderLeft: '4px solid #16a34a', padding: '12px 16px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
           <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', fontWeight: 700 }}>
-            Active BMCs
+            {ta ? 'செயலில் உள்ள பி.எம்.சி-கள்' : 'Active BMCs'}
           </div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#16a34a', marginTop: '4px' }}>
             {activeBMCs} <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>({totalBMCs > 0 ? Math.round((activeBMCs / totalBMCs) * 100) : 0}%)</span>
           </div>
           <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-            Operational units in dairy unit
+            {ta ? 'பால் பண்ணையில் செயல்படும் மையங்கள்' : 'Operational units in dairy unit'}
           </div>
         </div>
       </div>

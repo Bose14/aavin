@@ -84,7 +84,7 @@ const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whit
 const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminMilkAck() {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const today = getLocalTodayIso();
   const [month, setMonth] = useState(() => previousMonth(today));
   const [selection, setSelection] = useState<Selection>({ mode: 'period', period: '1-10' });
@@ -188,11 +188,11 @@ export default function AdminMilkAck() {
 
   return (
     <Page>
-      <PageHeader title={t('navMilkAckReport')} subtitle="What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms." />
+      <PageHeader title={t('navMilkAckReport')} subtitle={lang === 'ta' ? 'ஒவ்வொரு பி.எம்.சி-யும் டேங்கரில் அனுப்பிய பால், பண்ணை ஒப்புதல் அளித்தது மற்றும் விதிமுறைகளின்படி இழப்பு.' : 'What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms.'} />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0 8px' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          Month
+          {lang === 'ta' ? 'மாதம்' : 'Month'}
           <input
             type="month"
             value={month}
@@ -225,7 +225,7 @@ export default function AdminMilkAck() {
             disabled={!!busy || invalid || tooLongToDownload}
             onClick={() => void download('current', range.from, range.to)}
           >
-            {busy === 'current' ? 'Preparing…' : 'Download Excel'}
+              {busy === 'current' ? (lang === 'ta' ? 'தயாராகிறது…' : 'Preparing…') : (lang === 'ta' ? 'Excel பதிவிறக்கம்' : 'Download Excel')}
           </button>
           <button
             type="button"
@@ -233,14 +233,14 @@ export default function AdminMilkAck() {
             disabled={!!busy || invalid || tooLongToDownload}
             onClick={() => void downloadPdf()}
           >
-            {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
+            {busy === 'pdf' ? (lang === 'ta' ? 'தயாராகிறது…' : 'Preparing…') : (lang === 'ta' ? 'PDF பதிவிறக்கம்' : 'Download PDF')}
           </button>
         </div>
       </div>
 
       <div style={{ display: 'grid', gap: 6, margin: '4px 0 8px' }}>
         <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-          DATE RANGE
+          {lang === 'ta' ? 'தேதி வரம்பு' : 'DATE RANGE'}
         </span>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {DATE_RANGE_PRESETS.map((p) => {
@@ -261,26 +261,26 @@ export default function AdminMilkAck() {
             className={`rp-chip${selection.mode === 'custom' ? ' active' : ''}`}
             onClick={() => setSelection({ mode: 'custom' })}
           >
-            Custom
+            {lang === 'ta' ? 'தேதி தேர்வு' : 'Custom'}
           </button>
           {selection.mode === 'custom' && (
             <>
-              <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label="From" />
-              <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
+              <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label={lang === 'ta' ? 'தொடக்கம்' : 'From'} />
+              <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label={lang === 'ta' ? 'முடிவு' : 'To'} />
             </>
           )}
         </div>
       </div>
       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
-        Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).
+        {lang === 'ta' ? 'பதிவிறக்கங்கள் 1 ஆண்டு வரை இருக்கலாம். கீழே உள்ள அட்டவணை 31 நாட்கள் வரை காண்பிக்கும்.' : 'Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).'}
       </p>
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
-      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
-      {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>Choose at most a year (366 days) at a time.</p>}
-      {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>This range is longer than 31 days, so the table is not shown. Use Download Excel above.</p>}
+      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{lang === 'ta' ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
+      {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{lang === 'ta' ? 'ஒரு நேரத்தில் அதிகபட்சம் 1 ஆண்டு (366 நாட்கள்) தேர்வு செய்யவும்.' : 'Choose at most a year (366 days) at a time.'}</p>}
+      {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{lang === 'ta' ? '31 நாட்களுக்கு மேல் உள்ளதால் அட்டவணை காட்டப்படவில்லை. மேலே Excel பதிவிறக்கம் செய்யவும்.' : 'This range is longer than 31 days, so the table is not shown. Use Download Excel above.'}</p>}
       {loading && <PageLoader />}
-      {!loading && !error && !invalid && !tooLongToView && days.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No tanker dispatches for {ddmmyyyy(range.from)} – {ddmmyyyy(range.to)}.</p>}
+      {!loading && !error && !invalid && !tooLongToView && days.length === 0 && <p style={{ color: 'var(--text-muted)' }}>{lang === 'ta' ? `${ddmmyyyy(range.from)} – ${ddmmyyyy(range.to)} காலத்திற்கு டேங்கர் அனுப்புதல் இல்லை.` : `No tanker dispatches for ${ddmmyyyy(range.from)} – ${ddmmyyyy(range.to)}.`}</p>}
 
       {!loading && days.map((day) => (
         <section key={day.date} style={{ marginBottom: 24 }}>

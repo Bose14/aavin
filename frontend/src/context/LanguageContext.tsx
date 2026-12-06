@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { TRANSLATIONS } from '../i18n/translations';
 import type { Language, TranslationKey } from '../i18n/translations';
@@ -28,6 +28,12 @@ function readStoredLang(): Language {
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(readStoredLang);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
 
   const setLang = (next: Language) => {
     setLangState(next);

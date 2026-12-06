@@ -8,6 +8,7 @@ import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, periodRange, previousMonth, spanDays } from '../../lib/reportPeriods';
 import type { PeriodKey } from '../../lib/reportPeriods';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface DmrRow {
   name: string; pending_qty: number;
@@ -35,6 +36,8 @@ const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whit
 const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminBmcDmr() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const today = getLocalTodayIso();
   const [month, setMonth] = useState(() => previousMonth(today));
   const [period, setPeriod] = useState<PeriodKey>('1-10');
@@ -120,21 +123,21 @@ export default function AdminBmcDmr() {
 
   return (
     <Page>
-      <PageHeader title="BMC DMR Loss Report" subtitle="Each BMC's sent and acknowledged milk for the period, the difference, the tender norms and the excess or short against them." />
+      <PageHeader title={ta ? 'பி.எம்.சி DMR இழப்பு அறிக்கை' : 'BMC DMR Loss Report'} subtitle={ta ? 'ஒவ்வொரு பி.எம்.சி-யின் அனுப்பப்பட்ட மற்றும் ஒப்புக்கொள்ளப்பட்ட பால், வித்தியாசம், விதிமுறைகள் மற்றும் கூடுதல் / குறைவு.' : "Each BMC's sent and acknowledged milk for the period, the difference, the tender norms and the excess or short against them."} />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0 8px' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          Month
+          {ta ? 'மாதம்' : 'Month'}
           <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} style={input} />
         </label>
         {PERIODS.map((p) => (
           <button key={p.key} type="button" className={`rp-chip${period === p.key ? ' active' : ''}`} onClick={() => setPeriod(p.key)}>{p.label}</button>
         ))}
-        <button type="button" className={`rp-chip${period === 'custom' ? ' active' : ''}`} onClick={() => setPeriod('custom')}>Custom</button>
+        <button type="button" className={`rp-chip${period === 'custom' ? ' active' : ''}`} onClick={() => setPeriod('custom')}>{ta ? 'தேதி தேர்வு' : 'Custom'}</button>
         {period === 'custom' && (
           <>
-            <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label="From" />
-            <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label="To" />
+            <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label={ta ? 'தொடக்கம்' : 'From'} />
+            <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label={ta ? 'முடிவு' : 'To'} />
           </>
         )}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
@@ -144,7 +147,7 @@ export default function AdminBmcDmr() {
             disabled={!!busy || invalid || tooLongToDownload}
             onClick={() => void download('current', range.from, range.to)}
           >
-            {busy === 'current' ? 'Preparing…' : 'Download Excel'}
+            {busy === 'current' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}
           </button>
           <button
             type="button"
@@ -152,21 +155,21 @@ export default function AdminBmcDmr() {
             disabled={!!busy || invalid || tooLongToDownload}
             onClick={() => void downloadPdf()}
           >
-            {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
+            {busy === 'pdf' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'PDF பதிவிறக்கம்' : 'Download PDF')}
           </button>
         </div>
       </div>
       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
-        Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).
+        {ta ? 'பதிவிறக்கங்கள் 1 ஆண்டு வரை இருக்கலாம். கீழே உள்ள அட்டவணை 31 நாட்கள் வரை காண்பிக்கும்.' : 'Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).'}
       </p>
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
-      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
-      {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>Choose at most a year (366 days) at a time.</p>}
-      {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>This range is longer than 31 days, so the table is not shown. Use Download Excel above.</p>}
+      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
+      {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'ஒரு நேரத்தில் அதிகபட்சம் 1 ஆண்டு (366 நாட்கள்) தேர்வு செய்யவும்.' : 'Choose at most a year (366 days) at a time.'}</p>}
+      {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{ta ? '31 நாட்களுக்கு மேல் உள்ளதால் அட்டவணை காட்டப்படவில்லை. மேலே Excel பதிவிறக்கம் செய்யவும்.' : 'This range is longer than 31 days, so the table is not shown. Use Download Excel above.'}</p>}
       {loading && <PageLoader />}
       {!loading && !error && !invalid && !tooLongToView && report && report.rows.length === 0 && (
-        <p style={{ color: 'var(--text-muted)' }}>No BMC dispatches for {ddmmyyyy(range.from)} – {ddmmyyyy(range.to)}.</p>
+        <p style={{ color: 'var(--text-muted)' }}>{ta ? `${ddmmyyyy(range.from)} – ${ddmmyyyy(range.to)} காலத்திற்கு பி.எம்.சி அனுப்புதல் இல்லை.` : `No BMC dispatches for ${ddmmyyyy(range.from)} – ${ddmmyyyy(range.to)}.`}</p>
       )}
       {!loading && pending > 0 && (
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{fmt(pending)} L sent in this period has not been acknowledged yet. It is in the DMR quantity but not in the difference or norms.</p>

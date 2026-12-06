@@ -4,6 +4,7 @@ import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface Row {
   date: string; shift: string; invoice_no: string; source_code: number | null; source: string; tanker: string; milk_type: string;
@@ -22,6 +23,8 @@ const diffColor = (v: number | null) => (v == null || v === 0 ? undefined : v < 
 
 /** DMPDD Form 1: what each BMC sent on its invoice against what the dairy acknowledged, per tanker load. */
 export default function ProductionReceiptRegister() {
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   const today = getLocalTodayIso();
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
@@ -63,17 +66,17 @@ export default function ProductionReceiptRegister() {
 
   return (
     <Page>
-      <PageHeader title="Milk Receipt Register (Form 1)" subtitle="Each tanker load: as per the BMC invoice against as per the dairy acknowledgement, with the difference. Up to 31 days at a time." />
+      <PageHeader title={ta ? 'பால் வரவு பதிவேடு (படிவம் 1)' : 'Milk Receipt Register (Form 1)'} subtitle={ta ? 'ஒவ்வொரு டேங்கர் சுமையும்: பி.எம்.சி இன்வாய்ஸ் vs பண்ணை ஒப்புதல் மற்றும் வித்தியாசம்.' : 'Each tanker load: as per the BMC invoice against as per the dairy acknowledgement, with the difference. Up to 31 days at a time.'} />
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>From<input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} style={input} /></label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>To<input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} /></label>
-        <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download Excel'}</button>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ta ? 'தொடக்கம்' : 'From'}<input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} style={input} /></label>
+        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ta ? 'முடிவு' : 'To'}<input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} /></label>
+        <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
       </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (
-        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label="Loading…" /></div>
+        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label={ta ? 'ஏற்றுகிறது…' : 'Loading…'} /></div>
       ) : rows.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)' }}>No tanker loads in this period.</p>
+        <p style={{ color: 'var(--text-muted)' }}>{ta ? 'இந்த காலத்தில் டேங்கர் சுமைகள் இல்லை.' : 'No tanker loads in this period.'}</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', fontSize: '0.82rem', minWidth: 1300 }}>

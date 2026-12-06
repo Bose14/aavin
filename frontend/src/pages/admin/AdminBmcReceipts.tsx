@@ -9,6 +9,7 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { StatCard } from '../../components/StatCard';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { useTranslation } from '../../context/LanguageContext';
 
 interface ReceiptRow {
   sno: number | null;
@@ -182,51 +183,53 @@ export default function AdminBmcReceipts() {
     { key: 'flag', header: '', render: (r) => <span style={{ color: 'var(--danger)', fontWeight: 700 }}>{r.flag}</span> },
   ];
 
+  const { lang } = useTranslation();
+  const ta = lang === 'ta';
   return (
     <Page>
-      <PageHeader title="BMC Receipts" subtitle="Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day. The morning and evening figures come from the portal (synced from the BMC Abstract Report)." />
+      <PageHeader title={ta ? 'பி.எம்.சி வரவுகள்' : 'BMC Receipts'} subtitle={ta ? 'தினமும் சேகரிக்கப்பட்ட பால் (காலை/மாலை), டேங்கரில் ஏற்றப்பட்டது மற்றும் மீதமுள்ள இருப்பு.' : 'Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day. The morning and evening figures come from the portal (synced from the BMC Abstract Report).'} />
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          From
+          {ta ? 'தொடக்கம்' : 'From'}
           <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} style={input} />
         </label>
         <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          To
+          {ta ? 'முடிவு' : 'To'}
           <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} style={input} />
         </label>
         <button type="button" className="rp-pdf" onClick={download} disabled={invalid || downloading || tooLongToDownload}>
-          {downloading ? 'Preparing…' : 'Download Excel'}
+          {downloading ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}
         </button>
         <button type="button" className="rp-pdf" onClick={() => void downloadPdf()} disabled={invalid || downloading || tooLongToDownload}>
-          {downloading ? 'Preparing…' : 'Download PDF'}
+          {downloading ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'PDF பதிவிறக்கம்' : 'Download PDF')}
         </button>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Downloads can cover up to a year. The table below shows up to 31 days.</span>
+        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ta ? 'பதிவிறக்கம் 1 ஆண்டு வரை. அட்டவணை 31 நாட்கள் வரை காண்பிக்கும்.' : 'Downloads can cover up to a year. The table below shows up to 31 days.'}</span>
       </div>
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
-      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>The From date must be on or before the To date.</p>}
-      {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>Choose at most a year (366 days) at a time.</p>}
-      {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>This range is longer than 31 days, so the table is not shown. Use Download Excel above.</p>}
+      {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
+      {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'ஒரு நேரத்தில் அதிகபட்சம் 1 ஆண்டு (366 நாட்கள்) தேர்வு செய்யவும்.' : 'Choose at most a year (366 days) at a time.'}</p>}
+      {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{ta ? '31 நாட்களுக்கு மேல் உள்ளதால் அட்டவணை காட்டப்படவில்லை. மேலே Excel பதிவிறக்கம் செய்யவும்.' : 'This range is longer than 31 days, so the table is not shown. Use Download Excel above.'}</p>}
       {loading && <PageLoader />}
-      {!loading && !error && !invalid && !tooLongToView && days.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No BMCs with a CC code to report.</p>}
+      {!loading && !error && !invalid && !tooLongToView && days.length === 0 && <p style={{ color: 'var(--text-muted)' }}>{ta ? 'அறிக்கைக்கான பி.எம்.சி தகவல்கள் இல்லை.' : 'No BMCs with a CC code to report.'}</p>}
 
       {!loading && !invalid && !tooLongToView && days.length > 0 && (
         <>
           <div className="stats-grid">
-            <StatCard label="Collected AM" value={`${nf(sum('am'))} L`} sub="Morning, from the portal" />
-            <StatCard label="Collected PM" value={`${nf(sum('pm'))} L`} sub="Evening, from the portal" />
-            <StatCard label="Loaded on tankers" value={`${nf(sum('loaded'))} L`} />
+            <StatCard label={ta ? 'காலை சேகரிப்பு' : 'Collected AM'} value={`${nf(sum('am'))} L`} sub={ta ? 'காலை, போர்டல் தகவல்' : 'Morning, from the portal'} />
+            <StatCard label={ta ? 'மாலை சேகரிப்பு' : 'Collected PM'} value={`${nf(sum('pm'))} L`} sub={ta ? 'மாலை, போர்டல் தகவல்' : 'Evening, from the portal'} />
+            <StatCard label={ta ? 'டேங்கரில் ஏற்றப்பட்டது' : 'Loaded on tankers'} value={`${nf(sum('loaded'))} L`} />
           </div>
           <DataTable<FlatRow>
             rows={flat}
             columns={columns}
             getRowKey={(r) => `${r.date}-${r.cc_code ?? r.name}`}
             getRowClassName={(r) => (r.flag === 'CB' ? 'row-warn' : '')}
-            searchPlaceholder="Search BMC or team…"
+            searchPlaceholder={ta ? 'பி.எம்.சி அல்லது குழு தேடு…' : 'Search BMC or team…'}
             pageSize={50}
             showTotalsRow
-            emptyMessage="No BMCs with a CC code to report."
+            emptyMessage={ta ? 'அறிக்கைக்கான பி.எம்.சி தகவல்கள் இல்லை.' : 'No BMCs with a CC code to report.'}
           />
         </>
       )}

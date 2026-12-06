@@ -371,13 +371,15 @@ export function TankerFlowAnimation({
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  const ta = lang === 'ta';
+  const teamTa = (team: string) => (team === 'gate' ? 'நுழைவாயில்' : team === 'qc' ? 'தரக்கட்டுப்பாடு' : team === 'unloading' ? 'பால் இறக்குதல்' : team);
   const statusLabel = activeSpec
     ? activeSpec.key === 'exited'
-      ? `✓ CLEARED (${chips[activeSpec.key]?.count ?? 0})`
-      : `${(lang === 'ta' ? activeSpec.ta : activeSpec.en).toUpperCase()} (${chips[activeSpec.key]?.count ?? 0})`
+      ? `✓ ${ta ? 'முடிந்தது' : 'CLEARED'} (${chips[activeSpec.key]?.count ?? 0})`
+      : `${(ta ? activeSpec.ta : activeSpec.en).toUpperCase()} (${chips[activeSpec.key]?.count ?? 0})`
     : activeStageKey === 'in_plant'
-    ? `IN PLANT (${inPlantCount})`
-    : `LIVE OVERVIEW (${totalTankersCount || records.length})`;
+    ? `${ta ? 'ஆலையில்' : 'IN PLANT'} (${inPlantCount})`
+    : `${ta ? 'நேரலை நிலை' : 'LIVE OVERVIEW'} (${totalTankersCount || records.length})`;
 
   return (
     <section
@@ -399,23 +401,23 @@ export function TankerFlowAnimation({
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" className={`rp-chip${!activeStageKey ? ' active' : ''}`} onClick={() => handleStageSelect('')}>
-            All ({totalTankersCount || records.length})
+            {ta ? 'அனைத்தும்' : 'All'} ({totalTankersCount || records.length})
           </button>
           <button type="button" className={`rp-chip${activeStageKey === 'in_plant' ? ' active' : ''}`} onClick={() => handleStageSelect(activeStageKey === 'in_plant' ? '' : 'in_plant')}>
-            In Plant ({inPlantCount})
+            {ta ? 'ஆலையில்' : 'In Plant'} ({inPlantCount})
           </button>
           {waitingTooLongCount > 0 && (
             <button type="button" className={`rp-chip${activeStageKey === 'waiting_too_long' ? ' active' : ''}`} onClick={() => handleStageSelect(activeStageKey === 'waiting_too_long' ? '' : 'waiting_too_long')}>
-              Delayed ({waitingTooLongCount})
+              {ta ? 'தாமதம்' : 'Delayed'} ({waitingTooLongCount})
             </button>
           )}
           {qcRejectedCount > 0 && (
             <button type="button" className={`rp-chip${activeStageKey === 'qc_rejected' ? ' active' : ''}`} onClick={() => handleStageSelect(activeStageKey === 'qc_rejected' ? '' : 'qc_rejected')}>
-              QC Rejected ({qcRejectedCount})
+              {ta ? 'QC நிராகரிப்பு' : 'QC Rejected'} ({qcRejectedCount})
             </button>
           )}
           <button type="button" className={`rp-chip${demoOn ? ' active' : ''}`} onClick={() => setDemoOn((v) => !v)}>
-            {demoOn ? '⏸ Auto Demo: ON' : '▶ Auto Demo'}
+            {demoOn ? (ta ? '⏸ தானியங்கி காட்சி: ON' : '⏸ Auto Demo: ON') : (ta ? '▶ தானியங்கி காட்சி' : '▶ Auto Demo')}
           </button>
         </div>
       </div>
@@ -440,7 +442,7 @@ export function TankerFlowAnimation({
             }}
           >
             <small style={{ display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-              Gross Weight (kg)
+              {ta ? 'மொத்த எடை (கி.கி)' : 'Gross Weight (kg)'}
             </small>
             <b style={{ fontSize: 18, color: 'var(--warning)', fontVariantNumeric: 'tabular-nums' }}>
               {metrics.gross.toLocaleString('en-IN')}
@@ -464,7 +466,7 @@ export function TankerFlowAnimation({
             }}
           >
             <small style={{ display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-              Net Milk (kg)
+              {ta ? 'நிகர பால் (கி.கி)' : 'Net Milk (kg)'}
             </small>
             <b style={{ fontSize: 18, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums' }}>
               {metrics.net.toLocaleString('en-IN')}
@@ -811,21 +813,23 @@ export function TankerFlowAnimation({
       >
         <div>
           <strong style={{ fontSize: '0.85rem', color: 'var(--primary-dark)' }}>
-            {activeSpec ? (lang === 'ta' ? activeSpec.ta : activeSpec.en) : 'All Plant Stages'}
+            {activeSpec ? (ta ? activeSpec.ta : activeSpec.en) : (ta ? 'அனைத்து ஆலை நிலைகள்' : 'All Plant Stages')}
           </strong>
           <span style={{ marginLeft: 8, fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-            {activeSpec ? `Handled by ${activeSpec.teamLabel} Team` : 'Click any station or stage below to filter'}
+            {activeSpec
+              ? (ta ? `${teamTa(activeSpec.team)} குழு கையாளுகிறது` : `Handled by ${activeSpec.teamLabel} Team`)
+              : (ta ? 'வடிகட்ட கீழே உள்ள எந்த நிலையையும் கிளிக் செய்யவும்' : 'Click any station or stage below to filter')}
           </span>
         </div>
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: '0.78rem', fontWeight: 600 }}>
           {(activeSpec
-            ? lang === 'ta'
+            ? ta
               ? activeSpec.stepsTa
               : activeSpec.stepsEn
             : [
-                `✓ ${chips.exited?.count ?? 0} Cleared`,
-                `● ${inPlantCount} In Plant`,
-                `○ ${chips.on_the_way?.count ?? 0} On the way`,
+                `✓ ${chips.exited?.count ?? 0} ${ta ? 'முடிந்தது' : 'Cleared'}`,
+                `● ${inPlantCount} ${ta ? 'ஆலையில்' : 'In Plant'}`,
+                `○ ${chips.on_the_way?.count ?? 0} ${ta ? 'வழியில்' : 'On the way'}`,
               ]
           ).map((st) => (
             <span
@@ -882,10 +886,10 @@ export function TankerFlowAnimation({
                 {lang === 'ta' ? s.ta : s.en}
               </span>
               <span style={{ display: 'block', marginTop: 3, marginBottom: 8, fontSize: 9.5, fontWeight: 600, color: 'var(--text-muted)' }}>
-                {s.teamLabel} Team
+                {ta ? `${teamTa(s.team)} குழு` : `${s.teamLabel} Team`}
               </span>
               <span className="tanker-flow-cnt">
-                {count} {count === 1 ? 'tanker' : 'tankers'}
+                {count} {ta ? (count === 1 ? 'டேங்கர்' : 'டேங்கர்கள்') : (count === 1 ? 'tanker' : 'tankers')}
               </span>
             </button>
           );
