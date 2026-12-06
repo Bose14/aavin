@@ -130,3 +130,14 @@ test('BMC lines get a TOTAL per tanker even when the BMC has no route; CC lines 
   assert.equal(day('CC', '').filter((r) => r.is_total).length, 0);
   assert.equal(day('BMC', 'R1').filter((r) => r.is_total).length, 1);
 });
+
+import { readFileSync } from 'node:fs';
+test('Milk Ack route is the trip route or the first BMC, destination falls back to the dairy itself', () => {
+  const src = readFileSync(new URL('../src/lib/milkAckData.ts', import.meta.url), 'utf8');
+  assert.match(src, /trip\?\.route_name \|\| firstBmcOfTrip\.get/);
+  assert.doesNotMatch(src, /tanker\?\.route_name \?\? bmc\?\.route_name/);
+  assert.match(src, /\?\? defaultDest/);
+  const tk = readFileSync(new URL('../src/routes/tanker.ts', import.meta.url), 'utf8');
+  assert.match(tk, /firstBmcName\(plan\.lines\[0\]\?\.bmc_id\)/);
+  assert.match(tk, /firstBmcName\(bmcId\)/);
+});

@@ -90,7 +90,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
         const r = await fetchAllPages<any>((a, b) =>
           supabase
             .from('trip_loadings')
-            .select('id, trip_id, bmc_id, dc_number, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
+            .select('id, trip_id, bmc_id, dc_number, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, route_name, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
             .in('trip_id', ids)
             .order('id')
             .range(a, b) as never,
@@ -118,6 +118,15 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
     }
   }
 
+  // Route = the trip's own route name, else the first BMC loaded on the tanker (never the BMC master's empty route)
+  const firstBmcOfTrip = new Map<string, string>();
+  for (const l of live) {
+    const b = one<any>(l.bmcs);
+    if (b?.kind !== 'CC' && b?.name && !firstBmcOfTrip.has(String(l.trip_id))) firstBmcOfTrip.set(String(l.trip_id), String(b.name));
+  }
+  // Trips and tankers with no destination go to this dairy's own destination (the one named like the dairy unit)
+  const defaultDest = await loadDefaultDestination(dairyUnitId);
+
   let liveRows: AckInput[] = live.map((l) => {
     const bmc = one<any>(l.bmcs);
     const trip = one<any>(l.tanker_trips);
@@ -127,13 +136,13 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
       date: ackDateByTrip.get(String(l.trip_id)) ?? String(trip?.trip_date),
       shift: l.shift ?? 'EVE/MOR',
       kind: String(bmc?.kind ?? 'BMC'),
-      route: isCc ? '' : String(tanker?.route_name ?? bmc?.route_name ?? ''),
+      route: isCc ? '' : String(trip?.route_name || firstBmcOfTrip.get(String(l.trip_id)) || ''),
       milk_type: String(l.milk_type ?? 'RCM'),
       team: String(bmc?.team_name ?? ''),
       code: bmc?.cc_code != null ? Number(bmc.cc_code) : null,
       name: String(bmc?.name ?? '').toUpperCase(),
       // the destination chosen for the trip; older trips fall back to the tanker's
-      dest: String(one<any>(trip?.dairy_destinations)?.code ?? one<any>(tanker?.dairy_destinations)?.code ?? ''),
+      dest: String(one<any>(trip?.dairy_destinations)?.code ?? one<any>(tanker?.dairy_destinations)?.code ?? defaultDest),
       tanker: String(tanker?.vehicle_number ?? ''),
       inv_no: String(l.dc_number ?? ''),
       qty: num(l.quantity_litres),
@@ -262,4 +271,17 @@ export async function buildAckWorkbook(days: AckDay[], title: string, sheetName:
   }
   ws.views = [{ state: 'frozen', ySplit: 2, xSplit: 8 }];
   return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+
+/** The destination code of this dairy itself (e.g. the 'Namakkal Dairy' row for the Namakkal unit); '' when none matches. */
+async function loadDefaultDestination(dairyUnitId: string): Promise<string> {
+  const [unit, dests] = await Promise.all([
+    supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
+    supabase.from('dairy_destinations').select('code, name').eq('dairy_unit_id', dairyUnitId).eq('is_active', true).order('sort_order'),
+  ]);
+  const unitName = String(unit.data?.name ?? '').trim().toLowerCase();
+  if (!unitName) return '';
+  const hit = (dests.data ?? []).find((d) => String(d.name ?? '').toLowerCase().includes(unitName));
+  return hit ? String(hit.code) : '';
 }
