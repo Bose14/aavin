@@ -177,11 +177,21 @@ export function TankerFlowAnimation({
       };
     }
 
-    const matching = activeStageKey && activeStageKey !== 'in_plant' && activeStageKey !== 'waiting_too_long' && activeStageKey !== 'qc_rejected'
-      ? records.filter((r) => (r.journey?.currentStageKey ?? r.current_stage ?? r.status) === activeStageKey)
+    const getStatus = (r: Record<string, any>) =>
+      String(r.journey?.tripStatus ?? r.trip_status ?? r.current_stage ?? r.status ?? '');
+
+    const source = activeStageKey
+      ? records.filter((r) => {
+          const st = getStatus(r);
+          if (activeStageKey === 'in_plant') {
+            return ['vehicle_entered', 'gross_done', 'qc_done', 'unloaded', 'tare_done', 'cip_done', 'cip_unsatisfied'].includes(st);
+          }
+          if (activeStageKey === 'waiting_too_long') return Boolean(r.journey?.isOverLimit);
+          if (activeStageKey === 'qc_rejected') return st === 'qc_rejected' || Boolean(r.journey?.isQcRejected);
+          return st === activeStageKey;
+        })
       : records;
 
-    const source = matching.length > 0 ? matching : records;
     let grossSum = 0;
     let netSum = 0;
     let fatSum = 0;
@@ -189,10 +199,13 @@ export function TankerFlowAnimation({
     let qcCount = 0;
 
     for (const r of source) {
-      grossSum += numField(r, 'gross_weight_kg', 'dispatched_kg');
-      netSum += numField(r, 'net_milk_kg', 'net_weight_kg', 'total_litres', 'dispatched_litres');
-      const f = numField(r, 'avg_fat', 'fat_pct', 'received_fat_pct');
-      const s = numField(r, 'avg_snf', 'snf_pct', 'received_snf_pct');
+      const calc = r.journey?.calculated;
+      const g = Number(calc?.gross_weight_kg ?? r.gross_weight_kg ?? 0);
+      if (Number.isFinite(g) && g > 0) grossSum += g;
+      const n = Number(calc?.net_weight_kg ?? r.net_weight_kg ?? r.net_milk_kg ?? 0);
+      if (Number.isFinite(n) && n > 0) netSum += n;
+      const f = numField(r, 'received_fat_pct', 'dispatch_fat_pct', 'avg_fat', 'fat_pct');
+      const s = numField(r, 'received_snf_pct', 'dispatch_snf_pct', 'avg_snf', 'snf_pct');
       if (f > 0) {
         fatSum += f;
         snfSum += s;
