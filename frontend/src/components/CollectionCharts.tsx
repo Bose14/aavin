@@ -197,7 +197,7 @@ export function MilkCollectionTrendChart({
       legendItems={[
         { color: CHART_COLORS.primary, label: 'Morning (AM)' },
         { color: '#0ea5e9', label: 'Evening (PM)' },
-        { color: CHART_COLORS.loss, label: 'Rejection (L)' },
+        { color: CHART_COLORS.loss, label: 'Rejection (Lit)' },
       ]}
     >
       <div {...containerProps}>
@@ -237,7 +237,7 @@ export function MilkCollectionTrendChart({
               dy={6}
             />
             <YAxis
-              tickFormatter={(v: number) => `${Math.round(v)} L`}
+              tickFormatter={(v: number) => `${Math.round(v)} Lit`}
               axisLine={false}
               tickLine={false}
               tick={{ fontSize: 12, fill: CHART_COLORS.axis }}
@@ -273,7 +273,7 @@ export function MilkCollectionTrendChart({
                 />
               ))}
             </Bar>
-            <Bar dataKey="rejection" name="Rejection (L)" fill={CHART_COLORS.loss} maxBarSize={14} radius={[4, 4, 0, 0]}>
+            <Bar dataKey="rejection" name="Rejection (Lit)" fill={CHART_COLORS.loss} maxBarSize={14} radius={[4, 4, 0, 0]}>
               {normalized.map(entry => (
                 <Cell
                   key={entry.date}
@@ -478,8 +478,8 @@ export function UnitQuantityBarChart({
       onEmptyAction={onEmptyAction}
       onDismiss={clearSelection}
       legendItems={[
-        { color: CHART_COLORS.primary, label: 'Collected (L)' },
-        { color: CHART_COLORS.loss, label: 'Rejected (L)' },
+        { color: CHART_COLORS.primary, label: 'Collected (Lit)' },
+        { color: CHART_COLORS.loss, label: 'Rejected (Lit)' },
       ]}
     >
       <div {...containerProps}>
@@ -493,7 +493,7 @@ export function UnitQuantityBarChart({
             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={CHART_COLORS.grid} />
             <XAxis
               type="number"
-              tickFormatter={(v: number) => `${Math.round(v)} L`}
+              tickFormatter={(v: number) => `${Math.round(v)} Lit`}
               axisLine={false}
               tickLine={false}
               tick={{ fontSize: 12, fill: CHART_COLORS.axis }}
@@ -512,7 +512,7 @@ export function UnitQuantityBarChart({
               isAnimationActive={false}
               wrapperStyle={{ pointerEvents: 'none' }}
             />
-            <Bar dataKey="quantity" name="Collected (L)" fill={CHART_COLORS.primary} radius={[0, 6, 6, 0]} maxBarSize={20}>
+            <Bar dataKey="quantity" name="Collected (Lit)" fill={CHART_COLORS.primary} radius={[0, 6, 6, 0]} maxBarSize={20}>
               {data.map(entry => (
                 <Cell
                   key={entry.bmc_id}
@@ -524,7 +524,7 @@ export function UnitQuantityBarChart({
                 />
               ))}
             </Bar>
-            <Bar dataKey="rejection" name="Rejected (L)" fill={CHART_COLORS.loss} radius={[0, 6, 6, 0]} maxBarSize={20}>
+            <Bar dataKey="rejection" name="Rejected (Lit)" fill={CHART_COLORS.loss} radius={[0, 6, 6, 0]} maxBarSize={20}>
               {data.map(entry => (
                 <Cell
                   key={entry.bmc_id}

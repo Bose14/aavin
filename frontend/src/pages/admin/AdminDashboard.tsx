@@ -146,10 +146,10 @@ export default function AdminDashboard() {
       ),
       footerCell: <strong>{ta ? `மொத்தம் (${rows.length})` : `Total (${rows.length})`}</strong>,
     },
-    { key: 'collected', header: ta ? 'சேகரிப்பு (லி)' : 'Collected (L)', align: 'right', sortValue: (b) => b.collected_litres, render: (b) => formatLitres(b.collected_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.collected_litres), 1)}</strong> },
+    { key: 'collected', header: ta ? 'சேகரிப்பு (Lit)' : 'Collected (Lit)', align: 'right', sortValue: (b) => b.collected_litres, render: (b) => formatLitres(b.collected_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.collected_litres), 1)}</strong> },
     { key: 'trips', header: ta ? 'டேங்கர்கள்' : 'Tankers', align: 'right', sortValue: (b) => b.dispatched_count, render: (b) => b.dispatched_count, footerCell: <strong>{sum((r) => r.dispatched_count)}</strong> },
-    { key: 'dispatched', header: ta ? 'அனுப்பியது (லி)' : 'Dispatched (L)', align: 'right', sortValue: (b) => b.dispatched_litres, render: (b) => formatLitres(b.dispatched_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.dispatched_litres), 1)}</strong> },
-    { key: 'received', header: ta ? 'பெறப்பட்டது (லி)' : 'Received (L)', align: 'right', sortValue: (b) => b.received_litres, render: (b) => (b.received_litres > 0 ? formatLitres(b.received_litres, 1) : '-'), footerCell: <strong>{formatLitres(sum((r) => r.received_litres), 1)}</strong> },
+    { key: 'dispatched', header: ta ? 'அனுப்பியது (Lit)' : 'Dispatched (Lit)', align: 'right', sortValue: (b) => b.dispatched_litres, render: (b) => formatLitres(b.dispatched_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.dispatched_litres), 1)}</strong> },
+    { key: 'received', header: ta ? 'பெறப்பட்டது (Lit)' : 'Received (Lit)', align: 'right', sortValue: (b) => b.received_litres, render: (b) => (b.received_litres > 0 ? formatLitres(b.received_litres, 1) : '-'), footerCell: <strong>{formatLitres(sum((r) => r.received_litres), 1)}</strong> },
     {
       key: 'loss',
       header: ta ? 'போக்குவரத்து இழப்பு' : 'Transit Loss',
@@ -158,7 +158,7 @@ export default function AdminDashboard() {
       render: (b) => {
         if (b.dispatched_litres === 0 || b.received_litres === 0) return '-';
         const tone = b.transit_loss_pct >= (settings.transit_loss_danger_pct ?? 2.0) ? 'red' : b.transit_loss_pct >= (settings.transit_loss_warn_pct ?? 1.0) ? 'amber' : 'green';
-        return <StatusBadge tone={tone}>{b.transit_loss_litres > 0 ? `-${formatLitres(b.transit_loss_litres, 1)}` : '0 L'} ({b.transit_loss_pct}%)</StatusBadge>;
+        return <StatusBadge tone={tone}>{b.transit_loss_litres > 0 ? `-${formatLitres(b.transit_loss_litres, 1)}` : '0 Lit'} ({b.transit_loss_pct}%)</StatusBadge>;
       },
     },
   ];
@@ -209,7 +209,7 @@ export default function AdminDashboard() {
       ) : data ? (
         <>
           <div className="stats-grid motion-stagger">
-            <StatCard label={ta ? 'மொத்த சேகரிப்பு (லி)' : 'Total Litres Collected'} value={formatLitres(totalCollected, 1)} sub={ta ? 'பி.எம்.சி-களில் (நிராகரிப்பு கழித்து)' : 'At the BMCs (net of rejections)'} onClick={() => navigate('/admin/milk')} />
+            <StatCard label={ta ? 'மொத்த சேகரிப்பு (Lit)' : 'Total Litres Collected'} value={formatLitres(totalCollected, 1)} sub={ta ? 'பி.எம்.சி-களில் (நிராகரிப்பு கழித்து)' : 'At the BMCs (net of rejections)'} onClick={() => navigate('/admin/milk')} />
             {available && (
               <StatCard
                 label={ta ? 'பண்ணையில் உள்ள பால் இருப்பு' : 'Milk Available in Dairy'}

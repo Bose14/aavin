@@ -118,14 +118,14 @@ export default function UnitDashboard() {
 
   const columns: DataColumn<DayRow>[] = [
     { key: 'date', header: 'Date', sortValue: (d) => d.date, render: (d) => <strong>{formatDateDDMMYYYY(d.date)}</strong>, footerCell: <strong>Total</strong> },
-    { key: 'collected', header: 'Collected (L)', align: 'right', sortValue: (d) => d.collected_litres, render: (d) => formatLitres(d.collected_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.collected_litres), 1)}</strong> },
-    { key: 'dispatched', header: 'Dispatched (L)', align: 'right', sortValue: (d) => d.dispatched_litres, render: (d) => <>{formatLitres(d.dispatched_litres, 1)} <span style={{ fontSize: '0.75rem', color: '#64748b' }}>({d.dispatched_count} trips)</span></>, footerCell: <strong>{formatLitres(sum((r) => r.dispatched_litres), 1)}</strong> },
-    { key: 'received', header: 'Received at Dairy (L)', align: 'right', sortValue: (d) => d.received_litres, render: (d) => (d.received_litres > 0 ? formatLitres(d.received_litres, 1) : '-'), footerCell: <strong>{formatLitres(sum((r) => r.received_litres), 1)}</strong> },
+    { key: 'collected', header: 'Collected (Lit)', align: 'right', sortValue: (d) => d.collected_litres, render: (d) => formatLitres(d.collected_litres, 1), footerCell: <strong>{formatLitres(sum((r) => r.collected_litres), 1)}</strong> },
+    { key: 'dispatched', header: 'Dispatched (Lit)', align: 'right', sortValue: (d) => d.dispatched_litres, render: (d) => <>{formatLitres(d.dispatched_litres, 1)} <span style={{ fontSize: '0.75rem', color: '#64748b' }}>({d.dispatched_count} trips)</span></>, footerCell: <strong>{formatLitres(sum((r) => r.dispatched_litres), 1)}</strong> },
+    { key: 'received', header: 'Received at Dairy (Lit)', align: 'right', sortValue: (d) => d.received_litres, render: (d) => (d.received_litres > 0 ? formatLitres(d.received_litres, 1) : '-'), footerCell: <strong>{formatLitres(sum((r) => r.received_litres), 1)}</strong> },
     {
       key: 'loss', header: 'Transit Loss', align: 'right', sortValue: (d) => d.transit_loss_litres,
       render: (d) => {
         const pct = d.dispatched_litres > 0 ? (d.transit_loss_litres / d.dispatched_litres) * 100 : 0;
-        return <span style={{ color: pct >= 0.5 ? '#dc2626' : '#475569', fontWeight: 600 }}>{d.transit_loss_litres > 0 ? `-${formatLitres(d.transit_loss_litres, 1)}` : '0.0 L'} <span style={{ fontSize: '0.75rem' }}>({pct.toFixed(2)}%)</span></span>;
+        return <span style={{ color: pct >= 0.5 ? '#dc2626' : '#475569', fontWeight: 600 }}>{d.transit_loss_litres > 0 ? `-${formatLitres(d.transit_loss_litres, 1)}` : '0.0 Lit'} <span style={{ fontSize: '0.75rem' }}>({pct.toFixed(2)}%)</span></span>;
       },
       footerCell: <strong>{formatLitres(sum((r) => r.transit_loss_litres), 1)}</strong>,
     },
