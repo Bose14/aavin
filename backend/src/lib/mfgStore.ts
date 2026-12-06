@@ -37,17 +37,25 @@ export interface Template {
 }
 
 export async function listTemplates(dairyUnitId: string): Promise<Template[]> {
-  const { data, error } = await supabase.from('product_templates')
-    .select('id, product_id, batch_sg, target_fat_pct, target_snf_pct, allowance_factor, balancing_product_id, production_products!product_templates_product_id_fkey(name), product_template_ingredients(product_id, role, qty_uom, sg_mode, fixed_sg, snf_mode, default_fat_pct, default_snf_pct, sort_order, production_products(code, name))')
-    .eq('dairy_unit_id', dairyUnitId).eq('is_active', true);
+  const { data: tpls, error } = await supabase.from('product_templates')
+    .select('id, product_id, batch_sg, target_fat_pct, target_snf_pct, allowance_factor, balancing_product_id')
+    .eq('dairy_unit_id', dairyUnitId).eq('is_active', true).order('id');
   if (error) throw new Error(error.message);
-  const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
-  return (data ?? []).map((t: any) => ({
-    id: t.id, product_id: t.product_id, product_name: one<any>(t.production_products)?.name ?? '',
+  if (!tpls || tpls.length === 0) return [];
+  const { data: ings, error: ie } = await supabase.from('product_template_ingredients')
+    .select('template_id, product_id, role, qty_uom, sg_mode, fixed_sg, snf_mode, default_fat_pct, default_snf_pct, sort_order')
+    .in('template_id', tpls.map((t) => t.id));
+  if (ie) throw new Error(ie.message);
+  const ids = [...new Set([...tpls.map((t) => t.product_id), ...(ings ?? []).map((i) => i.product_id)])];
+  const { data: prods, error: pe } = await supabase.from('production_products').select('id, code, name').in('id', ids);
+  if (pe) throw new Error(pe.message);
+  const prod = new Map((prods ?? []).map((p) => [Number(p.id), p]));
+  return tpls.map((t) => ({
+    id: t.id, product_id: Number(t.product_id), product_name: prod.get(Number(t.product_id))?.name ?? '',
     batch_sg: num(t.batch_sg), target_fat_pct: num(t.target_fat_pct), target_snf_pct: num(t.target_snf_pct),
-    allowance_factor: num(t.allowance_factor), balancing_product_id: t.balancing_product_id,
-    ingredients: [...(t.product_template_ingredients ?? [])].sort((a: any, b: any) => a.sort_order - b.sort_order).map((i: any) => ({
-      product_id: i.product_id, code: one<any>(i.production_products)?.code ?? '', name: one<any>(i.production_products)?.name ?? '',
+    allowance_factor: num(t.allowance_factor), balancing_product_id: Number(t.balancing_product_id),
+    ingredients: (ings ?? []).filter((i) => i.template_id === t.id).sort((x, y) => x.sort_order - y.sort_order).map((i) => ({
+      product_id: Number(i.product_id), code: prod.get(Number(i.product_id))?.code ?? '', name: prod.get(Number(i.product_id))?.name ?? '',
       role: i.role, qty_uom: i.qty_uom, sg_mode: i.sg_mode, fixed_sg: i.fixed_sg != null ? num(i.fixed_sg) : null, snf_mode: i.snf_mode,
       default_fat_pct: i.default_fat_pct != null ? num(i.default_fat_pct) : null, default_snf_pct: i.default_snf_pct != null ? num(i.default_snf_pct) : null,
     })),

@@ -12,7 +12,7 @@ router.use(authMiddleware);
 router.use(requireRole('admin', 'production'));
 
 function fail(res: import('express').Response, req: import('express').Request, err: unknown) {
-  if (err instanceof MfgError) { res.status(err.status).json({ error: err.message }); return; }
+  if (err instanceof MfgError) { console.warn('[mfg]', req.method, req.originalUrl, err.message); res.status(err.status).json({ error: err.message }); return; }
   console.error('[api]', req.method, req.originalUrl, (err as Error).message);
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }
