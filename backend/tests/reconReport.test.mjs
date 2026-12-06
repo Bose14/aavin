@@ -12,9 +12,9 @@ const names = new Map([['1', 'NATTAR AGRAHARAM BMC'], ['2', 'KAMAKAPALAYAM BMC']
 const trip = {
   trip_id: '1', trip_date: '2026-11-23', vehicle_number: 'TN15U2098',
   loadings: [
-    { id: 1, bmc_id: 4, dc_number: '031431', cell_key: 'FC', quantity_litres: 4024, fat_pct: 4.1, snf_pct: 8.1, dispatch_at: '2026-11-23T08:00:00Z' },
-    { id: 2, bmc_id: 3, dc_number: '121853', cell_key: 'FC', quantity_litres: 3476, fat_pct: 4.6, snf_pct: 8.5, dispatch_at: '2026-11-23T08:10:00Z' },
-    { id: 3, bmc_id: 3, dc_number: '121853', cell_key: 'BC', quantity_litres: 1242, fat_pct: 4.6, snf_pct: 8.5, dispatch_at: '2026-11-23T08:10:00Z' },
+    { id: 1, bmc_id: 4, dc_number: '031431', advice_no: 'A-4', cell_key: 'FC', quantity_litres: 4024, fat_pct: 4.1, snf_pct: 8.1, dispatch_at: '2026-11-23T08:00:00Z' },
+    { id: 2, bmc_id: 3, dc_number: '121853', advice_no: 'A-3', cell_key: 'FC', quantity_litres: 3476, fat_pct: 4.6, snf_pct: 8.5, dispatch_at: '2026-11-23T08:10:00Z' },
+    { id: 3, bmc_id: 3, dc_number: '121853', advice_no: 'A-3', cell_key: 'BC', quantity_litres: 1242, fat_pct: 4.6, snf_pct: 8.5, dispatch_at: '2026-11-23T08:10:00Z' },
   ],
   acks: [
     { bmc_id: 4, dc_number: '031431', ack_litres: 3988, ack_fat_pct: 4.08, ack_snf_pct: 8.11 },
@@ -50,4 +50,10 @@ test('a tanker with no acknowledgement still lists what was sent', () => {
 test('PDF is produced', async () => {
   const buf = await buildReconPdf({ title: 'SALEM DISTRICT COOPERATIVE MILK PRODUCERS\' UNION LTD.', address: 'SITHANUR, SALEM', from: '23/11/2026', to: '24/11/2026', tankers: buildReconciliation([trip], names) });
   assert.equal(buf.subarray(0, 4).toString(), '%PDF');
+});
+
+test('each cell line carries the BMC advice number; the DC number stays on the tanker heading', () => {
+  const [t] = buildReconciliation([trip], names);
+  assert.deepEqual(t.lines.map((l) => l.advice_no), ['A-4', 'A-3', 'A-3']);
+  assert.equal(t.dc_number, '031431');
 });

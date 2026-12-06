@@ -103,7 +103,8 @@ export function buildReconPdf(input: ReconPdfInput): Promise<Buffer> {
       };
       head('Cell', 'cell');
       head('Type', 'cell', g1 + 17.4);
-      head('DC Num', 'dc');
+      head('Advice', 'dc');
+      head('No', 'dc', g1 + 17.4);
       head('Ltrs', 'sl');
       head('FAT', 'sf');
       head('SNF', 'ss');
@@ -159,7 +160,7 @@ export function buildReconPdf(input: ReconPdfInput): Promise<Buffer> {
         const ty = y + 2.7 + PAD;
         put(l.cell, 'cell', ty);
         put(l.bmc_name, 'name', ty);
-        put(l.dc_number, 'dc', ty);
+        put(l.advice_no, 'dc', ty);
         put(String(l.litres), 'sl', ty);
         put(f1(l.fat), 'sf', ty);
         put(f1(l.snf), 'ss', ty);

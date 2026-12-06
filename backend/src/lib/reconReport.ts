@@ -6,6 +6,7 @@
 export interface ReconLoading {
   bmc_id: string | number;
   dc_number: string;
+  advice_no?: string | null;
   cell_key: string;
   quantity_litres: number | string;
   fat_pct: number | string | null;
@@ -43,6 +44,8 @@ export interface ReconLine {
   cell: string;
   bmc_name: string;
   dc_number: string;
+  /** The BMC's advice number, shown on every cell line in place of the DC number */
+  advice_no: string;
   litres: number;
   fat: number;
   snf: number;
@@ -70,11 +73,12 @@ export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<strin
     const nameOf = (id: string | number) => bmcNames.get(String(id)) ?? `BMC ${id}`;
 
     // One row per (cell, BMC, DC)
-    const rowsMap = new Map<string, { cell: string; bmc_id: string; dc: string; litres: number; fatL: number; snfL: number; order: string }>();
+    const rowsMap = new Map<string, { cell: string; bmc_id: string; dc: string; advice: string; litres: number; fatL: number; snfL: number; order: string }>();
     for (const l of t.loadings) {
       const cell = String(l.cell_key).toUpperCase();
       const key = `${cell}|${l.bmc_id}|${l.dc_number}`;
-      const r = rowsMap.get(key) ?? { cell, bmc_id: String(l.bmc_id), dc: String(l.dc_number), litres: 0, fatL: 0, snfL: 0, order: `${l.dispatch_at ?? ''}|${String(l.id ?? '').padStart(12, '0')}` };
+      const r = rowsMap.get(key) ?? { cell, bmc_id: String(l.bmc_id), dc: String(l.dc_number), advice: '', litres: 0, fatL: 0, snfL: 0, order: `${l.dispatch_at ?? ''}|${String(l.id ?? '').padStart(12, '0')}` };
+      if (!r.advice && l.advice_no) r.advice = String(l.advice_no).trim();
       const q = n(l.quantity_litres);
       r.litres += q;
       r.fatL += q * n(l.fat_pct);
@@ -145,6 +149,7 @@ export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<strin
         cell: r.cell,
         bmc_name: nameOf(r.bmc_id),
         dc_number: r.dc,
+        advice_no: r.advice,
         litres: Math.round(r.litres),
         fat: r.litres ? r.fatL / r.litres : 0,
         snf: r.litres ? r.snfL / r.litres : 0,
