@@ -6,6 +6,10 @@ import {
   saveChart, setRequestStatus, buildInputs, type ChartBody,
 } from '../lib/mfgStore';
 import { suggestMix, specificGravity } from '../lib/prepChart';
+import {
+  acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
+  stockBalances, stockLedger, type BatchBody,
+} from '../lib/mfgBatchStore';
 
 const router = Router();
 router.use(authMiddleware);
@@ -37,13 +41,18 @@ router.post('/requests/:id/:action', async (req, res) => {
 });
 
 router.get('/charts', async (req, res) => { try { res.json(await listCharts(who(req).unit)); } catch (err) { fail(res, req, err); } });
-router.get('/charts/:id', async (req, res) => { try { res.json(await getChart(who(req).unit, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.get('/charts/:id', async (req, res) => {
+  try { const c = await getChart(who(req).unit, Number(req.params.id)); res.json({ ...c, issue: await getIssue(Number(req.params.id)) }); } catch (err) { fail(res, req, err); }
+});
 
 // POST /mfg/charts/calc — live calculation while the planner types (nothing is saved)
 router.post('/charts/calc', async (req, res) => {
   try {
     const body = (req.body ?? {}) as ChartBody;
-    res.json(await previewChart(who(req).unit, Number(body.product_id), body));
+    const result = await previewChart(who(req).unit, Number(body.product_id), body);
+    const needs = result.lines.map((l) => ({ product_id: Number(l.item_id), qty_kg: l.qty_kg }));
+    const avail = await availability(who(req).unit, needs, body.id ? Number(body.id) : null);
+    res.json({ ...result, availability: avail });
   } catch (err) { fail(res, req, err); }
 });
 
@@ -72,9 +81,38 @@ router.post('/charts', async (req, res) => {
 router.put('/charts/:id', async (req, res) => {
   try { const w = who(req); res.json(await saveChart(w.unit, w.id, w.name, Number(req.params.id), (req.body ?? {}) as ChartBody)); } catch (err) { fail(res, req, err); }
 });
+router.post('/charts/:id/issue', async (req, res) => {
+  try { const w = who(req); await issueChart(w.unit, w.id, w.name, Number(req.params.id), req.body?.remarks); res.json({ status: 'issued' }); } catch (err) { fail(res, req, err); }
+});
+router.post('/charts/:id/acknowledge-issue', async (req, res) => {
+  try { const w = who(req); await acknowledgeIssue(w.unit, w.id, w.name, Number(req.params.id)); res.json({ ok: true }); } catch (err) { fail(res, req, err); }
+});
+router.post('/charts/:id/start', async (req, res) => {
+  try { const w = who(req); res.status(201).json(await startBatch(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); }
+});
 router.post('/charts/:id/:action', async (req, res) => {
   try {
     if (!['submit', 'approve', 'reopen', 'cancel'].includes(req.params.action)) { res.status(404).json({ error: 'Not found' }); return; } const w = who(req); res.json({ status: await moveChart(w.unit, w.id, w.name, Number(req.params.id), req.params.action) }); } catch (err) { fail(res, req, err); }
+});
+
+// ---- stock ----
+router.get('/stock', async (req, res) => { try { res.json(await stockBalances(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.get('/stock/:productId/ledger', async (req, res) => { try { res.json(await stockLedger(who(req).unit, Number(req.params.productId))); } catch (err) { fail(res, req, err); } });
+router.post('/stock/entries', async (req, res) => {
+  try { const w = who(req); res.status(201).json(await addStockEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); }
+});
+
+// ---- production batches ----
+router.get('/batches', async (req, res) => { try { res.json(await listBatches(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.get('/batches/:id', async (req, res) => { try { res.json(await getBatch(who(req).unit, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.put('/batches/:id', async (req, res) => {
+  try { const w = who(req); await saveBatch(w.unit, w.id, w.name, Number(req.params.id), (req.body ?? {}) as BatchBody); res.json(await getBatch(w.unit, Number(req.params.id))); } catch (err) { fail(res, req, err); }
+});
+router.post('/batches/:id/lab', async (req, res) => {
+  try { const w = who(req); await addLab(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {}); res.status(201).json(await getBatch(w.unit, Number(req.params.id))); } catch (err) { fail(res, req, err); }
+});
+router.post('/batches/:id/confirm', async (req, res) => {
+  try { const w = who(req); res.json(await confirmBatch(w.unit, w.id, w.name, Number(req.params.id), String(req.body?.date ?? ''))); } catch (err) { fail(res, req, err); }
 });
 
 export default router;
