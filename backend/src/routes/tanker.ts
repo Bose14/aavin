@@ -867,6 +867,13 @@ router.post('/', requireRole('admin', 'gate'), async (req, res) => {
 
 // POST /tanker/receipt — the gate (or admin) types in a BMC's despatch note on arrival: creates the trip, every BMC
 // line with its cells, and the gate entry in one go
+/** The route of a trip defaults to the name of its first BMC. */
+async function firstBmcName(bmcId: string | number | null | undefined): Promise<string | null> {
+  if (bmcId == null) return null;
+  const { data } = await supabase.from('bmcs').select('name').eq('id', bmcId).maybeSingle();
+  return data?.name ? String(data.name) : null;
+}
+
 router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
   try {
     const { error, plan } = planReceipt((req.body ?? {}) as ReceiptBody);
@@ -884,7 +891,7 @@ router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
     const tripId = await receiveTankerNote({
       tankerId: tanker.id,
       dcNumber: plan.dc_number,
-      routeName: plan.route_name || tanker.route_name || null,
+      routeName: plan.route_name || (await firstBmcName(plan.lines[0]?.bmc_id)) || null,
       driverName: plan.driver_name,
       driverPhone: plan.driver_phone,
       tripDate: plan.dispatch_date,
@@ -958,7 +965,7 @@ router.post('/bmc-dispatch', requireRole('bmc'), async (req, res) => {
       bmcId: String(bmcId),
       dcNumber: plan.dc_number,
       adviceNo: line.advice_no,
-      routeName: plan.route_name || null,
+      routeName: plan.route_name || (await firstBmcName(bmcId)) || null,
       driverName: plan.driver_name,
       driverPhone: plan.driver_phone,
       tripDate: plan.dispatch_date,
