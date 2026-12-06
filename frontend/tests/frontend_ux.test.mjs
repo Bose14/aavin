@@ -346,3 +346,15 @@ test('report pages open on the current month and the 10-day period that holds to
     assert.ok(src.includes('currentPeriod(today)'), `${f} opens on the current period`);
   }
 });
+
+test('production login has Production Requests and Preparation Charts, calculated by the server', () => {
+  const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const nav = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
+  const ed = fs.readFileSync(new URL('../src/pages/production/PrepChartEditor.tsx', import.meta.url), 'utf8');
+  assert.match(app, /\/production\/requests/);
+  assert.match(app, /\/production\/charts\/:id/);
+  assert.match(nav, /\/production\/charts/);
+  // the chart numbers come from the server calculation, not from client formulas
+  assert.match(ed, /\/mfg\/charts\/calc/);
+  assert.doesNotMatch(ed, /\/ 250|0\.36/);
+});

@@ -32,6 +32,9 @@ import BmcAbstractReport from './pages/unit/BmcAbstractReport';
 import BmcDetailReport from './pages/unit/BmcDetailReport';
 import ProductionReceiptRegister from './pages/production/ProductionReceiptRegister';
 import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
+import ProductionRequests from './pages/production/ProductionRequests';
+import PrepCharts from './pages/production/PrepCharts';
+import PrepChartEditor from './pages/production/PrepChartEditor';
 import AdminNorms from './pages/admin/AdminNorms';
 import UnitDashboard from './pages/unit/UnitDashboard';
 import BmcAnalytics from './pages/unit/BmcAnalytics';
@@ -79,6 +82,9 @@ export default function App() {
             {/* Production team only (not admin) */}
             <Route path="/production/receipt-register" element={<ProtectedRoute role="production"><Layout><ProductionReceiptRegister /></Layout></ProtectedRoute>} />
             <Route path="/production/bmc-loss" element={<ProtectedRoute role="production"><Layout><ProductionBmcLoss /></Layout></ProtectedRoute>} />
+            <Route path="/production/requests" element={<ProtectedRoute role="production"><Layout><ProductionRequests /></Layout></ProtectedRoute>} />
+            <Route path="/production/charts" element={<ProtectedRoute role="production"><Layout><PrepCharts /></Layout></ProtectedRoute>} />
+            <Route path="/production/charts/:id" element={<ProtectedRoute role="production"><Layout><PrepChartEditor /></Layout></ProtectedRoute>} />
 
             <Route path="/admin/transfers" element={<ProtectedRoute role="admin"><Layout><AdminTransfers /></Layout></ProtectedRoute>} />
             <Route path="/admin/transfers/acknowledgement" element={<ProtectedRoute role="admin"><Layout><AdminTransfers view="ack" /></Layout></ProtectedRoute>} />
