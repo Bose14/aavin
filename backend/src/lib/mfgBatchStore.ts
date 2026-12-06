@@ -13,29 +13,29 @@ async function batchSettings(unit: string) {
 
 // ---- Stock ----------------------------------------------------------------------------------------------------------
 
-export interface StockRow { product_id: number; code: string; name: string; unit: string; kind: string | null; qty_kg: number; qty_l: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
+export interface StockRow { product_id: number; code: string; name: string; unit: string; kind: string | null; qty_kg: number; qty_l: number; qty_nos: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
 
 export async function stockBalances(unit: string): Promise<StockRow[]> {
   const [{ data: prods, error: pe }, { data: bal, error: be }] = await Promise.all([
     supabase.from('production_products').select('id, code, name, unit, kind, sort_order').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order'),
-    supabase.from('v_mfg_stock').select('product_id, qty_kg, kg_fat, kg_snf, qty_l').eq('dairy_unit_id', unit),
+    supabase.from('v_mfg_stock').select('product_id, qty_kg, kg_fat, kg_snf, qty_l, qty_nos').eq('dairy_unit_id', unit),
   ]);
   if (pe) throw new Error(pe.message);
   if (be) throw new Error(be.message);
-  const by = new Map<number, { qty_kg: number; qty_l: number; kg_fat: number; kg_snf: number }>();
+  const by = new Map<number, { qty_kg: number; qty_l: number; qty_nos: number; kg_fat: number; kg_snf: number }>();
   for (const r of bal ?? []) {
-    const k = Number(r.product_id); const c = by.get(k) ?? { qty_kg: 0, qty_l: 0, kg_fat: 0, kg_snf: 0 };
-    c.qty_kg += num(r.qty_kg); c.qty_l += num(r.qty_l); c.kg_fat += num(r.kg_fat); c.kg_snf += num(r.kg_snf); by.set(k, c);
+    const k = Number(r.product_id); const c = by.get(k) ?? { qty_kg: 0, qty_l: 0, qty_nos: 0, kg_fat: 0, kg_snf: 0 };
+    c.qty_nos += num(r.qty_nos); c.qty_kg += num(r.qty_kg); c.qty_l += num(r.qty_l); c.kg_fat += num(r.kg_fat); c.kg_snf += num(r.kg_snf); by.set(k, c);
   }
   return (prods ?? []).map((p) => {
-    const b = by.get(Number(p.id)) ?? { qty_kg: 0, qty_l: 0, kg_fat: 0, kg_snf: 0 };
+    const b = by.get(Number(p.id)) ?? { qty_kg: 0, qty_l: 0, qty_nos: 0, kg_fat: 0, kg_snf: 0 };
     return { product_id: Number(p.id), code: p.code, name: p.name, unit: p.unit, kind: p.kind, ...b, fat_pct: b.qty_kg ? (b.kg_fat / b.qty_kg) * 100 : 0, snf_pct: b.qty_kg ? (b.kg_snf / b.qty_kg) * 100 : 0 };
   });
 }
 
 export async function stockLedger(unit: string, productId: number) {
   const { data, error } = await supabase.from('mfg_stock_ledger')
-    .select('id, entry_date, qty_kg, kg_fat, kg_snf, qty_l, movement_type, doc_type, doc_id, note, created_at')
+    .select('id, entry_date, qty_kg, kg_fat, kg_snf, qty_l, qty_nos, movement_type, doc_type, doc_id, note, created_at')
     .eq('dairy_unit_id', unit).eq('product_id', productId).order('id', { ascending: false }).limit(300);
   if (error) throw new Error(error.message);
   return data ?? [];

@@ -5,8 +5,8 @@ import { ErrorBanner } from '../../components/UiPrimitives';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
-interface Row { product_id: number; name: string; unit: string; qty_kg: number; qty_l: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
-interface Led { id: number; entry_date: string; qty_kg: number; kg_fat: number; kg_snf: number; qty_l: number; movement_type: string; note: string | null }
+interface Row { product_id: number; name: string; unit: string; qty_nos: number; qty_kg: number; qty_l: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
+interface Led { id: number; entry_date: string; qty_kg: number; kg_fat: number; kg_snf: number; qty_l: number; qty_nos: number; movement_type: string; note: string | null }
 const cell = { padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
 const left = { ...cell, textAlign: 'left' as const };
 const n = (v: number, dp = 0) => Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
@@ -43,11 +43,11 @@ export default function MfgStock() {
       {loading ? <LoadingSpinner /> : (
         <div className="card" style={{ overflowX: 'auto', marginBottom: 16 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
-            <thead><tr style={{ background: '#f8fafc' }}>{['Product', 'KG', 'Lit', 'Fat KG', 'SNF KG', 'Fat %', 'SNF %'].map((h, i) => <th key={h} style={{ ...(i ? cell : left), fontWeight: 700 }}>{h}</th>)}</tr></thead>
+            <thead><tr style={{ background: '#f8fafc' }}>{['Product', 'KG', 'Lit', 'Nos', 'Fat KG', 'SNF KG', 'Fat %', 'SNF %'].map((h, i) => <th key={h} style={{ ...(i ? cell : left), fontWeight: 700 }}>{h}</th>)}</tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.product_id} onClick={() => void show(r)} style={{ cursor: 'pointer', background: open?.product_id === r.product_id ? '#eef2ff' : undefined }}>
-                  <td style={left}>{r.name}</td><td style={cell}>{n(r.qty_kg)}</td><td style={cell}>{n(r.qty_l)}</td><td style={cell}>{n(r.kg_fat, 1)}</td><td style={cell}>{n(r.kg_snf, 1)}</td>
+                  <td style={left}>{r.name}</td><td style={cell}>{n(r.qty_kg)}</td><td style={cell}>{n(r.qty_l)}</td><td style={cell}>{n(r.qty_nos)}</td><td style={cell}>{n(r.kg_fat, 1)}</td><td style={cell}>{n(r.kg_snf, 1)}</td>
                   <td style={cell}>{n(r.fat_pct, 2)}</td><td style={cell}>{n(r.snf_pct, 2)}</td>
                 </tr>
               ))}
@@ -78,11 +78,11 @@ export default function MfgStock() {
         <div className="card" style={{ overflowX: 'auto' }}>
           <div style={{ padding: 10, fontWeight: 700 }}>{open.name} ledger</div>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-            <thead><tr style={{ background: '#f8fafc' }}>{['Date', 'Movement', 'KG', 'Lit', 'Fat KG', 'SNF KG', 'Note'].map((h, i) => <th key={h} style={{ ...(i === 0 || i === 1 || i === 6 ? left : cell), fontWeight: 700 }}>{h}</th>)}</tr></thead>
+            <thead><tr style={{ background: '#f8fafc' }}>{['Date', 'Movement', 'KG', 'Lit', 'Nos', 'Fat KG', 'SNF KG', 'Note'].map((h, i) => <th key={h} style={{ ...(i === 0 || i === 1 || i === 7 ? left : cell), fontWeight: 700 }}>{h}</th>)}</tr></thead>
             <tbody>
-              {ledger.length === 0 && <tr><td style={left} colSpan={7}>No movements yet.</td></tr>}
+              {ledger.length === 0 && <tr><td style={left} colSpan={8}>No movements yet.</td></tr>}
               {ledger.map((l) => (
-                <tr key={l.id}><td style={left}>{formatDateDDMMYYYY(l.entry_date)}</td><td style={left}>{l.movement_type.replace(/_/g, ' ').toLowerCase()}</td><td style={cell}>{n(l.qty_kg, 1)}</td><td style={cell}>{n(l.qty_l, 1)}</td><td style={cell}>{n(l.kg_fat, 2)}</td><td style={cell}>{n(l.kg_snf, 2)}</td><td style={left}>{l.note ?? ''}</td></tr>
+                <tr key={l.id}><td style={left}>{formatDateDDMMYYYY(l.entry_date)}</td><td style={left}>{l.movement_type.replace(/_/g, ' ').toLowerCase()}</td><td style={cell}>{n(l.qty_kg, 1)}</td><td style={cell}>{n(l.qty_l, 1)}</td><td style={cell}>{n(l.qty_nos)}</td><td style={cell}>{n(l.kg_fat, 2)}</td><td style={cell}>{n(l.kg_snf, 2)}</td><td style={left}>{l.note ?? ''}</td></tr>
               ))}
             </tbody>
           </table>
