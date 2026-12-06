@@ -333,3 +333,16 @@ test('analytics periods: weeks start on Monday, months run to today, and days li
   assert.equal(p.changeLabel(4, 4.5, 'Last week', true), '↓ 0.50 pts vs Last week');
   assert.equal(p.changeLabel(5, 0, 'x'), null);
 });
+
+test('report pages open on the current month and the 10-day period that holds today', () => {
+  const p = loadTsModule('lib/reportPeriods.ts');
+  assert.equal(p.currentPeriod('2026-12-07'), '1-10');
+  assert.equal(p.currentPeriod('2026-12-10'), '1-10');
+  assert.equal(p.currentPeriod('2026-12-11'), '11-20');
+  assert.equal(p.currentPeriod('2026-12-31'), '21-end');
+  for (const f of ['AdminMilkAck', 'AdminDmrReport', 'AdminBmcDmr']) {
+    const src = fs.readFileSync(path.resolve(__dirname, `../src/pages/admin/${f}.tsx`), 'utf8');
+    assert.ok(!src.includes('previousMonth'), `${f} no longer opens on the previous month`);
+    assert.ok(src.includes('currentPeriod(today)'), `${f} opens on the current period`);
+  }
+});

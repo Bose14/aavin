@@ -6,7 +6,7 @@ import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, periodRange, previousMonth, spanDays } from '../../lib/reportPeriods';
+import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, currentPeriod, periodRange, spanDays } from '../../lib/reportPeriods';
 import type { PeriodKey } from '../../lib/reportPeriods';
 
 interface DmrRow {
@@ -36,10 +36,10 @@ const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminBmcDmr() {
   const today = getLocalTodayIso();
-  const [month, setMonth] = useState(() => previousMonth(today));
-  const [period, setPeriod] = useState<PeriodKey>('1-10');
-  const [customFrom, setCustomFrom] = useState(`${previousMonth(today)}-01`);
-  const [customTo, setCustomTo] = useState(`${previousMonth(today)}-10`);
+  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [period, setPeriod] = useState<PeriodKey>(currentPeriod(today));
+  const [customFrom, setCustomFrom] = useState(`${today.slice(0, 7)}-01`);
+  const [customTo, setCustomTo] = useState(today);
   const [report, setReport] = useState<DmrReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');

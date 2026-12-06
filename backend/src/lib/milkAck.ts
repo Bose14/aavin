@@ -193,7 +193,7 @@ const groupKey = (i: { date: string; route: string; tanker: string; block?: stri
 
 /**
  * Builds the day-by-day statement. Rows keep the order given for the
- * routes; each route/tanker gets a TOTAL line (CC rows with no route have none).
+ * routes; each route/tanker gets a TOTAL line (BMC lines even when the BMC has no route set; CC rows with no route have none).
  */
 export function buildAckDays(inputs: AckInput[], normsFor: NormsFor = defaultNormsFor): AckDay[] {
   const groupQty = new Map<string, number>();
@@ -216,7 +216,7 @@ export function buildAckDays(inputs: AckInput[], normsFor: NormsFor = defaultNor
       const computed = list.map((i) => computeAckRow(i, groupQty.get(k) ?? 0, normsFor(date)));
       rows.push(...computed);
       const first = list[0];
-      if (first.route) {
+      if (first.route || first.kind === 'BMC') {
         rows.push(totalRow(computed, { date, route: first.route, milk_type: first.milk_type, dest: first.dest, tanker: first.tanker }));
       }
     }
@@ -235,4 +235,23 @@ export function monthPeriods(month: string): Array<{ key: '1-10' | '11-20' | '21
     { key: '11-20', from: d(11), to: d(20) },
     { key: '21-end', from: d(21), to: d(last) },
   ];
+}
+
+/**
+ * One line per BMC per DC: a BMC that filled two compartments is one invoice with one acknowledgement, so its litres
+ * are added up (fat and SNF averaged by litres) instead of repeating the acknowledgement on every compartment line.
+ */
+export function mergeInvoiceLines(rows: AckInput[]): AckInput[] {
+  const merged = new Map<string, { row: AckInput; fatL: number; snfL: number }>();
+  for (const r of rows) {
+    const k = `${r.date}|${r.tanker}|${r.code ?? r.name}|${r.inv_no}|${r.shift}|${r.milk_type}`;
+    const m = merged.get(k);
+    if (!m) { merged.set(k, { row: { ...r }, fatL: r.qty * r.fat, snfL: r.qty * r.snf }); continue; }
+    m.row.qty += r.qty; m.fatL += r.qty * r.fat; m.snfL += r.qty * r.snf;
+  }
+  return [...merged.values()].map(({ row, fatL, snfL }) => ({
+    ...row,
+    fat: row.qty > 0 ? Math.round((fatL / row.qty) * 100) / 100 : row.fat,
+    snf: row.qty > 0 ? Math.round((snfL / row.qty) * 100) / 100 : row.snf,
+  }));
 }

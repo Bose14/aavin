@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { supabase } from '../supabase';
 import { chunk, fetchAllPages } from './paging';
 import { ensureAcknowledgementsFor } from './ack';
-import { buildAckDays } from './milkAck';
+import { buildAckDays, mergeInvoiceLines } from './milkAck';
 import { loadNormsFor } from './normStore';
 import type { AckDay, AckInput, AckRow } from './milkAck';
 import { listTransfers } from './transferStore';
@@ -118,7 +118,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
     }
   }
 
-  const liveRows: AckInput[] = live.map((l) => {
+  let liveRows: AckInput[] = live.map((l) => {
     const bmc = one<any>(l.bmcs);
     const trip = one<any>(l.tanker_trips);
     const tanker = one<any>(trip?.tankers);
@@ -142,6 +142,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
       ack: ackMap.get(`${l.trip_id}|${l.bmc_id}|${l.dc_number}`) ?? null,
     };
   });
+  liveRows = mergeInvoiceLines(liveRows);
   // CC to CC dispatches from our dairy sit in the same statement (kind CC, no route)
   const ccToCc = transfersToAckInputs((await listTransfers(dairyUnitId, { from, to })) as never);
   const liveDates = new Set(liveRows.map((r) => r.date));
