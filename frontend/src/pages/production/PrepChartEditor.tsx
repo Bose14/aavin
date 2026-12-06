@@ -16,10 +16,11 @@ interface LineResult { item_id: number | string; sg: number | null; snf_pct: num
 interface Result {
   target_kg: number; target_kg_fat: number; target_kg_snf: number; reference_kg_fat: number; reference_kg_snf: number; lines: LineResult[];
   balancing_litres: number; total_kg: number; total_kg_fat: number; total_kg_snf: number; result_fat_pct: number; result_snf_pct: number;
-  diff_fat: number; diff_snf: number; status: 'OK' | 'ADJUST'; errors: string[];
+  diff_fat: number; diff_snf: number; status: 'OK' | 'ADJUST'; errors: string[]; availability?: Avail[];
 }
+interface Avail { product_id: number; name: string; required_kg: number; available_kg: number; short: boolean }
 interface Typed { qty: string; fat: string; snf: string }
-interface Loaded { id: number; chart_no: string; status: string; version: number; request_id: number | null; product_id: number; chart_date: string; batch_litres: number; batch_sg: number; target_fat_pct: number; target_snf_pct: number; remarks: string | null; lines: Array<{ product_id: number; qty_entered: number | null; fat_pct: number; snf_pct: number }> }
+interface Loaded { id: number; chart_no: string; status: string; version: number; request_id: number | null; product_id: number; chart_date: string; batch_litres: number; batch_sg: number; target_fat_pct: number; target_snf_pct: number; remarks: string | null; issue?: { slip_no: string; acknowledged_at: string | null } | null; lines: Array<{ product_id: number; qty_entered: number | null; fat_pct: number; snf_pct: number }> }
 
 const f = (v: number | null | undefined, dp = 2) => (v == null || Number.isNaN(v) ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 const cell = { padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
@@ -114,10 +115,15 @@ export default function PrepChartEditor() {
       else if (cid) { const c = (await api.get<Loaded>(`/mfg/charts/${cid}`)).data; setLoaded(c); }
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save the chart.')); } finally { setBusy(false); }
   };
-  const move = async (action: 'approve' | 'reopen' | 'cancel') => {
+  const move = async (action: 'approve' | 'reopen' | 'cancel' | 'issue' | 'acknowledge-issue') => {
     if (!loaded) return;
     setBusy(true); setError('');
     try { await api.post(`/mfg/charts/${loaded.id}/${action}`); setLoaded((await api.get<Loaded>(`/mfg/charts/${loaded.id}`)).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not update the chart.')); } finally { setBusy(false); }
+  };
+  const startBatch = async () => {
+    if (!loaded) return;
+    setBusy(true);
+    try { const r = (await api.post<{ id: number }>(`/mfg/charts/${loaded.id}/start`)).data; navigate(`/production/batches/${r.id}`); } catch (err) { setError(getApiErrorMessage(err, 'Could not start the batch.')); } finally { setBusy(false); }
   };
   const suggest = async () => {
     setError('');
@@ -196,12 +202,23 @@ export default function PrepChartEditor() {
         </div>
       )}
 
+      {result?.availability?.some((a) => a.short) && (
+        <div className="card" style={{ padding: 10, marginBottom: 12, background: '#fffbeb', border: '1px solid #f59e0b', fontSize: '0.86rem' }}>
+          <strong>Stock check:</strong>{' '}
+          {result.availability.filter((a) => a.short).map((a) => `${a.name} needs ${Math.round(a.required_kg).toLocaleString('en-IN')} KG, ${Math.max(0, Math.round(a.available_kg)).toLocaleString('en-IN')} KG available`).join('; ')}. You can still save the chart.
+        </div>
+      )}
+      {loaded?.issue && <div style={{ marginBottom: 8, fontSize: '0.86rem' }}>Issue slip {loaded.issue.slip_no}{loaded.issue.acknowledged_at ? ' · acknowledged by production' : ' · waiting for production to acknowledge'}</div>}
+
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {!readOnly && <button className="btn btn-secondary" disabled={busy} onClick={() => void suggest()}>Suggest</button>}
         {!readOnly && <button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>Save draft</button>}
         {!readOnly && <button className="btn btn-primary" disabled={busy} onClick={() => void save('submit')}>Submit</button>}
         {loaded?.status === 'submitted' && <button className="btn btn-primary" disabled={busy} onClick={() => void move('approve')}>Approve</button>}
         {(loaded?.status === 'submitted' || loaded?.status === 'approved') && <button className="btn btn-secondary" disabled={busy} onClick={() => void move('reopen')}>Reopen</button>}
+        {loaded?.status === 'approved' && <button className="btn btn-primary" disabled={busy} onClick={() => void move('issue')}>Issue to production</button>}
+        {loaded?.status === 'issued' && !loaded.issue?.acknowledged_at && <button className="btn btn-secondary" disabled={busy} onClick={() => void move('acknowledge-issue')}>Production acknowledges</button>}
+        {loaded?.status === 'issued' && <button className="btn btn-primary" disabled={busy} onClick={() => void startBatch()}>Start production batch</button>}
         {loaded && ['draft', 'submitted', 'approved'].includes(loaded.status) && <button className="btn btn-secondary" disabled={busy} onClick={() => void move('cancel')}>Cancel chart</button>}
         <button className="btn btn-secondary" onClick={() => window.print()}>Print</button>
       </div>

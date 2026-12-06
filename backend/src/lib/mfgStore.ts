@@ -51,10 +51,10 @@ export async function listTemplates(dairyUnitId: string): Promise<Template[]> {
   if (pe) throw new Error(pe.message);
   const prod = new Map((prods ?? []).map((p) => [Number(p.id), p]));
   return tpls.map((t) => ({
-    id: t.id, product_id: Number(t.product_id), product_name: prod.get(Number(t.product_id))?.name ?? '',
+    id: Number(t.id), product_id: Number(t.product_id), product_name: prod.get(Number(t.product_id))?.name ?? '',
     batch_sg: num(t.batch_sg), target_fat_pct: num(t.target_fat_pct), target_snf_pct: num(t.target_snf_pct),
     allowance_factor: num(t.allowance_factor), balancing_product_id: Number(t.balancing_product_id),
-    ingredients: (ings ?? []).filter((i) => i.template_id === t.id).sort((x, y) => x.sort_order - y.sort_order).map((i) => ({
+    ingredients: (ings ?? []).filter((i) => Number(i.template_id) === Number(t.id)).sort((x, y) => x.sort_order - y.sort_order).map((i) => ({
       product_id: Number(i.product_id), code: prod.get(Number(i.product_id))?.code ?? '', name: prod.get(Number(i.product_id))?.name ?? '',
       role: i.role, qty_uom: i.qty_uom, sg_mode: i.sg_mode, fixed_sg: i.fixed_sg != null ? num(i.fixed_sg) : null, snf_mode: i.snf_mode,
       default_fat_pct: i.default_fat_pct != null ? num(i.default_fat_pct) : null, default_snf_pct: i.default_snf_pct != null ? num(i.default_snf_pct) : null,
@@ -113,6 +113,7 @@ export async function setRequestStatus(dairyUnitId: string, userId: string, user
 // ---- Preparation charts ---------------------------------------------------------------------------------------------
 
 export interface ChartBody {
+  id?: number;
   chart_date?: string; request_id?: number | null; product_id?: number; batch_litres?: number; batch_sg?: number;
   target_fat_pct?: number; target_snf_pct?: number; remarks?: string; version?: number;
   lines?: Array<{ product_id: number; qty_entered?: number | null; fat_pct?: number; snf_pct?: number | null; remarks?: string }>;
