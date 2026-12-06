@@ -89,6 +89,8 @@ const qcNav: NavItem[] = [
 ];
 
 const productionNav: NavItem[] = [
+  { to: '/production/requests', labelKey: 'navProductionRequests', fallbackLabel: 'Production Requests' },
+  { to: '/production/charts', labelKey: 'navPrepCharts', fallbackLabel: 'Preparation Charts' },
   { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
   { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
   { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
