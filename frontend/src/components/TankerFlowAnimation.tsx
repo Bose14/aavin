@@ -817,7 +817,7 @@ export function TankerFlowAnimation({
             {activeSpec ? `Handled by ${activeSpec.teamLabel} Team` : 'Click any station or stage below to filter'}
           </span>
         </div>
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: '0.78rem', fontWeight: 600 }}>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: '0.78rem', fontWeight: 600 }}>
           {(activeSpec
             ? lang === 'ta'
               ? activeSpec.stepsTa
@@ -837,6 +837,28 @@ export function TankerFlowAnimation({
               {st}
             </span>
           ))}
+          {activeStageKey && (
+            <button
+              type="button"
+              onClick={() => handleStageSelect('')}
+              className="rp-chip"
+              style={{
+                padding: '3px 10px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                background: '#ffffff',
+                borderColor: 'var(--primary)',
+                color: 'var(--primary-dark)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+              title="Exit stage filter and show all tankers"
+            >
+              <span>✕</span>
+              <span>{lang === 'ta' ? 'வடிகட்டலை நீக்கு' : 'Clear Filter'}</span>
+            </button>
+          )}
         </div>
       </div>
 
