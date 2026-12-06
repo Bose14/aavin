@@ -92,8 +92,8 @@ export default function PrepChartEditor() {
     const t = setTimeout(async () => {
       try {
         const r = (await api.post<Result>('/mfg/charts/calc', body())).data;
-        if (mine === seq.current) setResult(r);
-      } catch { if (mine === seq.current) setResult(null); }
+        if (mine === seq.current) { setResult(r); setError(''); }
+      } catch (err) { if (mine === seq.current) { setResult(null); setError(getApiErrorMessage(err, 'Could not calculate the chart.')); } }
     }, 300);
     return () => clearTimeout(t);
   }, [template, litres, body]);
