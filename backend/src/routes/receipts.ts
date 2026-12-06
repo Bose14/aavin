@@ -67,13 +67,13 @@ router.get('/ack', async (req, res) => {
 
 // GET /receipts/ack/xlsx?from=&to= — the same statement as an Excel file (one sheet)
 router.get('/ack/xlsx', async (req, res) => {
-  const { from, to, by } = req.query as Record<string, string | undefined>;
+  const { from, to } = req.query as Record<string, string | undefined>;
   const bad = validateRange(from, to, MAX_DOWNLOAD_DAYS);
   if (bad) { res.status(400).json({ error: bad }); return; }
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
     const [days, unit] = await Promise.all([
-      loadAckDays(dairyUnitId, from!, to!, { byActivity: by === 'activity' }),
+      loadAckDays(dairyUnitId, from!, to!),
       supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
     ]);
     const title = `${String(unit.data?.name ?? '').toUpperCase()} UNION - MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${from} TO ${to}`;

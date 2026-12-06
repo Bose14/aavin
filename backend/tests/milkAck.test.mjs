@@ -101,13 +101,11 @@ test('norms can change by date: kg per tanker and percentage come from the norms
   assert.equal(buildAckDays([inp('2026-10-31')])[0].rows[0].kg30, 30); // defaults
 });
 
-test('Tanker Records Milk Ack button picks tankers the way the table does (milk date OR entry/exit/created time)', async () => {
+test('Milk Ack statement puts each tanker once, under the day its QC acknowledgement was made', async () => {
   const { readFileSync } = await import('node:fs');
   const data = readFileSync(new URL('../src/lib/milkAckData.ts', import.meta.url), 'utf8');
-  const route = readFileSync(new URL('../src/routes/receipts.ts', import.meta.url), 'utf8');
-  assert.ok(data.includes('byActivity') && data.includes('entered_at.gte') && data.includes('created_at.gte'), 'activity matching in the loader');
-  assert.ok(data.includes("referencedTable: 'tanker_trips'"), 'filter applies to the trip, not the loading');
-  assert.ok(route.includes("byActivity: by === 'activity'"), 'route passes the mode through');
-  const page = readFileSync(new URL('../../frontend/src/pages/admin/AdminTankerRecords.tsx', import.meta.url), 'utf8');
-  assert.ok(page.includes("by: 'activity'"), 'Tanker Records button asks for it');
+  assert.ok(data.includes("stage_key', 'qc_completed'") && data.includes('.gte(\'done_at\', fromIso)'), 'trips are picked by the QC completion time in the range');
+  assert.ok(data.includes('ackDateByTrip.get(String(l.trip_id))'), 'rows are dated by the acknowledgement day');
+  assert.ok(!data.includes("'tanker_trips.trip_date'"), 'no longer picked by dispatch date');
+  assert.ok(!data.includes('byActivity'), 'single basis, so no duplicates across days');
 });
