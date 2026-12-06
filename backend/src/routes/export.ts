@@ -422,7 +422,7 @@ router.get('/recon-report', requireRole('admin'), async (req, res) => {
     const tankerIds = [...new Set((trips ?? []).map((t) => String(t.tanker_id)))];
 
     const [loadRes, ackRes, stageRes, tankerRes, unitRes] = await Promise.all([
-      fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_loadings').select('id, trip_id, bmc_id, dc_number, cell_key, quantity_litres, fat_pct, snf_pct, dispatch_at').in('trip_id', c).order('id').range(a, b) as never),
+      fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_loadings').select('id, trip_id, bmc_id, dc_number, advice_no, cell_key, quantity_litres, fat_pct, snf_pct, dispatch_at').in('trip_id', c).order('id').range(a, b) as never),
       fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_acknowledgements').select('trip_id, bmc_id, dc_number, ack_litres, ack_fat_pct, ack_snf_pct').in('trip_id', c).order('trip_id').order('bmc_id').order('dc_number').range(a, b) as never),
       fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_stages').select('trip_id, data').eq('stage_key', 'qc_completed').eq('status', 'done').in('trip_id', c).order('trip_id').range(a, b) as never),
       fetchAllByIds<any>(tankerIds, (c, a, b) => supabase.from('tankers').select('id, vehicle_number').in('id', c).order('id').range(a, b) as never),
