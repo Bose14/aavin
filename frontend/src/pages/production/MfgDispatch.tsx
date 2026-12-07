@@ -1,3 +1,4 @@
+import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
@@ -56,7 +57,7 @@ export default function MfgDispatch() {
     w.document.close(); w.print();
   };
   return (
-    <Page>
+    <Page><DeliteBack />
       <PageHeader title="Dispatch" subtitle="Gate pass and weighment. Net weight = gross - tare, checked against the expected weight." />
       {error && <ErrorBanner message={error} />}
       {loading ? <LoadingSpinner /> : (

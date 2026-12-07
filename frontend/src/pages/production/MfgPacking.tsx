@@ -1,3 +1,4 @@
+import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
@@ -52,7 +53,7 @@ export default function MfgPacking() {
     </label>
   );
   return (
-    <Page>
+    <Page><DeliteBack />
       <PageHeader title="Packing" subtitle="Milk taken from stock, pouches packed, burst pouches and the film and crates used." />
       {error && <ErrorBanner message={error} />}
       {loading ? <LoadingSpinner /> : (

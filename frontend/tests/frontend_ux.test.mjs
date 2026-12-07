@@ -353,7 +353,9 @@ test('production login has Production Requests and Preparation Charts, calculate
   const ed = fs.readFileSync(new URL('../src/pages/production/PrepChartEditor.tsx', import.meta.url), 'utf8');
   assert.match(app, /\/production\/requests/);
   assert.match(app, /\/production\/charts\/:id/);
-  assert.match(nav, /\/production\/charts/);
+  // every Delite step is reached from one Delite Operations list, and each step is its own route
+  assert.match(nav, /\/production\/delite/);
+  for (const r of ['requests', 'charts', 'batches', 'packing', 'dispatch', 'stock', 'delite-ledger', 'day-close']) assert.match(app, new RegExp(`/production/${r}`));
   // the chart numbers come from the server calculation, not from client formulas
   assert.match(ed, /\/mfg\/charts\/calc/);
   assert.doesNotMatch(ed, /\/ 250|0\.36/);

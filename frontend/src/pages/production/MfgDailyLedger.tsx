@@ -1,3 +1,4 @@
+import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
@@ -24,7 +25,7 @@ export default function MfgDailyLedger() {
   useEffect(() => { void load(); }, [load]);
   const head = ['Product', 'Opening KG', 'In KG', 'Out KG', 'Closing KG', 'Closing Lit', 'Closing Nos', 'Fat KG', 'SNF KG', 'Fat %', 'SNF %'];
   return (
-    <Page>
+    <Page><DeliteBack />
       <PageHeader title="Delite Daily Ledger" subtitle="Opening plus the day's movements gives the closing. Click a product to see the movements.">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6 }} />
         {data && <StatusBadge tone={data.closed ? 'green' : 'amber'}>{data.closed ? 'day closed' : 'day open'}</StatusBadge>}
