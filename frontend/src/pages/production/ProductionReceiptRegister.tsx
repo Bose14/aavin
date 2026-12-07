@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -14,7 +14,6 @@ interface Row {
   diff_qty: number | null; diff_fat_kg: number | null; diff_snf_kg: number | null;
 }
 
-const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const f = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 const td = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const, textAlign: 'right' as const };
 const tl = { ...td, textAlign: 'left' as const };
@@ -96,7 +95,7 @@ export default function ProductionReceiptRegister() {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td style={tl}>{ddmm(r.date)}</td><td style={tl}>{r.shift}</td><td style={tl}>{r.invoice_no}</td><td style={tl}>{r.source_code ?? ''}</td>
+                  <td style={tl}>{ddmmyyyy(r.date)}</td><td style={tl}>{r.shift}</td><td style={tl}>{r.invoice_no}</td><td style={tl}>{r.source_code ?? ''}</td>
                   <td style={tl}>{r.source}</td><td style={tl}>{r.tanker}</td><td style={tl}>{r.milk_type}</td>
                   <td style={td}>{f(r.inv_qty)}</td><td style={td}>{f(r.inv_fat_pct, 2)}</td><td style={td}>{f(r.inv_snf_pct, 2)}</td><td style={td}>{f(r.inv_fat_kg, 2)}</td><td style={td}>{f(r.inv_snf_kg, 2)}</td>
                   {r.acked ? (

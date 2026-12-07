@@ -164,32 +164,6 @@ export function useChartSlotSelection<T>({
 }
 
 /**
- * Ensures instantaneous touch/tap response on mobile screens for Recharts.
- * Recharts 3.10 handles touch event state inside touchmove but ignores touchstart alone;
- * dispatching a touchmove event with the same touch coordinate ensures immediate selection on tap.
- */
-export function handleChartTouchStart(_state: unknown, event?: React.TouchEvent<SVGGraphicsElement>) {
-  try {
-    const rawTarget = event?.currentTarget as unknown as HTMLElement | null;
-    if (rawTarget && event && event.touches && event.touches.length > 0) {
-      const touch = event.touches[0] as unknown as Touch;
-      if (typeof TouchEvent === 'function') {
-        const moveEvent = new TouchEvent('touchmove', {
-          touches: [touch],
-          targetTouches: [touch],
-          changedTouches: [touch],
-          bubbles: true,
-          cancelable: true,
-        });
-        rawTarget.dispatchEvent(moveEvent);
-      }
-    }
-  } catch {
-    // Ignore fallback for environments without TouchEvent constructor
-  }
-}
-
-/**
  * Dismisses any active/stuck tooltip on the target chart container by simulating mouseleave.
  */
 export function dismissChartTooltip(container: HTMLElement | null) {

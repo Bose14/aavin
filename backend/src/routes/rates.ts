@@ -10,18 +10,13 @@ import {
   getChartFor,
   parseChartInput,
 } from '../lib/rateChart';
+import { todayIst } from '../lib/common';
+import { fail } from '../lib/http';
 
 const router = Router();
 router.use(authMiddleware);
 
-function todayIst(): string {
-  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-}
 
-function fail(req: import('express').Request, res: import('express').Response, err: unknown) {
-  console.error('[api]', req.method, req.originalUrl, (err as Error).message);
-  res.status(500).json({ error: 'Something went wrong. Please try again.' });
-}
 
 // GET /rates/chart?bmc_id=&date= — the chart a BMC's milk is priced with on a date (used by Milk Entry)
 router.get('/chart', requireRole('admin', 'bmc'), async (req, res) => {
@@ -48,7 +43,7 @@ router.get('/chart', requireRole('admin', 'bmc'), async (req, res) => {
       },
     });
   } catch (err) {
-    fail(req, res, err);
+    fail(res, req, err);
   }
 });
 
@@ -78,7 +73,7 @@ router.get('/charts', requireRole('admin'), async (req, res) => {
     }
     res.json(rows);
   } catch (err) {
-    fail(req, res, err);
+    fail(res, req, err);
   }
 });
 
@@ -90,7 +85,7 @@ router.get('/charts/:id', requireRole('admin'), async (req, res) => {
     if (!chart) { res.status(404).json({ error: 'Rate chart not found' }); return; }
     res.json(chart);
   } catch (err) {
-    fail(req, res, err);
+    fail(res, req, err);
   }
 });
 
@@ -126,7 +121,7 @@ router.post('/charts', requireRole('admin'), async (req, res) => {
     });
     res.status(201).json({ id: String(id) });
   } catch (err) {
-    fail(req, res, err);
+    fail(res, req, err);
   }
 });
 
@@ -157,7 +152,7 @@ router.delete('/charts/:id', requireRole('admin'), async (req, res) => {
     });
     res.status(204).send();
   } catch (err) {
-    fail(req, res, err);
+    fail(res, req, err);
   }
 });
 

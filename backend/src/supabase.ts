@@ -134,18 +134,3 @@ export const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   global: { fetch: idsAsStringsFetch },
 });
 
-/**
- * Creates a per-request Supabase client scoped to the caller's JWT so RLS
- * policies using auth.uid() still work as a fallback.
- */
-export function createUserScopedClient(accessToken: string) {
-  return createClient(supabaseUrl, supabaseServiceKey, {
-    auth: serverAuthOptions,
-    global: {
-      fetch: idsAsStringsFetch,
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    },
-  });
-}

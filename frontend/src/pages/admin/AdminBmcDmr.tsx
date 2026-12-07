@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
@@ -21,7 +21,6 @@ interface DmrRow {
 }
 interface DmrReport { rows: DmrRow[]; total: DmrRow }
 
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 
 const GROUPS: Array<[string, number]> = [['DMR', 3], ['Acknowledgement', 3], ['Actual Diff', 3], ['Tanker Tender Norms', 8], ['Excess / Short', 2]];

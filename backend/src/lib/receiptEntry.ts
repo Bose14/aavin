@@ -1,3 +1,4 @@
+import { DATE_RE, r2 } from './common';
 /**
  * Milk receipt entry: the gate (or admin) types in the BMC's physical despatch note when the tanker arrives.
  * One note = one DC number, one tanker, one or more BMC lines (each with its own advice number), and litres per cell.
@@ -79,10 +80,8 @@ export interface ReceiptPlan {
   weighted_snf: number | null;
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{1,2}:\d{2}\s*(AM|PM)$/i;
 const text = (v: unknown) => (v == null ? '' : String(v).trim());
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function optionalNumber(v: unknown, label: string, max: number): { value: number | null; error?: string } {
   if (v == null || String(v).trim() === '') return { value: null };
@@ -147,7 +146,7 @@ export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {})
       if (cobText && cobText !== 'Negative' && cobText !== 'Positive') return { error: `Line ${n}, cell ${key}: COB must be Negative or Positive` };
       loadings.push({
         cell_key: key,
-        quantity_litres: round2(litres),
+        quantity_litres: r2(litres),
         fat_pct: fat.value,
         snf_pct: snf.value,
         temperature: temp.value,
@@ -181,7 +180,7 @@ export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {})
       vehicle_status: (['Approved', 'Alternate'].includes(text(body.vehicle_status)) ? text(body.vehicle_status) : null) as ReceiptPlan['vehicle_status'],
       delay_reason: text(body.delay_reason) || null,
       lines,
-      total_litres: round2(total),
+      total_litres: r2(total),
       weighted_fat: fatBase > 0 ? Math.round((fatLitres / fatBase) * 100) / 100 : null,
       weighted_snf: snfBase > 0 ? Math.round((snfLitres / snfBase) * 100) / 100 : null,
     },

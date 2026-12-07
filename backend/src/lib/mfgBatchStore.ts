@@ -1,9 +1,8 @@
 import { supabase } from '../supabase';
 import { MfgError, assertDayOpen, audit, getSettings, listTemplates, type Template } from './mfgStore';
 import { actualLine, batchTotals, postingRows, stockEntry } from './mfgBatch';
+import { DATE_RE, num } from './common';
 
-const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? 0 : Number(v));
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 
 async function batchSettings(unit: string) {

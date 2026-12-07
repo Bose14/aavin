@@ -4,6 +4,7 @@ import {
   detailHash, detailKey, eachDay, extractToken, normaliseDetailRows, planDetailUpsert, summariseDays, summariseShifts, toPortalDate, tokenExpiry, weightedPct,
   type DetailRow,
 } from './portalSyncCore';
+import { r2, r3 } from './common';
 
 const cfg = () => ({
   base: (process.env.PORTAL_API_BASE || 'https://aavin-dairy-api.vercel.app').replace(/\/$/, ''),
@@ -184,8 +185,6 @@ export interface AbstractRow {
   bmc_id: number | null; bmc_code: string; code: string; bmc_name: string; morning: ShiftFigures; evening: ShiftFigures; all: ShiftFigures;
 }
 const zero = (): ShiftFigures => ({ cans: 0, litres: 0, kg_fat: 0, kg_snf: 0, avg_fat: 0, avg_snf: 0 });
-const r2 = (n: number) => Math.round(n * 100) / 100;
-const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Adds shift figures together; the average fat / SNF is recalculated from the kilograms (litre-weighted). */
 export function combine(a: ShiftFigures, b: ShiftFigures): ShiftFigures {

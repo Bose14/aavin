@@ -7,6 +7,7 @@ import { loadNormsFor } from './normStore';
 import type { AckDay, AckInput, AckRow } from './milkAck';
 import { listTransfers } from './transferStore';
 import { transfersToAckInputs } from './transferAck';
+import { ddmmyyyy } from './common';
 
 const one = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
 const num = (v: unknown) => (v == null ? 0 : Number(v));
@@ -203,7 +204,6 @@ const n1 = '#,##0.0';
 const n2 = '0.00';
 const n3 = '0.000';
 const n0 = '#,##0';
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 const COLS: Col[] = [
   { header: 'Date', width: 11, get: (r) => ddmmyyyy(r.date) },

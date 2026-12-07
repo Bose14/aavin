@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso } from '../../lib/format';
+import { getLocalTodayIso, ddmmyyyy } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -24,7 +24,6 @@ interface Transfer {
   cells?: unknown[] | null;
 }
 
-const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const n = (v: number | null | undefined, dp = 0) => (v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: 3 }));
 const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const };
 const input = { height: 32, padding: '2px 8px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1', width: '100%', boxSizing: 'border-box' as const };
@@ -183,7 +182,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
               {rows.length === 0 && <tr><td colSpan={isAck ? 12 : 10} style={{ ...cell, color: 'var(--text-muted)' }}>{ta ? 'இந்த காலத்தில் மாற்றங்கள் இல்லை.' : 'No transfers in this period.'}</td></tr>}
               {rows.map((t) => (
                 <tr key={t.id}>
-                  <td style={cell}>{ddmm(t.transfer_date)}</td>
+                  <td style={cell}>{ddmmyyyy(t.transfer_date)}</td>
                   <td style={cell}>{t.product_name}</td>
                   <td style={cell}>{t.destination_name || t.destination_code}</td>
                   <td style={cell}>{t.vehicle_number}</td>
@@ -252,7 +251,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
           <div className="modal-card" style={{ maxWidth: 640, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 className="modal-title">Receipt reported by {receipt.t.destination_name || receipt.t.destination_code}</h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
-              We sent {n(receipt.t.sent_qty)} {receipt.t.unit} of {receipt.t.product_name} on {ddmm(receipt.t.transfer_date)} (vehicle {receipt.t.vehicle_number}).
+              We sent {n(receipt.t.sent_qty)} {receipt.t.unit} of {receipt.t.product_name} on {ddmmyyyy(receipt.t.transfer_date)} (vehicle {receipt.t.vehicle_number}).
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <Field label="Outcome"><select value={receipt.v.status} onChange={(e) => setR('status', e.target.value)} style={input}><option value="received">Accepted</option><option value="rejected">Rejected</option></select></Field>
@@ -277,7 +276,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
       <ConfirmDialog
         open={Boolean(deleting)}
         title="Delete this transfer?"
-        message={deleting ? `${n(deleting.sent_qty)} ${deleting.unit} of ${deleting.product_name} sent to ${deleting.destination_name || deleting.destination_code} on ${ddmm(deleting.transfer_date)} will be removed and added back to the product's stock.` : ''}
+        message={deleting ? `${n(deleting.sent_qty)} ${deleting.unit} of ${deleting.product_name} sent to ${deleting.destination_name || deleting.destination_code} on ${ddmmyyyy(deleting.transfer_date)} will be removed and added back to the product's stock.` : ''}
         confirmLabel="Delete"
         danger
         loading={saving}

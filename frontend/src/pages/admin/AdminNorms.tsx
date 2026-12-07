@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso } from '../../lib/format';
+import { getLocalTodayIso, ddmmyyyy } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -8,7 +8,6 @@ import { useTranslation } from '../../context/LanguageContext';
 
 interface Norm { id: number; effective_from: string; kg_per_tanker: number; pct: number }
 
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const cell = { padding: '6px 10px', borderBottom: '1px solid var(--border)', textAlign: 'left' as const };
 const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 

@@ -7,7 +7,6 @@ import { fetchTrip, fetchTrips } from '../lib/tripStore';
 import { ensureAcknowledgements } from '../lib/ack';
 import { buildAckWorkbook, loadAckDays } from '../lib/milkAckData';
 import { MAX_DOWNLOAD_DAYS } from '../lib/bmcReceiptsData';
-import { TEMPLATE_HEADERS } from '../lib/milkBulk';
 import { periodSheetName } from '../lib/sheetName';
 import { buildMilkAckRows, buildGroupedAckRows, buildAckSummary, ackTitle, ACK_COLUMNS } from '../lib/milkAckReport';
 import type { AckViewRow, AckGroup } from '../lib/milkAckReport';
@@ -16,12 +15,10 @@ import { authMiddleware } from '../middleware/auth';
 import {
   calculateEntryFinancials,
   formatDateDDMMYYYY,
-  getEffectiveSellingRate,
 } from '../lib/calculations';
 import {
   getSellingRateHistory,
   getZoneSettings,
-  isMissingSchemaError,
 } from '../lib/settingsStore';
 import { buildDailyPdfReport } from '../utils/pdfReport';
 import { buildReconciliation } from '../lib/reconReport';

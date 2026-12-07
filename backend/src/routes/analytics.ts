@@ -1,5 +1,4 @@
 import { loadPortalMilkRows } from '../lib/portalMilkRows';
-import { fetchAllPages } from '../lib/paging';
 import { Router } from 'express';
 import { supabase } from '../supabase';
 import { authMiddleware } from '../middleware/auth';
@@ -11,7 +10,6 @@ import {
 import {
   getSellingRateHistory,
   getZoneSettings,
-  isMissingSchemaError,
 } from '../lib/settingsStore';
 import { enrichTankerRow } from './tanker';
 import { fetchTrips } from '../lib/tripStore';

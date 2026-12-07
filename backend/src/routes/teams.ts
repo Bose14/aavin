@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { fetchTrips } from '../lib/tripStore';
-import { supabase } from '../supabase';
 import { computeActiveUsersPerTeam } from '../lib/teamCounts';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
