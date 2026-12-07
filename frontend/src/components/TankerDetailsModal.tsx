@@ -115,7 +115,7 @@ function formatStageFieldLabel(key: string): string {
 interface Figures { litres: number; fat_pct: number; snf_pct: number; sp_gr: number; kg: number; fat_kg: number; snf_kg: number }
 interface Diff { litres: number; fat_pct: number; snf_pct: number; kg: number; fat_kg: number; snf_kg: number }
 interface Row {
-  bmc_id: string; bmc_name: string; bmc_code: string | null; dc_number: string; cells: string[]; milk_type: string | null; mbrt: string | null;
+  bmc_id: string; bmc_name: string; bmc_code: string | null; dc_number: string; advice_no?: string; cells: string[]; milk_type: string | null; mbrt: string | null;
   dispatched: Figures; acknowledged: Figures | null; difference: Diff | null;
 }
 interface DispatchAck { gross_weight_kg: number | null; tare_weight_kg: number | null; net_weight_kg: number | null; silo: string | null; route_name: string | null; driver_name: string | null; acknowledged: boolean; rows: Row[] }
@@ -481,7 +481,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'baseline', marginBottom: 6 }}>
                     <strong style={{ fontSize: 14 }}>{r.bmc_name}</strong>
                     {r.bmc_code && <span style={{ fontSize: 12, color: '#64748b' }}>{r.bmc_code}</span>}
-                    <span style={{ fontSize: 12, color: '#64748b' }}>DC {r.dc_number} · cell {r.cells.join(', ')}</span>
+                    <span style={{ fontSize: 12, color: '#64748b' }}>{r.advice_no ? `Advice ${r.advice_no} · ` : ''}DC {r.dc_number} · cell {r.cells.join(', ')}</span>
                   </div>
                 )}
                 <Comparison row={r} />

@@ -90,7 +90,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
         const r = await fetchAllPages<any>((a, b) =>
           supabase
             .from('trip_loadings')
-            .select('id, trip_id, bmc_id, dc_number, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, route_name, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
+            .select('id, trip_id, bmc_id, dc_number, advice_no, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, route_name, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
             .in('trip_id', ids)
             .order('id')
             .range(a, b) as never,
@@ -151,7 +151,22 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
       ack: ackMap.get(`${l.trip_id}|${l.bmc_id}|${l.dc_number}`) ?? null,
     };
   });
-  liveRows = mergeInvoiceLines(liveRows);
+  // one line per BMC per DC (the acknowledgement is per DC); the invoice column then shows the advice number(s) of that line
+  const adviceOf = new Map<AckInput, string>();
+  liveRows.forEach((r, i) => { const a = String((live[i] as { advice_no?: string | null } | undefined)?.advice_no ?? '').trim(); if (a) adviceOf.set(r, a); });
+  const adviceByLine = new Map<string, string[]>();
+  const lineKey = (r: AckInput) => `${r.date}|${r.tanker}|${r.code ?? r.name}|${r.inv_no}|${r.shift}|${r.milk_type}`;
+  for (const r of liveRows) {
+    const a = adviceOf.get(r);
+    if (!a) continue;
+    const list = adviceByLine.get(lineKey(r)) ?? [];
+    if (!list.includes(a)) list.push(a);
+    adviceByLine.set(lineKey(r), list);
+  }
+  liveRows = mergeInvoiceLines(liveRows).map((r) => {
+    const advice = adviceByLine.get(lineKey(r));
+    return advice && advice.length > 0 ? { ...r, inv_no: advice.join('/') } : r;
+  });
   // CC to CC dispatches from our dairy sit in the same statement (kind CC, no route)
   const ccToCc = transfersToAckInputs((await listTransfers(dairyUnitId, { from, to })) as never);
   const liveDates = new Set(liveRows.map((r) => r.date));
