@@ -7,6 +7,7 @@ import api from '../../lib/api';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
+import AddBmcLinesModal from '../../components/AddBmcLinesModal';
 import { useTranslation } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -202,6 +203,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
   // Dialog Box Modal controls
   const [showEntryModal, setShowEntryModal] = useState(false);
   const [receiptForm, setReceiptForm] = useState<null | 'bmc' | 'cc'>(null);
+  const [addBmcTrip, setAddBmcTrip] = useState<any | null>(null);
   const [showGrossModal, setShowGrossModal] = useState(false);
   const [showTareModal, setShowTareModal] = useState(false);
   const [showExitModal, setShowExitModal] = useState(false);
@@ -1185,7 +1187,18 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                           <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
                             {formatLitres(t.quantity_dispatched)}
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAddBmcTrip(t);
+                              }}
+                              className="btn btn-secondary btn-sm"
+                              style={{ fontWeight: 700, padding: '4px 10px', marginRight: 6 }}
+                            >
+                              + Add BMC
+                            </button>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -3220,6 +3233,13 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
           mode={receiptForm === 'cc' ? 'cc' : 'gate'}
           onClose={() => setReceiptForm(null)}
           onSuccess={(msg) => { setSuccessMsg(msg); setGateViewMode('completed'); void fetchTankers(true); }}
+        />
+      )}
+      {addBmcTrip && (
+        <AddBmcLinesModal
+          trip={addBmcTrip}
+          onClose={() => setAddBmcTrip(null)}
+          onSuccess={(msg) => { setSuccessMsg(msg); void fetchTankers(true); }}
         />
       )}
     </Page>

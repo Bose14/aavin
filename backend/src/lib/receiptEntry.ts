@@ -91,31 +91,16 @@ function optionalNumber(v: unknown, label: string, max: number): { value: number
   return { value: n };
 }
 
-/** Checks the typed note and turns it into the shape the database function takes. */
-export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {}): { error?: string; plan?: ReceiptPlan } {
-  // a BMC sending its own note has no arrival yet (the gate records that later) but must say when it left
-  const arrival = opts.arrival !== false;
-  const dc = text(body.dc_number).toUpperCase();
-  if (!dc) return { error: 'DC number is required' };
-  const tanker = text(body.tanker_number).toUpperCase();
-  if (!tanker) return { error: 'Tanker number is required' };
-  const driver = text(body.driver_name);
-  if (!driver) return { error: 'Driver name is required' };
-  const seal = text(body.outlet_seal_no).toUpperCase();
-  if (!seal) return { error: 'Outlet seal number is required' };
-
-  const dispatchDate = text(body.dispatch_date);
-  const entryDate = text(body.entry_date);
-  if (!DATE_RE.test(dispatchDate)) return { error: 'Dispatch date is required' };
-  if (arrival && !DATE_RE.test(entryDate)) return { error: 'Entry date is required' };
-  const dispatchTime = text(body.dispatch_time);
-  const entryTime = text(body.entry_time);
-  if (dispatchTime && !TIME_RE.test(dispatchTime)) return { error: 'Dispatch time must look like 09:30 AM' };
-  if (arrival && !TIME_RE.test(entryTime)) return { error: 'Entry time is required (for example 02:15 PM)' };
-  if (!arrival && !dispatchTime) return { error: 'Dispatch time is required' };
-
-  if (!Array.isArray(body.lines) || body.lines.length === 0) return { error: 'Add at least one BMC line' };
-  if (body.lines.length > 6) return { error: 'A note can carry at most 6 BMCs' };
+/** Validates BMC lines and cell readings shared by receipt creation and appending remaining BMCs. */
+export function parseReceiptLines(rawLines: unknown, maxLines = 6): {
+  error?: string;
+  lines?: ReceiptLine[];
+  total_litres?: number;
+  weighted_fat?: number | null;
+  weighted_snf?: number | null;
+} {
+  if (!Array.isArray(rawLines) || rawLines.length === 0) return { error: 'Add at least one BMC line' };
+  if (rawLines.length > maxLines) return { error: `A note can carry at most ${maxLines} BMCs` };
 
   const lines: ReceiptLine[] = [];
   const seen = new Set<string>();
@@ -124,7 +109,7 @@ export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {})
   let snfLitres = 0;
   let fatBase = 0;
   let snfBase = 0;
-  for (const [i, raw] of (body.lines as ReceiptLineInput[]).entries()) {
+  for (const [i, raw] of (rawLines as ReceiptLineInput[]).entries()) {
     const n = i + 1;
     const bmcId = text(raw?.bmc_id);
     if (!bmcId) return { error: `Line ${n}: choose the BMC` };
@@ -159,11 +144,44 @@ export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {})
       if (fat.value != null) { fatLitres += litres * fat.value; fatBase += litres; }
       if (snf.value != null) { snfLitres += litres * snf.value; snfBase += litres; }
     }
-    // one BMC can appear only once: its cells are all on its line
     if (seen.has(bmcId)) return { error: `Line ${n}: this BMC is already on the note` };
     seen.add(bmcId);
     lines.push({ bmc_id: bmcId, advice_no: text(raw.advice_no).toUpperCase() || null, loadings });
   }
+
+  return {
+    lines,
+    total_litres: round2(total),
+    weighted_fat: fatBase > 0 ? Math.round((fatLitres / fatBase) * 100) / 100 : null,
+    weighted_snf: snfBase > 0 ? Math.round((snfLitres / snfBase) * 100) / 100 : null,
+  };
+}
+
+/** Checks the typed note and turns it into the shape the database function takes. */
+export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {}): { error?: string; plan?: ReceiptPlan } {
+  // a BMC sending its own note has no arrival yet (the gate records that later) but must say when it left
+  const arrival = opts.arrival !== false;
+  const dc = text(body.dc_number).toUpperCase();
+  if (!dc) return { error: 'DC number is required' };
+  const tanker = text(body.tanker_number).toUpperCase();
+  if (!tanker) return { error: 'Tanker number is required' };
+  const driver = text(body.driver_name);
+  if (!driver) return { error: 'Driver name is required' };
+  const seal = text(body.outlet_seal_no).toUpperCase();
+  if (!seal) return { error: 'Outlet seal number is required' };
+
+  const dispatchDate = text(body.dispatch_date);
+  const entryDate = text(body.entry_date);
+  if (!DATE_RE.test(dispatchDate)) return { error: 'Dispatch date is required' };
+  if (arrival && !DATE_RE.test(entryDate)) return { error: 'Entry date is required' };
+  const dispatchTime = text(body.dispatch_time);
+  const entryTime = text(body.entry_time);
+  if (dispatchTime && !TIME_RE.test(dispatchTime)) return { error: 'Dispatch time must look like 09:30 AM' };
+  if (arrival && !TIME_RE.test(entryTime)) return { error: 'Entry time is required (for example 02:15 PM)' };
+  if (!arrival && !dispatchTime) return { error: 'Dispatch time is required' };
+
+  const parsed = parseReceiptLines(body.lines);
+  if (parsed.error || !parsed.lines) return { error: parsed.error };
 
   return {
     plan: {
@@ -180,10 +198,10 @@ export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {})
       milk_type: text(body.milk_type) || null,
       vehicle_status: (['Approved', 'Alternate'].includes(text(body.vehicle_status)) ? text(body.vehicle_status) : null) as ReceiptPlan['vehicle_status'],
       delay_reason: text(body.delay_reason) || null,
-      lines,
-      total_litres: round2(total),
-      weighted_fat: fatBase > 0 ? Math.round((fatLitres / fatBase) * 100) / 100 : null,
-      weighted_snf: snfBase > 0 ? Math.round((snfLitres / snfBase) * 100) / 100 : null,
+      lines: parsed.lines,
+      total_litres: parsed.total_litres ?? 0,
+      weighted_fat: parsed.weighted_fat ?? null,
+      weighted_snf: parsed.weighted_snf ?? null,
     },
   };
 }

@@ -1070,6 +1070,109 @@ export interface DispatchEdit {
   advice_no?: string | null;
 }
 
+/** Appends remaining BMC lines to an existing trip before Gross Weighment is completed. */
+export async function appendTripBmcLines(
+  tripId: string,
+  dairyUnitId: string,
+  lines: ReceiptNoteInput['lines'],
+  userId?: string | null,
+): Promise<void> {
+  const { data: trip, error: tripErr } = await supabase
+    .from('tanker_trips')
+    .select('id, status, capacity_litres, cells, gross_weight_kg')
+    .eq('id', tripId)
+    .eq('dairy_unit_id', dairyUnitId)
+    .maybeSingle();
+  if (tripErr) throw new Error(tripErr.message);
+  if (!trip) throw new DispatchError('Tanker trip not found', 404);
+  if (trip.status !== 'vehicle_entered' && trip.status !== 'on_the_way') {
+    throw new DispatchError('BMCs can only be added before Gross Weighment is completed', 400);
+  }
+  if (trip.gross_weight_kg != null) {
+    throw new DispatchError('BMCs can only be added before Gross Weighment is completed', 400);
+  }
+
+  const { data: existingLoadings, error: loadErr } = await supabase
+    .from('trip_loadings')
+    .select('bmc_id, dc_number, outlet_seal_no, shift, milk_type, dispatch_time_text, dispatch_at, quantity_litres')
+    .eq('trip_id', tripId)
+    .order('id');
+  if (loadErr) throw new Error(loadErr.message);
+
+  const existingRows = existingLoadings ?? [];
+  const existingBmcIds = new Set(existingRows.map((r) => String(r.bmc_id)));
+  if (existingBmcIds.size + lines.length > 6) {
+    throw new DispatchError('A note can carry at most 6 BMCs', 400);
+  }
+  for (const l of lines) {
+    if (existingBmcIds.has(String(l.bmc_id))) {
+      throw new DispatchError('One of the selected BMCs is already recorded on this trip', 400);
+    }
+  }
+
+  const bmcIds = lines.map((l) => l.bmc_id);
+  const { data: bmcRows, error: bmcErr } = await supabase
+    .from('bmcs')
+    .select('id, dairy_unit_id')
+    .in('id', bmcIds);
+  if (bmcErr) throw new Error(bmcErr.message);
+  const validBmcs = new Set((bmcRows ?? []).filter((b) => String(b.dairy_unit_id) === String(dairyUnitId)).map((b) => String(b.id)));
+  if (validBmcs.size !== bmcIds.length) {
+    throw new DispatchError('A BMC on the note does not belong to this dairy unit', 400);
+  }
+
+  const existingTotal = existingRows.reduce((s, r) => s + Number(r.quantity_litres || 0), 0);
+  const addedTotal = lines.reduce((s, l) => s + l.loadings.reduce((ls, c) => ls + Number(c.quantity_litres || 0), 0), 0);
+  const newTotal = round2(existingTotal + addedTotal);
+  const cap = Number(trip.capacity_litres || 0);
+  if (cap > 0 && newTotal > cap) {
+    throw new DispatchError(`The note carries ${newTotal} litres, more than the tanker capacity of ${cap}`, 400);
+  }
+
+  const sample = existingRows[0] as Record<string, unknown> | undefined;
+  const inserts = lines.flatMap((l) =>
+    l.loadings.map((c) => ({
+      trip_id: tripId,
+      bmc_id: l.bmc_id,
+      cell_key: c.cell_key,
+      dc_number: (sample?.dc_number as string | null) ?? null,
+      advice_no: l.advice_no ?? null,
+      outlet_seal_no: (sample?.outlet_seal_no as string | null) ?? null,
+      cell_seal_no: c.manhole_seal_no ?? null,
+      valve_seal_no: c.valve_seal_no ?? null,
+      shift: (sample?.shift as string | null) ?? null,
+      milk_type: (sample?.milk_type as string | null) ?? 'RCM',
+      quantity_litres: c.quantity_litres,
+      fat_pct: c.fat_pct,
+      snf_pct: c.snf_pct,
+      temperature: c.temperature,
+      cob: c.cob,
+      dispatch_time_text: (sample?.dispatch_time_text as string | null) ?? null,
+      dispatch_at: (sample?.dispatch_at as string | null) ?? null,
+      created_by: userId ?? null,
+    })),
+  );
+
+  const { error: insErr } = await supabase.from('trip_loadings').insert(inserts);
+  if (insErr) throw new Error(insErr.message);
+
+  const cells = Array.isArray(trip.cells) ? [...(trip.cells as Array<{ cell_key: string; capacity_litres: number }>)] : [];
+  for (const l of lines) {
+    for (const c of l.loadings) {
+      if (!cells.some((x) => x.cell_key === c.cell_key)) {
+        cells.push({ cell_key: c.cell_key, capacity_litres: 0 });
+      }
+    }
+  }
+
+  const { error: updErr } = await supabase
+    .from('tanker_trips')
+    .update({ loaded_litres: newTotal, cells })
+    .eq('id', tripId)
+    .eq('dairy_unit_id', dairyUnitId);
+  if (updErr) throw new Error(updErr.message);
+}
+
 /**
  * Corrections to what each BMC loaded into each cell (litres, fat, SNF, temperature). `key` is the
  * compartment key `cell|bmc|dc`. When a BMC loaded a cell in several goes, the new total is shared out
