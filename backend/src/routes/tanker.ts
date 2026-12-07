@@ -50,7 +50,7 @@ import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
 import type { LegacyTripRow } from '../lib/tripStore';
 import { supabase } from '../supabase';
 import { computeActiveUsersPerTeam } from '../lib/teamCounts';
-import { syncTripAcknowledgements, litresFromNetWeight } from '../lib/ack';
+import { syncTripAcknowledgements, litresFromNetWeight, tankerAverageForTrip } from '../lib/ack';
 import { buildDispatchAckRows } from '../lib/tripDetails';
 
 const router = Router();
@@ -1362,6 +1362,13 @@ async function recordStageHandler(req: import('express').Request, res: import('e
         res.status(400).json({ error: 'received_fat_pct and received_snf_pct required for QC approval' });
         return;
       }
+      // The tanker's fat/SNF follow the BMC workings: each cell's result weighted by the litres loaded into that cell
+      try {
+        const avg = await tankerAverageForTrip(id, payload.received_quality, { fat, snf });
+        if (avg) { fat = Number(avg.fat.toFixed(2)); snf = Number(avg.snf.toFixed(2)); }
+      } catch (e) {
+        console.error('[ack] could not work out the tanker average for trip', id, (e as Error).message);
+      }
       stageStatus = 'done';
       stageData.qc_status = 'accepted';
       stageData.received_fat_pct = fat;
@@ -1537,6 +1544,50 @@ async function recordStageHandler(req: import('express').Request, res: import('e
 }
 
 // POST /tanker/:id/correct — Admin corrects stage data with mandatory reason
+/**
+ * Admin: recalculate the acknowledgements of finished trips in a date range with the tanker-average method.
+ * With dry_run true nothing is written and the first changes are listed.
+ */
+router.post('/recalculate-acknowledgements', requireRole('admin'), async (req, res) => {
+  try {
+    const { from, to, dry_run } = req.body as { from?: string; to?: string; dry_run?: boolean };
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    if (!from || !to || !dateRe.test(from) || !dateRe.test(to)) { res.status(400).json({ error: 'Choose a from and to date (YYYY-MM-DD).' }); return; }
+    const { data: trips, error } = await supabase
+      .from('tanker_trips')
+      .select('id, trip_date, received_fat_pct, received_snf_pct')
+      .eq('dairy_unit_id', req.profile.dairy_unit_id)
+      .eq('qc_status', 'accepted')
+      .not('received_litres', 'is', null)
+      .neq('status', 'cancelled')
+      .gte('trip_date', from)
+      .lte('trip_date', to)
+      .order('trip_date')
+      .limit(2000);
+    if (error) throw new Error(error.message);
+    const changes: Array<{ trip_id: string; trip_date: string; fat_before: number | null; fat_after: number; snf_before: number | null; snf_after: number }> = [];
+    let updated = 0;
+    for (const t of trips ?? []) {
+      const tripId = String(t.id);
+      const { data: qc } = await supabase.from('trip_stages').select('data').eq('trip_id', tripId).eq('stage_key', 'qc_completed').eq('status', 'done').order('done_at', { ascending: false }).limit(1);
+      const fb = { fat: Number(t.received_fat_pct ?? 0), snf: Number(t.received_snf_pct ?? 0) };
+      const avg = await tankerAverageForTrip(tripId, (qc?.[0]?.data as Record<string, unknown> | undefined)?.received_quality, fb);
+      if (!avg) continue;
+      const fat = Number(avg.fat.toFixed(2));
+      const snf = Number(avg.snf.toFixed(2));
+      if (changes.length < 50) changes.push({ trip_id: tripId, trip_date: String(t.trip_date), fat_before: t.received_fat_pct == null ? null : Number(t.received_fat_pct), fat_after: fat, snf_before: t.received_snf_pct == null ? null : Number(t.received_snf_pct), snf_after: snf });
+      if (dry_run) continue;
+      await updateTrip(tripId, { received_fat_pct: fat, received_snf_pct: snf }, req.profile.dairy_unit_id);
+      await applyWeightBasedLitres(tripId, req.profile.dairy_unit_id);
+      await syncTripAcknowledgements(tripId);
+      updated += 1;
+    }
+    res.json({ trips: (trips ?? []).length, updated, dry_run: Boolean(dry_run), sample: changes });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
 router.post('/:id/correct', requireRole('admin'), async (req, res) => {
   try {
     const dairyUnitId = req.profile.dairy_unit_id;

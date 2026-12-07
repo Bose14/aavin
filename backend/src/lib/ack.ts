@@ -2,8 +2,9 @@
  * Acknowledgement of each BMC's dispatch once a tanker has been received at the dairy unit.
  *
  * The dairy unit measures one received quantity for the whole tanker, so it is shared back to the
- * BMCs in proportion to the litres each one sent. Fat and SNF come from the QC test of the cell(s)
- * the BMC's milk was loaded into (BMCs sharing a cell share that cell's result).
+ * BMCs in proportion to the litres each one sent. Fat and SNF follow the BMC workings sheet: the QC result of
+ * each cell is weighted by the litres loaded into that cell to give one tanker average, and every BMC on the
+ * tanker is acknowledged at that average.
  */
 import { supabase } from '../supabase';
 
@@ -44,6 +45,28 @@ export function litresFromNetWeight(netKg: number, fat: number | null, snf: numb
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
+/** Litres loaded into each cell, over all BMCs of the tanker. */
+export function cellTotals(rows: AckInputRow[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of rows) for (const [cell, l] of Object.entries(r.cell_litres)) out[cell] = (out[cell] ?? 0) + l;
+  return out;
+}
+
+/** The tanker's fat and SNF: each cell's QC result weighted by the litres loaded into that cell (cells without a test use the fallback). */
+export function tankerAverage(cellLitres: Record<string, number>, cellQuality: Record<string, CellQuality>, fallback: CellQuality): CellQuality {
+  let total = 0;
+  let fat = 0;
+  let snf = 0;
+  for (const [cell, l] of Object.entries(cellLitres)) {
+    if (!(l > 0)) continue;
+    const q = cellQuality[cell] ?? fallback;
+    total += l;
+    fat += l * q.fat;
+    snf += l * q.snf;
+  }
+  return total > 0 ? { fat: fat / total, snf: snf / total } : fallback;
+}
+
 export function allocateAcknowledgements(
   rows: AckInputRow[],
   receivedLitres: number,
@@ -54,6 +77,7 @@ export function allocateAcknowledgements(
   const total = rows.reduce((s, r) => s + litresOf(r), 0);
   if (rows.length === 0 || total <= 0) return [];
 
+  const avg = tankerAverage(cellTotals(rows), cellQuality, fallback);
   let allocated = 0;
   return rows.map((row, idx) => {
     const own = litresOf(row);
@@ -61,19 +85,12 @@ export function allocateAcknowledgements(
     const ack = isLast ? r2(receivedLitres - allocated) : r2((own / total) * receivedLitres);
     allocated = r2(allocated + ack);
 
-    let fat = 0;
-    let snf = 0;
-    for (const [cell, l] of Object.entries(row.cell_litres)) {
-      const q = cellQuality[cell] ?? fallback;
-      fat += l * q.fat;
-      snf += l * q.snf;
-    }
     return {
       bmc_id: row.bmc_id,
       dc_number: row.dc_number,
       ack_litres: Math.max(0, ack),
-      ack_fat_pct: r4(own > 0 ? fat / own : fallback.fat),
-      ack_snf_pct: r4(own > 0 ? snf / own : fallback.snf),
+      ack_fat_pct: r4(avg.fat),
+      ack_snf_pct: r4(avg.snf),
     };
   });
 }
@@ -94,6 +111,20 @@ export function cellQualityFromQc(receivedQuality: unknown): Record<string, Cell
     s.snf += snf * w;
   }
   return Object.fromEntries(Object.entries(sums).map(([k, v]) => [k, { fat: v.fat / v.w, snf: v.snf / v.w }]));
+}
+
+/**
+ * Fat and SNF of the whole tanker for the QC form: the cells' QC results weighted by the litres actually loaded into
+ * each cell. Returns null when the trip has no loadings or no cell test, so the caller keeps its own figures.
+ */
+export async function tankerAverageForTrip(tripId: string, receivedQuality: unknown, fallback: CellQuality): Promise<CellQuality | null> {
+  const quality = cellQualityFromQc(receivedQuality);
+  if (Object.keys(quality).length === 0) return null;
+  const { data, error } = await supabase.from('trip_loadings').select('cell_key, quantity_litres').eq('trip_id', tripId);
+  if (error || !data || data.length === 0) return null;
+  const litres: Record<string, number> = {};
+  for (const l of data) litres[l.cell_key] = (litres[l.cell_key] ?? 0) + Number(l.quantity_litres);
+  return tankerAverage(litres, quality, fallback);
 }
 
 /**
