@@ -834,7 +834,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
           {gateSubTab === 'receipt' && !embedded && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('bmc')}>
-                + BMC to CC Tanker Dispatch Form
+                + BMCs to Dairy Tanker Dispatch Form
               </button>
               {isAdmin && (
                 <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('cc')}>
@@ -981,7 +981,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
-                  No tankers waiting. Use “+ BMC to CC Tanker Dispatch Form” when a tanker arrives with its despatch note
+                  No tankers waiting. Use “+ BMCs to Dairy Tanker Dispatch Form” when a tanker arrives with its despatch note
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
                   The despatch note is typed in once, and the tanker then moves straight on to Gross Weight.
