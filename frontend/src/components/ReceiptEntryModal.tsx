@@ -228,7 +228,15 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
         {isCc ? (
           <div style={{ padding: '1rem 1.5rem 1.25rem' }}><CcToCcForm onClose={onClose} onSuccess={onSuccess} /></div>
         ) : (
-        <form onSubmit={submit} style={{ padding: '1rem 1.5rem 1.25rem' }}>
+        <form
+          onSubmit={submit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON') {
+              e.preventDefault();
+            }
+          }}
+          style={{ padding: '1rem 1.5rem 1.25rem' }}
+        >
           {error && <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: 4, marginBottom: '0.75rem', fontSize: '0.85rem' }}>{error}</div>}
           {loading ? <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading…</div> : (
             <>
