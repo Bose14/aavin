@@ -89,7 +89,21 @@ const qcNav: NavItem[] = [
 ];
 
 const productionNav: NavItem[] = [
-  { to: '/production/delite', labelKey: 'navDeliteOps', fallbackLabel: 'Delite Operations' },
+  {
+    to: '/production/delite',
+    labelKey: 'navDeliteOps',
+    fallbackLabel: 'Operations',
+    children: [
+      { to: '/production/requests', labelKey: 'navProductionRequests', fallbackLabel: 'Production Requests' },
+      { to: '/production/charts', labelKey: 'navPrepCharts', fallbackLabel: 'Preparation Charts' },
+      { to: '/production/batches', labelKey: 'navBatches', fallbackLabel: 'Production Batches' },
+      { to: '/production/packing', labelKey: 'navPacking', fallbackLabel: 'Packing' },
+      { to: '/production/dispatch', labelKey: 'navMfgDispatch', fallbackLabel: 'Dispatch' },
+      { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },
+      { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Delite Daily Ledger' },
+      { to: '/production/day-close', labelKey: 'navDayClose', fallbackLabel: 'Day Close' },
+    ],
+  },
   { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
   { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
   { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
