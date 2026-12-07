@@ -720,19 +720,26 @@ router.get('/:id/dispatch-ack', async (req, res) => {
       lq = lq.eq('bmc_id', req.profile.bmc_id!);
       aq = aq.eq('bmc_id', req.profile.bmc_id!);
     }
-    const [{ data: loadings, error: lErr }, { data: acks, error: aErr }] = await Promise.all([lq, aq]);
+    // trip row, loadings and acknowledgements do not depend on each other: one round trip instead of three
+    const [{ data: loadings, error: lErr }, { data: acks, error: aErr }, { data: tripRow }] = await Promise.all([
+      lq,
+      aq,
+      supabase.from('tanker_trips').select('tanker_id, driver_name').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle(),
+    ]);
     if (lErr) throw new Error(lErr.message);
     if (aErr) throw new Error(aErr.message);
     const ids = [...new Set((loadings ?? []).map((l) => String(l.bmc_id)))];
-    const { data: bmcRows, error: bErr } = ids.length
-      ? await supabase.from('bmcs').select('id, name, bmc_code').in('id', ids)
-      : { data: [], error: null };
+    // BMC names and the tanker's route are likewise independent
+    const [{ data: bmcRows, error: bErr }, { data: tankerRow }] = await Promise.all([
+      ids.length
+        ? supabase.from('bmcs').select('id, name, bmc_code').in('id', ids)
+        : Promise.resolve({ data: [] as { id: unknown; name: unknown; bmc_code: unknown }[], error: null }),
+      tripRow?.tanker_id
+        ? supabase.from('tankers').select('route_name, driver_name').eq('id', tripRow.tanker_id).maybeSingle()
+        : Promise.resolve({ data: null as { route_name: string | null; driver_name: string | null } | null }),
+    ]);
     if (bErr) throw new Error(bErr.message);
-    const bmcs = new Map((bmcRows ?? []).map((b) => [String(b.id), { name: String(b.name), code: b.bmc_code ?? null }]));
-    const { data: tripRow } = await supabase.from('tanker_trips').select('tanker_id, driver_name').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle();
-    const { data: tankerRow } = tripRow?.tanker_id
-      ? await supabase.from('tankers').select('route_name, driver_name').eq('id', tripRow.tanker_id).maybeSingle()
-      : { data: null };
+    const bmcs = new Map((bmcRows ?? []).map((b) => [String(b.id), { name: String(b.name), code: (b.bmc_code as string | null) ?? null }]));
     const stageData = (key: string) => (found.stages.find((st) => st.stage_name === key)?.stage_data ?? {}) as Record<string, any>;
     const qc = stageData('qc_completed');
     const unloaded = stageData('unloaded');

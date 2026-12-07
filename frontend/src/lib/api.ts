@@ -53,6 +53,21 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL as string,
 });
 
+// Identical GETs that are in flight at the same moment (two components asking for the same list, a refresh timer
+// firing while a load is running) share one network call. Downloads and cancellable requests are left alone.
+const pendingGets = new Map<string, Promise<unknown>>();
+const plainGet = api.get.bind(api);
+api.get = ((url: string, config?: Parameters<typeof plainGet>[1]) => {
+  if (config?.responseType && config.responseType !== 'json') return plainGet(url, config);
+  if (config?.signal) return plainGet(url, config);
+  const key = `${url}?${JSON.stringify(config?.params ?? {})}`;
+  const existing = pendingGets.get(key);
+  if (existing) return existing;
+  const p = plainGet(url, config).finally(() => pendingGets.delete(key));
+  pendingGets.set(key, p);
+  return p;
+}) as typeof api.get;
+
 // Attach a fresh JWT to every request
 api.interceptors.request.use(async (config) => {
   if (!config.headers.Authorization) {
