@@ -15,6 +15,7 @@ import receiptsRouter from './routes/receipts';
 import productionRouter from './routes/production';
 import mfgRouter from './routes/mfg';
 import portalSyncRouter from './routes/portalSync';
+import cronRouter from './routes/cron';
 import transfersRouter from './routes/transfers';
 import teamsRouter from './routes/teams';
 import { clearAuthCache } from './middleware/auth';
@@ -133,6 +134,7 @@ app.use('/receipts', receiptsRouter);
 app.use('/production', productionRouter);
 app.use('/mfg', mfgRouter);
 app.use('/portal-sync', portalSyncRouter);
+app.use('/cron', rateLimit({ max: 20 }), cronRouter);
 app.use('/transfers', transfersRouter);
 
 // Unknown routes

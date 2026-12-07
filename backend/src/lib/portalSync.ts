@@ -15,6 +15,7 @@ const cfg = () => ({
 });
 
 export const portalConfigured = () => { const c = cfg(); return !!c.email && !!c.password; };
+export const portalUnitIds = (): string[] => cfg().units;
 export const portalAllowedFor = (dairyUnitId: string) => cfg().units.includes(String(dairyUnitId));
 
 let cached: { token: string; exp: number } | null = null;
@@ -55,7 +56,7 @@ export interface SyncResult {
   unmatched: Array<{ code: string; name: string }>;
 }
 
-export async function runMilkSync(dairyUnitId: string, userId: string, from: string, to: string): Promise<SyncResult> {
+export async function runMilkSync(dairyUnitId: string, userId: string | null, from: string, to: string): Promise<SyncResult> {
   // One sync at a time per dairy unit (a double click, or two people).
   const { data: busy, error: busyErr } = await supabase.from('portal_sync_runs').select('id')
     .eq('dairy_unit_id', dairyUnitId).eq('status', 'running').gte('started_at', new Date(Date.now() - 10 * 60_000).toISOString()).limit(1);
@@ -63,7 +64,7 @@ export async function runMilkSync(dairyUnitId: string, userId: string, from: str
   if (busy?.length) throw new Error('A sync is already running. Please wait for it to finish.');
 
   const { data: run, error: runErr } = await supabase.from('portal_sync_runs')
-    .insert({ dairy_unit_id: dairyUnitId, started_by: Number(userId), range_from: from, range_to: to }).select('id').single();
+    .insert({ dairy_unit_id: dairyUnitId, started_by: userId ? Number(userId) : null, range_from: from, range_to: to }).select('id').single();
   if (runErr) throw new Error(runErr.message);
   const runId = run.id as number;
 
