@@ -12,16 +12,15 @@ import {
   acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
+import { fail as sendFail } from '../lib/http';
+import { numericParams } from '../middleware/idParams';
 
 const router = Router();
+numericParams(router, 'id', 'productId');
 router.use(authMiddleware);
 router.use(requireRole('admin', 'production'));
 
-function fail(res: import('express').Response, req: import('express').Request, err: unknown) {
-  if (err instanceof MfgError) { console.warn('[mfg]', req.method, req.originalUrl, err.message); res.status(err.status).json({ error: err.message }); return; }
-  console.error('[api]', req.method, req.originalUrl, (err as Error).message);
-  res.status(500).json({ error: 'Something went wrong. Please try again.' });
-}
+const fail = (res: import('express').Response, req: import('express').Request, err: unknown) => sendFail(res, req, err, MfgError);
 const who = (req: import('express').Request) => ({ unit: req.profile.dairy_unit_id as string, id: String(req.profile.id), name: String(req.profile.full_name ?? req.user.email ?? 'Staff') });
 
 // GET /mfg/templates — products that can be produced, with their allowed ingredients

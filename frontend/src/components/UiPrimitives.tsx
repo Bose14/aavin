@@ -80,44 +80,6 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
   );
 }
 
-export function StatsGridSkeleton({ count = 6 }: { count?: number }) {
-  return (
-    <div className="stats-grid">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="stat-card">
-          <div className="skeleton skeleton-line sm" />
-          <div className="skeleton skeleton-line lg" />
-          <div className="skeleton skeleton-line md" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function ChartSkeleton({ height = 260 }: { height?: number }) {
-  return (
-    <div className="card chart-card">
-      <div className="skeleton skeleton-line md" style={{ marginBottom: 12 }} />
-      <div className="skeleton" style={{ height, borderRadius: 8 }} />
-    </div>
-  );
-}
-
-export function TableSkeleton({ rows = 5, cols = 6 }: { rows?: number; cols?: number }) {
-  return (
-    <div className="card table-card" style={{ padding: '1rem' }}>
-      <div className="skeleton skeleton-line md" style={{ marginBottom: 14 }} />
-      {Array.from({ length: rows }).map((_, r) => (
-        <div key={r} style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 10, marginBottom: 10 }}>
-          {Array.from({ length: cols }).map((__, c) => (
-            <div key={c} className="skeleton" style={{ height: 18 }} />
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function ConfirmDialog({
   open,
   title,

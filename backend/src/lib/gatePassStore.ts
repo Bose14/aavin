@@ -1,25 +1,5 @@
 import { supabase } from '../supabase';
 
-export interface StoredGatePass {
-  gate_pass_no: string;
-  gate_pass_number?: string;
-  date: string;
-  time: string;
-  sl_no?: string;
-  item?: string;
-  quantity?: string;
-  purpose?: string;
-  whether_returnable?: string;
-  to_whom_issued: string;
-  issued_by?: string;
-  vehicle_no: string;
-  issuing_officer?: string;
-  security_officer?: string;
-  received_by?: string;
-  remarks?: string;
-  created_at?: string;
-}
-
 /**
  * Next gate pass number (6-digit, zero padded) from the database sequence.
  * Numbers are unique and survive restarts/deploys; a number is consumed per call.

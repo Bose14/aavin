@@ -5,9 +5,8 @@
  */
 import ExcelJS from 'exceljs';
 import type { AckDay, AckRow } from './milkAck';
+import { ddmmyyyy, r2, r3 } from './common';
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 export interface RegisterRow {
   date: string; shift: string; invoice_no: string; source_code: number | null; source: string; tanker: string; milk_type: string;
@@ -87,7 +86,6 @@ export function buildBmcLoss(days: AckDay[]): { rows: BmcLossRow[]; total: BmcLo
   return { rows: all.map(fin), total: fin(t) };
 }
 
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const thin = { style: 'thin' as const };
 const box = { top: thin, bottom: thin, left: thin, right: thin };
 

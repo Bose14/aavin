@@ -128,21 +128,6 @@ export async function getBmcMilkType(bmcId: string): Promise<MilkType> {
   return data?.milk_type === 'BUFFALO' ? 'BUFFALO' : 'COW';
 }
 
-/** Rate for one fat/SNF reading of a BMC on a date, or an error message to show the user. */
-export async function resolveRate(args: {
-  dairyUnitId: string;
-  bmcId: string;
-  date: string;
-  fat: number;
-  snf: number;
-}): Promise<{ rate: number } | { error: string }> {
-  const milkType = await getBmcMilkType(args.bmcId);
-  const chart = await getChartFor(args.dairyUnitId, milkType, args.date);
-  if (!chart) return { error: `No ${milkType === 'BUFFALO' ? 'buffalo' : 'cow'} rate chart is set for ${args.date}. Ask the admin to add one.` };
-  const rate = lookupRate(chart, args.fat, args.snf);
-  return rate == null ? { error: outOfChartMessage(chart, args.fat, args.snf) } : { rate };
-}
-
 // ---------------------------------------------------------------------------
 // Validating an uploaded chart
 // ---------------------------------------------------------------------------

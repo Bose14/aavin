@@ -13,6 +13,7 @@ import ExcelJS from 'exceljs';
 import type { AckDay } from './milkAck';
 import { specificGravity } from './milkAck';
 import { periodSheetName } from './sheetName';
+import { ddmmyyyy } from './common';
 
 export interface PctSource {
   /** Fat and SNF % the BMC recorded for this code on this date, or null when not known. */
@@ -119,7 +120,6 @@ export function makePctSource(
   };
 }
 
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const thin = { style: 'thin' as const };
 const box = { top: thin, bottom: thin, left: thin, right: thin };
 

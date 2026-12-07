@@ -4,7 +4,8 @@ import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import type { BadgeTone } from '../../components/UiPrimitives';
-import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Chart {
@@ -14,7 +15,15 @@ interface Chart {
 export const CHART_TONE: Record<string, BadgeTone> = {
   draft: 'grey', submitted: 'amber', approved: 'green', issued: 'indigo', in_production: 'indigo', produced: 'green', closed: 'grey', cancelled: 'red',
 };
-const cell = { padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'left' as const };
+const columns: DataColumn<Chart>[] = [
+  { key: 'chart', header: 'Chart', render: (r) => r.chart_no, sortValue: (r) => r.chart_no, searchValue: (r) => `${r.chart_no} ${r.product_name}` },
+  { key: 'date', header: 'Date', render: (r) => formatDateDDMMYYYY(r.chart_date), sortValue: (r) => r.chart_date },
+  { key: 'product', header: 'Product', render: (r) => r.product_name, sortValue: (r) => r.product_name },
+  { key: 'batch', header: 'Batch (Lit)', align: 'right', render: (r) => Number(r.batch_litres).toLocaleString('en-IN'), sortValue: (r) => Number(r.batch_litres) },
+  { key: 'milk', header: 'Whole milk required (Lit)', align: 'right', render: (r) => <strong>{r.whole_milk_litres != null ? Math.round(r.whole_milk_litres).toLocaleString('en-IN') : '-'}</strong>, sortValue: (r) => r.whole_milk_litres ?? 0 },
+  { key: 'result', header: 'Result', render: (r) => r.status_ok ?? '-' },
+  { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={CHART_TONE[r.status] ?? 'grey'}>{r.status.replace('_', ' ')}</StatusBadge>, sortValue: (r) => r.status },
+];
 
 /** Step 3: every preparation chart with its status and the whole milk it needs. */
 export default function PrepCharts() {
@@ -32,25 +41,15 @@ export default function PrepCharts() {
         <button className="btn btn-primary" onClick={() => navigate('/production/charts/new')}>+ New chart</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      {loading ? <PageLoader /> : (
-        <div className="card" style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
-            <thead><tr style={{ background: '#f8fafc' }}>{['Chart', 'Date', 'Product', 'Batch (Lit)', 'Whole milk required (Lit)', 'Result', 'Status'].map((h) => <th key={h} style={{ ...cell, fontWeight: 700 }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {rows.length === 0 && <tr><td style={cell} colSpan={7}>No charts yet.</td></tr>}
-              {rows.map((r) => (
-                <tr key={r.id} onClick={() => navigate(`/production/charts/${r.id}`)} style={{ cursor: 'pointer' }}>
-                  <td style={cell}>{r.chart_no}</td><td style={cell}>{formatDateDDMMYYYY(r.chart_date)}</td><td style={cell}>{r.product_name}</td>
-                  <td style={cell}>{Number(r.batch_litres).toLocaleString('en-IN')}</td>
-                  <td style={{ ...cell, fontWeight: 700 }}>{r.whole_milk_litres != null ? Math.round(r.whole_milk_litres).toLocaleString('en-IN') : '-'}</td>
-                  <td style={cell}>{r.status_ok ?? '-'}</td>
-                  <td style={cell}><StatusBadge tone={CHART_TONE[r.status] ?? 'grey'}>{r.status.replace('_', ' ')}</StatusBadge></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        loading={loading}
+        rows={rows}
+        columns={columns}
+        getRowKey={(r) => String(r.id)}
+        onRowClick={(r) => navigate(`/production/charts/${r.id}`)}
+        searchPlaceholder="Search chart or product"
+        emptyMessage="No charts yet."
+      />
     </Page>
   );
 }

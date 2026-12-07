@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
+import { formatDateDDMMYYYY, getLocalTodayIso, formatNumber as n } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Tpl { id: number; name: string; pack_ml: number; pouches_per_crate: number; film_std_kg_per_1000: number | null }
 interface Run { id: number; run_no: string; entry_date: string; template_id: number; milk_l: number; pouches_packed: number; burst_pouches: number; spilled_l: number; film_kg: number; crates_used: number; film_std_kg: number | null; crates_std: number | null; unaccounted_l: number; reason: string | null; status: string }
-const cell = { padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
-const left = { ...cell, textAlign: 'left' as const };
-const inp = { height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6, width: 110, textAlign: 'right' as const };
-const n = (v: number | null | undefined, dp = 0) => (v == null ? '-' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 const blank = { entry_date: getLocalTodayIso(), milk_l: '', pouches_packed: '', burst_pouches: '0', spilled_l: '0', film_kg: '', crates_used: '', reason: '' };
 
 /** Step 8: packing. Milk taken from stock becomes pouches; film and crates are the consumables. */
@@ -48,7 +44,7 @@ export default function MfgPacking() {
   const edit = (r: Run) => { setEditId(r.id); setTplId(r.template_id); setF({ entry_date: r.entry_date, milk_l: String(r.milk_l), pouches_packed: String(r.pouches_packed), burst_pouches: String(r.burst_pouches), spilled_l: String(r.spilled_l), film_kg: String(r.film_kg), crates_used: String(r.crates_used), reason: r.reason ?? '' }); };
   const field = (k: keyof typeof blank, label: string) => (
     <label style={{ display: 'flex', flexDirection: 'column', fontSize: '0.78rem', gap: 2 }}>{label}
-      <input style={inp} inputMode="decimal" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      <input className="cell-input" inputMode="decimal" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
     </label>
   );
   return (
@@ -60,11 +56,11 @@ export default function MfgPacking() {
           <div className="card" style={{ padding: 12, marginBottom: 16 }}>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <label style={{ display: 'flex', flexDirection: 'column', fontSize: '0.78rem', gap: 2 }}>Pack
-                <select style={{ ...inp, width: 170, textAlign: 'left' }} value={tplId ?? ''} onChange={(e) => setTplId(Number(e.target.value))}>{tpls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                <select className="cell-input l" style={{ width: 170 }} value={tplId ?? ''} onChange={(e) => setTplId(Number(e.target.value))}>{tpls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', fontSize: '0.78rem', gap: 2 }}>Date<input style={{ ...inp, textAlign: 'left' }} type="date" value={f.entry_date} onChange={(e) => setF({ ...f, entry_date: e.target.value })} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', fontSize: '0.78rem', gap: 2 }}>Date<input className="cell-input l" type="date" value={f.entry_date} onChange={(e) => setF({ ...f, entry_date: e.target.value })} /></label>
               {field('milk_l', 'Milk taken (Lit)')}{field('pouches_packed', 'Pouches packed')}{field('burst_pouches', 'Burst pouches')}{field('spilled_l', 'Spilled (Lit)')}{field('film_kg', 'Film used (KG)')}{field('crates_used', 'Crates used')}
-              <label style={{ display: 'flex', flexDirection: 'column', fontSize: '0.78rem', gap: 2 }}>Reason (if any loss)<input style={{ ...inp, width: 200, textAlign: 'left' }} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', fontSize: '0.78rem', gap: 2 }}>Reason (if any loss)<input className="cell-input l" style={{ width: 200 }} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
               <button className="btn btn-primary" disabled={busy || !tplId || !f.milk_l} onClick={() => void save()}>{editId ? 'Update' : 'Save'}</button>
               {editId && <button className="btn btn-secondary" onClick={() => { setEditId(null); setF(blank); }}>Cancel</button>}
             </div>
@@ -76,23 +72,23 @@ export default function MfgPacking() {
             {tpl && (
               <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.82rem' }}>
                 Film standard (KG per 1000 pouches):
-                <input style={{ ...inp, width: 90 }} inputMode="decimal" value={std} onChange={(e) => setStd(e.target.value)} />
+                <input className="cell-input" style={{ width: 90 }} inputMode="decimal" value={std} onChange={(e) => setStd(e.target.value)} />
                 <button className="btn btn-secondary" disabled={busy} onClick={() => void run(() => api.put(`/mfg/pack-templates/${tpl.id}`, { film_std_kg_per_1000: std }), 'Could not save the standard.')}>Set</button>
                 <span>Pouches per crate: {tpl.pouches_per_crate}</span>
               </div>
             )}
           </div>
           <div className="card" style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
-              <thead><tr style={{ background: '#f8fafc' }}>{['Run', 'Date', 'Milk Lit', 'Packed', 'Burst', 'Unaccounted Lit', 'Film KG (std)', 'Crates (std)', 'Status', ''].map((h, i) => <th key={h + i} style={{ ...(i < 2 ? left : cell), fontWeight: 700 }}>{h}</th>)}</tr></thead>
+            <table className="data-grid">
+              <thead><tr style={{ background: '#f8fafc' }}>{['Run', 'Date', 'Milk Lit', 'Packed', 'Burst', 'Unaccounted Lit', 'Film KG (std)', 'Crates (std)', 'Status', ''].map((h, i) => <th key={h + i} className={i < 2 ? 'l' : undefined}>{h}</th>)}</tr></thead>
               <tbody>
-                {rows.length === 0 && <tr><td style={left} colSpan={10}>No packing runs yet.</td></tr>}
+                {rows.length === 0 && <tr><td className="l" colSpan={10}>No packing runs yet.</td></tr>}
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td style={left}>{r.run_no}</td><td style={left}>{formatDateDDMMYYYY(r.entry_date)}</td><td style={cell}>{n(r.milk_l, 1)}</td><td style={cell}>{n(r.pouches_packed)}</td><td style={cell}>{n(r.burst_pouches)}</td>
-                    <td style={cell}>{n(r.unaccounted_l, 1)}</td><td style={cell}>{n(r.film_kg, 2)} ({n(r.film_std_kg, 2)})</td><td style={cell}>{n(r.crates_used)} ({n(r.crates_std)})</td>
-                    <td style={cell}><StatusBadge tone={r.status === 'confirmed' ? 'green' : 'amber'}>{r.status}</StatusBadge></td>
-                    <td style={cell}>{r.status === 'open' && <><button className="btn btn-secondary" onClick={() => edit(r)}>Edit</button>{' '}<button className="btn btn-primary" disabled={busy} onClick={() => void run(() => api.post(`/mfg/packing/${r.id}/confirm`), 'Could not post.')}>Post to stock</button></>}</td>
+                    <td className="l">{r.run_no}</td><td className="l">{formatDateDDMMYYYY(r.entry_date)}</td><td>{n(r.milk_l, 1)}</td><td>{n(r.pouches_packed)}</td><td>{n(r.burst_pouches)}</td>
+                    <td>{n(r.unaccounted_l, 1)}</td><td>{n(r.film_kg, 2)} ({n(r.film_std_kg, 2)})</td><td>{n(r.crates_used)} ({n(r.crates_std)})</td>
+                    <td><StatusBadge tone={r.status === 'confirmed' ? 'green' : 'amber'}>{r.status}</StatusBadge></td>
+                    <td>{r.status === 'open' && <><button className="btn btn-secondary" onClick={() => edit(r)}>Edit</button>{' '}<button className="btn btn-primary" disabled={busy} onClick={() => void run(() => api.post(`/mfg/packing/${r.id}/confirm`), 'Could not post.')}>Post to stock</button></>}</td>
                   </tr>
                 ))}
               </tbody>

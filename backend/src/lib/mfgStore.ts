@@ -1,15 +1,14 @@
 import { supabase } from '../supabase';
 import {
-  calculateChart, validateChart, DEFAULT_CHART_SETTINGS,
+  calculateChart, DEFAULT_CHART_SETTINGS,
   type ChartHeader, type ChartLineInput, type ChartResult, type ChartSettings,
 } from './prepChart';
+import { DATE_RE, num } from './common';
 
 export class MfgError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 
-const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? 0 : Number(v));
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface MfgSettings extends ChartSettings {
   ok_band_pct: number; self_approve: boolean; approver_user_id: string | null;

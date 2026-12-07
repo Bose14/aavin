@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy, addDaysIso as addDays } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
@@ -38,12 +38,6 @@ const spanDays = (from: string, to: string) =>
   from && to ? Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1 : 0;
 
 const nf = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 0 });
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const addDays = (iso: string, n: number) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
 
 const HEAD = ['S.NO', 'Date', 'Team', 'CC Code', 'BMC', 'Capacity (Lts)', 'O/B', 'AM', 'PM', 'Total', 'To be sent', 'C/B (book)', 'Loaded Qty', 'ACT-CB', 'Diff', 'Cap. %', ''];
 
@@ -96,8 +90,6 @@ export default function AdminBmcReceipts() {
       setDownloading(false);
     }
   };
-
-  const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 
   const downloadPdf = async () => {
     setDownloading(true);
@@ -189,14 +181,14 @@ export default function AdminBmcReceipts() {
     <Page>
       <PageHeader title={ta ? 'பி.எம்.சி வரவுகள்' : 'BMC Receipts'} subtitle={ta ? 'தினமும் சேகரிக்கப்பட்ட பால் (காலை/மாலை), டேங்கரில் ஏற்றப்பட்டது மற்றும் மீதமுள்ள இருப்பு.' : 'Milk collected (AM / PM), what the tanker took and the balance left at each BMC, day by day. The morning and evening figures come from the portal (synced from the BMC Abstract Report).'} />
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+      <div className="rf-bar">
+        <label className="rf-field">
           {ta ? 'தொடக்கம்' : 'From'}
-          <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} style={input} />
+          <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} className="rf-input" />
         </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+        <label className="rf-field">
           {ta ? 'முடிவு' : 'To'}
-          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} style={input} />
+          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className="rf-input" />
         </label>
         <button type="button" className="rp-pdf" onClick={download} disabled={invalid || downloading || tooLongToDownload}>
           {downloading ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}

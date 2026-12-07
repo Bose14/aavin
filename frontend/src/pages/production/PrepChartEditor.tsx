@@ -23,9 +23,6 @@ interface Typed { qty: string; fat: string; snf: string }
 interface Loaded { id: number; chart_no: string; status: string; version: number; request_id: number | null; product_id: number; chart_date: string; batch_litres: number; batch_sg: number; target_fat_pct: number; target_snf_pct: number; remarks: string | null; issue?: { slip_no: string; acknowledged_at: string | null } | null; lines: Array<{ product_id: number; qty_entered: number | null; fat_pct: number; snf_pct: number }> }
 
 const f = (v: number | null | undefined, dp = 2) => (v == null || Number.isNaN(v) ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
-const cell = { padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
-const left = { ...cell, textAlign: 'left' as const };
-const box = { height: 32, padding: '0 6px', border: '1px solid var(--border)', borderRadius: 6, width: 100, textAlign: 'right' as const };
 
 /** Step 3: the preparation chart. The planner types the form fields; every other number is calculated by the server. */
 export default function PrepChartEditor() {
@@ -146,13 +143,13 @@ export default function PrepChartEditor() {
       {error && <ErrorBanner message={error} />}
 
       <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: 16, marginBottom: 12 }}>
-        <label>Product<br /><select style={{ ...box, width: 150, textAlign: 'left' }} disabled={dis || !isNew} value={productId ?? ''} onChange={(e) => { const t = templates.find((x) => x.product_id === Number(e.target.value)); if (t) { setProductId(t.product_id); setSg(String(t.batch_sg)); setTFat(String(t.target_fat_pct)); setTSnf(String(t.target_snf_pct)); setTyped({}); } }}>{templates.map((t) => <option key={t.product_id} value={t.product_id}>{t.product_name}</option>)}</select></label>
-        <label>Date<br /><input type="date" style={{ ...box, width: 140 }} disabled={dis} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-        <label>Batch (Lit)<br /><input type="number" style={box} disabled={dis} value={litres} onChange={(e) => setLitres(e.target.value)} /></label>
-        <label>Batch SG<br /><input type="number" step="0.00001" style={box} disabled={dis} value={sg} onChange={(e) => setSg(e.target.value)} /></label>
-        <label>Target fat %<br /><input type="number" step="0.01" style={box} disabled={dis} value={tFat} onChange={(e) => setTFat(e.target.value)} /></label>
-        <label>Target SNF %<br /><input type="number" step="0.01" style={box} disabled={dis} value={tSnf} onChange={(e) => setTSnf(e.target.value)} /></label>
-        <label style={{ flex: 1, minWidth: 160 }}>Remarks<br /><input style={{ ...box, width: '100%', textAlign: 'left' }} disabled={dis} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
+        <label>Product<br /><select className="cell-input l" style={{ width: 150 }} disabled={dis || !isNew} value={productId ?? ''} onChange={(e) => { const t = templates.find((x) => x.product_id === Number(e.target.value)); if (t) { setProductId(t.product_id); setSg(String(t.batch_sg)); setTFat(String(t.target_fat_pct)); setTSnf(String(t.target_snf_pct)); setTyped({}); } }}>{templates.map((t) => <option key={t.product_id} value={t.product_id}>{t.product_name}</option>)}</select></label>
+        <label>Date<br /><input type="date" className="cell-input" style={{ width: 140 }} disabled={dis} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label>Batch (Lit)<br /><input type="number" className="cell-input" disabled={dis} value={litres} onChange={(e) => setLitres(e.target.value)} /></label>
+        <label>Batch SG<br /><input type="number" step="0.00001" className="cell-input" disabled={dis} value={sg} onChange={(e) => setSg(e.target.value)} /></label>
+        <label>Target fat %<br /><input type="number" step="0.01" className="cell-input" disabled={dis} value={tFat} onChange={(e) => setTFat(e.target.value)} /></label>
+        <label>Target SNF %<br /><input type="number" step="0.01" className="cell-input" disabled={dis} value={tSnf} onChange={(e) => setTSnf(e.target.value)} /></label>
+        <label style={{ flex: 1, minWidth: 160 }}>Remarks<br /><input className="cell-input l" style={{ width: '100%' }} disabled={dis} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
       </div>
 
       {result && (
@@ -166,9 +163,9 @@ export default function PrepChartEditor() {
       {result && result.errors.length > 0 && <ErrorBanner message={result.errors.join(' · ')} />}
 
       <div className="card" style={{ overflowX: 'auto', marginBottom: 12 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+        <table className="data-grid data-grid--tight">
           <thead><tr style={{ background: '#f8fafc' }}>
-            {['Ingredient', 'Quantity', 'Fat %', 'SNF %', 'SG', 'Qty (KG)', 'Qty (Lit)', 'Fat (KG)', 'SNF (KG)'].map((h, i) => <th key={h} style={{ ...(i === 0 ? left : cell), fontWeight: 700 }}>{h}</th>)}
+            {['Ingredient', 'Quantity', 'Fat %', 'SNF %', 'SG', 'Qty (KG)', 'Qty (Lit)', 'Fat (KG)', 'SNF (KG)'].map((h, i) => <th key={h} className={i === 0 ? 'l' : undefined}>{h}</th>)}
           </tr></thead>
           <tbody>
             {template?.ingredients.map((ing) => {
@@ -176,19 +173,19 @@ export default function PrepChartEditor() {
               const bal = ing.role === 'balancing';
               return (
                 <tr key={ing.product_id} style={bal ? { background: '#f0f9ff' } : undefined}>
-                  <td style={left}>{ing.name}{bal ? ' (balancing)' : ''}</td>
-                  <td style={cell}>{bal ? <em style={{ color: 'var(--text-muted)' }}>calculated</em> : <><input type="number" step="any" min="0" style={box} disabled={dis} value={t?.qty ?? ''} onChange={(e) => setT(ing.product_id, 'qty', e.target.value)} /> {ing.qty_uom === 'kg' ? 'KG' : 'Lit'}</>}</td>
-                  <td style={cell}><input type="number" step="any" style={box} disabled={dis} value={t?.fat ?? (ing.default_fat_pct ?? '')} onChange={(e) => setT(ing.product_id, 'fat', e.target.value)} /></td>
-                  <td style={cell}>{ing.snf_mode === 'cream_formula' ? f(r?.snf_pct, 3) : <input type="number" step="any" style={box} disabled={dis} value={t?.snf ?? (ing.default_snf_pct ?? '')} onChange={(e) => setT(ing.product_id, 'snf', e.target.value)} />}</td>
-                  <td style={cell}>{f(r?.sg, 5)}</td><td style={cell}>{f(r?.qty_kg, 2)}</td><td style={{ ...cell, fontWeight: bal ? 700 : 400 }}>{f(r?.qty_l, 2)}</td><td style={cell}>{f(r?.kg_fat, 3)}</td><td style={cell}>{f(r?.kg_snf, 3)}</td>
+                  <td className="l">{ing.name}{bal ? ' (balancing)' : ''}</td>
+                  <td>{bal ? <em style={{ color: 'var(--text-muted)' }}>calculated</em> : <><input type="number" step="any" min="0" className="cell-input" disabled={dis} value={t?.qty ?? ''} onChange={(e) => setT(ing.product_id, 'qty', e.target.value)} /> {ing.qty_uom === 'kg' ? 'KG' : 'Lit'}</>}</td>
+                  <td><input type="number" step="any" className="cell-input" disabled={dis} value={t?.fat ?? (ing.default_fat_pct ?? '')} onChange={(e) => setT(ing.product_id, 'fat', e.target.value)} /></td>
+                  <td>{ing.snf_mode === 'cream_formula' ? f(r?.snf_pct, 3) : <input type="number" step="any" className="cell-input" disabled={dis} value={t?.snf ?? (ing.default_snf_pct ?? '')} onChange={(e) => setT(ing.product_id, 'snf', e.target.value)} />}</td>
+                  <td>{f(r?.sg, 5)}</td><td>{f(r?.qty_kg, 2)}</td><td style={{ fontWeight: bal ? 700 : 400 }}>{f(r?.qty_l, 2)}</td><td>{f(r?.kg_fat, 3)}</td><td>{f(r?.kg_snf, 3)}</td>
                 </tr>
               );
             })}
             {result && (
               <>
-                <tr style={{ fontWeight: 700, background: '#f8fafc' }}><td style={left}>Result</td><td style={cell} /><td style={cell}>{f(result.result_fat_pct, 3)}</td><td style={cell}>{f(result.result_snf_pct, 3)}</td><td style={cell} /><td style={cell}>{f(result.total_kg, 2)}</td><td style={cell} /><td style={cell}>{f(result.total_kg_fat, 3)}</td><td style={cell}>{f(result.total_kg_snf, 3)}</td></tr>
-                <tr><td style={left}>Reference (target × {template?.allowance_factor}%)</td><td style={cell} colSpan={6} /><td style={cell}>{f(result.reference_kg_fat, 3)}</td><td style={cell}>{f(result.reference_kg_snf, 3)}</td></tr>
-                <tr style={{ fontWeight: 700 }}><td style={left}>DIFF</td><td style={cell} colSpan={6} /><td style={{ ...cell, color: result.diff_fat < 0 ? '#b91c1c' : '#15803d' }}>{f(result.diff_fat, 3)}</td><td style={{ ...cell, color: result.diff_snf < 0 ? '#b91c1c' : '#15803d' }}>{f(result.diff_snf, 3)}</td></tr>
+                <tr style={{ fontWeight: 700, background: '#f8fafc' }}><td className="l">Result</td><td /><td>{f(result.result_fat_pct, 3)}</td><td>{f(result.result_snf_pct, 3)}</td><td /><td>{f(result.total_kg, 2)}</td><td /><td>{f(result.total_kg_fat, 3)}</td><td>{f(result.total_kg_snf, 3)}</td></tr>
+                <tr><td className="l">Reference (target × {template?.allowance_factor}%)</td><td colSpan={6} /><td>{f(result.reference_kg_fat, 3)}</td><td>{f(result.reference_kg_snf, 3)}</td></tr>
+                <tr style={{ fontWeight: 700 }}><td className="l">DIFF</td><td colSpan={6} /><td style={{ color: result.diff_fat < 0 ? '#b91c1c' : '#15803d' }}>{f(result.diff_fat, 3)}</td><td style={{ color: result.diff_snf < 0 ? '#b91c1c' : '#15803d' }}>{f(result.diff_snf, 3)}</td></tr>
               </>
             )}
           </tbody>

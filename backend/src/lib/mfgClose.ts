@@ -1,4 +1,4 @@
-const r3 = (v: number) => Math.round(v * 1000) / 1000;
+import { r3 } from './common';
 export interface Qty { kg: number; fat: number; snf: number; l: number; nos: number }
 const zero = (): Qty => ({ kg: 0, fat: 0, snf: 0, l: 0, nos: 0 });
 const add = (a: Qty, b: Qty): Qty => ({ kg: a.kg + b.kg, fat: a.fat + b.fat, snf: a.snf + b.snf, l: a.l + b.l, nos: a.nos + b.nos });

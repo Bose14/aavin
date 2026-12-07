@@ -1,9 +1,8 @@
 import { supabase } from '../supabase';
 import { MfgError, audit } from './mfgStore';
 import { adjustmentRow, countedQty, dailyLedger, type LedgerRaw, type Qty } from './mfgClose';
+import { DATE_RE, num } from './common';
 
-const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? 0 : Number(v));
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function trackedProducts(unit: string) {
   const { data, error } = await supabase.from('production_products').select('id, code, name, unit, kind, sort_order').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order');

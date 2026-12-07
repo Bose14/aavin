@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso } from '../../lib/format';
+import { getLocalTodayIso, ddmmyyyy } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
+import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { useTranslation } from '../../context/LanguageContext';
 
 interface Norm { id: number; effective_from: string; kg_per_tanker: number; pct: number }
 
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const cell = { padding: '6px 10px', borderBottom: '1px solid var(--border)', textAlign: 'left' as const };
-const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 
 export default function AdminNorms() {
   const { lang } = useTranslation();
@@ -65,6 +64,12 @@ export default function AdminNorms() {
     }
   };
 
+  const columns: DataColumn<Norm>[] = [
+    { key: 'from', header: ta ? 'நடைமுறைத் தேதி' : 'Effective from', sortValue: (n) => n.effective_from, render: (n) => (n.effective_from <= '2000-01-01' ? (ta ? 'தொடக்கம் (இயல்புநிலை)' : 'Start (default)') : ddmmyyyy(n.effective_from)) },
+    { key: 'kg', header: ta ? 'டேங்கருக்கு கி.கி' : 'Kg per tanker', align: 'right', render: (n) => n.kg_per_tanker },
+    { key: 'pct', header: ta ? 'சதவீதம் (%)' : 'Percentage (%)', align: 'right', render: (n) => n.pct },
+    { key: 'actions', header: '', render: (n) => (norms.length > 1 ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => void remove(n)}>{ta ? 'நீக்கு' : 'Remove'}</button> : null) },
+  ];
   const valid = Boolean(from) && kg !== '' && pct !== '' && Number(kg) >= 0 && Number(pct) >= 0;
 
   return (
@@ -77,50 +82,31 @@ export default function AdminNorms() {
       />
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          {ta ? 'நடைமுறைக்கு வரும் தேதி' : 'Effective from'}
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={input} />
-        </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          {ta ? 'டேங்கருக்கு கி.கி' : 'Kg per tanker'}
-          <input type="number" min={0} step="0.1" value={kg} onChange={(e) => setKg(e.target.value)} style={{ ...input, width: 110 }} />
-        </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          {ta ? 'அனுப்பப்பட்ட லிட்டரில் சதவீதம் (%)' : 'Percentage of litres sent (%)'}
-          <input type="number" min={0} step="0.001" value={pct} onChange={(e) => setPct(e.target.value)} style={{ ...input, width: 140 }} />
-        </label>
-        <button type="button" className="rp-pdf" disabled={saving || !valid} onClick={() => void save()}>{saving ? (ta ? 'சேமிக்கிறது…' : 'Saving…') : (ta ? 'விதிமுறைகளைச் சேமி' : 'Save norms')}</button>
-      </div>
+      <FormBar onSubmit={(e) => { e.preventDefault(); if (valid) void save(); }}>
+        <Field label={ta ? 'நடைமுறைக்கு வரும் தேதி' : 'Effective from'}>
+          <input type="date" className="field-input" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field label={ta ? 'டேங்கருக்கு கி.கி' : 'Kg per tanker'} size="sm">
+          <input type="number" min={0} step="0.1" className="field-input" value={kg} onChange={(e) => setKg(e.target.value)} />
+        </Field>
+        <Field label={ta ? 'அனுப்பப்பட்ட லிட்டரில் சதவீதம் (%)' : 'Percentage of litres sent (%)'}>
+          <input type="number" min={0} step="0.001" className="field-input" value={pct} onChange={(e) => setPct(e.target.value)} />
+        </Field>
+        <button className="btn btn-primary" disabled={saving || !valid}>{saving ? (ta ? 'சேமிக்கிறது…' : 'Saving…') : (ta ? 'விதிமுறைகளைச் சேமி' : 'Save norms')}</button>
+      </FormBar>
       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
         {ta
           ? 'புதிய விதிமுறைகள் நடைமுறைத் தேதியிலிருந்து அறிக்கைகளுக்குப் பொருந்தும்; முந்தைய தேதிகள் பழைய விதிமுறைகளைத் தக்கவைக்கும்.'
           : 'New norms apply to reports from the effective date onwards; earlier dates keep the norms they had. Saving on a date that already has norms replaces them.'}
       </p>
 
-      {loading ? (
-        <PageLoader />
-      ) : (
-        <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--white)', maxWidth: 560 }}>
-          <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.85rem' }}>
-            <thead>
-              <tr style={{ background: 'var(--bg)' }}>
-                <th style={cell}>{ta ? 'நடைமுறைத் தேதி' : 'Effective from'}</th><th style={cell}>{ta ? 'டேங்கருக்கு கி.கி' : 'Kg per tanker'}</th><th style={cell}>{ta ? 'சதவீதம் (%)' : 'Percentage (%)'}</th><th style={cell} />
-              </tr>
-            </thead>
-            <tbody>
-              {norms.map((n) => (
-                <tr key={n.id}>
-                  <td style={cell}>{n.effective_from <= '2000-01-01' ? (ta ? 'தொடக்கம் (இயல்புநிலை)' : 'Start (default)') : ddmmyyyy(n.effective_from)}</td>
-                  <td style={cell}>{n.kg_per_tanker}</td>
-                  <td style={cell}>{n.pct}</td>
-                  <td style={cell}>{norms.length > 1 && <button type="button" className="rp-pdf" onClick={() => void remove(n)}>{ta ? 'நீக்கு' : 'Remove'}</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        loading={loading}
+        rows={norms}
+        columns={columns}
+        getRowKey={(n) => String(n.id)}
+        searchable={false}
+      />
     </Page>
   );
 }

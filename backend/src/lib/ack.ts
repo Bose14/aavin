@@ -7,6 +7,7 @@
  * tanker is acknowledged at that average.
  */
 import { supabase } from '../supabase';
+import { r2 } from './common';
 
 export interface AckInputRow {
   bmc_id: string;
@@ -42,7 +43,6 @@ export function litresFromNetWeight(netKg: number, fat: number | null, snf: numb
   return Math.round(netKg / sg);
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /** Litres loaded into each cell, over all BMCs of the tanker. */

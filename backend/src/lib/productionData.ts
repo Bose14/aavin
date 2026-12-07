@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { supabase } from '../supabase';
-import { chunk, fetchAllPages } from './paging';
+import { fetchAllPages } from './paging';
 import { loadSentByDate } from './transferStore';
 import { loadAckDays } from './milkAckData';
 import {

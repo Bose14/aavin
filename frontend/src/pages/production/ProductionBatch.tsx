@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso } from '../../lib/format';
+import { getLocalTodayIso, formatNumber as n } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -16,10 +16,6 @@ interface Batch {
   chart_result: { result_fat_pct: number; result_snf_pct: number } | null;
 }
 interface Edit { actual: string; fat: string; snf: string; reason: string }
-const cell = { padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
-const left = { ...cell, textAlign: 'left' as const };
-const box = { height: 30, padding: '0 6px', border: '1px solid var(--border)', borderRadius: 6, width: 90, textAlign: 'right' as const };
-const n = (v: number | null | undefined, dp = 0) => (v == null ? '-' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 
 /** Steps 5 to 7: actual quantities against the chart, the post-production lab test, and posting to stock. */
 export default function ProductionBatch() {
@@ -68,21 +64,21 @@ export default function ProductionBatch() {
       </PageHeader>
       {error && <ErrorBanner message={error} />}
       <div className="card" style={{ overflowX: 'auto', marginBottom: 16 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
-          <thead><tr style={{ background: '#f8fafc' }}>{['Ingredient', 'Chart KG', 'Actual', 'Fat %', 'SNF %', 'Actual KG', 'Actual Lit', 'Fat KG', 'SNF KG', 'Diff KG', 'Reason'].map((h, i) => <th key={h} style={{ ...(i === 0 || i === 10 ? left : cell), fontWeight: 700 }}>{h}</th>)}</tr></thead>
+        <table className="data-grid data-grid--tight">
+          <thead><tr style={{ background: '#f8fafc' }}>{['Ingredient', 'Chart KG', 'Actual', 'Fat %', 'SNF %', 'Actual KG', 'Actual Lit', 'Fat KG', 'SNF KG', 'Diff KG', 'Reason'].map((h, i) => <th key={h} className={i === 0 || i === 10 ? 'l' : undefined}>{h}</th>)}</tr></thead>
           <tbody>
             {b.lines.map((l) => {
               const e = edit[l.product_id] ?? { actual: '', fat: '', snf: '', reason: '' };
               const big = Math.abs(l.deviation_kg) > tol;
               return (
                 <tr key={l.product_id}>
-                  <td style={left}>{l.name}{l.is_balancing ? ' (whole milk)' : ''}</td><td style={cell}>{n(l.chart_kg, 1)}</td>
-                  <td style={cell}>{open ? <input style={box} inputMode="decimal" value={e.actual} onChange={(x) => set(l.product_id, 'actual', x.target.value)} /> : n(l.actual_entered, 1)} <small>{l.qty_uom === 'L' ? 'Lit' : 'KG'}</small></td>
-                  <td style={cell}>{open ? <input style={{ ...box, width: 70 }} inputMode="decimal" value={e.fat} onChange={(x) => set(l.product_id, 'fat', x.target.value)} /> : n(l.fat_pct, 2)}</td>
-                  <td style={cell}>{open ? <input style={{ ...box, width: 70 }} inputMode="decimal" value={e.snf} onChange={(x) => set(l.product_id, 'snf', x.target.value)} /> : n(l.snf_pct, 2)}</td>
-                  <td style={cell}>{n(l.actual_kg, 1)}</td><td style={cell}>{n(l.actual_l, 1)}</td><td style={cell}>{n(l.kg_fat, 2)}</td><td style={cell}>{n(l.kg_snf, 2)}</td>
-                  <td style={{ ...cell, color: big ? '#b91c1c' : undefined, fontWeight: big ? 700 : 400 }}>{n(l.deviation_kg, 1)}</td>
-                  <td style={left}>{open ? <input style={{ ...box, width: 170, textAlign: 'left', borderColor: big && !e.reason ? '#dc2626' : undefined }} placeholder={big ? 'Reason required' : ''} value={e.reason} onChange={(x) => set(l.product_id, 'reason', x.target.value)} /> : (l.reason ?? '')}</td>
+                  <td className="l">{l.name}{l.is_balancing ? ' (whole milk)' : ''}</td><td>{n(l.chart_kg, 1)}</td>
+                  <td>{open ? <input className="cell-input" inputMode="decimal" value={e.actual} onChange={(x) => set(l.product_id, 'actual', x.target.value)} /> : n(l.actual_entered, 1)} <small>{l.qty_uom === 'L' ? 'Lit' : 'KG'}</small></td>
+                  <td>{open ? <input className="cell-input" style={{ width: 70 }} inputMode="decimal" value={e.fat} onChange={(x) => set(l.product_id, 'fat', x.target.value)} /> : n(l.fat_pct, 2)}</td>
+                  <td>{open ? <input className="cell-input" style={{ width: 70 }} inputMode="decimal" value={e.snf} onChange={(x) => set(l.product_id, 'snf', x.target.value)} /> : n(l.snf_pct, 2)}</td>
+                  <td>{n(l.actual_kg, 1)}</td><td>{n(l.actual_l, 1)}</td><td>{n(l.kg_fat, 2)}</td><td>{n(l.kg_snf, 2)}</td>
+                  <td style={{ color: big ? '#b91c1c' : undefined, fontWeight: big ? 700 : 400 }}>{n(l.deviation_kg, 1)}</td>
+                  <td className="l">{open ? <input className="cell-input l" style={{ width: 170, borderColor: big && !e.reason ? '#dc2626' : undefined }} placeholder={big ? 'Reason required' : ''} value={e.reason} onChange={(x) => set(l.product_id, 'reason', x.target.value)} /> : (l.reason ?? '')}</td>
                 </tr>
               );
             })}
@@ -95,9 +91,9 @@ export default function ProductionBatch() {
         <div className="card" style={{ padding: 12, marginBottom: 16 }}>
           <strong>Post-production lab test</strong>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
-            <input style={box} inputMode="decimal" placeholder="Fat %" value={lab.fat_pct} onChange={(e) => setLab({ ...lab, fat_pct: e.target.value })} />
-            <input style={box} inputMode="decimal" placeholder="SNF %" value={lab.snf_pct} onChange={(e) => setLab({ ...lab, snf_pct: e.target.value })} />
-            <input style={box} inputMode="decimal" placeholder="Sample Lit" value={lab.sample_qty_l} onChange={(e) => setLab({ ...lab, sample_qty_l: e.target.value })} />
+            <input className="cell-input" inputMode="decimal" placeholder="Fat %" value={lab.fat_pct} onChange={(e) => setLab({ ...lab, fat_pct: e.target.value })} />
+            <input className="cell-input" inputMode="decimal" placeholder="SNF %" value={lab.snf_pct} onChange={(e) => setLab({ ...lab, snf_pct: e.target.value })} />
+            <input className="cell-input" inputMode="decimal" placeholder="Sample Lit" value={lab.sample_qty_l} onChange={(e) => setLab({ ...lab, sample_qty_l: e.target.value })} />
             <button className="btn btn-secondary" disabled={busy || !lab.fat_pct || !lab.snf_pct} onClick={() => void addLab()}>Add test</button>
           </div>
           {b.lab.map((x) => <div key={x.id} style={{ marginTop: 6, fontSize: '0.85rem' }}>Fat {n(x.fat_pct, 2)}% · SNF {n(x.snf_pct, 2)}% · sample {n(x.sample_qty_l, 2)} Lit</div>)}
@@ -117,9 +113,9 @@ export default function ProductionBatch() {
 
       {open && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input style={{ ...box, width: 180, textAlign: 'left' }} placeholder="Team" value={team} onChange={(e) => setTeam(e.target.value)} />
+          <input className="cell-input l" style={{ width: 180 }} placeholder="Team" value={team} onChange={(e) => setTeam(e.target.value)} />
           <button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>Save</button>
-          <input style={{ ...box, width: 140 }} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input className="cell-input" style={{ width: 140 }} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           <button className="btn btn-primary" disabled={busy} onClick={() => void confirm()}>Confirm and post to stock</button>
         </div>
       )}

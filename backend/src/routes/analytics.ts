@@ -1,5 +1,4 @@
 import { loadPortalMilkRows } from '../lib/portalMilkRows';
-import { fetchAllPages } from '../lib/paging';
 import { Router } from 'express';
 import { supabase } from '../supabase';
 import { authMiddleware } from '../middleware/auth';
@@ -11,12 +10,12 @@ import {
 import {
   getSellingRateHistory,
   getZoneSettings,
-  isMissingSchemaError,
 } from '../lib/settingsStore';
 import { enrichTankerRow } from './tanker';
 import { fetchTrips } from '../lib/tripStore';
 import { STAGE_COLORS } from '../lib/tankerJourney';
 import type { StageRecordItem } from '../lib/tankerJourney';
+import { bmcFilter } from '../middleware/scope';
 
 const router = Router();
 router.use(authMiddleware);
@@ -135,9 +134,9 @@ router.get('/summary', async (req, res) => {
       return tq;
     })(),
     (async () => {
-      const bmcFilter = req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id;
+      const bmcScope = bmcFilter(req, bmc_id);
       try {
-        const { rows } = await fetchTrips({ dairyUnitId, from: fromDate, to: toDate, bmcId: bmcFilter });
+        const { rows } = await fetchTrips({ dairyUnitId, from: fromDate, to: toDate, bmcId: bmcScope });
         return {
           error: null,
           data: rows.map((r) => ({ quantity_dispatched: r.quantity_dispatched, received_qty: r.received_qty })),
@@ -540,9 +539,9 @@ router.get('/process', async (req, res) => {
       toDate = resolved.toDate;
     }
 
-    const bmcFilter = req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id;
+    const bmcScope = bmcFilter(req, bmc_id);
     const [tripsResult, unitsResult] = await Promise.all([
-      fetchTrips({ dairyUnitId, from: fromDate, to: toDate, bmcId: bmcFilter }),
+      fetchTrips({ dairyUnitId, from: fromDate, to: toDate, bmcId: bmcScope }),
       supabase
         .from('bmcs')
         .select('id, name, bmc_code, location')

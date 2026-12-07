@@ -3,11 +3,11 @@ import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 import { listRuns, loadAbstract, loadAnalytics, loadDetail, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
 import { validateSyncRange } from '../lib/portalSyncCore';
+import { todayIst } from '../lib/common';
 
 const router = Router();
 router.use(authMiddleware);
 
-const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
 // GET /portal-sync/status
 router.get('/status', requireRole('admin'), (req, res) => {

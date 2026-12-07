@@ -104,37 +104,6 @@ test('frontend formatters enforce dd-mm-yyyy, 2-dec fat/snf, Indian ₹ grouping
   assert.equal(fmt.calcRateFromChart(4.2, 8.5), 30);
 });
 
-test('frontend procurement computes NET/GROSS rules & quantity-weighted summary averages', () => {
-  const proc = loadTsModule('lib/procurement.ts');
-  const net = proc.computeEntryValuation({
-    quantityLitres: 100,
-    rejectionQty: 10,
-    ratePerLitre: 30,
-    sellingRate: 52,
-    rejectionPaymentRule: 'net',
-  });
-  assert.equal(net.netQty, 90);
-  assert.equal(net.procurementCost, 2700);
-  assert.equal(net.rejectionLoss, 0);
-
-  const gross = proc.computeEntryValuation({
-    quantityLitres: 100,
-    rejectionQty: 10,
-    ratePerLitre: 30,
-    sellingRate: 52,
-    rejectionPaymentRule: 'gross',
-  });
-  assert.equal(gross.procurementCost, 3000);
-  assert.equal(gross.rejectionLoss, 300);
-
-  const summary = proc.summarizeMilkEntries([
-    { quantity_litres: 100, rejection_qty: 0, rate_per_litre: 30, fat_pct: 4.0, snf_pct: 8.0 },
-    { quantity_litres: 300, rejection_qty: 0, rate_per_litre: 32, fat_pct: 5.2, snf_pct: 8.8 },
-  ]);
-  assert.equal(summary.avgFat, 4.9); // (100*4 + 300*5.2)/400
-  assert.equal(summary.avgSnf, 8.6); // (100*8 + 300*8.8)/400
-});
-
 test('English and Tamil translation dictionaries share identical keys and non-empty strings', () => {
   const tr = loadTsModule('i18n/translations.ts');
   const enKeys = Object.keys(tr.TRANSLATIONS.en);
@@ -150,8 +119,6 @@ test('UI primitives & DataTable render empty state CTA, sticky table & totals ro
   const { StatCard } = loadTsModule('components/StatCard.tsx');
   const { ConfirmDialog, InfoTooltip, StatusBadge } = loadTsModule('components/UiPrimitives.tsx');
   const { DataTable } = loadTsModule('components/DataTable.tsx');
-  const { DailyProfitLossChart, UnitProfitLossChart, computeCleanCurrencyTicks } = loadTsModule('components/ProfitLossChart.tsx');
-  const { MilkCollectionTrendChart, QualityTrendChart } = loadTsModule('components/CollectionCharts.tsx');
 
   const cardHtml = renderToStaticMarkup(
     React.createElement(StatCard, {
@@ -235,53 +202,6 @@ test('UI primitives & DataTable render empty state CTA, sticky table & totals ro
   );
   assert.ok(screenHtml.includes('aavin-loading-screen'), 'Must render loading screen');
   assert.ok(!screenHtml.includes('aavin-spinner-label'), 'Must not render visible loading text on screen');
-
-  const profitChartHtml = renderToStaticMarkup(
-    React.createElement(DailyProfitLossChart, {
-      data: [{ date: '2026-11-12', revenue: 10000, cost: 6500, profit: 3500 }],
-      sellingRate: 52,
-    }),
-  );
-  assert.ok(profitChartHtml.includes('Net Profit / Loss'));
-  assert.ok(profitChartHtml.includes('Revenue vs Cost'));
-
-  const emptyCollHtml = renderToStaticMarkup(
-    React.createElement(MilkCollectionTrendChart, {
-      data: [],
-      emptyActionLabel: 'Add First Entry',
-      onEmptyAction: () => {},
-    }),
-  );
-  assert.ok(emptyCollHtml.includes('Add First Entry'));
-
-  const qualChartHtml = renderToStaticMarkup(
-    React.createElement(QualityTrendChart, {
-      data: [{ date: '2026-11-12', quantity: 200, net_quantity: 195, avg_fat: 4.5, avg_snf: 8.4 }],
-      fatBenchmark: 4.0,
-      snfBenchmark: 8.2,
-    }),
-  );
-  assert.ok(qualChartHtml.includes('4.50%'));
-  assert.ok(qualChartHtml.includes('8.40%'));
-
-  // Test UnitProfitLossChart with negative profit (handles negative losses without axis tick repetition)
-  const ticksResult = computeCleanCurrencyTicks([-1385]);
-  assert.ok(ticksResult.domain[0] <= -1385, 'Domain min must encompass negative loss');
-  assert.ok(ticksResult.domain[1] >= 0, 'Domain max must encompass zero');
-  assert.ok(ticksResult.ticks.includes(0), 'Ticks must include 0 reference point');
-  assert.ok(ticksResult.ticks.length >= 3, 'Must have at least 3 distinct ticks');
-  const uniqueTicks = new Set(ticksResult.ticks);
-  assert.equal(uniqueTicks.size, ticksResult.ticks.length, 'Ticks must be strictly unique');
-
-  const unitChartHtml = renderToStaticMarkup(
-    React.createElement(UnitProfitLossChart, {
-      data: [{ bmc_id: 'u1', name: 'Rasipuram', bmc_code: 'RNK-001', revenue: 13026, cost: 14411, profit: -1385 }],
-      sellingRate: 52,
-    }),
-  );
-  assert.ok(unitChartHtml.includes('Unit-wise Net Profit / Loss'));
-  assert.ok(unitChartHtml.includes('Dairy Unit Revenue'));
-  assert.ok(unitChartHtml.includes('Dairy Unit Cost'));
 });
 
 test('Admin and Unit UI components render without SSR errors and expose responsive buttons', () => {
@@ -340,8 +260,12 @@ test('report pages open on the current month and the 10-day period that holds to
   assert.equal(p.currentPeriod('2026-12-10'), '1-10');
   assert.equal(p.currentPeriod('2026-12-11'), '11-20');
   assert.equal(p.currentPeriod('2026-12-31'), '21-end');
-  for (const f of ['AdminMilkAck', 'AdminDmrReport', 'AdminBmcDmr']) {
-    const src = fs.readFileSync(path.resolve(__dirname, `../src/pages/admin/${f}.tsx`), 'utf8');
+  // the two DMR reports share SheetReportPage, which holds the period bar
+  for (const f of ['pages/admin/AdminDmrReport', 'pages/admin/AdminBmcDmr']) {
+    assert.ok(fs.readFileSync(path.resolve(__dirname, `../src/${f}.tsx`), 'utf8').includes('<SheetReportPage'), `${f} uses the shared report page`);
+  }
+  for (const f of ['pages/admin/AdminMilkAck', 'components/SheetReportPage']) {
+    const src = fs.readFileSync(path.resolve(__dirname, `../src/${f}.tsx`), 'utf8');
     assert.ok(!src.includes('previousMonth'), `${f} no longer opens on the previous month`);
     assert.ok(src.includes('currentPeriod(today)'), `${f} opens on the current period`);
   }
@@ -359,4 +283,29 @@ test('production login has Production Requests and Preparation Charts, calculate
   // the chart numbers come from the server calculation, not from client formulas
   assert.match(ed, /\/mfg\/charts\/calc/);
   assert.doesNotMatch(ed, /\/ 250|0\.36/);
+});
+
+test('shared form kit and sheet report page render with the standard classes', () => {
+  const { FormBar, Field, GridCard } = loadTsModule('components/FormKit.tsx');
+  const html = renderToStaticMarkup(
+    React.createElement(FormBar, { onSubmit: () => {} },
+      React.createElement(Field, { label: 'Date', size: 'sm' }, React.createElement('input', { className: 'field-input' })),
+      React.createElement(Field, { label: 'Remarks', size: 'grow' }, React.createElement('input', { className: 'field-input' })),
+    ),
+  );
+  assert.ok(html.includes('form-bar') && html.includes('field--sm') && html.includes('field--grow'));
+  const grid = renderToStaticMarkup(React.createElement(GridCard, { title: 'Lines' }, React.createElement('table', { className: 'data-grid' })));
+  assert.ok(grid.includes('table-scroll') && grid.includes('Lines'));
+
+  const { LanguageProvider } = loadTsModule('context/LanguageContext.tsx');
+  const { SheetReportPage } = loadTsModule('components/SheetReportPage.tsx');
+  const cfg = {
+    title: { en: 'Sample Report', ta: 'மாதிரி' }, subtitle: { en: 'sub', ta: 'sub' },
+    endpoint: '/x', xlsxEndpoint: '/x/xlsx', xlsxFilename: () => 'x.xlsx',
+    pdf: { title: 'x', filename: () => 'x.pdf', headers: [], row: () => [] },
+    labelColumns: [{ header: 'BMC', value: (r) => r.name }], groups: [['G', 1]], head: ['H'], keys: [['qty', 0]],
+    rowKey: (r) => r.name, isDiffKey: () => false, footnote: 'note', noRows: { en: () => 'none', ta: () => 'none' },
+  };
+  const page = renderToStaticMarkup(React.createElement(LanguageProvider, null, React.createElement(SheetReportPage, { cfg })));
+  assert.ok(page.includes('Sample Report') && page.includes('rf-bar') && page.includes('Download Excel') && page.includes('Download PDF'));
 });

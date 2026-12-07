@@ -7,7 +7,6 @@ import { fetchTrip, fetchTrips } from '../lib/tripStore';
 import { ensureAcknowledgements } from '../lib/ack';
 import { buildAckWorkbook, loadAckDays } from '../lib/milkAckData';
 import { MAX_DOWNLOAD_DAYS } from '../lib/bmcReceiptsData';
-import { TEMPLATE_HEADERS } from '../lib/milkBulk';
 import { periodSheetName } from '../lib/sheetName';
 import { buildMilkAckRows, buildGroupedAckRows, buildAckSummary, ackTitle, ACK_COLUMNS } from '../lib/milkAckReport';
 import type { AckViewRow, AckGroup } from '../lib/milkAckReport';
@@ -16,18 +15,17 @@ import { authMiddleware } from '../middleware/auth';
 import {
   calculateEntryFinancials,
   formatDateDDMMYYYY,
-  getEffectiveSellingRate,
 } from '../lib/calculations';
 import {
   getSellingRateHistory,
   getZoneSettings,
-  isMissingSchemaError,
 } from '../lib/settingsStore';
 import { buildDailyPdfReport } from '../utils/pdfReport';
 import { buildReconciliation } from '../lib/reconReport';
 import type { ReconTripInput } from '../lib/reconReport';
 import { buildReconPdf } from '../lib/reconPdf';
 import { buildGatePassPdf } from '../lib/gatePassPdf';
+import { bmcFilter } from '../middleware/scope';
 
 const router = Router();
 router.use(authMiddleware);
@@ -71,7 +69,7 @@ interface ExportMilkRow {
 router.get('/milk/pdf', async (req, res) => {
   const { from, to, bmc_id, shift, quality } = req.query as Record<string, string>;
   const dairyUnitId = req.profile.dairy_unit_id;
-  const effectiveUnitId = req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id;
+  const effectiveUnitId = bmcFilter(req, bmc_id);
 
   const [settings, rateHistory, dairyUnitRes, prefix] = await Promise.all([
     getZoneSettings(dairyUnitId),
@@ -150,7 +148,7 @@ router.get('/milk/pdf', async (req, res) => {
 router.get('/milk', async (req, res) => {
   const { from, to, format = 'xlsx', bmc_id, shift, quality, search } = req.query as Record<string, string>;
   const dairyUnitId = req.profile.dairy_unit_id;
-  const effectiveUnitId = req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id;
+  const effectiveUnitId = bmcFilter(req, bmc_id);
 
   const [settings, rateHistory, prefix, profilesRes] = await Promise.all([
     getZoneSettings(dairyUnitId),
@@ -340,7 +338,7 @@ router.get('/gate-pass/:id', async (req, res) => {
   const dairyUnitId = req.profile.dairy_unit_id;
   const tripIdParam = req.params.id;
   try {
-    const found = await fetchTrip(dairyUnitId, tripIdParam);
+    const found = await fetchTrip(dairyUnitId, tripIdParam, bmcFilter(req));
     if (!found) {
       res.status(404).json({ error: 'Tanker trip record not found' });
       return;
@@ -475,7 +473,7 @@ router.get('/recon-report', requireRole('admin'), async (req, res) => {
 router.get('/tanker', async (req, res) => {
   const { from, to, format = 'xlsx', bmc_id, status, stage, waiting_team, delayed_only, search } = req.query as Record<string, string>;
   const dairyUnitId = req.profile.dairy_unit_id;
-  const effectiveUnitId = req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id;
+  const effectiveUnitId = bmcFilter(req, bmc_id);
   const settings = await getZoneSettings(dairyUnitId);
 
   let fetched;
@@ -593,7 +591,7 @@ router.get('/tanker', async (req, res) => {
 router.get('/tanker/daily-report', async (req, res) => {
   const { date, from, to, format = 'xlsx', bmc_id } = req.query as Record<string, string>;
   const dairyUnitId = req.profile.dairy_unit_id;
-  const effectiveUnitId = req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id;
+  const effectiveUnitId = bmcFilter(req, bmc_id);
   const settings = await getZoneSettings(dairyUnitId);
 
   const targetDate = date || (from === to && from ? from : undefined);
@@ -797,7 +795,7 @@ router.get('/tanker/:id', async (req, res) => {
 
   let found;
   try {
-    found = await fetchTrip(dairyUnitId, String(id));
+    found = await fetchTrip(dairyUnitId, String(id), bmcFilter(req));
   } catch (e) {
     console.error('[api]', req.method, req.originalUrl, (e as Error).message); res.status(500).json({ error: 'Something went wrong. Please try again.' });
     return;

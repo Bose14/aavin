@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
@@ -29,8 +29,6 @@ interface Day { date: string; ob: number; values: Record<string, number>; total_
 interface Ledger { product: Product; heads: Head[]; opening: { as_of: string; qty: number } | null; days: Day[] }
 
 const fmt = (v: number | null | undefined, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: 3 }));
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const labelStyle = { display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' } as const;
 
 export default function ProductionLedger() {
   const today = getLocalTodayIso();
@@ -203,8 +201,6 @@ export default function ProductionLedger() {
       setError(getApiErrorMessage(err, 'Could not download the file.'));
     }
   };
-
-  const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
   const downloadPdf = () => {
     if (!ledger) return;
     const headers = [
@@ -247,24 +243,24 @@ export default function ProductionLedger() {
   return (
     <Page>
       <PageHeader title="Product Stock Ledgers" subtitle="Daily opening balance, receipts, disposals and closing balance of each product. Each day's closing balance becomes the next day's opening balance." />
-      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+      <div className="rf-bar">
+        <label className="rf-field">
           Product
           <SearchSelect style={{ width: 260 }} value={productId == null ? '' : String(productId)} onChange={(v) => v && setProductId(Number(v))}
             options={toOptions(products, (p) => String(p.id), (p) => `${p.name} (${p.unit})`)} />
         </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+        <label className="rf-field">
           Month
-          <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={input} />
+          <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rf-input" />
         </label>
         <button type="button" className="rp-pdf" disabled={!ledger} onClick={() => void download()}>Download Excel</button>
         <button type="button" className="rp-pdf" disabled={!ledger} onClick={downloadPdf}>Download PDF</button>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap', margin: '0 0 12px', fontSize: '0.8rem' }}>
+      <div className="rf-bar">
         <span style={{ color: 'var(--text-muted)' }}>Opening balance on</span>
-        <input type="date" value={openDate} onChange={(e) => setOpenDate(e.target.value)} style={input} aria-label="Opening date" />
-        <input value={openQty} inputMode="decimal" placeholder={unit} onChange={(e) => setOpenQty(e.target.value)} style={{ ...input, width: 110 }} aria-label="Opening quantity" />
+        <input type="date" value={openDate} onChange={(e) => setOpenDate(e.target.value)} className="rf-input" aria-label="Opening date" />
+        <input value={openQty} inputMode="decimal" placeholder={unit} onChange={(e) => setOpenQty(e.target.value)} className="rf-input" style={{ width: 110 }} aria-label="Opening quantity" />
         <button type="button" className="rp-pdf" disabled={!openQty.trim() || !openDate} onClick={() => void saveOpening()}>Save opening</button>
         {!ledger?.opening && !loading && <span style={{ color: 'var(--text-muted)' }}>Set this once to start the ledger.</span>}
       </div>
@@ -346,20 +342,20 @@ export default function ProductionLedger() {
             <div className="modal-card" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
               <div className="modal-title">{form.id == null ? 'Add entry' : 'Edit entry'}: {ledger.product.name}</div>
               <div style={{ display: 'grid', gap: 10 }}>
-                <label style={labelStyle}>Date
-                  <input type="date" value={form.date} max={today} onChange={(e) => e.target.value && set({ date: e.target.value })} style={input} />
+                <label className="rf-field">Date
+                  <input type="date" value={form.date} max={today} onChange={(e) => e.target.value && set({ date: e.target.value })} className="rf-input" />
                 </label>
-                <label style={labelStyle}>Type of entry
+                <label className="rf-field">Type of entry
                   <SearchSelect value={form.type_code} onChange={(v) => set({ type_code: v })} placeholder="Choose…"
                     options={[
                       ...toOptions(types.filter((x) => x.direction === 'in'), (x) => x.code, (x) => `IN · ${x.label}`),
                       ...toOptions(types.filter((x) => x.direction === 'out'), (x) => x.code, (x) => `OUT · ${x.label}`),
                     ]} />
                 </label>
-                <label style={labelStyle}>Quantity ({unit})
-                  <input value={form.qty} inputMode="decimal" onChange={(e) => set({ qty: e.target.value })} style={input} />
+                <label className="rf-field">Quantity ({unit})
+                  <input value={form.qty} inputMode="decimal" onChange={(e) => set({ qty: e.target.value })} className="rf-input" />
                 </label>
-                <div style={labelStyle}>
+                <div className="rf-field">
                   <span>Party{t?.needs_party ? ' (required)' : ' (optional)'}</span>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <div style={{ flex: 1 }}>
@@ -369,21 +365,21 @@ export default function ProductionLedger() {
                     <button type="button" className="btn-secondary" onClick={() => setNewParty({ name: '', kind: 'union' })}>+ New party</button>
                   </div>
                 </div>
-                <label style={labelStyle}>Account (optional)
-                  <select value={form.account} onChange={(e) => set({ account: e.target.value })} style={input}>
+                <label className="rf-field">Account (optional)
+                  <select value={form.account} onChange={(e) => set({ account: e.target.value })} className="rf-input">
                     <option value="">None</option>
                     {ACCOUNTS.map((a) => <option key={a} value={a}>{a}</option>)}
                   </select>
                 </label>
-                <label style={labelStyle}>Reference (invoice / DC number, optional)
-                  <input value={form.reference} onChange={(e) => set({ reference: e.target.value })} style={input} maxLength={100} />
+                <label className="rf-field">Reference (invoice / DC number, optional)
+                  <input value={form.reference} onChange={(e) => set({ reference: e.target.value })} className="rf-input" maxLength={100} />
                 </label>
-                <label style={labelStyle}>Remark{t?.needs_remark ? ' (reason required)' : ' (optional)'}
-                  <input value={form.remark} onChange={(e) => set({ remark: e.target.value })} style={input} maxLength={500} />
+                <label className="rf-field">Remark{t?.needs_remark ? ' (reason required)' : ' (optional)'}
+                  <input value={form.remark} onChange={(e) => set({ remark: e.target.value })} className="rf-input" maxLength={500} />
                 </label>
                 {form.id != null && (
-                  <label style={labelStyle}>Reason for this change (required)
-                    <input value={form.reason} onChange={(e) => set({ reason: e.target.value })} style={input} maxLength={500} />
+                  <label className="rf-field">Reason for this change (required)
+                    <input value={form.reason} onChange={(e) => set({ reason: e.target.value })} className="rf-input" maxLength={500} />
                   </label>
                 )}
               </div>
@@ -401,11 +397,11 @@ export default function ProductionLedger() {
           <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">New party</div>
             <div style={{ display: 'grid', gap: 10 }}>
-              <label style={labelStyle}>Name
-                <input value={newParty.name} onChange={(e) => setNewParty({ ...newParty, name: e.target.value })} style={input} maxLength={120} />
+              <label className="rf-field">Name
+                <input value={newParty.name} onChange={(e) => setNewParty({ ...newParty, name: e.target.value })} className="rf-input" maxLength={120} />
               </label>
-              <label style={labelStyle}>Kind
-                <select value={newParty.kind} onChange={(e) => setNewParty({ ...newParty, kind: e.target.value })} style={input}>
+              <label className="rf-field">Kind
+                <select value={newParty.kind} onChange={(e) => setNewParty({ ...newParty, kind: e.target.value })} className="rf-input">
                   {PARTY_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </label>
@@ -423,8 +419,8 @@ export default function ProductionLedger() {
           <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-title">Cancel this entry?</div>
             <p style={{ fontSize: '0.85rem', margin: '0 0 8px' }}>The entry stays in the history but no longer counts in the stock.</p>
-            <label style={labelStyle}>Reason (required)
-              <input value={cancelling.reason} onChange={(e) => setCancelling({ ...cancelling, reason: e.target.value })} style={input} maxLength={500} />
+            <label className="rf-field">Reason (required)
+              <input value={cancelling.reason} onChange={(e) => setCancelling({ ...cancelling, reason: e.target.value })} className="rf-input" maxLength={500} />
             </label>
             <div className="modal-actions">
               <button type="button" className="btn-secondary" onClick={() => setCancelling(null)}>Keep entry</button>

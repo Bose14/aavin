@@ -128,6 +128,9 @@ export function formatCompactINR(value: number): string {
 }
 
 /** Format YYYY-MM-DD (or ISO timestamp) strictly as dd-mm-yyyy everywhere. */
+/** YYYY-MM-DD → DD/MM/YYYY (slashes, as printed on the statements). */
+export const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
 export function formatDateDDMMYYYY(input?: string | null): string {
   if (!input) return '—';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(input.trim());
@@ -156,10 +159,6 @@ export function formatShortDate(isoDate: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
   if (!m) return isoDate;
   return `${m[3]}-${m[2]}`;
-}
-
-export function formatFullDate(isoDate: string): string {
-  return formatDateDDMMYYYY(isoDate);
 }
 
 /** Format Fat % or SNF % always to 2 decimal places (e.g. 4.50, 8.20). */
@@ -227,13 +226,6 @@ export function addDaysIso(isoDate: string, deltaDays: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-/** Compute period-over-period percentage change label when baseline is non-zero. */
-export function calcPeriodDelta(curr: number, prev: number): string | null {
-  if (!prev) return null;
-  const raw = ((curr - prev) / Math.abs(prev)) * 100;
-  return `${curr >= prev ? '↑' : '↓'} ${Math.abs(raw).toFixed(1)}% vs prev`;
-}
-
 /** Download a binary file via authenticated API request and honor server Content-Disposition filename. */
 export async function triggerBlobDownload(
   endpoint: string,
@@ -259,4 +251,9 @@ export async function triggerBlobDownload(
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+/** Indian-grouped number with a fixed number of decimals; '-' when there is no value. */
+export function formatNumber(v: number | null | undefined, dp = 0): string {
+  return v == null ? '-' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
 }

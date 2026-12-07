@@ -3,6 +3,7 @@ import { supabase } from '../supabase';
 import { fetchAllPages } from './paging';
 import { addDays, buildReceiptDays, figureKey } from './bmcReceipts';
 import type { DayFigures, ReceiptBmc, ReceiptDay } from './bmcReceipts';
+import { ddmmyyyy } from './common';
 
 /** On-screen view is capped while the tables are being tested; downloads can cover up to a year. */
 export const MAX_VIEW_DAYS = 31;
@@ -149,7 +150,6 @@ const HEADERS = [
   'Capacity Utilization -%', '',
 ];
 
-const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 /** Excel file in the same layout as the October sheet. */
 export async function buildReceiptsWorkbook(days: ReceiptDay[], title: string): Promise<Buffer> {

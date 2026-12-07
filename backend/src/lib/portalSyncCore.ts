@@ -3,6 +3,7 @@
  * The portal returns one row per BMC per day with morning and evening cans/litres.
  */
 import { createHash } from 'node:crypto';
+import { r2, r3 } from './common';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -33,8 +34,6 @@ const num = (v: unknown): number | null => {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
-const r2 = (n: number) => Math.round(n * 100) / 100;
-const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** One line of the portal's detail response: a BMC's milk from one collection society in one shift. */
 export interface DetailRow {

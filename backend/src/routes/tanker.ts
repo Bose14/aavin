@@ -12,13 +12,11 @@ import {
 } from '../lib/settingsStore';
 import {
   deriveTankerJourneyState,
-  calculateTankerMetrics,
   TANKER_STAGES,
   STAGE_COLORS,
 } from '../lib/tankerJourney';
 import type {
   TankerStageKey,
-  PlantTeam,
   TripStatus,
   TankerTripInput,
   StageRecordItem,
@@ -48,11 +46,11 @@ import {
   bmcDispatchNote,
 } from '../lib/tripStore';
 import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
-import type { LegacyTripRow } from '../lib/tripStore';
 import { supabase } from '../supabase';
 import { computeActiveUsersPerTeam } from '../lib/teamCounts';
 import { syncTripAcknowledgements, litresFromNetWeight, tankerAverageForTrip } from '../lib/ack';
 import { buildDispatchAckRows } from '../lib/tripDetails';
+import { bmcFilter } from '../middleware/scope';
 
 const router = Router();
 router.use(authMiddleware);
@@ -280,15 +278,10 @@ export function slimTankerForClient<T extends Record<string, any>>(row: T): T {
   return { ...rest, stage_data: slimStageData, journey: slimJourney } as unknown as T;
 }
 
-/** Milk stock: collected (net of rejections) minus litres loaded on tankers. */
-export async function computeAvailableStock(dairyUnitId: string, bmcId?: string | null) {
-  return computeStock(dairyUnitId, bmcId);
-}
-
 // GET /tanker/stock — available milk stock
 router.get('/stock', async (req, res) => {
   try {
-    const bmcId = req.profile.role === 'bmc' ? req.profile.bmc_id : (req.query.bmc_id as string | undefined);
+    const bmcId = bmcFilter(req, req.query.bmc_id as string | undefined);
     res.json(await computeStock(req.profile.dairy_unit_id, bmcId));
   } catch (err) {
     sendError(res, err);
@@ -307,7 +300,7 @@ router.get('/destinations', requireRole('admin'), async (req, res) => {
 // GET /tanker/registered — tankers of this dairy unit with live capacity and availability
 router.get('/registered', async (req, res) => {
   try {
-    res.json(await listTankerAvailability(req.profile.dairy_unit_id, undefined, req.profile.role === 'bmc' ? req.profile.bmc_id : null));
+    res.json(await listTankerAvailability(req.profile.dairy_unit_id, undefined, bmcFilter(req)));
   } catch (err) {
     sendError(res, err);
   }
@@ -457,7 +450,7 @@ router.get('/stats', async (req, res) => {
       dairyUnitId,
       from,
       to,
-      bmcId: req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id,
+      bmcId: bmcFilter(req, bmc_id),
     });
 
 
@@ -593,7 +586,7 @@ router.get('/', async (req, res) => {
       dairyUnitId,
       from,
       to,
-      bmcId: req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id,
+      bmcId: bmcFilter(req, bmc_id),
     });
 
 
@@ -689,7 +682,7 @@ router.get('/:id', async (req, res) => {
   const dairyUnitId = req.profile.dairy_unit_id;
 
   try {
-    const found = await fetchTrip(dairyUnitId, String(req.params.id), req.profile.role === 'bmc' ? req.profile.bmc_id : null);
+    const found = await fetchTrip(dairyUnitId, String(req.params.id), bmcFilter(req));
     if (!found) {
       res.status(404).json({ error: 'Tanker dispatch record not found' });
       return;
@@ -783,7 +776,7 @@ router.post('/', requireRole('admin', 'gate'), async (req, res) => {
       return;
     }
 
-    const bmcId = req.profile.role === 'bmc' ? req.profile.bmc_id : body.bmc_id;
+    const bmcId = bmcFilter(req, body.bmc_id);
     if (!bmcId) {
       res.status(400).json({ error: 'bmc_id required' });
       return;
@@ -1105,7 +1098,7 @@ router.get('/:id/gate-pass', async (req, res) => {
   try {
     const idParam = String(req.params.id);
     const dairyUnitId = req.profile.dairy_unit_id;
-    const found = await fetchTrip(dairyUnitId, idParam);
+    const found = await fetchTrip(dairyUnitId, idParam, bmcFilter(req));
     if (!found) {
       res.status(404).json({ error: 'Tanker trip record not found' });
       return;
@@ -1545,50 +1538,6 @@ async function recordStageHandler(req: import('express').Request, res: import('e
 }
 
 // POST /tanker/:id/correct — Admin corrects stage data with mandatory reason
-/**
- * Admin: recalculate the acknowledgements of finished trips in a date range with the tanker-average method.
- * With dry_run true nothing is written and the first changes are listed.
- */
-router.post('/recalculate-acknowledgements', requireRole('admin'), async (req, res) => {
-  try {
-    const { from, to, dry_run } = req.body as { from?: string; to?: string; dry_run?: boolean };
-    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
-    if (!from || !to || !dateRe.test(from) || !dateRe.test(to)) { res.status(400).json({ error: 'Choose a from and to date (YYYY-MM-DD).' }); return; }
-    const { data: trips, error } = await supabase
-      .from('tanker_trips')
-      .select('id, trip_date, received_fat_pct, received_snf_pct')
-      .eq('dairy_unit_id', req.profile.dairy_unit_id)
-      .eq('qc_status', 'accepted')
-      .not('received_litres', 'is', null)
-      .neq('status', 'cancelled')
-      .gte('trip_date', from)
-      .lte('trip_date', to)
-      .order('trip_date')
-      .limit(2000);
-    if (error) throw new Error(error.message);
-    const changes: Array<{ trip_id: string; trip_date: string; fat_before: number | null; fat_after: number; snf_before: number | null; snf_after: number }> = [];
-    let updated = 0;
-    for (const t of trips ?? []) {
-      const tripId = String(t.id);
-      const { data: qc } = await supabase.from('trip_stages').select('data').eq('trip_id', tripId).eq('stage_key', 'qc_completed').eq('status', 'done').order('done_at', { ascending: false }).limit(1);
-      const fb = { fat: Number(t.received_fat_pct ?? 0), snf: Number(t.received_snf_pct ?? 0) };
-      const avg = await tankerAverageForTrip(tripId, (qc?.[0]?.data as Record<string, unknown> | undefined)?.received_quality, fb);
-      if (!avg) continue;
-      const fat = Number(avg.fat.toFixed(2));
-      const snf = Number(avg.snf.toFixed(2));
-      if (changes.length < 50) changes.push({ trip_id: tripId, trip_date: String(t.trip_date), fat_before: t.received_fat_pct == null ? null : Number(t.received_fat_pct), fat_after: fat, snf_before: t.received_snf_pct == null ? null : Number(t.received_snf_pct), snf_after: snf });
-      if (dry_run) continue;
-      await updateTrip(tripId, { received_fat_pct: fat, received_snf_pct: snf }, req.profile.dairy_unit_id);
-      await applyWeightBasedLitres(tripId, req.profile.dairy_unit_id);
-      await syncTripAcknowledgements(tripId);
-      updated += 1;
-    }
-    res.json({ trips: (trips ?? []).length, updated, dry_run: Boolean(dry_run), sample: changes });
-  } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-});
-
 router.post('/:id/correct', requireRole('admin'), async (req, res) => {
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
@@ -1792,7 +1741,7 @@ router.get('/export/stage-wise', async (req, res) => {
       dairyUnitId,
       from,
       to,
-      bmcId: req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id,
+      bmcId: bmcFilter(req, bmc_id),
     });
 
 
@@ -1856,7 +1805,7 @@ router.get('/export/pdf', async (req, res) => {
       dairyUnitId,
       from,
       to,
-      bmcId: req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id,
+      bmcId: bmcFilter(req, bmc_id),
     });
 
 
@@ -1932,7 +1881,7 @@ router.delete('/:id', requireRole('admin'), async (req, res) => {
     const result = await deleteTrip(
       req.profile.dairy_unit_id,
       String(req.params.id),
-      req.profile.role === 'bmc' ? req.profile.bmc_id : null,
+      bmcFilter(req),
     );
     if (result === 'not_found') {
       res.status(404).json({ error: 'Tanker dispatch record not found' });

@@ -12,17 +12,16 @@ import { buildBmcLoss, buildBmcLossWorkbook, buildReceiptRegister, buildRegister
 import {
   buildLedgerWorkbook, buildStatementWorkbook, getProduct, listProducts, loadLedger, loadStatement, loadTypes,
 } from '../lib/productionData';
+import { DATE_RE } from '../lib/common';
+import { fail } from '../lib/http';
+import { numericParams } from '../middleware/idParams';
 
 const router = Router();
+numericParams(router, 'id', 'productId');
 router.use(authMiddleware);
 router.use(requireRole('admin', 'production'));
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const fail = (res: import('express').Response, req: import('express').Request, err: unknown) => {
-  console.error('[api]', req.method, req.originalUrl, (err as Error).message);
-  res.status(500).json({ error: 'Something went wrong. Please try again.' });
-};
 
 // GET /production/products
 router.get('/products', async (req, res) => {
