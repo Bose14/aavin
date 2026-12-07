@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Line { product_id: number; name: string; qty_uom: string; is_balancing: boolean; chart_kg: number; actual_entered: number; fat_pct: number; snf_pct: number; actual_kg: number; actual_l: number; kg_fat: number; kg_snf: number; deviation_kg: number; reason: string | null }
@@ -39,7 +39,7 @@ export default function ProductionBatch() {
     try { apply((await api.get<Batch>(`/mfg/batches/${id}`)).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the batch.')); }
   }, [id]);
   useEffect(() => { void load(); }, [load]);
-  if (!b) return <Page>{error ? <ErrorBanner message={error} /> : <LoadingSpinner />}</Page>;
+  if (!b) return <Page>{error ? <ErrorBanner message={error} /> : <PageLoader />}</Page>;
   const open = b.status === 'open';
   const set = (pid: number, k: keyof Edit, v: string) => setEdit({ ...edit, [pid]: { ...edit[pid], [k]: v } });
   const save = async () => {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface L { product_id: number; name: string; unit: string; system_qty: number; physical_qty: number | null; diff_qty: number | null; reason: string }
@@ -47,7 +47,7 @@ export default function MfgDayClose() {
         {d && <StatusBadge tone={closed ? 'green' : 'amber'}>{closed ? 'closed' : d.status === 'open' ? 'draft' : 'not started'}</StatusBadge>}
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      {!d ? <LoadingSpinner /> : (
+      {!d ? <PageLoader /> : (
         <>
           <div className="card" style={{ overflowX: 'auto', marginBottom: 12 }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>

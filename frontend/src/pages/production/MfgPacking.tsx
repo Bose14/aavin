@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Tpl { id: number; name: string; pack_ml: number; pouches_per_crate: number; film_std_kg_per_1000: number | null }
@@ -55,7 +55,7 @@ export default function MfgPacking() {
     <Page>
       <PageHeader title="Packing" subtitle="Milk taken from stock, pouches packed, burst pouches and the film and crates used." />
       {error && <ErrorBanner message={error} />}
-      {loading ? <LoadingSpinner /> : (
+      {loading ? <PageLoader /> : (
         <>
           <div className="card" style={{ padding: 12, marginBottom: 16 }}>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>

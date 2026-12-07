@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { CHART_TONE } from './PrepCharts';
 
@@ -136,7 +136,7 @@ export default function PrepChartEditor() {
     if (smp) setT(smp.product_id, 'qty', String(Math.round(suggestion.smp_kg * 10) / 10));
   };
 
-  if (loading) return <Page><LoadingSpinner /></Page>;
+  if (loading) return <Page><PageLoader /></Page>;
   const dis = readOnly || busy;
   return (
     <Page>

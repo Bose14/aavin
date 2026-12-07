@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Q { kg: number; fat: number; snf: number; l: number; nos: number }
@@ -31,7 +31,7 @@ export default function MfgDailyLedger() {
         <button className="btn btn-secondary" onClick={() => window.print()}>Print</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      {!data ? <LoadingSpinner /> : (
+      {!data ? <PageLoader /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
             <thead><tr style={{ background: '#f8fafc' }}>{head.map((h, i) => <th key={h} style={{ ...(i ? cell : left), fontWeight: 700 }}>{h}</th>)}</tr></thead>

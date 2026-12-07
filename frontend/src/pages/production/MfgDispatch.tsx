@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Tpl { id: number; name: string; pack_ml: number }
@@ -59,7 +59,7 @@ export default function MfgDispatch() {
     <Page>
       <PageHeader title="Dispatch" subtitle="Gate pass and weighment. Net weight = gross - tare, checked against the expected weight." />
       {error && <ErrorBanner message={error} />}
-      {loading ? <LoadingSpinner /> : (
+      {loading ? <PageLoader /> : (
         <>
           <div className="card" style={{ padding: 12, marginBottom: 16 }}>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>

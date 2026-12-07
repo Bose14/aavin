@@ -4,7 +4,7 @@ import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import type { BadgeTone } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Template { product_id: number; product_name: string }
@@ -69,7 +69,7 @@ export default function ProductionRequests() {
         <label style={{ flex: 1, minWidth: 180 }}>Remarks<br /><input style={{ ...input, width: '100%' }} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} /></label>
         <button className="btn btn-primary" disabled={busy || templates.length === 0}>Add request</button>
       </form>
-      {loading ? <LoadingSpinner /> : (
+      {loading ? <PageLoader /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
             <thead><tr style={{ background: '#f8fafc' }}>{['Request', 'Date', 'Product', 'Quantity (Lit)', 'Team', 'Status', ''].map((h) => <th key={h} style={{ ...cell, fontWeight: 700 }}>{h}</th>)}</tr></thead>

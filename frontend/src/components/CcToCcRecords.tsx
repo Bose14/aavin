@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
 import { ErrorBanner } from './UiPrimitives';
-import { LoadingSpinner } from './LoadingSpinner';
+import { PageLoader } from './LoadingSpinner';
 
 interface Transfer {
   id: number; transfer_date: string; sent_at: string | null; vehicle_number: string; driver_name: string | null; dc_number: string | null;
@@ -53,7 +53,7 @@ export default function CcToCcRecords() {
       </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading ? (
-        <div style={{ padding: '2rem 0', display: 'flex', justifyContent: 'center' }}><LoadingSpinner size="md" label="Loading…" /></div>
+        <PageLoader />
       ) : rows.length === 0 ? (
         <p style={{ color: 'var(--text-muted)' }}>No Dairy to Dairy dispatches in this period.</p>
       ) : (

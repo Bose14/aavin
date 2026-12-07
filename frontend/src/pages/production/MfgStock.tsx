@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Row { product_id: number; name: string; unit: string; qty_nos: number; qty_kg: number; qty_l: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
@@ -40,7 +40,7 @@ export default function MfgStock() {
     <Page>
       <PageHeader title="Stock" subtitle="Quantity, total fat and total SNF of every product. Fat % and SNF % are calculated." />
       {error && <ErrorBanner message={error} />}
-      {loading ? <LoadingSpinner /> : (
+      {loading ? <PageLoader /> : (
         <div className="card" style={{ overflowX: 'auto', marginBottom: 16 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
             <thead><tr style={{ background: '#f8fafc' }}>{['Product', 'KG', 'Lit', 'Nos', 'Fat KG', 'SNF KG', 'Fat %', 'SNF %'].map((h, i) => <th key={h} style={{ ...(i ? cell : left), fontWeight: 700 }}>{h}</th>)}</tr></thead>
