@@ -49,6 +49,7 @@ import { supabase } from '../supabase';
 import { computeActiveUsersPerTeam } from '../lib/teamCounts';
 import { syncTripAcknowledgements, litresFromNetWeight, tankerAverageForTrip } from '../lib/ack';
 import { buildDispatchAckRows } from '../lib/tripDetails';
+import { bmcFilter } from '../middleware/scope';
 
 const router = Router();
 router.use(authMiddleware);
@@ -279,7 +280,7 @@ export function slimTankerForClient<T extends Record<string, any>>(row: T): T {
 // GET /tanker/stock — available milk stock
 router.get('/stock', async (req, res) => {
   try {
-    const bmcId = req.profile.role === 'bmc' ? req.profile.bmc_id : (req.query.bmc_id as string | undefined);
+    const bmcId = bmcFilter(req, req.query.bmc_id as string | undefined);
     res.json(await computeStock(req.profile.dairy_unit_id, bmcId));
   } catch (err) {
     sendError(res, err);
@@ -298,7 +299,7 @@ router.get('/destinations', requireRole('admin'), async (req, res) => {
 // GET /tanker/registered — tankers of this dairy unit with live capacity and availability
 router.get('/registered', async (req, res) => {
   try {
-    res.json(await listTankerAvailability(req.profile.dairy_unit_id, undefined, req.profile.role === 'bmc' ? req.profile.bmc_id : null));
+    res.json(await listTankerAvailability(req.profile.dairy_unit_id, undefined, bmcFilter(req)));
   } catch (err) {
     sendError(res, err);
   }
@@ -448,7 +449,7 @@ router.get('/stats', async (req, res) => {
       dairyUnitId,
       from,
       to,
-      bmcId: req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id,
+      bmcId: bmcFilter(req, bmc_id),
     });
 
 
@@ -584,7 +585,7 @@ router.get('/', async (req, res) => {
       dairyUnitId,
       from,
       to,
-      bmcId: req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id,
+      bmcId: bmcFilter(req, bmc_id),
     });
 
 
@@ -680,7 +681,7 @@ router.get('/:id', async (req, res) => {
   const dairyUnitId = req.profile.dairy_unit_id;
 
   try {
-    const found = await fetchTrip(dairyUnitId, String(req.params.id), req.profile.role === 'bmc' ? req.profile.bmc_id : null);
+    const found = await fetchTrip(dairyUnitId, String(req.params.id), bmcFilter(req));
     if (!found) {
       res.status(404).json({ error: 'Tanker dispatch record not found' });
       return;
@@ -774,7 +775,7 @@ router.post('/', requireRole('admin', 'gate'), async (req, res) => {
       return;
     }
 
-    const bmcId = req.profile.role === 'bmc' ? req.profile.bmc_id : body.bmc_id;
+    const bmcId = bmcFilter(req, body.bmc_id);
     if (!bmcId) {
       res.status(400).json({ error: 'bmc_id required' });
       return;
@@ -1096,7 +1097,7 @@ router.get('/:id/gate-pass', async (req, res) => {
   try {
     const idParam = String(req.params.id);
     const dairyUnitId = req.profile.dairy_unit_id;
-    const found = await fetchTrip(dairyUnitId, idParam);
+    const found = await fetchTrip(dairyUnitId, idParam, bmcFilter(req));
     if (!found) {
       res.status(404).json({ error: 'Tanker trip record not found' });
       return;
@@ -1687,7 +1688,7 @@ router.get('/export/stage-wise', async (req, res) => {
       dairyUnitId,
       from,
       to,
-      bmcId: req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id,
+      bmcId: bmcFilter(req, bmc_id),
     });
 
 
@@ -1751,7 +1752,7 @@ router.get('/export/pdf', async (req, res) => {
       dairyUnitId,
       from,
       to,
-      bmcId: req.profile.role === 'bmc' ? req.profile.bmc_id : bmc_id,
+      bmcId: bmcFilter(req, bmc_id),
     });
 
 
@@ -1827,7 +1828,7 @@ router.delete('/:id', requireRole('admin'), async (req, res) => {
     const result = await deleteTrip(
       req.profile.dairy_unit_id,
       String(req.params.id),
-      req.profile.role === 'bmc' ? req.profile.bmc_id : null,
+      bmcFilter(req),
     );
     if (result === 'not_found') {
       res.status(404).json({ error: 'Tanker dispatch record not found' });

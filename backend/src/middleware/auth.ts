@@ -83,7 +83,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
   if (profileError) {
     console.error('[authMiddleware] User lookup failed for', user.id, profileError.message);
-    console.error('[api]', req.method, req.originalUrl, profileError.message); res.status(500).json({ error: 'Failed to verify user' });
+    res.status(500).json({ error: 'Failed to verify user' });
     return;
   }
 
@@ -112,6 +112,11 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
 
   const profile: UserProfile = { ...rest, role: ROLE_BY_TEAM[team.code], team_code: team.code };
+
+  if (profile.role === 'bmc' && !profile.bmc_id) {
+    res.status(403).json({ error: 'Your login is not linked to a BMC. Contact your dairy unit administrator.' });
+    return;
+  }
 
   // Block BMC users whose BMC has been deactivated
   if (profile.role === 'bmc' && profile.bmc_id) {

@@ -12,6 +12,7 @@ import {
 } from '../lib/rateChart';
 import { todayIst } from '../lib/common';
 import { fail } from '../lib/http';
+import { bmcFilter } from '../middleware/scope';
 
 const router = Router();
 router.use(authMiddleware);
@@ -22,7 +23,7 @@ router.use(authMiddleware);
 router.get('/chart', requireRole('admin', 'bmc'), async (req, res) => {
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
-    const bmcId = req.profile.role === 'bmc' ? req.profile.bmc_id : (req.query.bmc_id as string | undefined);
+    const bmcId = bmcFilter(req, req.query.bmc_id as string | undefined);
     const date = String(req.query.date ?? todayIst());
     if (!bmcId || !/^\d+$/.test(String(bmcId))) { res.status(400).json({ error: 'bmc_id required' }); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { res.status(400).json({ error: 'A valid date is required' }); return; }

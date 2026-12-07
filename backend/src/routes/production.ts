@@ -14,8 +14,10 @@ import {
 } from '../lib/productionData';
 import { DATE_RE } from '../lib/common';
 import { fail } from '../lib/http';
+import { numericParams } from '../middleware/idParams';
 
 const router = Router();
+numericParams(router, 'id', 'productId');
 router.use(authMiddleware);
 router.use(requireRole('admin', 'production'));
 
