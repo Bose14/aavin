@@ -3,8 +3,9 @@ import { fetchAllPages } from './paging';
 import { loadAckDays } from './milkAckData';
 import { buildDmrSheet, makePctSource } from './dmrSheet';
 import type { DmrSheet } from './dmrSheet';
+import { one } from './common';
+import type { DmrHistoryRow, PortalEntryRow } from './rows';
 
-const one = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
 
 /** Loads the DMR statement for a date range: Milk Ack rows plus the BMC fat/SNF (imported periods or the portal's milk data). */
 export async function loadDmrSheet(dairyUnitId: string, from: string, to: string): Promise<DmrSheet> {
@@ -16,7 +17,7 @@ export async function loadDmrSheet(dairyUnitId: string, from: string, to: string
       .eq('dairy_unit_id', dairyUnitId)
       .lte('period_from', to)
       .gte('period_to', from),
-    fetchAllPages<any>((a, b) =>
+    fetchAllPages<PortalEntryRow>((a, b) =>
       supabase
         .from('portal_milk_shifts')
         .select('id, litres, avg_fat, avg_snf, bmcs(cc_code)')
@@ -30,12 +31,12 @@ export async function loadDmrSheet(dairyUnitId: string, from: string, to: string
   if (history.error) throw new Error(history.error.message);
   if (entries.error) throw new Error(entries.error.message);
   const pct = makePctSource(
-    (history.data ?? []).map((h: any) => ({
+    ((history.data ?? []) as DmrHistoryRow[]).map((h) => ({
       period_from: String(h.period_from), period_to: String(h.period_to),
       bmc_code: Number(h.bmc_code), qty: Number(h.qty), fat_lit: Number(h.fat_lit), snf_lit: Number(h.snf_lit),
     })),
-    (entries.data ?? []).map((e: any) => ({
-      code: one<any>(e.bmcs)?.cc_code != null ? Number(one<any>(e.bmcs).cc_code) : null,
+    (entries.data ?? []).map((e) => ({
+      code: one(e.bmcs)?.cc_code != null ? Number(one(e.bmcs)!.cc_code) : null,
       qty: Number(e.litres ?? 0), fat_pct: Number(e.avg_fat ?? 0), snf_pct: Number(e.avg_snf ?? 0),
     })),
   );

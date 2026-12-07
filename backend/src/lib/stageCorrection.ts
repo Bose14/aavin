@@ -1,3 +1,4 @@
+import { at } from './json';
 /**
  * Admin corrections to a recorded tanker stage.
  *
@@ -82,9 +83,9 @@ export function weightedQuality(lines: unknown): { fat: number; snf: number } | 
   if (!Array.isArray(lines)) return null;
   let q = 0; let f = 0; let s = 0;
   for (const item of lines) {
-    const w = Number((item as any)?.qty) || 1;
-    const fat = Number((item as any)?.fat);
-    const snf = Number((item as any)?.snf);
+    const w = Number(at(item, 'qty')) || 1;
+    const fat = Number(at(item, 'fat'));
+    const snf = Number(at(item, 'snf'));
     if (Number.isFinite(fat) && Number.isFinite(snf) && fat > 0 && snf > 0) { q += w; f += fat * w; s += snf * w; }
   }
   return q > 0 ? { fat: +(f / q).toFixed(2), snf: +(s / q).toFixed(2) } : null;

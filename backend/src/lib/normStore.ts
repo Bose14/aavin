@@ -3,7 +3,7 @@ import { normsLookup } from './norms';
 import type { NormRow } from './norms';
 import type { NormsFor } from './milkAck';
 
-const shape = (r: any): NormRow => ({
+const shape = (r: { id: number | string; effective_from: string; kg_per_tanker: number | string; pct: number | string }): NormRow => ({
   id: Number(r.id), effective_from: String(r.effective_from), kg_per_tanker: Number(r.kg_per_tanker), pct: Number(r.pct),
 });
 

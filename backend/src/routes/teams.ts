@@ -48,7 +48,7 @@ async function computeWaitingTankersPerTeam(dairyUnitId: string): Promise<Record
       const tripId = String(row.id);
       const stages = (stagesMap[tripId] ?? []) as StageRecordItem[];
 
-      const stagesMapObj: Record<string, any> = {};
+      const stagesMapObj: Record<string, unknown> = {};
       for (const s of stages) {
         if (s.stage_name && s.stage_data && typeof s.stage_data === 'object') {
           stagesMapObj[s.stage_name] = s.stage_data;
@@ -62,9 +62,9 @@ async function computeWaitingTankersPerTeam(dairyUnitId: string): Promise<Record
         driver_name: (row.driver_name as string) || null,
         seal_number: (row.seal_number as string) || null,
         quantity_dispatched: Number(row.quantity_dispatched || 0),
-        trip_status: row.trip_status as any,
-        current_stage: row.current_stage as any,
-        waiting_team: row.waiting_team as any,
+        trip_status: row.trip_status as TankerTripInput['trip_status'],
+        current_stage: row.current_stage,
+        waiting_team: row.waiting_team,
         stage_data: {
           ...((row.stage_data as Record<string, unknown>) || {}),
           ...stagesMapObj,

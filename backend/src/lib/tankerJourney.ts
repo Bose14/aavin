@@ -1,5 +1,6 @@
 import type { StageTimeLimits, ZoneSettings } from '../config/defaults';
 import { DEFAULT_STAGE_TIME_LIMITS, DEFAULT_ASSUMPTIONS } from '../config/defaults';
+import { at } from './json';
 
 export type TankerStageKey =
   | 'vehicle_entered'
@@ -473,7 +474,7 @@ export function deriveTankerJourneyState(
         const tNo = (d.tanker_number as string) || trip.tanker_number;
         const drv = (d.driver_name as string) || trip.driver_name || 'Driver';
         const seal = (d.seal_number as string) || trip.seal_number || 'Seal OK';
-        const dc = (d.dc_number as string) || (trip.dc_number as string) || (trip.stage_data as any)?.dc_number || '';
+        const dc = (d.dc_number as string) || (trip.dc_number as string) || at(trip.stage_data, 'dc_number') || '';
         summary = `${tNo}${dc ? ` · DC #${dc}` : ''} · ${drv} · ${seal}`;
       } else if (def.key === 'gross_weight') {
         const kg = d.gross_weight_kg ?? trip.gross_weight_kg;
@@ -706,8 +707,8 @@ export function deriveTankerJourneyState(
 
   const compartments =
     (trip.compartments as CompartmentDetail[]) ||
-    ((trip.stage_data as any)?.compartments as CompartmentDetail[]) ||
-    ((trip.stage_data as any)?.vehicle_entered?.compartments as CompartmentDetail[]) ||
+    (at(trip.stage_data, 'compartments') as CompartmentDetail[]) ||
+    (at(trip.stage_data, 'vehicle_entered', 'compartments') as CompartmentDetail[]) ||
     [];
 
   return {

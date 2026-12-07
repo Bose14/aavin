@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
+import type { StageTimeLimits } from '../config/defaults';
 import {
   addSellingRateRule,
   getSellingRateHistory,
@@ -27,7 +28,7 @@ router.get('/', async (req, res) => {
 
     // Strip financial rate coefficients for non-admin roles (gate, qc, unloading, unit)
     const safeSettings = isAdmin ? settings : (() => {
-      const { rate_base, rate_fat_coeff, rate_snf_coeff, ...rest } = settings as any;
+      const { rate_base, rate_fat_coeff, rate_snf_coeff, ...rest } = settings as unknown as Record<string, unknown>;
       return rest;
     })();
 
@@ -64,7 +65,7 @@ router.put('/', requireRole('admin'), async (req, res) => {
         ? body.locations.map((s) => String(s).trim()).filter(Boolean)
         : undefined,
       stage_time_limits_min: typeof body.stage_time_limits_min === 'object' && body.stage_time_limits_min !== null
-        ? (body.stage_time_limits_min as any)
+        ? (body.stage_time_limits_min as StageTimeLimits)
         : undefined,
       transit_loss_warn_pct: body.transit_loss_warn_pct != null ? Number(body.transit_loss_warn_pct) : undefined,
       transit_loss_danger_pct: body.transit_loss_danger_pct != null ? Number(body.transit_loss_danger_pct) : undefined,

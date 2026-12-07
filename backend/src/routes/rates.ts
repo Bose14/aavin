@@ -58,7 +58,7 @@ router.get('/charts', requireRole('admin'), async (req, res) => {
       .order('effective_from', { ascending: false });
     if (error) throw new Error(error.message);
     const today = todayIst();
-    const rows = (data ?? []).map((r: any) => ({
+    const rows = ((data ?? []) as Array<{ id: number | string; milk_type: string; effective_from: string; name: string | null; created_at: string; rate_chart_cells?: Array<{ count?: number | string }> }>).map((r) => ({
       id: String(r.id),
       milk_type: r.milk_type,
       effective_from: r.effective_from,
