@@ -3,6 +3,7 @@ import { MfgError, assertDayOpen, audit } from './mfgStore';
 import { stockBalances } from './mfgBatchStore';
 import { dispatchCalc, dispatchRows, num, packCalc, packingRows, type PackInput, type StockAvg } from './mfgPack';
 import { DATE_RE } from './common';
+import type { Row } from './json';
 
 const intOf = (v: unknown) => Math.max(0, Math.round(num(v)));
 
@@ -12,7 +13,7 @@ export async function packTemplates(unit: string): Promise<Tpl[]> {
   const { data, error } = await supabase.from('mfg_pack_templates').select('*').eq('dairy_unit_id', unit).eq('is_active', true).order('id');
   if (error) throw new Error(error.message);
   const id = (v: unknown) => (v == null ? null : Number(v));
-  return (data ?? []).map((t: any) => ({ id: Number(t.id), name: t.name, milk_product_id: Number(t.milk_product_id), pack_product_id: Number(t.pack_product_id), film_product_id: id(t.film_product_id), crate_product_id: id(t.crate_product_id), pack_ml: num(t.pack_ml), pouches_per_crate: Number(t.pouches_per_crate), film_std_kg_per_1000: t.film_std_kg_per_1000 == null ? null : num(t.film_std_kg_per_1000) }));
+  return (data ?? []).map((t: Row) => ({ id: Number(t.id), name: String(t.name), milk_product_id: Number(t.milk_product_id), pack_product_id: Number(t.pack_product_id), film_product_id: id(t.film_product_id), crate_product_id: id(t.crate_product_id), pack_ml: num(t.pack_ml), pouches_per_crate: Number(t.pouches_per_crate), film_std_kg_per_1000: t.film_std_kg_per_1000 == null ? null : num(t.film_std_kg_per_1000) }));
 }
 
 export async function updateTemplate(unit: string, id: number, body: Record<string, unknown>) {
@@ -55,7 +56,7 @@ function packInput(t: Tpl, b: Record<string, unknown>): PackInput {
 export async function listPacking(unit: string) {
   const { data, error } = await supabase.from('mfg_packing_runs').select('*').eq('dairy_unit_id', unit).order('id', { ascending: false }).limit(300);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r: any) => ({ ...r, id: Number(r.id), template_id: Number(r.template_id) }));
+  return (data ?? []).map((r: Row) => ({ ...r, id: Number(r.id), template_id: Number(r.template_id) }));
 }
 
 export async function savePacking(unit: string, userId: string, userName: string, id: number | null, body: Record<string, unknown>) {
@@ -107,7 +108,7 @@ export async function confirmPacking(unit: string, userId: string, userName: str
 export async function listDispatches(unit: string) {
   const { data, error } = await supabase.from('mfg_dispatches').select('*').eq('dairy_unit_id', unit).order('id', { ascending: false }).limit(300);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r: any) => ({ ...r, id: Number(r.id), template_id: Number(r.template_id) }));
+  return (data ?? []).map((r: Row) => ({ ...r, id: Number(r.id), template_id: Number(r.template_id) }));
 }
 
 export async function saveDispatch(unit: string, userId: string, userName: string, id: number | null, body: Record<string, unknown>) {

@@ -7,9 +7,9 @@ import { loadNormsFor } from './normStore';
 import type { AckDay, AckInput, AckRow } from './milkAck';
 import { listTransfers } from './transferStore';
 import { transfersToAckInputs } from './transferAck';
-import { ddmmyyyy } from './common';
+import { ddmmyyyy, one } from './common';
+import type { AckLoadingRow, AckNearRow, AckStageRow, AckTripRow, MilkAckHistoryRow } from './rows';
 
-const one = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
 const num = (v: unknown) => (v == null ? 0 : Number(v));
 
 const istDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -19,7 +19,7 @@ async function ackDatesInRange(dairyUnitId: string, from: string, to: string): P
   const fromIso = new Date(`${from}T00:00:00+05:30`).toISOString();
   const toIso = new Date(`${to}T23:59:59.999+05:30`).toISOString();
   // trips with one of the two steps inside the range (a superset), then look at both steps of each
-  const near = await fetchAllPages<any>((a, b) =>
+  const near = await fetchAllPages<AckNearRow>((a, b) =>
     supabase
       .from('trip_stages')
       .select('trip_id, tanker_trips!inner(dairy_unit_id, status)')
@@ -37,8 +37,8 @@ async function ackDatesInRange(dairyUnitId: string, from: string, to: string): P
   const out = new Map<string, string>();
   for (const ids of chunk(candidates)) {
     const [stages, trips] = await Promise.all([
-      fetchAllPages<any>((a, b) => supabase.from('trip_stages').select('trip_id, stage_key, done_at').in('trip_id', ids).in('stage_key', ['qc_completed', 'tare_weight']).eq('status', 'done').order('id').range(a, b) as never),
-      fetchAllPages<any>((a, b) => supabase.from('tanker_trips').select('id, qc_status').in('id', ids).order('id').range(a, b) as never),
+      fetchAllPages<AckStageRow>((a, b) => supabase.from('trip_stages').select('trip_id, stage_key, done_at').in('trip_id', ids).in('stage_key', ['qc_completed', 'tare_weight']).eq('status', 'done').order('id').range(a, b) as never),
+      fetchAllPages<AckTripRow>((a, b) => supabase.from('tanker_trips').select('id, qc_status').in('id', ids).order('id').range(a, b) as never),
     ]);
     if (stages.error) throw new Error(stages.error.message);
     if (trips.error) throw new Error(trips.error.message);
@@ -79,7 +79,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
   // Received tankers get their acknowledgement filled in on first use, the same as the older export did.
   await ensureAcknowledgementsFor(ackedTripIds);
   const [history, loadings] = await Promise.all([
-    fetchAllPages<any>((a, b) =>
+    fetchAllPages<MilkAckHistoryRow>((a, b) =>
       supabase
         .from('milk_ack_history')
         .select('ack_date, seq, shift, kind, route, milk_type, team, bmc_code, bmc_name, dest, tanker, inv_no, qty_litres, fat_pct, snf_pct, ack_litres, ack_fat_pct, ack_snf_pct')
@@ -91,9 +91,9 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
         .range(a, b) as never,
     ),
     (async () => {
-      const all: any[] = [];
+      const all: AckLoadingRow[] = [];
       const parts = await Promise.all(chunk(ackedTripIds).map((ids) =>
-        fetchAllPages<any>((a, b) =>
+        fetchAllPages<AckLoadingRow>((a, b) =>
           supabase
             .from('trip_loadings')
             .select('id, trip_id, bmc_id, dc_number, advice_no, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, route_name, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
@@ -130,16 +130,16 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
   // Route = the trip's own route name, else the first BMC loaded on the tanker (never the BMC master's empty route)
   const firstBmcOfTrip = new Map<string, string>();
   for (const l of live) {
-    const b = one<any>(l.bmcs);
+    const b = one(l.bmcs);
     if (b?.kind !== 'CC' && b?.name && !firstBmcOfTrip.has(String(l.trip_id))) firstBmcOfTrip.set(String(l.trip_id), String(b.name));
   }
   // Trips and tankers with no destination go to this dairy's own destination (the one named like the dairy unit)
   const defaultDest = await defaultDestP;
 
   let liveRows: AckInput[] = live.map((l) => {
-    const bmc = one<any>(l.bmcs);
-    const trip = one<any>(l.tanker_trips);
-    const tanker = one<any>(trip?.tankers);
+    const bmc = one(l.bmcs);
+    const trip = one(l.tanker_trips);
+    const tanker = one(trip?.tankers);
     const isCc = bmc?.kind === 'CC';
     return {
       date: ackDateByTrip.get(String(l.trip_id)) ?? String(trip?.trip_date),
@@ -151,7 +151,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
       code: bmc?.cc_code != null ? Number(bmc.cc_code) : null,
       name: String(bmc?.name ?? '').toUpperCase(),
       // the destination chosen for the trip; older trips fall back to the tanker's
-      dest: String(one<any>(trip?.dairy_destinations)?.code ?? one<any>(tanker?.dairy_destinations)?.code ?? defaultDest),
+      dest: String(one(trip?.dairy_destinations)?.code ?? one(tanker?.dairy_destinations)?.code ?? defaultDest),
       tanker: String(tanker?.vehicle_number ?? ''),
       inv_no: String(l.dc_number ?? ''),
       qty: num(l.quantity_litres),

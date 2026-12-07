@@ -12,6 +12,8 @@ import { fetchAllPages, fetchAllByIds } from './paging';
 import { supabase } from '../supabase';
 import { idLookup } from './ids';
 import type { PlantTeam, StageRecordItem, TankerStageKey } from './tankerJourney';
+import { at } from './json';
+import type { Row } from './json';
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -404,6 +406,8 @@ async function getOpenTripForTanker(tankerId: string): Promise<{ id: string } | 
 
 export interface LoadingRow {
   id: string;
+  /** Present on rows read from the database. */
+  trip_id?: string | number;
   bmc_id: string;
   cell_key: string;
   dc_number: string;
@@ -425,6 +429,8 @@ export interface LoadingRow {
 
 export interface StageRow {
   id: string;
+  /** Present on rows read from the database. */
+  trip_id?: string | number;
   stage_key: TankerStageKey;
   team: PlantTeam;
   status: 'done' | 'rejected' | 'skipped';
@@ -465,14 +471,22 @@ function joinUnique(values: Array<string | null | undefined>): string | null {
  * One compartment entry per BMC per cell (a cell shared by two BMCs shows as two entries,
  * each with its own BMC, DC number and quality), in loading order.
  */
-export function buildCompartments(cells: TankerCell[], loadings: LoadingRow[]) {
+/** One filled compartment of a tanker: a cell loaded with milk from one BMC on one DC. */
+export interface Compartment {
+  compartment_no: number; compartment_name: string; key: string; cell_key: TankerCell['cell_key']; cell: TankerCell['cell_key'];
+  quantity_litres: number; capacity_litres: TankerCell['capacity_litres']; fat_pct: number | null; snf_pct: number | null;
+  seal_number: string | null; valve_seal_no: string | null; advice_no: string | null; cob: string | null; milk_type: ReturnType<typeof milkTypeToLabel>;
+  temperature: number | null; bmc_id: string; bmc_name: string; dc_number: string;
+}
+
+export function buildCompartments(cells: TankerCell[], loadings: LoadingRow[]): Compartment[] {
   const order = [...cells].sort((a, b) => CELL_ORDER.indexOf(a.cell_key) - CELL_ORDER.indexOf(b.cell_key));
   const groups = new Map<string, LoadingRow[]>();
   for (const l of loadings) {
     const key = `${l.cell_key}|${l.bmc_id}|${l.dc_number}`;
     groups.set(key, [...(groups.get(key) ?? []), l]);
   }
-  const out: any[] = [];
+  const out: Compartment[] = [];
   for (const [cellIdx, cell] of order.entries()) {
     for (const [key, rows] of groups) {
       if (!key.startsWith(`${cell.cell_key}|`)) continue;
@@ -621,11 +635,11 @@ export function shapeTrip(trip: Record<string, any>, loadings: LoadingRow[], sta
     qc_status: trip.qc_status ?? null,
     cip_status: trip.cip_status ?? null,
     trip_status: trip.status,
-    gate_pass: trip.gate_pass || stageData.gate_pass || (stageData.cip_completed as any)?.gate_pass || null,
-    gate_pass_no: trip.gate_pass_no || stageData.gate_pass?.gate_pass_no || (stageData.cip_completed as any)?.gate_pass?.gate_pass_no || null,
+    gate_pass: trip.gate_pass || stageData.gate_pass || at(stageData.cip_completed, 'gate_pass') || null,
+    gate_pass_no: trip.gate_pass_no || stageData.gate_pass?.gate_pass_no || at(stageData.cip_completed, 'gate_pass', 'gate_pass_no') || null,
     stage_data: {
       ...stageData,
-      gate_pass: stageData.gate_pass || trip.gate_pass || (stageData.cip_completed as any)?.gate_pass || undefined,
+      gate_pass: stageData.gate_pass || trip.gate_pass || at(stageData.cip_completed, 'gate_pass') || undefined,
     },
     created_at: trip.created_at,
   };
@@ -695,29 +709,29 @@ export async function fetchTrips(q: TripQuery): Promise<TripsResult> {
   // A BMC filter can match thousands of trip ids: chunk them so the URL stays short, page each chunk,
   // then restore the overall newest-first order.
   const { data: trips, error } = tripIds
-    ? await fetchAllByIds<any>(tripIds, (c, a, b) => buildTripQuery(c).range(a, b) as never)
-    : await fetchAllPages<any>((a, b) => buildTripQuery(null).range(a, b) as never);
+    ? await fetchAllByIds<Row>(tripIds, (c, a, b) => buildTripQuery(c).range(a, b) as never)
+    : await fetchAllPages<Row>((a, b) => buildTripQuery(null).range(a, b) as never);
   if (error) throw new Error(error.message);
   if (!trips || trips.length === 0) return { rows: [], stages: {} };
   if (tripIds && tripIds.length > 150) {
-    trips.sort((x: any, y: any) => String(y.trip_date).localeCompare(String(x.trip_date)) || String(y.id).localeCompare(String(x.id)));
+    trips.sort((x: Row, y: Row) => String(y.trip_date).localeCompare(String(x.trip_date)) || String(y.id).localeCompare(String(x.id)));
   }
 
-  const ids = trips.map((t: any) => String(t.id));
+  const ids = trips.map((t: Row) => String(t.id));
   const [loadRes, stageRes] = await Promise.all([
-    fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_loadings').select('*, bmcs(name, bmc_code)').in('trip_id', c).order('id').range(a, b) as never),
-    fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_stages').select('*').in('trip_id', c).order('done_at').order('id').range(a, b) as never),
+    fetchAllByIds<LoadingRow>(ids, (c, a, b) => supabase.from('trip_loadings').select('*, bmcs(name, bmc_code)').in('trip_id', c).order('id').range(a, b) as never),
+    fetchAllByIds<StageRow>(ids, (c, a, b) => supabase.from('trip_stages').select('*').in('trip_id', c).order('done_at').order('id').range(a, b) as never),
   ]);
   if (loadRes.error) throw new Error(loadRes.error.message);
   if (stageRes.error) throw new Error(stageRes.error.message);
 
   const loadingsByTrip = new Map<string, LoadingRow[]>();
-  for (const l of (loadRes.data ?? []) as any[]) {
+  for (const l of loadRes.data ?? []) {
     const k = String(l.trip_id);
     loadingsByTrip.set(k, [...(loadingsByTrip.get(k) ?? []), l]);
   }
   const stagesByTrip = new Map<string, StageRow[]>();
-  for (const s of (stageRes.data ?? []) as any[]) {
+  for (const s of stageRes.data ?? []) {
     const k = String(s.trip_id);
     stagesByTrip.set(k, [...(stagesByTrip.get(k) ?? []), s]);
   }
@@ -1268,7 +1282,7 @@ const AT_PLANT_STATUSES = new Set([
 
 /** Capacity, filled litres and availability of one tanker given its open trip (if any). */
 export function buildTankerAvailability(tanker: TankerRecord, openTrip: LegacyTripRow | null) {
-  const comps: any[] = openTrip?.compartments ?? [];
+  const comps: Compartment[] = openTrip?.compartments ?? [];
   const cells = [...tanker.cells]
     .sort((a, b) => CELL_ORDER.indexOf(a.cell_key) - CELL_ORDER.indexOf(b.cell_key))
     .map((cell, idx, all) => {

@@ -14,8 +14,9 @@ import {
 import { enrichTankerRow } from './tanker';
 import { fetchTrips } from '../lib/tripStore';
 import { STAGE_COLORS } from '../lib/tankerJourney';
-import type { StageRecordItem } from '../lib/tankerJourney';
+import type { DerivedTimelineStep, StageRecordItem } from '../lib/tankerJourney';
 import { bmcFilter } from '../middleware/scope';
+import { at } from '../lib/json';
 
 const router = Router();
 router.use(authMiddleware);
@@ -735,7 +736,8 @@ router.get('/process', async (req, res) => {
       }
 
       // Track completed stages for throughput and duration
-      for (const step of (trip.timelineSteps || [])) {
+      // `isDone` and `durationMinutes` are not set on timeline steps (they read as undefined here); kept as it was
+      for (const step of (trip.timelineSteps || []) as Array<DerivedTimelineStep & { isDone?: boolean; durationMinutes?: number | null }>) {
         if (step.isDone) {
           if (step.key === 'vehicle_entered' || step.key === 'gross_weight' || step.key === 'tare_weight' || step.key === 'vehicle_exit') {
             teamStats.gate.ops++;
@@ -786,18 +788,18 @@ router.get('/process', async (req, res) => {
         recSnfWeight += Number(item.received_snf_pct || 0) * qVol;
         recLitresWithQual += qVol;
       }
-      const stageQcData = item.stages?.find((s: any) => s.stage_name === 'qc_completed')?.stage_data as any;
-      if (stageQcData?.received_quality?.[0]?.temp != null) {
-        const tVal = parseFloat(stageQcData.received_quality[0].temp);
+      const stageQcData = (item.stages as Array<{ stage_name?: string; stage_data?: unknown }> | undefined)?.find((s) => s.stage_name === 'qc_completed')?.stage_data; // timeline steps carry `key`/`data`, so this finds nothing today; kept as it was
+      if (at(stageQcData, 'received_quality', 0, 'temp') != null) {
+        const tVal = parseFloat(String(at(stageQcData, 'received_quality', 0, 'temp')));
         if (!isNaN(tVal)) {
           recTempSum += tVal;
           recTempCount++;
           if (tVal <= 4.5) recTempCompliantCount++;
         }
       }
-      if (stageQcData?.test_categories?.FC?.freshnessOrganoleptic) {
+      if (at(stageQcData, 'test_categories', 'FC', 'freshnessOrganoleptic')) {
         organolepticTotalCount++;
-        if (stageQcData.test_categories.FC.freshnessOrganoleptic === 'Satisfied') {
+        if (at(stageQcData, 'test_categories', 'FC', 'freshnessOrganoleptic') === 'Satisfied') {
           organolepticSatisfiedCount++;
         }
       }
@@ -1100,7 +1102,7 @@ router.get('/process', async (req, res) => {
       active_tankers: activeInPlantList,
       daily_trend: dailyTrend,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[analytics/process] Error:', err);
     console.error('[api]', req.method, req.originalUrl, err); res.status(500).json({ error: 'Failed to compute process analytics' });
   }

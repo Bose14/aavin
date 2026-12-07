@@ -97,7 +97,7 @@ export async function getChartById(dairyUnitId: string, id: string): Promise<Rat
     .eq('dairy_unit_id', dairyUnitId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? loadChartById(data as any) : null;
+  return data ? loadChartById(data) : null;
 }
 
 /** The chart in force on `date` (the latest one that started on or before it). */

@@ -3,7 +3,8 @@ import { supabase } from '../supabase';
 import { fetchAllPages } from './paging';
 import { addDays, buildReceiptDays, figureKey } from './bmcReceipts';
 import type { DayFigures, ReceiptBmc, ReceiptDay } from './bmcReceipts';
-import { ddmmyyyy } from './common';
+import { ddmmyyyy, one } from './common';
+import type { PortalShiftRow, ReceiptBmcRow, ReceiptHistoryRow, ReceiptLoadingRow } from './rows';
 
 /** On-screen view is capped while the tables are being tested; downloads can cover up to a year. */
 export const MAX_VIEW_DAYS = 31;
@@ -37,8 +38,8 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
     .order('cc_code', { ascending: true });
   if (bErr) throw new Error(bErr.message);
 
-  const bmcs: ReceiptBmc[] = (bmcRows ?? []).map((b: any) => {
-    const ob = Array.isArray(b.bmc_opening_balances) ? b.bmc_opening_balances[0] : b.bmc_opening_balances;
+  const bmcs: ReceiptBmc[] = ((bmcRows ?? []) as ReceiptBmcRow[]).map((b) => {
+    const ob = one(b.bmc_opening_balances);
     return {
       id: String(b.id),
       name: String(b.name).toUpperCase(),
@@ -61,7 +62,7 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
   if (chainFrom > from) chainFrom = from;
 
   const [history, milk, loadings] = await Promise.all([
-    fetchAllPages<any>((a, b) =>
+    fetchAllPages<ReceiptHistoryRow>((a, b) =>
       supabase
         .from('bmc_receipt_history')
         .select('bmc_id, receipt_date, am_litres, pm_litres, loaded_litres, opening_litres')
@@ -71,7 +72,7 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
         .order('id')
         .range(a, b) as never,
     ),
-    fetchAllPages<any>((a, b) =>
+    fetchAllPages<PortalShiftRow>((a, b) =>
       supabase
         .from('portal_milk_shifts')
         .select('bmc_id, collection_date, shift, litres')
@@ -82,7 +83,7 @@ export async function loadReceiptDays(dairyUnitId: string, from: string, to: str
         .order('id')
         .range(a, b) as never,
     ),
-    fetchAllPages<any>((a, b) =>
+    fetchAllPages<ReceiptLoadingRow>((a, b) =>
       supabase
         .from('trip_loadings')
         .select('id, bmc_id, quantity_litres, tanker_trips!inner(trip_date, dairy_unit_id, status)')

@@ -22,10 +22,12 @@ import {
 } from '../lib/settingsStore';
 import { buildDailyPdfReport } from '../utils/pdfReport';
 import { buildReconciliation } from '../lib/reconReport';
-import type { ReconTripInput } from '../lib/reconReport';
+import type { ReconAck, ReconLoading, ReconTripInput } from '../lib/reconReport';
+import type { TripStatus } from '../lib/tankerJourney';
 import { buildReconPdf } from '../lib/reconPdf';
 import { buildGatePassPdf } from '../lib/gatePassPdf';
 import { bmcFilter } from '../middleware/scope';
+import { at } from '../lib/json';
 
 const router = Router();
 router.use(authMiddleware);
@@ -348,7 +350,7 @@ router.get('/gate-pass/:id', async (req, res) => {
     const gp =
       (trip.gate_pass as Record<string, any>) ||
       stageData.gate_pass ||
-      (stageData.cip_completed as any)?.gate_pass ||
+      at(stageData.cip_completed, 'gate_pass') ||
       {};
 
     // Get dairy unit union details
@@ -372,7 +374,7 @@ router.get('/gate-pass/:id', async (req, res) => {
       to_whom_issued: gp.to_whom_issued || trip.driver_name || 'Driver',
       issued_by: gp.issued_by || 'Lab',
       vehicle_no: gp.vehicle_no || trip.tanker_number || '',
-      issuing_officer: gp.issuing_officer || (req.profile as any).name || req.profile.email || 'QC Officer',
+      issuing_officer: gp.issuing_officer || at(req.profile, 'name') || req.profile.email || 'QC Officer',
       received_by: gp.received_by || trip.driver_name || '',
       security_officer: gp.security_officer || '',
     });
@@ -420,28 +422,28 @@ router.get('/recon-report', requireRole('admin'), async (req, res) => {
     const tankerIds = [...new Set((trips ?? []).map((t) => String(t.tanker_id)))];
 
     const [loadRes, ackRes, stageRes, tankerRes, unitRes] = await Promise.all([
-      fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_loadings').select('id, trip_id, bmc_id, dc_number, advice_no, cell_key, quantity_litres, fat_pct, snf_pct, dispatch_at').in('trip_id', c).order('id').range(a, b) as never),
-      fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_acknowledgements').select('trip_id, bmc_id, dc_number, ack_litres, ack_fat_pct, ack_snf_pct').in('trip_id', c).order('trip_id').order('bmc_id').order('dc_number').range(a, b) as never),
-      fetchAllByIds<any>(ids, (c, a, b) => supabase.from('trip_stages').select('trip_id, data').eq('stage_key', 'qc_completed').eq('status', 'done').in('trip_id', c).order('trip_id').range(a, b) as never),
-      fetchAllByIds<any>(tankerIds, (c, a, b) => supabase.from('tankers').select('id, vehicle_number').in('id', c).order('id').range(a, b) as never),
+      fetchAllByIds<ReconLoading & { trip_id: string | number }>(ids, (c, a, b) => supabase.from('trip_loadings').select('id, trip_id, bmc_id, dc_number, advice_no, cell_key, quantity_litres, fat_pct, snf_pct, dispatch_at').in('trip_id', c).order('id').range(a, b) as never),
+      fetchAllByIds<ReconAck & { trip_id: string | number }>(ids, (c, a, b) => supabase.from('trip_acknowledgements').select('trip_id, bmc_id, dc_number, ack_litres, ack_fat_pct, ack_snf_pct').in('trip_id', c).order('trip_id').order('bmc_id').order('dc_number').range(a, b) as never),
+      fetchAllByIds<{ trip_id: string | number; data: unknown }>(ids, (c, a, b) => supabase.from('trip_stages').select('trip_id, data').eq('stage_key', 'qc_completed').eq('status', 'done').in('trip_id', c).order('trip_id').range(a, b) as never),
+      fetchAllByIds<{ id: string | number; vehicle_number: string }>(tankerIds, (c, a, b) => supabase.from('tankers').select('id, vehicle_number').in('id', c).order('id').range(a, b) as never),
       supabase.from('dairy_units').select('name, report_title, report_address').eq('id', dairyUnitId).maybeSingle(),
     ]);
     for (const r of [loadRes, ackRes, stageRes, tankerRes]) if (r.error) throw new Error(r.error.message);
 
-    const bmcIds = [...new Set((loadRes.data ?? []).map((l: any) => String(l.bmc_id)))];
-    const { data: bmcRows, error: bErr } = await fetchAllByIds<any>(bmcIds, (c, a, b) => supabase.from('bmcs').select('id, name').in('id', c).order('id').range(a, b) as never);
+    const bmcIds = [...new Set((loadRes.data ?? []).map((l) => String(l.bmc_id)))];
+    const { data: bmcRows, error: bErr } = await fetchAllByIds<{ id: string | number; name: string }>(bmcIds, (c, a, b) => supabase.from('bmcs').select('id, name').in('id', c).order('id').range(a, b) as never);
     if (bErr) throw new Error(bErr.message);
-    const bmcNames = new Map((bmcRows ?? []).map((b: any) => [String(b.id), String(b.name).toUpperCase()]));
-    const vehicles = new Map((tankerRes.data ?? []).map((k: any) => [String(k.id), String(k.vehicle_number)]));
+    const bmcNames = new Map((bmcRows ?? []).map((b) => [String(b.id), String(b.name).toUpperCase()]));
+    const vehicles = new Map((tankerRes.data ?? []).map((k) => [String(k.id), String(k.vehicle_number)]));
 
-    const by = <T extends { trip_id: any }>(rows: T[]) => {
+    const by = <T extends { trip_id: string | number }>(rows: T[]) => {
       const m = new Map<string, T[]>();
       for (const r of rows) m.set(String(r.trip_id), [...(m.get(String(r.trip_id)) ?? []), r]);
       return m;
     };
-    const loadings = by((loadRes.data ?? []) as any[]);
-    const acks = by((ackRes.data ?? []) as any[]);
-    const qc = new Map((stageRes.data ?? []).map((s: any) => [String(s.trip_id), (s.data as any)?.received_quality]));
+    const loadings = by(loadRes.data ?? []);
+    const acks = by(ackRes.data ?? []);
+    const qc = new Map((stageRes.data ?? []).map((s) => [String(s.trip_id), at(s.data, 'received_quality')]));
 
     const inputs: ReconTripInput[] = (trips ?? []).map((t) => ({
       trip_id: String(t.id),
@@ -509,11 +511,11 @@ router.get('/tanker', async (req, res) => {
       tare_weight_kg: r.tare_weight_kg != null ? Number(r.tare_weight_kg) : null,
       net_weight_kg: r.net_weight_kg != null ? Number(r.net_weight_kg) : null,
       qc_status: (r.qc_status as string) || null,
-      trip_status: (r.trip_status as any) || undefined,
-      stage_data: (r.stage_data as any) || {},
+      trip_status: (r.trip_status as TripStatus) || undefined,
+      stage_data: (r.stage_data as Record<string, unknown>) || {},
       stages,
     };
-    const journey = deriveTankerJourneyState(tripInput as any, settings);
+    const journey = deriveTankerJourneyState(tripInput, settings);
     return { ...r, journey };
   });
 
@@ -644,7 +646,7 @@ router.get('/tanker/daily-report', async (req, res) => {
       tare_weight_kg: r.tare_weight_kg != null ? Number(r.tare_weight_kg) : null,
       net_weight_kg: r.net_weight_kg != null ? Number(r.net_weight_kg) : null,
       qc_status: (r.qc_status as string) || null,
-      trip_status: (r.trip_status as any) || undefined,
+      trip_status: (r.trip_status as TripStatus) || undefined,
       stage_data: stageData,
       stages,
     } as any, settings);
@@ -836,7 +838,7 @@ router.get('/tanker/:id', async (req, res) => {
     tare_weight_kg: r.tare_weight_kg != null ? Number(r.tare_weight_kg) : fbMeta?.tare_weight_kg != null ? Number(fbMeta.tare_weight_kg) : null,
     net_weight_kg: r.net_weight_kg != null ? Number(r.net_weight_kg) : null,
     qc_status: (r.qc_status as string) || fbMeta?.qc_status || null,
-    trip_status: (r.trip_status as any) || fbMeta?.trip_status || undefined,
+    trip_status: (r.trip_status as TripStatus) || fbMeta?.trip_status || undefined,
     stage_data: { ...stageData, ...(fbMeta?.stage_data || {}), dc_number: resolvedDcNo, driver_name: drvName, seal_number: sealNo, compartments: comps },
     stages,
     dc_number: resolvedDcNo,

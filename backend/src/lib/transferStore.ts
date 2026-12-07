@@ -5,7 +5,17 @@ import { listProducts, loadLedger } from './productionData';
 
 const SELECT = '*, production_products(name, code, unit), dairy_destinations(code, name)';
 
-function shape(r: any) {
+/** A dairy_transfers row with its product and destination joined in. Other columns pass straight through. */
+interface TransferDbRow {
+  sent_qty: number | string; sent_fat_pct: number | string | null; sent_snf_pct: number | string | null;
+  received_qty: number | string | null; received_fat_pct: number | string | null; received_snf_pct: number | string | null;
+  received_gross_kg: number | string | null; received_tare_kg: number | string | null;
+  production_products: { name?: string; code?: string; unit?: string } | null;
+  dairy_destinations: { code?: string; name?: string } | null;
+  [column: string]: unknown;
+}
+
+function shape(r: TransferDbRow) {
   const { production_products: p, dairy_destinations: d, ...rest } = r;
   const num = (v: unknown) => (v == null ? null : Number(v));
   const row = {
@@ -23,7 +33,7 @@ export async function listTransfers(
   dairyUnitId: string,
   f: { from?: string; to?: string; status?: string; productId?: number },
 ) {
-  const { data, error } = await fetchAllPages<any>((a, b) => {
+  const { data, error } = await fetchAllPages<TransferDbRow>((a, b) => {
     let q = supabase.from('dairy_transfers').select(SELECT).eq('dairy_unit_id', dairyUnitId);
     if (f.from) q = q.gte('transfer_date', f.from);
     if (f.to) q = q.lte('transfer_date', f.to);

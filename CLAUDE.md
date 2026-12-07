@@ -22,7 +22,9 @@ The full table is in **`docs/ui-structure.md`**. Short version:
 - Every API route is authenticated (the one exception is `/cron/*`, which needs the `CRON_SECRET` header and is called by GitHub Actions); BMC logins must be limited to their own BMC with `bmcFilter()`. Backend uses the service key, so scoping is done in code, not RLS.
 
 ## Known follow-ups
+- Backend `any` is down to ~45 sites, all dynamic JSON (request bodies, `LegacyTripRow`, stage data in `routes/tanker.ts` / `routes/export.ts`). Use `lib/json.ts` (`at`, `asObject`, `JsonObject`, `Row`) and the row types in `lib/rows.ts` for new code; type `LegacyTripRow` next.
+- `routes/analytics.ts` reads `isDone`/`durationMinutes` from timeline steps and `stage_name`/`stage_data` from `item.stages`; those fields do not exist there, so the throughput, duration, temperature and organoleptic figures read as empty. Decide the intended source before fixing (changes the numbers).
 - `backend/src/lib/tankerJourney.ts` and `frontend/src/lib/tankerJourney.ts` are ~500 shared lines that have already drifted (stage-1 title, colours, density default). Decide the canonical wording, then generate one from the other.
-- Plant pages (`QCLab`, `GateOperations`, `UnloadingBay`) are 1–4 k lines each: split into step components and move their tables to `DataTable`/`data-grid`.
+- Plant pages (`QCLab`, `GateOperations`, `UnloadingBay`) are split: the page file is a thin shell, state and handlers live in `plant/<qc|gate|unloading>/use<Page>.tsx`, each modal/step is its own component beside it. Their tables still hand-build `<table>` (see `LEGACY_RAW_TABLES`); move them to `DataTable`/`data-grid` one step at a time.
 - Supabase Auth "leaked password protection" is off (dashboard setting).
 - Run past-date portal syncs in 31-day batches; `PORTAL_EMAIL`/`PORTAL_PASSWORD` must be set on Render.

@@ -4,6 +4,8 @@ import {
   type ChartHeader, type ChartLineInput, type ChartResult, type ChartSettings,
 } from './prepChart';
 import { DATE_RE, num } from './common';
+import { at } from './json';
+import type { Row } from './json';
 
 export class MfgError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -75,7 +77,7 @@ export async function listRequests(dairyUnitId: string) {
     .select('id, request_no, request_date, product_id, qty_requested, uom, team, remarks, status, acknowledged_at, created_at, production_products(name)')
     .eq('dairy_unit_id', dairyUnitId).order('id', { ascending: false }).limit(300);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r: any) => ({ ...r, product_name: (Array.isArray(r.production_products) ? r.production_products[0] : r.production_products)?.name ?? '', production_products: undefined }));
+  return (data ?? []).map((r: Row) => ({ ...r, product_name: (Array.isArray(r.production_products) ? r.production_products[0] : r.production_products)?.name ?? '', production_products: undefined }));
 }
 
 export async function createRequest(dairyUnitId: string, userId: string, userName: string, body: Record<string, unknown>) {
@@ -161,9 +163,9 @@ export async function listCharts(dairyUnitId: string) {
   const { data, error } = await supabase.from('prep_charts').select(`${CHART_COLS}, production_products(name)`)
     .eq('dairy_unit_id', dairyUnitId).order('id', { ascending: false }).limit(300);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((c: any) => ({
+  return (data ?? []).map((c: Row) => ({
     ...c, product_name: (Array.isArray(c.production_products) ? c.production_products[0] : c.production_products)?.name ?? '',
-    whole_milk_litres: c.result?.balancing_litres ?? null, status_ok: c.result?.status ?? null, production_products: undefined, result: undefined,
+    whole_milk_litres: at(c.result, 'balancing_litres') ?? null, status_ok: at(c.result, 'status') ?? null, production_products: undefined, result: undefined,
   }));
 }
 
@@ -174,8 +176,8 @@ export async function getChart(dairyUnitId: string, id: number) {
   const { data: lines, error: le } = await supabase.from('prep_chart_lines').select('*, production_products(code, name)').eq('chart_id', id).order('sort_order');
   if (le) throw new Error(le.message);
   return {
-    ...c, product_name: (Array.isArray((c as any).production_products) ? (c as any).production_products[0] : (c as any).production_products)?.name ?? '',
-    lines: (lines ?? []).map((l: any) => ({ ...l, code: (Array.isArray(l.production_products) ? l.production_products[0] : l.production_products)?.code ?? '', name: (Array.isArray(l.production_products) ? l.production_products[0] : l.production_products)?.name ?? '', production_products: undefined })),
+    ...c, product_name: (Array.isArray(c.production_products) ? c.production_products[0] : c.production_products)?.name ?? '',
+    lines: (lines ?? []).map((l: Row) => ({ ...l, code: (Array.isArray(l.production_products) ? l.production_products[0] : l.production_products)?.code ?? '', name: (Array.isArray(l.production_products) ? l.production_products[0] : l.production_products)?.name ?? '', production_products: undefined })),
   };
 }
 
