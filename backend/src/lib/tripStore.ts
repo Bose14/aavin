@@ -1113,6 +1113,110 @@ export async function correctDispatchQuality(tripId: string, dairyUnitId: string
   if (tErr) throw new Error(tErr.message);
 }
 
+/**
+ * Appends additional BMC loading lines to an existing tanker trip (used when the operator
+ * needs to add remaining BMCs from the Completed / Modify Data screen).
+ */
+export async function addTripLoadings(
+  tripId: string,
+  dairyUnitId: string,
+  lines: ReceiptNoteInput['lines'],
+  userId?: string | null,
+): Promise<{ totalLitres: number; addedLitres: number; addedBmcIds: string[] }> {
+  const { data: trip, error: tripErr } = await supabase
+    .from('tanker_trips')
+    .select('id, dairy_unit_id, capacity_litres, cells, status')
+    .eq('id', tripId)
+    .eq('dairy_unit_id', dairyUnitId)
+    .maybeSingle();
+  if (tripErr) throw new Error(tripErr.message);
+  if (!trip) throw new CorrectionError('Tanker trip not found');
+  if (trip.status === 'exited' || trip.status === 'cancelled') {
+    throw new CorrectionError('Cannot add BMCs to a completed or cancelled trip');
+  }
+
+  const { data: existing, error: exErr } = await supabase
+    .from('trip_loadings')
+    .select('bmc_id, dc_number, outlet_seal_no, shift, milk_type, dispatch_time_text, dispatch_at, quantity_litres')
+    .eq('trip_id', tripId)
+    .order('id');
+  if (exErr) throw new Error(exErr.message);
+  const existingRows = existing ?? [];
+
+  const existingBmcIds = new Set(existingRows.map((r) => String(r.bmc_id)));
+  for (const l of lines) {
+    if (existingBmcIds.has(String(l.bmc_id))) {
+      throw new CorrectionError('One of the selected BMCs is already recorded on this tanker');
+    }
+  }
+
+  const bmcIds = lines.map((l) => l.bmc_id);
+  const { data: bmcRows, error: bmcErr } = await supabase
+    .from('bmcs')
+    .select('id, dairy_unit_id')
+    .in('id', bmcIds);
+  if (bmcErr) throw new Error(bmcErr.message);
+  const validBmcs = new Set((bmcRows ?? []).filter((b) => String(b.dairy_unit_id) === String(dairyUnitId)).map((b) => String(b.id)));
+  for (const l of lines) {
+    if (!validBmcs.has(String(l.bmc_id))) {
+      throw new CorrectionError('A selected BMC does not belong to this dairy unit');
+    }
+  }
+
+  const existingSum = existingRows.reduce((s, r) => s + Number(r.quantity_litres || 0), 0);
+  const addedSum = lines.reduce((s, l) => s + l.loadings.reduce((a, c) => a + Number(c.quantity_litres || 0), 0), 0);
+  const cap = Number(trip.capacity_litres || 0);
+  if (cap > 0 && round2(existingSum + addedSum) > cap) {
+    throw new CorrectionError(`Total milk (${round2(existingSum + addedSum)} L) exceeds the tanker capacity of ${cap} L`);
+  }
+
+  const sample = existingRows[0];
+  const currentCells: Array<{ cell_key: string; capacity_litres?: number }> = Array.isArray(trip.cells) ? [...trip.cells] : [];
+  const toInsert: Record<string, unknown>[] = [];
+  for (const l of lines) {
+    for (const c of l.loadings) {
+      if (!currentCells.some((x) => x.cell_key === c.cell_key)) {
+        currentCells.push({ cell_key: c.cell_key, capacity_litres: 0 });
+      }
+      toInsert.push({
+        trip_id: tripId,
+        bmc_id: l.bmc_id,
+        cell_key: c.cell_key,
+        dc_number: sample?.dc_number ?? null,
+        advice_no: l.advice_no ?? null,
+        outlet_seal_no: sample?.outlet_seal_no ?? null,
+        cell_seal_no: c.manhole_seal_no ?? null,
+        valve_seal_no: c.valve_seal_no ?? null,
+        shift: sample?.shift ?? null,
+        milk_type: sample?.milk_type ?? 'RCM',
+        quantity_litres: c.quantity_litres,
+        fat_pct: c.fat_pct,
+        snf_pct: c.snf_pct,
+        temperature: c.temperature,
+        cob: c.cob,
+        dispatch_time_text: sample?.dispatch_time_text ?? null,
+        dispatch_at: sample?.dispatch_at ?? null,
+        created_by: userId ?? null,
+      });
+    }
+  }
+
+  if (toInsert.length > 0) {
+    const { error: insErr } = await supabase.from('trip_loadings').insert(toInsert);
+    if (insErr) throw new Error(insErr.message);
+  }
+
+  const totalLitres = round2(existingSum + addedSum);
+  const { error: upErr } = await supabase
+    .from('tanker_trips')
+    .update({ loaded_litres: totalLitres, cells: currentCells })
+    .eq('id', tripId)
+    .eq('dairy_unit_id', dairyUnitId);
+  if (upErr) throw new Error(upErr.message);
+
+  return { totalLitres, addedLitres: round2(addedSum), addedBmcIds: bmcIds };
+}
+
 /** Admin removes a whole trip; a BMC removes only its own loadings while the trip is still loading. */
 export async function deleteTrip(
   dairyUnitId: string,

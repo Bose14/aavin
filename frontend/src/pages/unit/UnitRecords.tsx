@@ -84,7 +84,7 @@ export default function UnitRecords() {
       <PageHeader title={<>{profile?.bmcs ? `${profile.bmcs.name} · ${profile.bmcs.bmc_code} — ` : ''}{ta ? 'டேங்கர் அனுப்புதல்' : 'Tanker Dispatch'}</>}>
         <div className="header-actions">
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowDispatch(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '34px', padding: '0 14px' }}>
-            <span>+</span> {ta ? 'BMC முதல் CC டேங்கர் அனுப்புதல் படிவம்' : 'BMC to CC Tanker Dispatch Form'}
+            <span>+</span> {ta ? 'பி.எம்.சி-கள் முதல் பால் பண்ணை டேங்கர் அனுப்புதல் படிவம்' : 'BMCs to Dairy Tanker Dispatch Form'}
           </button>
         </div>
       </PageHeader>

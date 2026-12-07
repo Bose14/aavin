@@ -3,7 +3,8 @@ import { useEditDeepLink, useEmbeddedDone } from '../../lib/useEditDeepLink';
 import { Locked } from '../../components/Locked';
 import { stageMoment } from '../../lib/stageMoment';
 import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
-import api from '../../lib/api';
+import api, { getApiErrorMessage } from '../../lib/api';
+import SearchSelect from '../../components/SearchSelect';
 import { formatLitres, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
@@ -198,6 +199,15 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
   const [gateViewMode, setGateViewMode] = useState<'waiting' | 'completed'>('waiting');
   const [isEditingStage, setIsEditingStage] = useState(false);
   const [editReason, setEditReason] = useState('Data modification / correction');
+  const [bmcOptions, setBmcOptions] = useState<Array<{ id: string; name: string; bmc_code: string; is_active?: boolean }>>([]);
+  const [showAddBmcs, setShowAddBmcs] = useState(false);
+  const [addingBmcs, setAddingBmcs] = useState(false);
+  const [addBmcError, setAddBmcError] = useState('');
+  const [addBmcLines, setAddBmcLines] = useState<Array<{
+    bmc_id: string;
+    advice_no: string;
+    rows: Array<{ cell: string; qty: string; fat: string; snf: string; temp: string; cob: '' | 'Negative' | 'Positive'; manhole: string; valve: string }>;
+  }>>([{ bmc_id: '', advice_no: '', rows: [{ cell: 'FC', qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' }] }]);
 
   // Dialog Box Modal controls
   const [showEntryModal, setShowEntryModal] = useState(false);
@@ -567,6 +577,15 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
     setIsEditingStage(isEdit);
+    setShowAddBmcs(false);
+    setAddBmcError('');
+    setAddBmcLines([{ bmc_id: '', advice_no: '', rows: [{ cell: 'FC', qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' }] }]);
+    if (isEdit && bmcOptions.length === 0) {
+      void api.get('/bmcs').then((res) => {
+        const list = Array.isArray(res.data) ? res.data : (res.data?.bmcs ?? []);
+        setBmcOptions(list.filter((x: any) => x.is_active !== false));
+      }).catch(() => {});
+    }
     if (isEdit) {
       setEditReason('Correction of vehicle entry details');
     }
@@ -834,7 +853,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
           {gateSubTab === 'receipt' && !embedded && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('bmc')}>
-                + BMC to CC Tanker Dispatch Form
+                + BMCs to Dairy Tanker Dispatch Form
               </button>
               {isAdmin && (
                 <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('cc')}>
@@ -981,7 +1000,7 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
-                  No tankers waiting. Use “+ BMC to CC Tanker Dispatch Form” when a tanker arrives with its despatch note
+                  No tankers waiting. Use “+ BMCs to Dairy Tanker Dispatch Form” when a tanker arrives with its despatch note
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
                   The despatch note is typed in once, and the tanker then moves straight on to Gross Weight.
@@ -1915,6 +1934,224 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
                   </button>
                 </div>
               </form>
+
+              {isEditingStage && activeTanker && (
+                <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '2px dashed #cbd5e1' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#0f172a' }}>
+                        BMCs on this Tanker
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>
+                        {(() => {
+                          const comps = (activeTanker.compartments || activeTanker.journey?.compartments || activeTanker.stage_data?.compartments || []) as Array<{ bmc_name?: string; bmc_id?: string | number }>;
+                          const names = [...new Set(comps.map((c) => c.bmc_name).filter(Boolean))];
+                          return names.length ? `Recorded: ${names.join(', ')}` : `Recorded: ${activeTanker.bmcs?.name || activeTanker.source_bmc_name || 'BMC'}`;
+                        })()}
+                      </div>
+                    </div>
+                    {activeTanker.journey?.tripStatus !== 'exited' && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => { setShowAddBmcs((v) => !v); setAddBmcError(''); }}
+                      >
+                        {showAddBmcs ? 'Hide Add BMC' : '+ Add Remaining BMC'}
+                      </button>
+                    )}
+                  </div>
+
+                  {showAddBmcs && (
+                    <div style={{ marginTop: 12, padding: '12px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 6 }}>
+                      {addBmcError && (
+                        <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '6px 10px', borderRadius: 4, marginBottom: 10, fontSize: '0.82rem' }}>
+                          {addBmcError}
+                        </div>
+                      )}
+                      {addBmcLines.map((line, i) => {
+                        const existingBmcIds = new Set(
+                          ((activeTanker.compartments || activeTanker.journey?.compartments || activeTanker.stage_data?.compartments || []) as Array<{ bmc_id?: string | number }>)
+                            .map((c) => String(c.bmc_id ?? ''))
+                            .filter(Boolean)
+                        );
+                        if (activeTanker.bmc_id) existingBmcIds.add(String(activeTanker.bmc_id));
+                        const cellChoices = ['FC', 'MC', 'BC'];
+                        return (
+                          <div key={i} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '10px', marginBottom: 10 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 2fr) minmax(130px, 1fr) auto', gap: 10, alignItems: 'end' }}>
+                              <div>
+                                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: 3 }}>BMC *</label>
+                                <SearchSelect
+                                  value={line.bmc_id}
+                                  onChange={(v) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, bmc_id: v } : l)))}
+                                  placeholder="Select BMC…"
+                                  options={bmcOptions.map((b) => ({
+                                    value: String(b.id),
+                                    label: `${b.name} (${b.bmc_code})`,
+                                    disabled: existingBmcIds.has(String(b.id)) || addBmcLines.some((x, j) => j !== i && String(x.bmc_id) === String(b.id)),
+                                  }))}
+                                />
+                              </div>
+                              <div>
+                                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: 3 }}>Advice no</label>
+                                <input
+                                  style={{ width: '100%', padding: '5px 8px', border: '1px solid #cbd5e1', borderRadius: 4, fontSize: '0.85rem' }}
+                                  value={line.advice_no}
+                                  onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, advice_no: e.target.value } : l)))}
+                                />
+                              </div>
+                              {addBmcLines.length > 1 && (
+                                <button type="button" className="btn-secondary btn-sm" onClick={() => setAddBmcLines((ls) => ls.filter((_, j) => j !== i))}>
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+
+                            <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                                <thead>
+                                  <tr style={{ background: '#f1f5f9', color: '#475569', textAlign: 'left' }}>
+                                    {['Cell', 'Milk (Litres)', 'Fat %', 'SNF %', 'Temp °C', 'COB', 'Manhole seal', 'Valve seal', ''].map((h) => (
+                                      <th key={h} style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>{h}</th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {line.rows.map((c, r) => (
+                                    <tr key={r} style={{ borderTop: '1px solid #f1f5f9' }}>
+                                      <td style={{ padding: 3 }}>
+                                        <select
+                                          style={{ padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: 4, fontWeight: 700 }}
+                                          value={c.cell}
+                                          onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, cell: e.target.value } : x)) } : l)))}
+                                        >
+                                          {cellChoices.map((k) => (
+                                            <option key={k} value={k} disabled={k !== c.cell && line.rows.some((x) => x.cell === k)}>
+                                              {k === 'FC' ? 'Front (FC)' : k === 'MC' ? 'Middle (MC)' : 'Rear (RC)'}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </td>
+                                      <td style={{ padding: 3 }}>
+                                        <input type="number" min="0" step="0.01" placeholder="—" style={{ width: 88, padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: 4 }}
+                                          value={c.qty} onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, qty: e.target.value } : x)) } : l)))} />
+                                      </td>
+                                      <td style={{ padding: 3 }}>
+                                        <input type="number" min="0" max="15" step="0.01" style={{ width: 64, padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: 4 }}
+                                          value={c.fat} onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, fat: e.target.value } : x)) } : l)))} />
+                                      </td>
+                                      <td style={{ padding: 3 }}>
+                                        <input type="number" min="0" max="15" step="0.01" style={{ width: 64, padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: 4 }}
+                                          value={c.snf} onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, snf: e.target.value } : x)) } : l)))} />
+                                      </td>
+                                      <td style={{ padding: 3 }}>
+                                        <input type="number" min="0" max="100" step="0.1" style={{ width: 64, padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: 4 }}
+                                          value={c.temp} onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, temp: e.target.value } : x)) } : l)))} />
+                                      </td>
+                                      <td style={{ padding: 3 }}>
+                                        <select style={{ width: 92, padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: 4 }}
+                                          value={c.cob} onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, cob: e.target.value as 'Negative' | 'Positive' | '' } : x)) } : l)))}>
+                                          <option value="">—</option><option>Negative</option><option>Positive</option>
+                                        </select>
+                                      </td>
+                                      <td style={{ padding: 3 }}>
+                                        <input style={{ width: 88, padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: 4 }}
+                                          value={c.manhole} onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, manhole: e.target.value } : x)) } : l)))} />
+                                      </td>
+                                      <td style={{ padding: 3 }}>
+                                        <input style={{ width: 88, padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: 4 }}
+                                          value={c.valve} onChange={(e) => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.map((x, k) => (k === r ? { ...x, valve: e.target.value } : x)) } : l)))} />
+                                      </td>
+                                      <td style={{ padding: 3 }}>
+                                        {line.rows.length > 1 && (
+                                          <button type="button" className="btn-secondary btn-sm" onClick={() => setAddBmcLines((ls) => ls.map((l, j) => (j === i ? { ...l, rows: l.rows.filter((_, k) => k !== r) } : l)))}>
+                                            ✕
+                                          </button>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                              {line.rows.length < cellChoices.length && (
+                                <button
+                                  type="button"
+                                  className="btn-secondary btn-sm"
+                                  style={{ marginTop: 6 }}
+                                  onClick={() => setAddBmcLines((ls) => ls.map((l, j) => {
+                                    if (j !== i) return l;
+                                    const next = cellChoices.find((k) => !l.rows.some((x) => x.cell === k));
+                                    return next ? { ...l, rows: [...l.rows, { cell: next, qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' }] } : l;
+                                  }))}
+                                >
+                                  + Add cell
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                        {addBmcLines.length < 6 ? (
+                          <button
+                            type="button"
+                            className="btn-secondary btn-sm"
+                            onClick={() => setAddBmcLines((ls) => [...ls, { bmc_id: '', advice_no: '', rows: [{ cell: 'FC', qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' }] }])}
+                          >
+                            + Add Another BMC
+                          </button>
+                        ) : <span />}
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={addingBmcs}
+                          onClick={async () => {
+                            setAddBmcError('');
+                            if (!editReason.trim()) {
+                              setAddBmcError('Please enter a Reason at the top before adding BMCs.');
+                              return;
+                            }
+                            const payloadLines = addBmcLines.map((l) => ({
+                              bmc_id: l.bmc_id,
+                              advice_no: l.advice_no,
+                              cells: l.rows
+                                .filter((c) => Number(c.qty) > 0)
+                                .map((c) => ({
+                                  cell_key: c.cell,
+                                  quantity_litres: c.qty,
+                                  fat_pct: c.fat,
+                                  snf_pct: c.snf,
+                                  temperature: c.temp,
+                                  cob: c.cob,
+                                  manhole_seal_no: c.manhole,
+                                  valve_seal_no: c.valve,
+                                })),
+                            }));
+                            setAddingBmcs(true);
+                            try {
+                              await api.post(`/tanker/${activeTanker.id}/add-bmcs`, {
+                                lines: payloadLines,
+                                reason: editReason.trim(),
+                              });
+                              setSuccessMsg(`✓ Added ${payloadLines.length} BMC(s) to ${activeTanker.tanker_number}`);
+                              setShowAddBmcs(false);
+                              setShowEntryModal(false);
+                              await fetchTankers(false);
+                            } catch (err) {
+                              setAddBmcError(getApiErrorMessage(err, 'Could not add BMCs.'));
+                            } finally {
+                              setAddingBmcs(false);
+                            }
+                          }}
+                        >
+                          {addingBmcs ? 'Saving BMCs…' : 'Save Added BMCs'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

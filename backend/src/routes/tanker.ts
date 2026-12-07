@@ -1,5 +1,5 @@
 import { planCorrection } from '../lib/stageCorrection';
-import { planReceipt, receiptTimeDiff } from '../lib/receiptEntry';
+import { planReceipt, planReceiptLines, receiptTimeDiff } from '../lib/receiptEntry';
 import type { ReceiptBody } from '../lib/receiptEntry';
 import { Router } from 'express';
 import * as XLSX from '../lib/spreadsheet';
@@ -40,6 +40,7 @@ import {
   CorrectionError,
   correctTripLoadings,
   correctDispatchQuality,
+  addTripLoadings,
   istTimestamp,
   receiveTankerNote,
   bmcDispatchNote,
@@ -1631,6 +1632,58 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
     res.json({
       message: 'Stage corrected successfully',
       updated_stage: updatedStage,
+      trip: slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)),
+    });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// POST /tanker/:id/add-bmcs — Admin adds remaining BMC lines to an existing trip
+router.post('/:id/add-bmcs', requireRole('admin'), async (req, res) => {
+  try {
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const { lines: rawLines, reason } = (req.body ?? {}) as { lines?: unknown; reason?: string };
+    if (!reason || !reason.trim()) {
+      res.status(400).json({ error: 'Adding BMCs requires a mandatory reason' });
+      return;
+    }
+
+    const linePlan = planReceiptLines(rawLines);
+    if (linePlan.error || !linePlan.lines) {
+      res.status(400).json({ error: linePlan.error || 'Invalid BMC lines' });
+      return;
+    }
+
+    const found = await fetchTrip(dairyUnitId, String(req.params.id));
+    if (!found) {
+      res.status(404).json({ error: 'Tanker trip not found' });
+      return;
+    }
+    const tripId = String(found.row.id);
+
+    const added = await addTripLoadings(tripId, dairyUnitId, linePlan.lines, req.profile.id);
+    await refreshAcknowledgements(tripId);
+
+    await writeAuditLog({
+      dairy_unit_id: dairyUnitId,
+      bmc_id: found.row.bmc_id,
+      entity_type: 'tanker_stage_correction',
+      entity_id: `${tripId}_add_bmcs`,
+      action: 'add_bmc_lines',
+      changes: {
+        reason: reason.trim(),
+        added_bmc_ids: added.addedBmcIds,
+        added_litres: added.addedLitres,
+        new_total_litres: added.totalLitres,
+      },
+      actor_id: req.user.id,
+      actor_name: actorName(req, 'Admin'),
+    });
+
+    const [settings, updated] = await Promise.all([getZoneSettings(dairyUnitId), fetchTrip(dairyUnitId, tripId)]);
+    res.json({
+      message: 'BMCs added successfully',
       trip: slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)),
     });
   } catch (err) {
