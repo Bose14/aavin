@@ -4,7 +4,9 @@ import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import type { BadgeTone } from '../../components/UiPrimitives';
-import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
+import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Template { product_id: number; product_name: string }
@@ -14,7 +16,6 @@ interface Request {
 }
 
 const TONE: Record<Request['status'], BadgeTone> = { requested: 'amber', acknowledged: 'green', cancelled: 'grey', closed: 'indigo' };
-const cell = { padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'left' as const };
 
 /** Step 1: the production team's request for a quantity of a milk product, acknowledged by the team. */
 export default function ProductionRequests() {
@@ -52,45 +53,47 @@ export default function ProductionRequests() {
     try { await api.post(`/mfg/requests/${id}/${action}`); await load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not update the request.')); }
   };
 
-  const input = { height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6 };
+  const columns: DataColumn<Request>[] = [
+    { key: 'no', header: 'Request', render: (r) => r.request_no, sortValue: (r) => r.request_no, searchValue: (r) => `${r.request_no} ${r.product_name} ${r.team}` },
+    { key: 'date', header: 'Date', render: (r) => formatDateDDMMYYYY(r.request_date), sortValue: (r) => r.request_date },
+    { key: 'product', header: 'Product', render: (r) => r.product_name, sortValue: (r) => r.product_name },
+    { key: 'qty', header: 'Quantity (Lit)', align: 'right', render: (r) => Number(r.qty_requested).toLocaleString('en-IN'), sortValue: (r) => Number(r.qty_requested) },
+    { key: 'team', header: 'Team', render: (r) => r.team, sortValue: (r) => r.team },
+    { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={TONE[r.status]}>{r.status}</StatusBadge>, sortValue: (r) => r.status },
+    {
+      key: 'actions', header: '', render: (r) => (
+        <span style={{ whiteSpace: 'nowrap' }}>
+          {r.status === 'requested' && <button className="btn btn-secondary" onClick={() => void act(r.id, 'acknowledge')}>Acknowledge</button>}{' '}
+          {r.status === 'acknowledged' && <button className="btn btn-primary" onClick={() => navigate(`/production/charts/new?request=${r.id}`)}>Prepare chart</button>}{' '}
+          {(r.status === 'requested' || r.status === 'acknowledged') && <button className="btn btn-secondary" onClick={() => void act(r.id, 'cancel')}>Cancel</button>}
+        </span>
+      ),
+    },
+  ];
   return (
     <Page>
       <PageHeader title="Production Requests" subtitle="The quantity the production team asks for. The planner builds the preparation chart from it." />
       {error && <ErrorBanner message={error} />}
-      <form onSubmit={create} className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', padding: 16, marginBottom: 16 }}>
-        <label>Date<br /><input type="date" style={input} value={form.request_date} onChange={(e) => setForm({ ...form, request_date: e.target.value })} required /></label>
-        <label>Product<br />
-          <select style={input} value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })} required>
+      <FormBar onSubmit={create}>
+        <Field label="Date"><input type="date" className="field-input" value={form.request_date} onChange={(e) => setForm({ ...form, request_date: e.target.value })} required /></Field>
+        <Field label="Product">
+          <select className="field-input" value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })} required>
             {templates.map((t) => <option key={t.product_id} value={t.product_id}>{t.product_name}</option>)}
           </select>
-        </label>
-        <label>Quantity (Lit)<br /><input type="number" min="1" step="any" style={{ ...input, width: 120 }} value={form.qty_requested} onChange={(e) => setForm({ ...form, qty_requested: e.target.value })} required /></label>
-        <label>Team<br /><input style={input} value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} placeholder="Requested by team" required /></label>
-        <label style={{ flex: 1, minWidth: 180 }}>Remarks<br /><input style={{ ...input, width: '100%' }} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} /></label>
+        </Field>
+        <Field label="Quantity (Lit)" size="sm"><input type="number" min="1" step="any" className="field-input" value={form.qty_requested} onChange={(e) => setForm({ ...form, qty_requested: e.target.value })} required /></Field>
+        <Field label="Team"><input className="field-input" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} placeholder="Requested by team" required /></Field>
+        <Field label="Remarks" size="grow"><input className="field-input" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} /></Field>
         <button className="btn btn-primary" disabled={busy || templates.length === 0}>Add request</button>
-      </form>
-      {loading ? <PageLoader /> : (
-        <div className="card" style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
-            <thead><tr style={{ background: '#f8fafc' }}>{['Request', 'Date', 'Product', 'Quantity (Lit)', 'Team', 'Status', ''].map((h) => <th key={h} style={{ ...cell, fontWeight: 700 }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {rows.length === 0 && <tr><td style={cell} colSpan={7}>No requests yet.</td></tr>}
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td style={cell}>{r.request_no}</td><td style={cell}>{formatDateDDMMYYYY(r.request_date)}</td><td style={cell}>{r.product_name}</td>
-                  <td style={cell}>{Number(r.qty_requested).toLocaleString('en-IN')}</td><td style={cell}>{r.team}</td>
-                  <td style={cell}><StatusBadge tone={TONE[r.status]}>{r.status}</StatusBadge></td>
-                  <td style={{ ...cell, whiteSpace: 'nowrap' }}>
-                    {r.status === 'requested' && <button className="btn btn-secondary" onClick={() => void act(r.id, 'acknowledge')}>Acknowledge</button>}{' '}
-                    {r.status === 'acknowledged' && <button className="btn btn-primary" onClick={() => navigate(`/production/charts/new?request=${r.id}`)}>Prepare chart</button>}{' '}
-                    {(r.status === 'requested' || r.status === 'acknowledged') && <button className="btn btn-secondary" onClick={() => void act(r.id, 'cancel')}>Cancel</button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      </FormBar>
+      <DataTable
+        loading={loading}
+        rows={rows}
+        columns={columns}
+        getRowKey={(r) => String(r.id)}
+        searchPlaceholder="Search request, product or team"
+        emptyMessage="No requests yet."
+      />
     </Page>
   );
 }

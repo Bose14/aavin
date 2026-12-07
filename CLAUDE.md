@@ -1,0 +1,28 @@
+# Aavin – working rules (read before changing code)
+
+Backend `backend/` (Express + TypeScript + Supabase), frontend `frontend/` (React + Vite). Main unit: Namakkal (dairy unit 6).
+
+## How we work
+- Feature branch → PR (`gh api repos/Bose14/aavin/pulls …`) → merge **only when the user says "merge"** (squash).
+- Before committing: backend `npm test` (builds with tsc first), frontend `npx tsc -b`, `npm test`, and a Vite build with dummy `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`.
+- Commits end with the `Co-Authored-By` and `Claude-Session` lines; PR bodies end with the Claude Code line and session URL.
+- Never delete data or drop tables without the user's explicit say-so in this chat. Check views, functions and triggers first (`milk_entries` looks unused in code but `v_bmc_stock` still reads it).
+
+## Structure rules – one way to do each thing
+The full table is in **`docs/ui-structure.md`**. Short version:
+- Every page = `Page` + `PageHeader`. Lists = `DataTable`. Entry grids/statements = `<table className="data-grid">`. Forms = `FormBar`/`Field`. Period reports = `SheetReportPage`.
+- No inline-styled `<table>`, no per-page `const cell = {…}` style objects, no local copies of date/number helpers (`lib/format.ts`). `frontend/tests/ui_structure.test.mjs` fails if you add them.
+- Pages that differ only by endpoint/columns become one page + config.
+- Backend: shared helpers in `lib/common.ts`, errors through `lib/http.ts` `fail()`, BMC scoping through `bmcFilter()`, ids through `numericParams()`, limits through `rateLimit()`. TypeScript runs with `noUnusedLocals`/`noUnusedParameters` – don't leave dead imports or exports.
+
+## Data rules that are easy to get wrong
+- PostgREST bigint ids can arrive as strings: `Number()` before comparing.
+- Stock = sum of signed rows in `mfg_stock_ledger`; posted rows are never edited; fat/SNF % are always calculated from totals. Postings go through the `mfg_post_batch` / `mfg_post_doc` RPCs (atomic). A confirmed day close locks earlier dates (`assertDayOpen`).
+- Tanker acknowledgement fat/SNF = tanker average (litres-weighted over the QC cells), same for every BMC; reports show the **advice number**, with DC as fallback. See `backend/src/lib/ack.ts`.
+- Every API route is authenticated; BMC logins must be limited to their own BMC with `bmcFilter()`. Backend uses the service key, so scoping is done in code, not RLS.
+
+## Known follow-ups
+- `backend/src/lib/tankerJourney.ts` and `frontend/src/lib/tankerJourney.ts` are ~500 shared lines that have already drifted (stage-1 title, colours, density default). Decide the canonical wording, then generate one from the other.
+- Plant pages (`QCLab`, `GateOperations`, `UnloadingBay`) are 1–4 k lines each: split into step components and move their tables to `DataTable`/`data-grid`.
+- Supabase Auth "leaked password protection" is off (dashboard setting).
+- Run past-date portal syncs in 31-day batches; `PORTAL_EMAIL`/`PORTAL_PASSWORD` must be set on Render.

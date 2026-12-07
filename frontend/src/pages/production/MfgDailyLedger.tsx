@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso } from '../../lib/format';
+import { getLocalTodayIso, formatNumber as n } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Q { kg: number; fat: number; snf: number; l: number; nos: number }
 interface P { id: number; name: string; unit: string; opening: Q; moves: Record<string, Q>; in_kg: number; out_kg: number; closing: Q }
-const cell = { padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
-const left = { ...cell, textAlign: 'left' as const };
-const n = (v: number, dp = 0) => Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
 const pct = (a: number, kg: number) => (kg > 0 ? (a / kg) * 100 : 0);
 
 /** Step 10: the Delite daily ledger, opening + movements = closing, with quantity, fat and SNF. */
@@ -33,23 +30,23 @@ export default function MfgDailyLedger() {
       {error && <ErrorBanner message={error} />}
       {!data ? <PageLoader /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
-            <thead><tr style={{ background: '#f8fafc' }}>{head.map((h, i) => <th key={h} style={{ ...(i ? cell : left), fontWeight: 700 }}>{h}</th>)}</tr></thead>
+          <table className="data-grid">
+            <thead><tr style={{ background: '#f8fafc' }}>{head.map((h, i) => <th key={h} className={i ? undefined : 'l'}>{h}</th>)}</tr></thead>
             <tbody>
               {data.products.map((p) => (
                 <>
                   <tr key={p.id} onClick={() => setOpen(open === p.id ? null : p.id)} style={{ cursor: 'pointer' }}>
-                    <td style={left}>{p.name}</td><td style={cell}>{n(p.opening.kg)}</td><td style={cell}>{n(p.in_kg)}</td><td style={cell}>{n(p.out_kg)}</td><td style={{ ...cell, fontWeight: 700 }}>{n(p.closing.kg)}</td>
-                    <td style={cell}>{n(p.closing.l)}</td><td style={cell}>{n(p.closing.nos)}</td><td style={cell}>{n(p.closing.fat, 1)}</td><td style={cell}>{n(p.closing.snf, 1)}</td>
-                    <td style={cell}>{n(pct(p.closing.fat, p.closing.kg), 2)}</td><td style={cell}>{n(pct(p.closing.snf, p.closing.kg), 2)}</td>
+                    <td className="l">{p.name}</td><td>{n(p.opening.kg)}</td><td>{n(p.in_kg)}</td><td>{n(p.out_kg)}</td><td style={{ fontWeight: 700 }}>{n(p.closing.kg)}</td>
+                    <td>{n(p.closing.l)}</td><td>{n(p.closing.nos)}</td><td>{n(p.closing.fat, 1)}</td><td>{n(p.closing.snf, 1)}</td>
+                    <td>{n(pct(p.closing.fat, p.closing.kg), 2)}</td><td>{n(pct(p.closing.snf, p.closing.kg), 2)}</td>
                   </tr>
                   {open === p.id && Object.entries(p.moves).map(([t, q]) => (
                     <tr key={`${p.id}-${t}`} style={{ background: '#f8fafc', fontSize: '0.8rem' }}>
-                      <td style={{ ...left, paddingLeft: 24 }}>{t.replace(/_/g, ' ').toLowerCase()}</td><td style={cell} /><td style={cell}>{q.kg > 0 ? n(q.kg) : ''}</td><td style={cell}>{q.kg < 0 ? n(-q.kg) : ''}</td><td style={cell} />
-                      <td style={cell}>{q.l ? n(q.l) : ''}</td><td style={cell}>{q.nos ? n(q.nos) : ''}</td><td style={cell}>{n(q.fat, 1)}</td><td style={cell}>{n(q.snf, 1)}</td><td style={cell} /><td style={cell} />
+                      <td className="l" style={{ paddingLeft: 24 }}>{t.replace(/_/g, ' ').toLowerCase()}</td><td /><td>{q.kg > 0 ? n(q.kg) : ''}</td><td>{q.kg < 0 ? n(-q.kg) : ''}</td><td />
+                      <td>{q.l ? n(q.l) : ''}</td><td>{q.nos ? n(q.nos) : ''}</td><td>{n(q.fat, 1)}</td><td>{n(q.snf, 1)}</td><td /><td />
                     </tr>
                   ))}
-                  {open === p.id && Object.keys(p.moves).length === 0 && <tr key={`${p.id}-none`}><td style={{ ...left, paddingLeft: 24 }} colSpan={11}>No movements on this date.</td></tr>}
+                  {open === p.id && Object.keys(p.moves).length === 0 && <tr key={`${p.id}-none`}><td className="l" style={{ paddingLeft: 24 }} colSpan={11}>No movements on this date.</td></tr>}
                 </>
               ))}
             </tbody>
