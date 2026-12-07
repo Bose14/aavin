@@ -13,8 +13,6 @@ interface Day {
 }
 
 const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
-const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const, textAlign: 'right' as const };
-const left = { ...cell, textAlign: 'left' as const };
 
 export default function ProductionStatement() {
   const { lang } = useTranslation();
@@ -64,7 +62,6 @@ export default function ProductionStatement() {
   }), { trips: 0, litres: 0, kg_fat: 0, kg_snf: 0 });
   const pct = (kg: number) => (total.litres ? Math.round((kg / total.litres) * 10000) / 100 : 0);
   const showStock = days.some((d) => d.whole_milk_ob != null);
-  const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 
   const downloadPdf = () => {
     const headers = [
@@ -111,10 +108,10 @@ export default function ProductionStatement() {
   return (
     <Page>
       <PageHeader title={ta ? 'தினசரி பால் & திடப்பொருள் அறிக்கை' : 'Daily Milk & Solids Statement'} subtitle={ta ? 'ஒவ்வொரு நாளும் பி.எம்.சி-களிலிருந்து பெறப்பட்ட பால், கொழுப்பு மற்றும் SNF.' : 'Milk received from the BMCs each day with its fat and SNF. Filled in automatically from the acknowledged quantity (Milk ACK), not the invoice quantity.'} />
-      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+      <div className="rf-bar">
+        <label className="rf-field">
           {ta ? 'மாதம்' : 'Month'}
-          <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} style={input} />
+          <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="field-input" />
         </label>
         <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
         <button type="button" className="rp-pdf" disabled={busy || loading || days.length === 0} onClick={downloadPdf}>{ta ? 'PDF பதிவிறக்கம்' : 'Download PDF'}</button>
@@ -124,36 +121,36 @@ export default function ProductionStatement() {
         <PageLoader />
       ) : (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+          <table className="data-grid data-grid--tight" style={{ fontSize: '0.85rem', width: 'auto' }}>
             <thead>
               <tr>
                 {['Date', 'Loads', 'Milk received (L)', 'Fat %', 'SNF %', 'Fat (kg)', 'SNF (kg)', ...(showStock ? ['Whole milk O/B (L)', 'Whole milk C/B (L)'] : [])].map((h, i) => (
-                  <th key={h} style={{ ...(i === 0 ? left : cell), fontWeight: 600, background: 'var(--surface-2, #f1f5f9)' }}>{h}</th>
+                  <th key={h} className={i === 0 ? 'l' : undefined}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {days.map((d) => (
                 <tr key={d.date}>
-                  <td style={left}>{ddmmyyyy(d.date)}</td>
-                  <td style={cell}>{d.trips || ''}</td>
-                  <td style={cell}>{d.litres ? fmt(d.litres) : ''}</td>
-                  <td style={cell}>{d.litres ? fmt(d.fat_pct, 2) : ''}</td>
-                  <td style={cell}>{d.litres ? fmt(d.snf_pct, 2) : ''}</td>
-                  <td style={cell}>{d.litres ? fmt(d.kg_fat, 1) : ''}</td>
-                  <td style={cell}>{d.litres ? fmt(d.kg_snf, 1) : ''}</td>
-                  {showStock && <><td style={cell}>{fmt(d.whole_milk_ob)}</td><td style={cell}>{fmt(d.whole_milk_cb)}</td></>}
+                  <td className="l">{ddmmyyyy(d.date)}</td>
+                  <td>{d.trips || ''}</td>
+                  <td>{d.litres ? fmt(d.litres) : ''}</td>
+                  <td>{d.litres ? fmt(d.fat_pct, 2) : ''}</td>
+                  <td>{d.litres ? fmt(d.snf_pct, 2) : ''}</td>
+                  <td>{d.litres ? fmt(d.kg_fat, 1) : ''}</td>
+                  <td>{d.litres ? fmt(d.kg_snf, 1) : ''}</td>
+                  {showStock && <><td>{fmt(d.whole_milk_ob)}</td><td>{fmt(d.whole_milk_cb)}</td></>}
                 </tr>
               ))}
               <tr style={{ fontWeight: 700 }}>
-                <td style={left}>Total</td>
-                <td style={cell}>{total.trips}</td>
-                <td style={cell}>{fmt(total.litres)}</td>
-                <td style={cell}>{fmt(pct(total.kg_fat), 2)}</td>
-                <td style={cell}>{fmt(pct(total.kg_snf), 2)}</td>
-                <td style={cell}>{fmt(total.kg_fat, 1)}</td>
-                <td style={cell}>{fmt(total.kg_snf, 1)}</td>
-                {showStock && <><td style={cell} /><td style={cell} /></>}
+                <td className="l">Total</td>
+                <td>{total.trips}</td>
+                <td>{fmt(total.litres)}</td>
+                <td>{fmt(pct(total.kg_fat), 2)}</td>
+                <td>{fmt(pct(total.kg_snf), 2)}</td>
+                <td>{fmt(total.kg_fat, 1)}</td>
+                <td>{fmt(total.kg_snf, 1)}</td>
+                {showStock && <><td /><td /></>}
               </tr>
             </tbody>
           </table>

@@ -252,3 +252,8 @@ export async function triggerBlobDownload(
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+/** Indian-grouped number with a fixed number of decimals; '-' when there is no value. */
+export function formatNumber(v: number | null | undefined, dp = 0): string {
+  return v == null ? '-' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}

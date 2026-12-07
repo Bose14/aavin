@@ -283,8 +283,7 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
   }
   for (const rel of [
     '../src/pages/admin/AdminMilkAck.tsx',
-    '../src/pages/admin/AdminDmrReport.tsx',
-    '../src/pages/admin/AdminBmcDmr.tsx',
+    '../src/components/SheetReportPage.tsx',
     '../src/pages/admin/AdminBmcReceipts.tsx',
     '../src/pages/production/ProductionLedger.tsx',
     '../src/pages/production/ProductionStatement.tsx',

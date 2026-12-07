@@ -79,8 +79,6 @@ const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en
 
 const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Tanker', 'Inv no.', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF'];
 
-const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const, textAlign: 'right' as const };
-const left = { ...cell, textAlign: 'left' as const };
 
 export default function AdminMilkAck() {
   const { t, lang } = useTranslation();
@@ -139,8 +137,6 @@ export default function AdminMilkAck() {
     }
   };
 
-  const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
-
   const downloadPdf = async () => {
     setBusy('pdf');
     setError('');
@@ -189,8 +185,8 @@ export default function AdminMilkAck() {
     <Page>
       <PageHeader title={t('navMilkAckReport')} subtitle={lang === 'ta' ? 'ஒவ்வொரு பி.எம்.சி-யும் டேங்கரில் அனுப்பிய பால், பண்ணை ஒப்புதல் அளித்தது மற்றும் விதிமுறைகளின்படி இழப்பு.' : 'What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms.'} />
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0 8px' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+      <div className="rf-bar">
+        <label className="rf-field">
           {lang === 'ta' ? 'மாதம்' : 'Month'}
           <input
             type="month"
@@ -200,8 +196,7 @@ export default function AdminMilkAck() {
               if (!e.target.value) return;
               setMonth(e.target.value);
               if (selection.mode !== 'period') setSelection({ mode: 'period', period: '1-10' });
-            }}
-            style={input}
+            }} className="rf-input"
           />
         </label>
         {PERIODS.map((p) => {
@@ -264,8 +259,8 @@ export default function AdminMilkAck() {
           </button>
           {selection.mode === 'custom' && (
             <>
-              <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} style={input} aria-label={lang === 'ta' ? 'தொடக்கம்' : 'From'} />
-              <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} style={input} aria-label={lang === 'ta' ? 'முடிவு' : 'To'} />
+              <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} className="rf-input" aria-label={lang === 'ta' ? 'தொடக்கம்' : 'From'} />
+              <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} className="rf-input" aria-label={lang === 'ta' ? 'முடிவு' : 'To'} />
             </>
           )}
         </div>
@@ -285,36 +280,36 @@ export default function AdminMilkAck() {
         <section key={day.date} style={{ marginBottom: 24 }}>
           <h3 style={{ fontSize: '0.95rem', margin: '0 0 6px' }}>{ddmmyyyy(day.date)}</h3>
           <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--white)' }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.8rem' }}>
+            <table className="data-grid data-grid--tight" style={{ fontSize: '0.8rem' }}>
               <thead>
                 <tr style={{ background: 'var(--bg)' }}>
                   {HEAD.map((h, i) => (
-                    <th key={h} style={{ ...cell, textAlign: i >= 6 ? 'right' : 'left', fontWeight: 600, whiteSpace: 'normal' }}>{h}</th>
+                    <th key={h} style={{ textAlign: i >= 6 ? 'right' : 'left', fontWeight: 600, whiteSpace: 'normal' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {day.rows.map((r, idx) => (
                   <tr key={`${r.date}-${idx}`} style={{ fontWeight: r.is_total ? 700 : 400, background: r.is_total ? 'var(--primary-light)' : undefined }}>
-                    <td style={left}>{r.shift}</td>
-                    <td style={left}>{r.route}</td>
-                    <td style={left}>{r.code ?? ''}</td>
-                    <td style={left}>{r.name}</td>
-                    <td style={left}>{r.tanker}</td>
-                    <td style={left}>{r.inv_no}</td>
-                    <td style={cell}>{fmt(r.qty)}</td>
-                    <td style={cell}>{fmt(r.fat, 2)}</td>
-                    <td style={cell}>{fmt(r.snf, 2)}</td>
-                    <td style={cell}>{fmt(r.kg)}</td>
-                    <td style={cell}>{fmt(r.ack_qty)}</td>
-                    <td style={cell}>{fmt(r.ack_fat, 2)}</td>
-                    <td style={cell}>{fmt(r.ack_snf, 2)}</td>
-                    <td style={cell}>{fmt(r.ack_kg)}</td>
-                    <td style={{ ...cell, color: (r.qty_diff ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.qty_diff, 1)}</td>
-                    <td style={cell}>{fmt(r.diff_fat_kg, 1)}</td>
-                    <td style={cell}>{fmt(r.diff_snf_kg, 1)}</td>
-                    <td style={{ ...cell, color: (r.loss_fat ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.loss_fat, 1)}</td>
-                    <td style={{ ...cell, color: (r.loss_snf ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.loss_snf, 1)}</td>
+                    <td className="l">{r.shift}</td>
+                    <td className="l">{r.route}</td>
+                    <td className="l">{r.code ?? ''}</td>
+                    <td className="l">{r.name}</td>
+                    <td className="l">{r.tanker}</td>
+                    <td className="l">{r.inv_no}</td>
+                    <td>{fmt(r.qty)}</td>
+                    <td>{fmt(r.fat, 2)}</td>
+                    <td>{fmt(r.snf, 2)}</td>
+                    <td>{fmt(r.kg)}</td>
+                    <td>{fmt(r.ack_qty)}</td>
+                    <td>{fmt(r.ack_fat, 2)}</td>
+                    <td>{fmt(r.ack_snf, 2)}</td>
+                    <td>{fmt(r.ack_kg)}</td>
+                    <td style={{ color: (r.qty_diff ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.qty_diff, 1)}</td>
+                    <td>{fmt(r.diff_fat_kg, 1)}</td>
+                    <td>{fmt(r.diff_snf_kg, 1)}</td>
+                    <td style={{ color: (r.loss_fat ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.loss_fat, 1)}</td>
+                    <td style={{ color: (r.loss_snf ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.loss_snf, 1)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -260,8 +260,12 @@ test('report pages open on the current month and the 10-day period that holds to
   assert.equal(p.currentPeriod('2026-12-10'), '1-10');
   assert.equal(p.currentPeriod('2026-12-11'), '11-20');
   assert.equal(p.currentPeriod('2026-12-31'), '21-end');
-  for (const f of ['AdminMilkAck', 'AdminDmrReport', 'AdminBmcDmr']) {
-    const src = fs.readFileSync(path.resolve(__dirname, `../src/pages/admin/${f}.tsx`), 'utf8');
+  // the two DMR reports share SheetReportPage, which holds the period bar
+  for (const f of ['pages/admin/AdminDmrReport', 'pages/admin/AdminBmcDmr']) {
+    assert.ok(fs.readFileSync(path.resolve(__dirname, `../src/${f}.tsx`), 'utf8').includes('<SheetReportPage'), `${f} uses the shared report page`);
+  }
+  for (const f of ['pages/admin/AdminMilkAck', 'components/SheetReportPage']) {
+    const src = fs.readFileSync(path.resolve(__dirname, `../src/${f}.tsx`), 'utf8');
     assert.ok(!src.includes('previousMonth'), `${f} no longer opens on the previous month`);
     assert.ok(src.includes('currentPeriod(today)'), `${f} opens on the current period`);
   }
@@ -279,4 +283,29 @@ test('production login has Production Requests and Preparation Charts, calculate
   // the chart numbers come from the server calculation, not from client formulas
   assert.match(ed, /\/mfg\/charts\/calc/);
   assert.doesNotMatch(ed, /\/ 250|0\.36/);
+});
+
+test('shared form kit and sheet report page render with the standard classes', () => {
+  const { FormBar, Field, GridCard } = loadTsModule('components/FormKit.tsx');
+  const html = renderToStaticMarkup(
+    React.createElement(FormBar, { onSubmit: () => {} },
+      React.createElement(Field, { label: 'Date', size: 'sm' }, React.createElement('input', { className: 'field-input' })),
+      React.createElement(Field, { label: 'Remarks', size: 'grow' }, React.createElement('input', { className: 'field-input' })),
+    ),
+  );
+  assert.ok(html.includes('form-bar') && html.includes('field--sm') && html.includes('field--grow'));
+  const grid = renderToStaticMarkup(React.createElement(GridCard, { title: 'Lines' }, React.createElement('table', { className: 'data-grid' })));
+  assert.ok(grid.includes('table-scroll') && grid.includes('Lines'));
+
+  const { LanguageProvider } = loadTsModule('context/LanguageContext.tsx');
+  const { SheetReportPage } = loadTsModule('components/SheetReportPage.tsx');
+  const cfg = {
+    title: { en: 'Sample Report', ta: 'மாதிரி' }, subtitle: { en: 'sub', ta: 'sub' },
+    endpoint: '/x', xlsxEndpoint: '/x/xlsx', xlsxFilename: () => 'x.xlsx',
+    pdf: { title: 'x', filename: () => 'x.pdf', headers: [], row: () => [] },
+    labelColumns: [{ header: 'BMC', value: (r) => r.name }], groups: [['G', 1]], head: ['H'], keys: [['qty', 0]],
+    rowKey: (r) => r.name, isDiffKey: () => false, footnote: 'note', noRows: { en: () => 'none', ta: () => 'none' },
+  };
+  const page = renderToStaticMarkup(React.createElement(LanguageProvider, null, React.createElement(SheetReportPage, { cfg })));
+  assert.ok(page.includes('Sample Report') && page.includes('rf-bar') && page.includes('Download Excel') && page.includes('Download PDF'));
 });

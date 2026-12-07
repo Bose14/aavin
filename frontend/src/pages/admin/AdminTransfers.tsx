@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, ddmmyyyy } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import SearchSelect from '../../components/SearchSelect';
 import { toOptions } from '../../lib/searchOptions';
@@ -25,7 +26,6 @@ interface Transfer {
 }
 
 const n = (v: number | null | undefined, dp = 0) => (v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: 3 }));
-const cell = { padding: '4px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const };
 const input = { height: 32, padding: '2px 8px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1', width: '100%', boxSizing: 'border-box' as const };
 const toLocalInput = (iso: string | null) => {
   if (!iso) return '';
@@ -35,7 +35,7 @@ const toLocalInput = (iso: string | null) => {
 const fromLocalInput = (v: string) => (v ? new Date(`${v}:00+05:30`).toISOString() : '');
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>{label}{children}</label>;
+  return <label className="rf-field">{label}{children}</label>;
 }
 
 /** 'dispatch': what we sent to another dairy. 'ack': what the other dairy reports back (the acknowledgement). */
@@ -149,13 +149,53 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
 
   const { lang } = useTranslation();
   const ta = lang === 'ta';
+  const statusLabel = (t: Transfer) => (t.status === 'in_transit' ? (ta ? 'பயணத்தில்' : 'In transit') : t.status === 'received' ? (ta ? 'பெறப்பட்டது' : 'Received') : (ta ? 'நிராகரிக்கப்பட்டது' : 'Rejected'));
+  const columns: DataColumn<Transfer>[] = [
+    { key: 'date', header: ta ? 'தேதி' : 'Date', render: (t) => ddmmyyyy(t.transfer_date), sortValue: (t) => t.transfer_date, searchValue: (t) => `${t.product_name} ${t.destination_name} ${t.destination_code} ${t.vehicle_number} ${t.dc_number ?? ''}` },
+    { key: 'product', header: ta ? 'பொருள்' : 'Product', render: (t) => t.product_name, sortValue: (t) => t.product_name },
+    { key: 'to', header: ta ? 'சேருமிடம்' : 'To', render: (t) => t.destination_name || t.destination_code, sortValue: (t) => t.destination_name },
+    { key: 'vehicle', header: ta ? 'வாகனம்' : 'Vehicle', render: (t) => t.vehicle_number, sortValue: (t) => t.vehicle_number },
+    { key: 'dc', header: ta ? 'DC எண்' : 'DC no', render: (t) => t.dc_number ?? '' },
+    { key: 'sent', header: ta ? 'அனுப்பியது' : 'Sent', align: 'right', render: (t) => `${n(t.sent_qty)} ${t.unit}`, sortValue: (t) => t.sent_qty },
+    { key: 'fat', header: ta ? 'கொழுப்பு %' : 'Fat %', align: 'right', render: (t) => n(t.sent_fat_pct, 2) },
+    { key: 'snf', header: 'SNF %', align: 'right', render: (t) => n(t.sent_snf_pct, 2) },
+    { key: 'status', header: ta ? 'நிலை' : 'Status', render: (t) => <StatusBadge tone={t.status === 'received' ? 'green' : t.status === 'rejected' ? 'red' : 'amber'}>{statusLabel(t)}</StatusBadge>, sortValue: (t) => t.status },
+    ...(isAck ? [
+      { key: 'received', header: ta ? 'பெறப்பட்டது' : 'Received', align: 'right' as const, render: (t: Transfer) => (t.received_qty == null ? '—' : `${n(t.received_qty)} ${t.unit}`) },
+      {
+        key: 'diff', header: ta ? 'வித்தியாசம்' : 'Difference', align: 'right' as const,
+        render: (t: Transfer) => (
+          <span style={{ color: t.variance && t.variance.qty_diff > 0 ? 'var(--danger)' : undefined }}>
+            {t.variance ? `${n(t.variance.qty_diff)}${t.variance.qty_diff_pct != null ? ` (${n(t.variance.qty_diff_pct, 2)}%)` : ''}` : '—'}
+          </span>
+        ),
+      },
+    ] : []),
+    {
+      key: 'actions', header: '', render: (t) => (
+        <span style={{ display: 'flex', gap: 6 }}>
+          {isAck ? (
+            <>
+              <button type="button" className="btn-secondary" onClick={() => openReceipt(t)}>{t.status === 'in_transit' ? (ta ? 'ஒப்புதல் பதிவு' : 'Record acknowledgement') : (ta ? 'ஒப்புதல் திருத்து' : 'Edit acknowledgement')}</button>
+              {t.status !== 'in_transit' && <button type="button" className="btn-secondary" onClick={() => void undoReceipt(t)}>{ta ? 'ரத்து' : 'Undo'}</button>}
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn-secondary" onClick={() => openEdit(t)}>{ta ? 'திருத்து' : 'Edit'}</button>
+              <button type="button" className="btn-secondary" onClick={() => setDeleting(t)}>{ta ? 'நீக்கு' : 'Delete'}</button>
+            </>
+          )}
+        </span>
+      ),
+    },
+  ];
   return (
     <Page>
       <PageHeader
         title={isAck ? (ta ? 'பிற பண்ணைக்கு மாற்றம்: ஒப்புதல்' : 'Transfer to Other Dairy: Acknowledgement') : (ta ? 'பிற பண்ணைக்கு மாற்றம்: பண்ணை முதல் பண்ணை அனுப்புதல்' : 'Transfer to Other Dairy: Dairy to Dairy Dispatch')}
         subtitle={isAck ? (ta ? 'ஒவ்வொரு அனுப்புதலுக்கும் பிற பண்ணை தெரிவிக்கும் விவரங்களைப் பதிவு செய்க: பெறப்பட்ட அளவு, கொழுப்பு, SNF.' : 'Record what the other dairy reports back for each dispatch: quantity received, fat, SNF and their reference.') : (ta ? 'நமது பண்ணையிலிருந்து பிற பண்ணைக்கு அனுப்பப்பட்ட பால் மற்றும் பொருட்கள்.' : 'Milk and products sent from our dairy to another dairy. The other dairy\'s acknowledgement is recorded under Acknowledgement.')}
       />
-      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
+      <div className="rf-bar">
         <Field label={ta ? 'மாதம்' : 'Month'}><input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ ...input, width: 150 }} /></Field>
         <Field label={ta ? 'நிலை' : 'Status'}>
           <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ ...input, width: 150 }}>
@@ -169,53 +209,14 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
       {showDispatchForm && (
         <ReceiptEntryModal mode="cc" onClose={() => setShowDispatchForm(false)} onSuccess={() => { void load(); }} />
       )}
-      {loading ? (
-        <PageLoader />
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ borderCollapse: 'collapse', fontSize: '0.85rem', minWidth: 1100 }}>
-            <thead>
-              <tr>{(ta ? ['தேதி', 'பொருள்', 'சேருமிடம்', 'வாகனம்', 'DC எண்', 'அனுப்பியது', 'கொழுப்பு %', 'SNF %', 'நிலை', ...(isAck ? ['பெறப்பட்டது', 'வித்தியாசம்'] : []), ''] : ['Date', 'Product', 'To', 'Vehicle', 'DC no', 'Sent', 'Fat %', 'SNF %', 'Status', ...(isAck ? ['Received', 'Difference'] : []), '']).map((h) => (
-                <th key={h} style={{ ...cell, textAlign: 'left', fontWeight: 600, background: 'var(--surface-2, #f1f5f9)' }}>{h}</th>))}</tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={isAck ? 12 : 10} style={{ ...cell, color: 'var(--text-muted)' }}>{ta ? 'இந்த காலத்தில் மாற்றங்கள் இல்லை.' : 'No transfers in this period.'}</td></tr>}
-              {rows.map((t) => (
-                <tr key={t.id}>
-                  <td style={cell}>{ddmmyyyy(t.transfer_date)}</td>
-                  <td style={cell}>{t.product_name}</td>
-                  <td style={cell}>{t.destination_name || t.destination_code}</td>
-                  <td style={cell}>{t.vehicle_number}</td>
-                  <td style={cell}>{t.dc_number ?? ''}</td>
-                  <td style={{ ...cell, textAlign: 'right' }}>{n(t.sent_qty)} {t.unit}</td>
-                  <td style={{ ...cell, textAlign: 'right' }}>{n(t.sent_fat_pct, 2)}</td>
-                  <td style={{ ...cell, textAlign: 'right' }}>{n(t.sent_snf_pct, 2)}</td>
-                  <td style={cell}><StatusBadge tone={t.status === 'received' ? 'green' : t.status === 'rejected' ? 'red' : 'amber'}>{t.status === 'in_transit' ? (ta ? 'பயணத்தில்' : 'In transit') : t.status === 'received' ? (ta ? 'பெறப்பட்டது' : 'Received') : (ta ? 'நிராகரிக்கப்பட்டது' : 'Rejected')}</StatusBadge></td>
-                  {isAck && <td style={{ ...cell, textAlign: 'right' }}>{t.received_qty == null ? '—' : `${n(t.received_qty)} ${t.unit}`}</td>}
-                  {isAck && (
-                    <td style={{ ...cell, textAlign: 'right', color: t.variance && t.variance.qty_diff > 0 ? 'var(--danger)' : undefined }}>
-                      {t.variance ? `${n(t.variance.qty_diff)}${t.variance.qty_diff_pct != null ? ` (${n(t.variance.qty_diff_pct, 2)}%)` : ''}` : '—'}
-                    </td>
-                  )}
-                  <td style={{ ...cell, display: 'flex', gap: 6 }}>
-                    {isAck ? (
-                      <>
-                        <button type="button" className="btn-secondary" onClick={() => openReceipt(t)}>{t.status === 'in_transit' ? (ta ? 'ஒப்புதல் பதிவு' : 'Record acknowledgement') : (ta ? 'ஒப்புதல் திருத்து' : 'Edit acknowledgement')}</button>
-                        {t.status !== 'in_transit' && <button type="button" className="btn-secondary" onClick={() => void undoReceipt(t)}>{ta ? 'ரத்து' : 'Undo'}</button>}
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" className="btn-secondary" onClick={() => openEdit(t)}>{ta ? 'திருத்து' : 'Edit'}</button>
-                        <button type="button" className="btn-secondary" onClick={() => setDeleting(t)}>{ta ? 'நீக்கு' : 'Delete'}</button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        loading={loading}
+        rows={rows}
+        columns={columns}
+        getRowKey={(t) => String(t.id)}
+        searchPlaceholder={ta ? 'தேடு: தயாரிப்பு, சேருமிடம், வாகனம், DC' : 'Search product, destination, vehicle or DC'}
+        emptyMessage={ta ? 'இந்த காலத்தில் மாற்றங்கள் இல்லை.' : 'No transfers in this period.'}
+      />
 
       {form && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">

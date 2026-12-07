@@ -39,7 +39,6 @@ function MilkAckReportPage() {
   const [error, setError] = useState('');
 
   const invalid = !from || !to || from > to;
-  const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 
   const downloadExcel = async () => {
     setBusy('xlsx');
@@ -102,18 +101,18 @@ function MilkAckReportPage() {
         subtitle={ta ? 'பால் அனுப்புதல் மற்றும் ஒப்புகை அறிக்கை. Excel அல்லது PDF பதிவிறக்க தேதி மற்றும் தொகுப்பைத் தேர்ந்தெடுக்கவும்.' : 'Milk disposal and acknowledgement statement. Select a date range and grouping to download Excel or PDF.'}
       />
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+      <div className="rf-bar">
+        <label className="rf-field">
           {ta ? 'தொடக்கம்' : 'From'}
-          <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} style={input} />
+          <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} className="rf-input" />
         </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+        <label className="rf-field">
           {ta ? 'முடிவு' : 'To'}
-          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} style={input} />
+          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className="rf-input" />
         </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+        <label className="rf-field">
           {ta ? 'அறிக்கை வகை' : 'Report by'}
-          <select value={group} onChange={(e) => setGroup(e.target.value as AckGroup)} style={input}>
+          <select value={group} onChange={(e) => setGroup(e.target.value as AckGroup)} className="rf-input">
             {ACK_GROUPS.map((g) => (
               <option key={g.id} value={g.id}>{ta ? (g.id === 'date' ? 'தேதி வாரியாக' : g.id === 'team' ? 'குழு வாரியாக' : g.id === 'bmc' ? 'பி.எம்.சி வாரியாக' : 'டேங்கர் வாரியாக') : g.label}</option>
             ))}
@@ -149,7 +148,6 @@ function ReconciliationReportPage() {
   const [error, setError] = useState('');
 
   const invalid = !from || !to || from > to;
-  const input = { height: 32, padding: '2px 6px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1' };
 
   const downloadPdf = async () => {
     setBusy(true);
@@ -174,14 +172,14 @@ function ReconciliationReportPage() {
         subtitle={ta ? 'ஒவ்வொரு பி.எம்.சி-யும் அனுப்பிய பால், பண்ணை பெற்றது மற்றும் பி.எம்.சி-க்கு ஒப்புதல் அளிக்கப்பட்டது.' : 'What each BMC sent on every tanker, what the union received and what was acknowledged back to each BMC.'}
       />
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', margin: '12px 0' }}>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+      <div className="rf-bar">
+        <label className="rf-field">
           {ta ? 'தொடக்கம்' : 'From'}
-          <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} style={input} />
+          <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} className="rf-input" />
         </label>
-        <label style={{ display: 'grid', gap: 2, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+        <label className="rf-field">
           {ta ? 'முடிவு' : 'To'}
-          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} style={input} />
+          <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className="rf-input" />
         </label>
         <button
           type="button"

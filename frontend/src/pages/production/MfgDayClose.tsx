@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso } from '../../lib/format';
+import { getLocalTodayIso, formatNumber } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface L { product_id: number; name: string; unit: string; system_qty: number; physical_qty: number | null; diff_qty: number | null; reason: string }
 interface Close { date: string; status: string; remarks: string; lines: L[] }
-const cell = { padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
-const left = { ...cell, textAlign: 'left' as const };
-const n = (v: number | null, dp = 2) => (v == null ? '-' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+const n = (v: number | null, dp = 2) => formatNumber(v, dp);
 const unitLabel = (u: string) => (u === 'L' ? 'Lit' : u === 'Nos' ? 'Nos' : 'KG');
 
 /** Step 10: day close. Enter what was physically counted; differences need a reason and are posted as adjustments. */
@@ -50,8 +48,8 @@ export default function MfgDayClose() {
       {!d ? <PageLoader /> : (
         <>
           <div className="card" style={{ overflowX: 'auto', marginBottom: 12 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
-              <thead><tr style={{ background: '#f8fafc' }}>{['Product', 'System closing', 'Physical count', 'Difference', 'Reason'].map((h, i) => <th key={h} style={{ ...(i === 0 || i === 4 ? left : cell), fontWeight: 700 }}>{h}</th>)}</tr></thead>
+            <table className="data-grid">
+              <thead><tr style={{ background: '#f8fafc' }}>{['Product', 'System closing', 'Physical count', 'Difference', 'Reason'].map((h, i) => <th key={h} className={i === 0 || i === 4 ? 'l' : undefined}>{h}</th>)}</tr></thead>
               <tbody>
                 {d.lines.map((l) => {
                   const p = phys[l.product_id] ?? { q: '', reason: '' };
@@ -59,10 +57,10 @@ export default function MfgDayClose() {
                   const bad = diff != null && Math.abs(diff) > 0.0005;
                   return (
                     <tr key={l.product_id}>
-                      <td style={left}>{l.name}</td><td style={cell}>{n(l.system_qty)} {unitLabel(l.unit)}</td>
-                      <td style={cell}>{closed ? n(l.physical_qty) : <input style={{ height: 30, width: 110, textAlign: 'right', padding: '0 6px', border: '1px solid var(--border)', borderRadius: 6 }} inputMode="decimal" value={p.q} onChange={(e) => setPhys({ ...phys, [l.product_id]: { ...p, q: e.target.value } })} />}</td>
-                      <td style={{ ...cell, color: bad ? '#b91c1c' : undefined, fontWeight: bad ? 700 : 400 }}>{n(diff)}</td>
-                      <td style={left}>{closed ? l.reason : <input style={{ height: 30, width: 200, padding: '0 6px', border: `1px solid ${bad && !p.reason ? '#dc2626' : 'var(--border)'}`, borderRadius: 6 }} placeholder={bad ? 'Reason required' : ''} value={p.reason} onChange={(e) => setPhys({ ...phys, [l.product_id]: { ...p, reason: e.target.value } })} />}</td>
+                      <td className="l">{l.name}</td><td>{n(l.system_qty)} {unitLabel(l.unit)}</td>
+                      <td>{closed ? n(l.physical_qty) : <input style={{ height: 30, width: 110, textAlign: 'right', padding: '0 6px', border: '1px solid var(--border)', borderRadius: 6 }} inputMode="decimal" value={p.q} onChange={(e) => setPhys({ ...phys, [l.product_id]: { ...p, q: e.target.value } })} />}</td>
+                      <td style={{ color: bad ? '#b91c1c' : undefined, fontWeight: bad ? 700 : 400 }}>{n(diff)}</td>
+                      <td className="l">{closed ? l.reason : <input style={{ height: 30, width: 200, padding: '0 6px', border: `1px solid ${bad && !p.reason ? '#dc2626' : 'var(--border)'}`, borderRadius: 6 }} placeholder={bad ? 'Reason required' : ''} value={p.reason} onChange={(e) => setPhys({ ...phys, [l.product_id]: { ...p, reason: e.target.value } })} />}</td>
                     </tr>
                   );
                 })}

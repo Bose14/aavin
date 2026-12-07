@@ -877,3 +877,35 @@ tr.tk-row-green > td { background: #d7f5cc !important; }
 tr.tk-row-amber > td { background: #fdf0dc !important; }
 tr.tk-row-red > td { background: #fde1e1 !important; }
 tr.tk-row-grey > td { background: #f1f5f9 !important; }
+
+/* ── Shared page building blocks (see docs/ui-structure.md) ───────────────────────────── */
+
+/* Entry / statement grid: numbers right-aligned by default, add .l for text, .c to centre */
+.table-scroll { overflow-x: auto; }
+.data-grid { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.data-grid th, .data-grid td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.data-grid th { background: #f8fafc; font-weight: 700; }
+.data-grid .l { text-align: left; }
+.data-grid .c { text-align: center; }
+.data-grid--tight th, .data-grid--tight td { padding: 4px 8px; }
+.data-grid tfoot td { font-weight: 700; background: #f8fafc; }
+
+/* Inputs that sit inside a grid cell or a one-line form bar */
+.cell-input, .field-input { height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); font: inherit; }
+.cell-input { width: 100px; text-align: right; }
+.cell-input.l { text-align: left; }
+.cell-input--sm { height: 30px; width: 90px; padding: 0 6px; }
+.cell-input:focus, .field-input:focus { outline: none; border-color: var(--primary); }
+.cell-input.is-invalid, .field-input.is-invalid { border-color: var(--danger); }
+
+/* One-line form bar: fields side by side, wrapping on small screens */
+.form-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 16px; margin-bottom: 16px; }
+.form-bar .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; font-weight: 500; }
+.form-bar .field--grow { flex: 1; min-width: 180px; }
+.form-bar .field--grow .field-input { width: 100%; }
+.form-bar .field--sm .field-input { width: 120px; }
+
+/* Report filter row (date range, month, ...) above a report */
+.rf-bar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; }
+.rf-field { display: grid; gap: 2px; font-size: 0.75rem; color: var(--text-muted); }
+.rf-field input, .rf-field select, .rf-input { height: 32px; padding: 2px 6px; font-size: 0.85rem; border-radius: 4px; border: 1px solid #cbd5e1; }
