@@ -74,71 +74,20 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [confirmStep, setConfirmStep] = useState(false);
-  const draftKey = isCc ? '' : `aavin_receipt_draft_${mode}`;
 
-  const readDraft = () => {
-    if (!draftKey || typeof localStorage === 'undefined') return null;
-    try {
-      const raw = localStorage.getItem(draftKey);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  };
-  const initialDraft = useMemo(readDraft, [draftKey]);
-  const [hasDraftBanner, setHasDraftBanner] = useState<boolean>(() => Boolean(initialDraft?.dcNumber || initialDraft?.vehicle || (initialDraft?.lines && initialDraft.lines.some((l: LineForm) => l.bmc_id || l.rows?.some((r: CellRow) => r.qty)))));
-
-  const [dcNumber, setDcNumber] = useState<string>(() => initialDraft?.dcNumber ?? '');
-  const [vehicle, setVehicle] = useState<string>(() => initialDraft?.vehicle ?? '');
-  const [driverName, setDriverName] = useState<string>(() => initialDraft?.driverName ?? '');
-  const [driverPhone, setDriverPhone] = useState<string>(() => initialDraft?.driverPhone ?? '');
-  const [dispatchDate, setDispatchDate] = useState<string>(() => initialDraft?.dispatchDate ?? getLocalTodayIso());
-  const [dispatchTime, setDispatchTime] = useState<string>(() => initialDraft?.dispatchTime ?? '');
-  const [entryDate, setEntryDate] = useState<string>(() => initialDraft?.entryDate ?? getLocalTodayIso());
-  const [entryTime, setEntryTime] = useState<string>(() => initialDraft?.entryTime ?? nowTime());
-  const [outletSeal, setOutletSeal] = useState<string>(() => initialDraft?.outletSeal ?? '');
-  const [milkType, setMilkType] = useState<string>(() => initialDraft?.milkType ?? MILK_TYPES[0]);
-  const [vehicleStatus, setVehicleStatus] = useState<string>(() => initialDraft?.vehicleStatus ?? '');
-  const [delayReason, setDelayReason] = useState<string>(() => initialDraft?.delayReason ?? '');
-  const [lines, setLines] = useState<LineForm[]>(() => initialDraft?.lines ?? [{ ...blankLine(), bmc_id: isBmc ? (profile?.bmc_id ?? '') : '' }]);
-
-  const clearDraft = () => {
-    if (draftKey && typeof localStorage !== 'undefined') {
-      try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
-    }
-  };
-
-  const discardDraft = () => {
-    clearDraft();
-    setDcNumber('');
-    setVehicle('');
-    setDriverName('');
-    setDriverPhone('');
-    setDispatchDate(getLocalTodayIso());
-    setDispatchTime('');
-    setEntryDate(getLocalTodayIso());
-    setEntryTime(nowTime());
-    setOutletSeal('');
-    setMilkType(MILK_TYPES[0]);
-    setVehicleStatus('');
-    setDelayReason('');
-    setLines([{ ...blankLine(), bmc_id: isBmc ? (profile?.bmc_id ?? '') : '' }]);
-    setHasDraftBanner(false);
-    setConfirmStep(false);
-  };
-
-  useEffect(() => {
-    if (!draftKey || typeof localStorage === 'undefined') return;
-    const hasContent = Boolean(dcNumber || vehicle || driverName || outletSeal || lines.some((l) => l.bmc_id || l.advice_no || l.rows.some((r) => r.qty)));
-    if (!hasContent) return;
-    try {
-      localStorage.setItem(draftKey, JSON.stringify({
-        dcNumber, vehicle, driverName, driverPhone, dispatchDate, dispatchTime,
-        entryDate, entryTime, outletSeal, milkType, vehicleStatus, delayReason, lines,
-      }));
-    } catch { /* ignore */ }
-  }, [draftKey, dcNumber, vehicle, driverName, driverPhone, dispatchDate, dispatchTime, entryDate, entryTime, outletSeal, milkType, vehicleStatus, delayReason, lines]);
+  const [dcNumber, setDcNumber] = useState('');
+  const [vehicle, setVehicle] = useState('');
+  const [driverName, setDriverName] = useState('');
+  const [driverPhone, setDriverPhone] = useState('');
+  const [dispatchDate, setDispatchDate] = useState(() => getLocalTodayIso());
+  const [dispatchTime, setDispatchTime] = useState('');
+  const [entryDate, setEntryDate] = useState(() => getLocalTodayIso());
+  const [entryTime, setEntryTime] = useState(nowTime);
+  const [outletSeal, setOutletSeal] = useState('');
+  const [milkType, setMilkType] = useState(MILK_TYPES[0]);
+  const [vehicleStatus, setVehicleStatus] = useState('');
+  const [delayReason, setDelayReason] = useState('');
+  const [lines, setLines] = useState<LineForm[]>(() => [{ ...blankLine(), bmc_id: isBmc ? (profile?.bmc_id ?? '') : '' }]);
 
   useEffect(() => {
     let alive = true;
@@ -221,10 +170,6 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     if (isBmc && !dispatchTime) { setError('Enter the dispatch time.'); return; }
     if (sentByBmc) { setError('The BMC has already sent the despatch note for this tanker. Use Vehicle Entry to confirm its arrival.'); return; }
     if (overCapacity) { setError(`The note carries ${totals.litres.toLocaleString('en-IN')} L, more than the tanker capacity of ${tanker.total_capacity.toLocaleString('en-IN')} L.`); return; }
-    if (!confirmStep) {
-      setConfirmStep(true);
-      return;
-    }
     const body = {
       dc_number: dcNumber,
       tanker_number: tanker.vehicle_number,
@@ -259,11 +204,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     try {
       if (isBmc) {
         await api.post('/tanker/bmc-dispatch', body);
-        clearDraft();
         onSuccess(`✓ DC ${dcNumber.trim().toUpperCase()} sent: ${tanker.vehicle_number}, ${totals.litres.toLocaleString('en-IN')} L. The gate will confirm it when the tanker arrives.`);
       } else {
         await api.post('/tanker/receipt', body);
-        clearDraft();
         onSuccess(`✓ DC ${dcNumber.trim().toUpperCase()} received: ${tanker.vehicle_number}, ${totals.litres.toLocaleString('en-IN')} L from ${lines.length} BMC${lines.length > 1 ? 's' : ''}.`);
       }
       onClose();
@@ -295,12 +238,6 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
           style={{ padding: '1rem 1.5rem 1.25rem' }}
         >
           {error && <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: 4, marginBottom: '0.75rem', fontSize: '0.85rem' }}>{error}</div>}
-          {hasDraftBanner && (
-            <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', padding: '8px 12px', borderRadius: 6, marginBottom: '0.75rem', fontSize: '0.84rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-              <span>Restored unsaved draft from this browser.</span>
-              <button type="button" className="btn-secondary btn-sm" onClick={discardDraft}>Discard draft</button>
-            </div>
-          )}
           {loading ? <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading…</div> : (
             <>
               <div style={section}>Despatch note</div>
@@ -390,26 +327,10 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                 {overCapacity && <span style={{ color: '#991b1b', fontWeight: 700 }}>More than the tanker can carry</span>}
               </div>
 
-              {confirmStep ? (
-                <div style={{ marginTop: 14, padding: '10px 14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.88rem', color: '#92400e', fontWeight: 600 }}>
-                    {isBmc
-                      ? `Send ${totals.litres.toLocaleString('en-IN')} L to dairy?`
-                      : `Save ${lines.length} BMC${lines.length > 1 ? 's' : ''} (${totals.litres.toLocaleString('en-IN')} L) and move to Gross Weighment?`}
-                  </span>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" className="btn-secondary" onClick={() => setConfirmStep(false)} disabled={submitting} style={{ width: 'auto' }}>Back to Edit</button>
-                    <button type="submit" className="btn-primary" disabled={submitting || overCapacity || sentByBmc} style={{ width: 'auto', padding: '6px 22px' }}>
-                      {submitting ? 'Saving…' : 'Confirm & Save'}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-                  <button type="submit" className="btn-primary" disabled={submitting || overCapacity || sentByBmc} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isBmc ? 'Send to dairy' : 'Save Milk Receipt'}</button>
-                  <button type="button" className="btn-secondary" onClick={onClose} style={{ width: 'auto' }}>Cancel</button>
-                </div>
-              )}
+              <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+                <button type="submit" className="btn-primary" disabled={submitting || overCapacity || sentByBmc} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isBmc ? 'Send to dairy' : 'Save Milk Receipt'}</button>
+                <button type="button" className="btn-secondary" onClick={onClose} style={{ width: 'auto' }}>Cancel</button>
+              </div>
             </>
           )}
         </form>

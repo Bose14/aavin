@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useState } from 'react';
 import { EditStageOverlay } from './EditStageOverlay';
-import AddBmcLinesModal from './AddBmcLinesModal';
 import type { DerivedTankerJourney } from '../lib/tankerJourney';
 import { TankerTimeline } from './TankerTimeline';
 import { formatDateDDMMYYYY, formatLitres } from '../lib/format';
@@ -23,7 +22,6 @@ export function TankerDetailDrawer({
 }: TankerDetailDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
   const [editStage, setEditStage] = useState<string | null>(null);
-  const [showAddBmc, setShowAddBmc] = useState(false);
 
   // Close on Escape & handle Focus trap
   useEffect(() => {
@@ -166,20 +164,10 @@ export function TankerDetailDrawer({
             qc_completed: '/admin/qc', cip_completed: '/admin/qc', unloaded: '/admin/unloading',
           };
           const editable = (journey.timelineSteps || []).filter((s) => (s.status === 'done' || s.status === 'rejected') && EDIT_PAGE[s.key]);
-          const beforeGross = journey.tripStatus === 'vehicle_entered' || (!journey.completedStageKeys?.includes('gross_weight') && journey.tripStatus !== 'exited' && journey.tripStatus !== 'qc_rejected');
-          if (editable.length === 0 && !beforeGross) return null;
+          if (editable.length === 0) return null;
           return (
             <div style={{ padding: '8px 20px', background: 'var(--primary-light)', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary-dark)', textTransform: 'uppercase' }}>Edit a stage:</span>
-              {beforeGross && (
-                <button
-                  type="button"
-                  onClick={() => setShowAddBmc(true)}
-                  style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff', background: 'var(--primary)', border: '1px solid var(--primary)', borderRadius: '4px', padding: '2px 8px', cursor: 'pointer' }}
-                >
-                  + Add BMC
-                </button>
-              )}
               {editable.map((s) => (
                 <button
                   key={s.key}
@@ -302,13 +290,6 @@ export function TankerDetailDrawer({
           stage={editStage}
           tripId={String(trip.id)}
           onDone={() => { setEditStage(null); onTripUpdated?.(); }}
-        />
-      )}
-      {showAddBmc && (
-        <AddBmcLinesModal
-          trip={trip}
-          onClose={() => setShowAddBmc(false)}
-          onSuccess={() => { setShowAddBmc(false); onTripUpdated?.(); }}
         />
       )}
     </>

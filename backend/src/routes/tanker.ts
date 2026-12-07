@@ -1,5 +1,5 @@
 import { planCorrection } from '../lib/stageCorrection';
-import { parseReceiptLines, planReceipt, receiptTimeDiff } from '../lib/receiptEntry';
+import { planReceipt, planReceiptLines, receiptTimeDiff } from '../lib/receiptEntry';
 import type { ReceiptBody } from '../lib/receiptEntry';
 import { Router } from 'express';
 import * as XLSX from '../lib/spreadsheet';
@@ -25,7 +25,6 @@ import type {
 } from '../lib/tankerJourney';
 import { formatDateDDMMYYYY } from '../lib/calculations';
 import {
-  appendTripBmcLines,
   DispatchError,
   computeStock,
   deleteTrip,
@@ -43,6 +42,7 @@ import {
   CorrectionError,
   correctTripLoadings,
   correctDispatchQuality,
+  addTripLoadings,
   istTimestamp,
   receiveTankerNote,
   bmcDispatchNote,
@@ -866,50 +866,6 @@ router.post('/', requireRole('admin', 'gate'), async (req, res) => {
   }
 });
 
-// POST /tanker/:id/lines — Append remaining BMC lines before Gross Weighment is completed
-router.post('/:id/lines', requireRole('admin', 'gate'), async (req, res) => {
-  try {
-    const dairyUnitId = req.profile.dairy_unit_id;
-    const { error, lines, total_litres } = parseReceiptLines(req.body?.lines);
-    if (error || !lines) {
-      res.status(400).json({ error });
-      return;
-    }
-
-    const existing = await fetchTrip(dairyUnitId, String(req.params.id));
-    if (!existing) {
-      res.status(404).json({ error: 'Tanker dispatch record not found' });
-      return;
-    }
-    const grossDone = existing.stages.some((s) => s.stage_name === 'gross_weight' && s.status !== 'rejected');
-    if (grossDone || (existing.row.trip_status !== 'vehicle_entered' && existing.row.trip_status !== 'on_the_way')) {
-      res.status(400).json({ error: 'BMCs can only be added before Gross Weighment is completed' });
-      return;
-    }
-
-    const tripId = String(existing.row.id);
-    await appendTripBmcLines(tripId, dairyUnitId, lines, req.profile.id);
-
-    await writeAuditLog({
-      dairy_unit_id: dairyUnitId,
-      entity_type: 'tanker_receipt',
-      entity_id: tripId,
-      action: 'append_bmcs',
-      changes: {
-        added_litres: total_litres,
-        bmcs: lines.map((l) => ({ bmc_id: l.bmc_id, advice_no: l.advice_no })),
-      },
-      actor_id: req.user.id,
-      actor_name: actorName(req, 'Staff'),
-    });
-
-    const [settings, updated] = await Promise.all([getZoneSettings(dairyUnitId), fetchTrip(dairyUnitId, tripId)]);
-    res.json(slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)));
-  } catch (err) {
-    sendError(res, err);
-  }
-});
-
 // POST /tanker/receipt — the gate (or admin) types in a BMC's despatch note on arrival: creates the trip, every BMC
 // line with its cells, and the gate entry in one go
 /** The route of a trip defaults to the name of its first BMC. */
@@ -989,50 +945,6 @@ router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
   }
 });
 
-// POST /tanker/:id/lines — Append remaining BMC lines before Gross Weighment is completed
-router.post('/:id/lines', requireRole('admin', 'gate'), async (req, res) => {
-  try {
-    const dairyUnitId = req.profile.dairy_unit_id;
-    const { error, lines, total_litres } = parseReceiptLines(req.body?.lines);
-    if (error || !lines) {
-      res.status(400).json({ error });
-      return;
-    }
-
-    const existing = await fetchTrip(dairyUnitId, String(req.params.id));
-    if (!existing) {
-      res.status(404).json({ error: 'Tanker dispatch record not found' });
-      return;
-    }
-    const grossDone = existing.stages.some((s) => s.stage_name === 'gross_weight' && s.status !== 'rejected');
-    if (grossDone || (existing.row.trip_status !== 'vehicle_entered' && existing.row.trip_status !== 'on_the_way')) {
-      res.status(400).json({ error: 'BMCs can only be added before Gross Weighment is completed' });
-      return;
-    }
-
-    const tripId = String(existing.row.id);
-    await appendTripBmcLines(tripId, dairyUnitId, lines, req.profile.id);
-
-    await writeAuditLog({
-      dairy_unit_id: dairyUnitId,
-      entity_type: 'tanker_receipt',
-      entity_id: tripId,
-      action: 'append_bmcs',
-      changes: {
-        added_litres: total_litres,
-        bmcs: lines.map((l) => ({ bmc_id: l.bmc_id, advice_no: l.advice_no })),
-      },
-      actor_id: req.user.id,
-      actor_name: actorName(req, 'Staff'),
-    });
-
-    const [settings, updated] = await Promise.all([getZoneSettings(dairyUnitId), fetchTrip(dairyUnitId, tripId)]);
-    res.json(slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)));
-  } catch (err) {
-    sendError(res, err);
-  }
-});
-
 // POST /tanker/bmc-dispatch — a BMC types its own despatch note. The first BMC on a tanker starts the trip (on the
 // way); BMCs loading the same tanker later add their lines. The gate then confirms the arrival.
 router.post('/bmc-dispatch', requireRole('bmc'), async (req, res) => {
@@ -1078,50 +990,6 @@ router.post('/bmc-dispatch', requireRole('bmc'), async (req, res) => {
     const settings = await getZoneSettings(dairyUnitId);
     const found = await fetchTrip(dairyUnitId, tripId);
     res.status(201).json(slimTankerForClient(enrichTankerRow(found!.row, found!.stages, settings)));
-  } catch (err) {
-    sendError(res, err);
-  }
-});
-
-// POST /tanker/:id/lines — Append remaining BMC lines before Gross Weighment is completed
-router.post('/:id/lines', requireRole('admin', 'gate'), async (req, res) => {
-  try {
-    const dairyUnitId = req.profile.dairy_unit_id;
-    const { error, lines, total_litres } = parseReceiptLines(req.body?.lines);
-    if (error || !lines) {
-      res.status(400).json({ error });
-      return;
-    }
-
-    const existing = await fetchTrip(dairyUnitId, String(req.params.id));
-    if (!existing) {
-      res.status(404).json({ error: 'Tanker dispatch record not found' });
-      return;
-    }
-    const grossDone = existing.stages.some((s) => s.stage_name === 'gross_weight' && s.status !== 'rejected');
-    if (grossDone || (existing.row.trip_status !== 'vehicle_entered' && existing.row.trip_status !== 'on_the_way')) {
-      res.status(400).json({ error: 'BMCs can only be added before Gross Weighment is completed' });
-      return;
-    }
-
-    const tripId = String(existing.row.id);
-    await appendTripBmcLines(tripId, dairyUnitId, lines, req.profile.id);
-
-    await writeAuditLog({
-      dairy_unit_id: dairyUnitId,
-      entity_type: 'tanker_receipt',
-      entity_id: tripId,
-      action: 'append_bmcs',
-      changes: {
-        added_litres: total_litres,
-        bmcs: lines.map((l) => ({ bmc_id: l.bmc_id, advice_no: l.advice_no })),
-      },
-      actor_id: req.user.id,
-      actor_name: actorName(req, 'Staff'),
-    });
-
-    const [settings, updated] = await Promise.all([getZoneSettings(dairyUnitId), fetchTrip(dairyUnitId, tripId)]);
-    res.json(slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)));
   } catch (err) {
     sendError(res, err);
   }
@@ -1815,6 +1683,58 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
     res.json({
       message: 'Stage corrected successfully',
       updated_stage: updatedStage,
+      trip: slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)),
+    });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// POST /tanker/:id/add-bmcs — Admin adds remaining BMC lines to an existing trip
+router.post('/:id/add-bmcs', requireRole('admin'), async (req, res) => {
+  try {
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const { lines: rawLines, reason } = (req.body ?? {}) as { lines?: unknown; reason?: string };
+    if (!reason || !reason.trim()) {
+      res.status(400).json({ error: 'Adding BMCs requires a mandatory reason' });
+      return;
+    }
+
+    const linePlan = planReceiptLines(rawLines);
+    if (linePlan.error || !linePlan.lines) {
+      res.status(400).json({ error: linePlan.error || 'Invalid BMC lines' });
+      return;
+    }
+
+    const found = await fetchTrip(dairyUnitId, String(req.params.id));
+    if (!found) {
+      res.status(404).json({ error: 'Tanker trip not found' });
+      return;
+    }
+    const tripId = String(found.row.id);
+
+    const added = await addTripLoadings(tripId, dairyUnitId, linePlan.lines, req.profile.id);
+    await refreshAcknowledgements(tripId);
+
+    await writeAuditLog({
+      dairy_unit_id: dairyUnitId,
+      bmc_id: found.row.bmc_id,
+      entity_type: 'tanker_stage_correction',
+      entity_id: `${tripId}_add_bmcs`,
+      action: 'add_bmc_lines',
+      changes: {
+        reason: reason.trim(),
+        added_bmc_ids: added.addedBmcIds,
+        added_litres: added.addedLitres,
+        new_total_litres: added.totalLitres,
+      },
+      actor_id: req.user.id,
+      actor_name: actorName(req, 'Admin'),
+    });
+
+    const [settings, updated] = await Promise.all([getZoneSettings(dairyUnitId), fetchTrip(dairyUnitId, tripId)]);
+    res.json({
+      message: 'BMCs added successfully',
       trip: slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)),
     });
   } catch (err) {

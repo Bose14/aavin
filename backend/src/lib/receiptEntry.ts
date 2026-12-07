@@ -91,8 +91,8 @@ function optionalNumber(v: unknown, label: string, max: number): { value: number
   return { value: n };
 }
 
-/** Validates BMC lines and cell readings shared by receipt creation and appending remaining BMCs. */
-export function parseReceiptLines(rawLines: unknown, maxLines = 6): {
+/** Validates and normalizes BMC loading lines (shared by initial receipt and adding remaining BMCs). */
+export function planReceiptLines(rawLines: unknown): {
   error?: string;
   lines?: ReceiptLine[];
   total_litres?: number;
@@ -100,7 +100,7 @@ export function parseReceiptLines(rawLines: unknown, maxLines = 6): {
   weighted_snf?: number | null;
 } {
   if (!Array.isArray(rawLines) || rawLines.length === 0) return { error: 'Add at least one BMC line' };
-  if (rawLines.length > maxLines) return { error: `A note can carry at most ${maxLines} BMCs` };
+  if (rawLines.length > 6) return { error: 'A note can carry at most 6 BMCs' };
 
   const lines: ReceiptLine[] = [];
   const seen = new Set<string>();
@@ -144,11 +144,11 @@ export function parseReceiptLines(rawLines: unknown, maxLines = 6): {
       if (fat.value != null) { fatLitres += litres * fat.value; fatBase += litres; }
       if (snf.value != null) { snfLitres += litres * snf.value; snfBase += litres; }
     }
+    // one BMC can appear only once: its cells are all on its line
     if (seen.has(bmcId)) return { error: `Line ${n}: this BMC is already on the note` };
     seen.add(bmcId);
     lines.push({ bmc_id: bmcId, advice_no: text(raw.advice_no).toUpperCase() || null, loadings });
   }
-
   return {
     lines,
     total_litres: round2(total),
@@ -180,8 +180,8 @@ export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {})
   if (arrival && !TIME_RE.test(entryTime)) return { error: 'Entry time is required (for example 02:15 PM)' };
   if (!arrival && !dispatchTime) return { error: 'Dispatch time is required' };
 
-  const parsed = parseReceiptLines(body.lines);
-  if (parsed.error || !parsed.lines) return { error: parsed.error };
+  const linePlan = planReceiptLines(body.lines);
+  if (linePlan.error || !linePlan.lines) return { error: linePlan.error };
 
   return {
     plan: {
@@ -198,10 +198,10 @@ export function planReceipt(body: ReceiptBody, opts: { arrival?: boolean } = {})
       milk_type: text(body.milk_type) || null,
       vehicle_status: (['Approved', 'Alternate'].includes(text(body.vehicle_status)) ? text(body.vehicle_status) : null) as ReceiptPlan['vehicle_status'],
       delay_reason: text(body.delay_reason) || null,
-      lines: parsed.lines,
-      total_litres: parsed.total_litres ?? 0,
-      weighted_fat: parsed.weighted_fat ?? null,
-      weighted_snf: parsed.weighted_snf ?? null,
+      lines: linePlan.lines,
+      total_litres: linePlan.total_litres!,
+      weighted_fat: linePlan.weighted_fat ?? null,
+      weighted_snf: linePlan.weighted_snf ?? null,
     },
   };
 }
