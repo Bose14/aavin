@@ -52,18 +52,3 @@ export const bmcSchema = z.object({
   }).nullish(),
 }).passthrough();
 
-export const milkEntrySchema = z.object({
-  date: isoDate.optional(),
-  shift: z.enum(['AM', 'PM']).optional(),
-  bmc_id: z.union([z.string().max(40), z.number()]).nullish(),
-  fat_pct: numLike,
-  snf_pct: numLike,
-  quantity_litres: numLike,
-  rejection_qty: numLike,
-  rejection_reason: optText(300),
-  temperature: numLike,
-  dispatch_date: isoDate.nullish(),
-  rate_per_litre: numLike,
-  rate_override: z.boolean().optional(),
-  rate_override_reason: optText(300),
-}).passthrough();

@@ -1,8 +1,7 @@
+import { DATE_RE, r3 } from './common';
 /**
  * Transfers of milk / products from this dairy to another dairy. Pure helpers: no database access.
  */
-const r3 = (n: number) => Math.round(n * 1000) / 1000;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface TransferInput {
   product_id: number; destination_id: number; transfer_date: string; sent_at: string | null;

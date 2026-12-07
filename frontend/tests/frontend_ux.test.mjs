@@ -104,37 +104,6 @@ test('frontend formatters enforce dd-mm-yyyy, 2-dec fat/snf, Indian ₹ grouping
   assert.equal(fmt.calcRateFromChart(4.2, 8.5), 30);
 });
 
-test('frontend procurement computes NET/GROSS rules & quantity-weighted summary averages', () => {
-  const proc = loadTsModule('lib/procurement.ts');
-  const net = proc.computeEntryValuation({
-    quantityLitres: 100,
-    rejectionQty: 10,
-    ratePerLitre: 30,
-    sellingRate: 52,
-    rejectionPaymentRule: 'net',
-  });
-  assert.equal(net.netQty, 90);
-  assert.equal(net.procurementCost, 2700);
-  assert.equal(net.rejectionLoss, 0);
-
-  const gross = proc.computeEntryValuation({
-    quantityLitres: 100,
-    rejectionQty: 10,
-    ratePerLitre: 30,
-    sellingRate: 52,
-    rejectionPaymentRule: 'gross',
-  });
-  assert.equal(gross.procurementCost, 3000);
-  assert.equal(gross.rejectionLoss, 300);
-
-  const summary = proc.summarizeMilkEntries([
-    { quantity_litres: 100, rejection_qty: 0, rate_per_litre: 30, fat_pct: 4.0, snf_pct: 8.0 },
-    { quantity_litres: 300, rejection_qty: 0, rate_per_litre: 32, fat_pct: 5.2, snf_pct: 8.8 },
-  ]);
-  assert.equal(summary.avgFat, 4.9); // (100*4 + 300*5.2)/400
-  assert.equal(summary.avgSnf, 8.6); // (100*8 + 300*8.8)/400
-});
-
 test('English and Tamil translation dictionaries share identical keys and non-empty strings', () => {
   const tr = loadTsModule('i18n/translations.ts');
   const enKeys = Object.keys(tr.TRANSLATIONS.en);
@@ -150,8 +119,6 @@ test('UI primitives & DataTable render empty state CTA, sticky table & totals ro
   const { StatCard } = loadTsModule('components/StatCard.tsx');
   const { ConfirmDialog, InfoTooltip, StatusBadge } = loadTsModule('components/UiPrimitives.tsx');
   const { DataTable } = loadTsModule('components/DataTable.tsx');
-  const { DailyProfitLossChart, UnitProfitLossChart, computeCleanCurrencyTicks } = loadTsModule('components/ProfitLossChart.tsx');
-  const { MilkCollectionTrendChart, QualityTrendChart } = loadTsModule('components/CollectionCharts.tsx');
 
   const cardHtml = renderToStaticMarkup(
     React.createElement(StatCard, {
@@ -235,53 +202,6 @@ test('UI primitives & DataTable render empty state CTA, sticky table & totals ro
   );
   assert.ok(screenHtml.includes('aavin-loading-screen'), 'Must render loading screen');
   assert.ok(!screenHtml.includes('aavin-spinner-label'), 'Must not render visible loading text on screen');
-
-  const profitChartHtml = renderToStaticMarkup(
-    React.createElement(DailyProfitLossChart, {
-      data: [{ date: '2026-11-12', revenue: 10000, cost: 6500, profit: 3500 }],
-      sellingRate: 52,
-    }),
-  );
-  assert.ok(profitChartHtml.includes('Net Profit / Loss'));
-  assert.ok(profitChartHtml.includes('Revenue vs Cost'));
-
-  const emptyCollHtml = renderToStaticMarkup(
-    React.createElement(MilkCollectionTrendChart, {
-      data: [],
-      emptyActionLabel: 'Add First Entry',
-      onEmptyAction: () => {},
-    }),
-  );
-  assert.ok(emptyCollHtml.includes('Add First Entry'));
-
-  const qualChartHtml = renderToStaticMarkup(
-    React.createElement(QualityTrendChart, {
-      data: [{ date: '2026-11-12', quantity: 200, net_quantity: 195, avg_fat: 4.5, avg_snf: 8.4 }],
-      fatBenchmark: 4.0,
-      snfBenchmark: 8.2,
-    }),
-  );
-  assert.ok(qualChartHtml.includes('4.50%'));
-  assert.ok(qualChartHtml.includes('8.40%'));
-
-  // Test UnitProfitLossChart with negative profit (handles negative losses without axis tick repetition)
-  const ticksResult = computeCleanCurrencyTicks([-1385]);
-  assert.ok(ticksResult.domain[0] <= -1385, 'Domain min must encompass negative loss');
-  assert.ok(ticksResult.domain[1] >= 0, 'Domain max must encompass zero');
-  assert.ok(ticksResult.ticks.includes(0), 'Ticks must include 0 reference point');
-  assert.ok(ticksResult.ticks.length >= 3, 'Must have at least 3 distinct ticks');
-  const uniqueTicks = new Set(ticksResult.ticks);
-  assert.equal(uniqueTicks.size, ticksResult.ticks.length, 'Ticks must be strictly unique');
-
-  const unitChartHtml = renderToStaticMarkup(
-    React.createElement(UnitProfitLossChart, {
-      data: [{ bmc_id: 'u1', name: 'Rasipuram', bmc_code: 'RNK-001', revenue: 13026, cost: 14411, profit: -1385 }],
-      sellingRate: 52,
-    }),
-  );
-  assert.ok(unitChartHtml.includes('Unit-wise Net Profit / Loss'));
-  assert.ok(unitChartHtml.includes('Dairy Unit Revenue'));
-  assert.ok(unitChartHtml.includes('Dairy Unit Cost'));
 });
 
 test('Admin and Unit UI components render without SSR errors and expose responsive buttons', () => {

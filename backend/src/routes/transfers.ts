@@ -7,20 +7,16 @@ import { validateReceipt, validateTransfer } from '../lib/transfers';
 import {
   TransferError, clearReceipt, createTransfer, deleteTransfer, listTransfers, loadStockNow, recordReceipt, updateTransfer,
 } from '../lib/transferStore';
+import { DATE_RE, todayIst } from '../lib/common';
+import { fail as sendFail } from '../lib/http';
 
+const fail = (res: import('express').Response, req: import('express').Request, err: unknown) => sendFail(res, req, err, TransferError);
 const router = Router();
 router.use(authMiddleware);
 router.use(requireRole('admin'));
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function fail(res: import('express').Response, req: import('express').Request, err: unknown) {
-  if (err instanceof TransferError) { res.status(err.status).json({ error: err.message }); return; }
-  console.error('[api]', req.method, req.originalUrl, (err as Error).message);
-  res.status(500).json({ error: 'Something went wrong. Please try again.' });
-}
 
-const todayIst = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
 // GET /transfers/options — products and destination dairies to choose from
 router.get('/options', async (req, res) => {

@@ -1,3 +1,4 @@
+import { num } from './common';
 /**
  * Preparation chart calculation for a producible milk product (Delite first). Pure functions: every number the
  * planner does not type is derived here. Constants come from settings, never from code paths for one product.
@@ -68,7 +69,6 @@ export interface ChartResult {
   errors: string[];
 }
 
-const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? 0 : Number(v));
 
 /** SG of milk-like liquid from its fat and SNF %. */
 export function specificGravity(fat: number, snf: number, s: ChartSettings = DEFAULT_CHART_SETTINGS): number {

@@ -1,5 +1,4 @@
-const r3 = (v: number) => Math.round(v * 1000) / 1000;
-const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? 0 : Number(v));
+import { num, r3 } from './common';
 
 export interface PackInput {
   milk_l: number; pack_ml: number; packed: number; burst: number; spilled_l: number; film_kg: number; crates_used: number;

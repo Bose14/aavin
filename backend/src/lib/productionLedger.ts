@@ -1,3 +1,5 @@
+import { addDays, r3 } from './common';
+export { addDays };
 /**
  * Product stock ledgers of the production unit (the plant's daily stock register).
  * For each product and day:  C/B = O/B + receipts - disposals,  and the next day's O/B is this C/B.
@@ -17,13 +19,7 @@ export interface LedgerDay {
   cb: number;
 }
 
-const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-export function addDays(iso: string, n: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
 
 /**
  * Days from `from` to `to`. The O/B of the opening date is the entered opening quantity; later days carry

@@ -2,8 +2,8 @@ import { supabase } from '../supabase';
 import { MfgError, assertDayOpen, audit } from './mfgStore';
 import { stockBalances } from './mfgBatchStore';
 import { dispatchCalc, dispatchRows, num, packCalc, packingRows, type PackInput, type StockAvg } from './mfgPack';
+import { DATE_RE } from './common';
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const intOf = (v: unknown) => Math.max(0, Math.round(num(v)));
 
 export interface Tpl { id: number; name: string; milk_product_id: number; pack_product_id: number; film_product_id: number | null; crate_product_id: number | null; pack_ml: number; pouches_per_crate: number; film_std_kg_per_1000: number | null }

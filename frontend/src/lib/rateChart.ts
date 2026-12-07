@@ -18,15 +18,6 @@ export function lookupRate(chart: RateChartGrid, fat: number, snf: number): numb
   return typeof r === 'number' ? r : null;
 }
 
-export function chartRange(chart: RateChartGrid) {
-  return {
-    fatMin: Math.min(...chart.fat_values),
-    fatMax: Math.max(...chart.fat_values),
-    snfMin: Math.min(...chart.snf_values),
-    snfMax: Math.max(...chart.snf_values),
-  };
-}
-
 export const milkTypeLabel = (t: string | null | undefined) => (t === 'BUFFALO' ? 'Buffalo' : 'Cow');
 
 /**

@@ -11,11 +11,3 @@ export const CHART_COLORS = {
   cursor: 'rgba(37, 139, 214, 0.08)',
 } as const;
 
-export const ZERO_INCLUSIVE_DOMAIN: [
-  (min: number) => number,
-  (max: number) => number,
-] = [
-  (min) => (min < 0 ? Math.floor(min * 1.15) : 0),
-  (max) => (max > 0 ? Math.ceil(max * 1.1) : 0),
-];
-

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
-import { getLocalTodayIso } from '../lib/format';
+import { getLocalTodayIso, ddmmyyyy } from '../lib/format';
 import { ErrorBanner } from './UiPrimitives';
 import { PageLoader } from './LoadingSpinner';
 
@@ -11,7 +11,6 @@ interface Transfer {
   received_qty: number | null; cells?: unknown[] | null;
 }
 
-const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : '');
 const f = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 const td = { padding: '5px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' as const };
@@ -67,7 +66,7 @@ export default function CcToCcRecords() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td style={td}>{ddmm(r.transfer_date)}</td><td style={td}>{time(r.sent_at)}</td><td style={td}>{r.dc_number ?? ''}</td>
+                  <td style={td}>{ddmmyyyy(r.transfer_date)}</td><td style={td}>{time(r.sent_at)}</td><td style={td}>{r.dc_number ?? ''}</td>
                   <td style={td}>{r.vehicle_number}</td><td style={td}>{r.driver_name ?? ''}</td>
                   <td style={td}>{r.destination_name} ({r.destination_code})</td><td style={td}>{r.product_name}</td>
                   <td style={{ ...td, textAlign: 'right' }}>{f(r.sent_qty)} {r.unit}</td>

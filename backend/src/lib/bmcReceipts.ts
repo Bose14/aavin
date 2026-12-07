@@ -1,3 +1,5 @@
+import { addDays, r2 } from './common';
+export { addDays };
 /**
  * BMC Receipts report: per BMC per day, what was collected (AM / PM), what the tanker took, and
  * the running balance left at the BMC. Pure calculation — no database access in this file.
@@ -56,13 +58,7 @@ export interface ReceiptDay {
   total: ReceiptRow;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function addDays(iso: string, n: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
 
 export const figureKey = (bmcId: string, date: string) => `${bmcId}|${date}`;
 
@@ -90,18 +86,18 @@ export function buildReceiptDays(
     const rows: ReceiptRow[] = [];
     ordered.forEach((b, i) => {
       const f = figures.get(figureKey(b.id, date));
-      const am = round2(f?.am ?? 0);
-      const pm = round2(f?.pm ?? 0);
-      const loaded = round2(f?.loaded ?? 0);
+      const am = r2(f?.am ?? 0);
+      const pm = r2(f?.pm ?? 0);
+      const loaded = r2(f?.loaded ?? 0);
 
       let ob = prevAct.get(b.id) ?? 0;
       if (f?.opening != null) ob = Number(f.opening);
       else if (b.opening != null && b.opening_date === date) ob = Number(b.opening);
-      ob = round2(ob);
+      ob = r2(ob);
 
-      const total = round2(am + pm);
-      const act = round2(ob + total - loaded);
-      const diff = round2(pm - act);
+      const total = r2(am + pm);
+      const act = r2(ob + total - loaded);
+      const diff = r2(pm - act);
       prevAct.set(b.id, act);
 
       rows.push({
@@ -115,7 +111,7 @@ export function buildReceiptDays(
         am,
         pm,
         total,
-        to_send: round2(ob + am),
+        to_send: r2(ob + am),
         cb: pm,
         loaded,
         act_cb: act,
@@ -126,7 +122,7 @@ export function buildReceiptDays(
     });
 
     if (date >= from) {
-      const sum = (pick: (r: ReceiptRow) => number) => round2(rows.reduce((s, r) => s + pick(r), 0));
+      const sum = (pick: (r: ReceiptRow) => number) => r2(rows.reduce((s, r) => s + pick(r), 0));
       const capacity = sum((r) => r.capacity);
       const total = sum((r) => r.total);
       const diff = sum((r) => r.diff);

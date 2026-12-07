@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { Router } from 'express';
 import type { Response } from 'express';
 import { supabase, formatAdminAuthError } from '../supabase';
@@ -10,7 +9,7 @@ import { normalizeIndianPhone } from '../lib/calculations';
 import { writeAuditLog } from '../lib/settingsStore';
 import { idLookup } from '../lib/ids';
 import {
-  SHIFTS, TEAM_CODES, USER_SELECT, resolveTeam, resolveBmcInDairyUnit, isValidEmail, generateTempPassword, createUserAccount,
+  SHIFTS, USER_SELECT, resolveTeam, resolveBmcInDairyUnit, generateTempPassword, createUserAccount,
 } from '../lib/userAccounts';
 import type { TeamCode } from '../lib/userAccounts';
 
