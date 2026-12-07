@@ -1,3 +1,4 @@
+import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
@@ -20,7 +21,7 @@ export default function ProductionBatches() {
   }, []);
   useEffect(() => { void load(); }, [load]);
   return (
-    <Page>
+    <Page><DeliteBack />
       <PageHeader title="Production Batches" subtitle="Start a batch from an issued preparation chart." />
       {error && <ErrorBanner message={error} />}
       {loading ? <LoadingSpinner /> : (
