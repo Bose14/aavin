@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
+import ProductionBatch from './ProductionBatch';
 
 interface B { id: number; batch_no: string; chart_no: string; product_name: string; batch_litres: number; status: string; started_at: string | null; out_l: number | null }
 
@@ -21,10 +21,10 @@ const columns: DataColumn<B>[] = [
 
 /** Step 5: every production batch. */
 export default function ProductionBatches() {
-  const navigate = useNavigate();
   const [rows, setRows] = useState<B[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [activeBatchId, setActiveBatchId] = useState<number | null>(null);
   const load = useCallback(async () => {
     try { setRows((await api.get<B[]>('/mfg/batches')).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the batches.')); } finally { setLoading(false); }
   }, []);
@@ -38,10 +38,17 @@ export default function ProductionBatches() {
         rows={rows}
         columns={columns}
         getRowKey={(r) => String(r.id)}
-        onRowClick={(r) => navigate(`/production/batches/${r.id}`)}
+        onRowClick={(r) => setActiveBatchId(r.id)}
         searchPlaceholder="Search batch, chart or product"
         emptyMessage="No batches yet."
       />
+      {activeBatchId != null && (
+        <ProductionBatch
+          batchId={activeBatchId}
+          onClose={() => { setActiveBatchId(null); void load(); }}
+          onSaved={() => void load()}
+        />
+      )}
     </Page>
   );
 }

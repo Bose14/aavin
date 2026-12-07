@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
@@ -8,6 +7,8 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
+import PrepChartEditor from './PrepChartEditor';
+import ProductionBatch from './ProductionBatch';
 
 interface Template { product_id: number; product_name: string }
 interface Request {
@@ -19,12 +20,13 @@ const TONE: Record<Request['status'], BadgeTone> = { requested: 'amber', acknowl
 
 /** Step 1: the production team's request for a quantity of a milk product, acknowledged by the team. */
 export default function ProductionRequests() {
-  const navigate = useNavigate();
   const [rows, setRows] = useState<Request[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [chartRequestId, setChartRequestId] = useState<number | null>(null);
+  const [activeBatchId, setActiveBatchId] = useState<number | null>(null);
   const [form, setForm] = useState({ request_date: getLocalTodayIso(), product_id: '', qty_requested: '', team: '', remarks: '' });
 
   const load = useCallback(async () => {
@@ -64,7 +66,7 @@ export default function ProductionRequests() {
       key: 'actions', header: '', render: (r) => (
         <span style={{ whiteSpace: 'nowrap' }}>
           {r.status === 'requested' && <button className="btn btn-secondary" onClick={() => void act(r.id, 'acknowledge')}>Acknowledge</button>}{' '}
-          {r.status === 'acknowledged' && <button className="btn btn-primary" onClick={() => navigate(`/production/charts/new?request=${r.id}`)}>Prepare chart</button>}{' '}
+          {r.status === 'acknowledged' && <button className="btn btn-primary" onClick={() => setChartRequestId(r.id)}>Prepare chart</button>}{' '}
           {(r.status === 'requested' || r.status === 'acknowledged') && <button className="btn btn-secondary" onClick={() => void act(r.id, 'cancel')}>Cancel</button>}
         </span>
       ),
@@ -94,6 +96,22 @@ export default function ProductionRequests() {
         searchPlaceholder="Search request, product or team"
         emptyMessage="No requests yet."
       />
+      {chartRequestId != null && (
+        <PrepChartEditor
+          chartId="new"
+          requestIdParam={chartRequestId}
+          onClose={() => { setChartRequestId(null); void load(); }}
+          onSaved={() => void load()}
+          onBatchStarted={(bid) => { setChartRequestId(null); setActiveBatchId(bid); void load(); }}
+        />
+      )}
+      {activeBatchId != null && (
+        <ProductionBatch
+          batchId={activeBatchId}
+          onClose={() => { setActiveBatchId(null); void load(); }}
+          onSaved={() => void load()}
+        />
+      )}
     </Page>
   );
 }
