@@ -1,3 +1,4 @@
+import { readPlant } from './_plant.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,8 +19,8 @@ test('the cache is cleared when the user signs out', () => {
 
 test('live operational screens are not cached', () => {
   // Gate, QC and unloading poll for fresh trip state; they must keep calling the API directly.
-  for (const f of ['pages/plant/GateOperations.tsx', 'pages/plant/QCLab.tsx', 'pages/plant/UnloadingBay.tsx']) {
-    assert.doesNotMatch(read(f), /cachedGet/, `${f} must not use the cache`);
+  for (const f of ['GateOperations', 'QCLab', 'UnloadingBay']) {
+    assert.doesNotMatch(readPlant(f), /cachedGet/, `${f} must not use the cache`);
   }
 });
 

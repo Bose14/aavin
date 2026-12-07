@@ -23,6 +23,6 @@ The full table is in **`docs/ui-structure.md`**. Short version:
 
 ## Known follow-ups
 - `backend/src/lib/tankerJourney.ts` and `frontend/src/lib/tankerJourney.ts` are ~500 shared lines that have already drifted (stage-1 title, colours, density default). Decide the canonical wording, then generate one from the other.
-- Plant pages (`QCLab`, `GateOperations`, `UnloadingBay`) are 1–4 k lines each: split into step components and move their tables to `DataTable`/`data-grid`.
+- Plant pages (`QCLab`, `GateOperations`, `UnloadingBay`) are split: the page file is a thin shell, state and handlers live in `plant/<qc|gate|unloading>/use<Page>.tsx`, each modal/step is its own component beside it. Their tables still hand-build `<table>` (see `LEGACY_RAW_TABLES`); move them to `DataTable`/`data-grid` one step at a time.
 - Supabase Auth "leaked password protection" is off (dashboard setting).
 - Run past-date portal syncs in 31-day batches; `PORTAL_EMAIL`/`PORTAL_PASSWORD` must be set on Render.

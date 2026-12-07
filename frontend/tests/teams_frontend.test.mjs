@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createRequire } from 'node:module';
+import { readPlant } from './_plant.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -217,9 +218,9 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
 });
 
 test('7. Admin-only data modification: edit/modify/delete actions are restricted to admin across UI and API', () => {
-  const gateSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/GateOperations.tsx'), 'utf8');
-  const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
-  const unloadSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/UnloadingBay.tsx'), 'utf8');
+  const gateSrc = readPlant('GateOperations');
+  const qcSrc = readPlant('QCLab');
+  const unloadSrc = readPlant('UnloadingBay');
   const milkRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/milk.ts'), 'utf8');
   const tankerRouteSrc = fs.readFileSync(path.resolve(__dirname, '../../backend/src/routes/tanker.ts'), 'utf8');
 
