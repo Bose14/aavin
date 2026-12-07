@@ -1,10 +1,9 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface B { id: number; batch_no: string; chart_no: string; product_name: string; batch_litres: number; status: string; started_at: string | null; out_l: number | null }
@@ -21,10 +20,10 @@ export default function ProductionBatches() {
   }, []);
   useEffect(() => { void load(); }, [load]);
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title="Production Batches" subtitle="Start a batch from an issued preparation chart." />
       {error && <ErrorBanner message={error} />}
-      {loading ? <LoadingSpinner /> : (
+      {loading ? <PageLoader /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
             <thead><tr style={{ background: '#f8fafc' }}>{['Batch', 'Chart', 'Product', 'Started', 'Planned (Lit)', 'Produced (Lit)', 'Status'].map((h) => <th key={h} style={{ ...cell, fontWeight: 700 }}>{h}</th>)}</tr></thead>

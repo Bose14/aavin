@@ -1,11 +1,10 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import type { BadgeTone } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Template { product_id: number; product_name: string }
@@ -55,7 +54,7 @@ export default function ProductionRequests() {
 
   const input = { height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6 };
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title="Production Requests" subtitle="The quantity the production team asks for. The planner builds the preparation chart from it." />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={create} className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', padding: 16, marginBottom: 16 }}>
@@ -70,7 +69,7 @@ export default function ProductionRequests() {
         <label style={{ flex: 1, minWidth: 180 }}>Remarks<br /><input style={{ ...input, width: '100%' }} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} /></label>
         <button className="btn btn-primary" disabled={busy || templates.length === 0}>Add request</button>
       </form>
-      {loading ? <LoadingSpinner /> : (
+      {loading ? <PageLoader /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
             <thead><tr style={{ background: '#f8fafc' }}>{['Request', 'Date', 'Product', 'Quantity (Lit)', 'Team', 'Status', ''].map((h) => <th key={h} style={{ ...cell, fontWeight: 700 }}>{h}</th>)}</tr></thead>

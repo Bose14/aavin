@@ -1,11 +1,10 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import type { BadgeTone } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Chart {
@@ -28,12 +27,12 @@ export default function PrepCharts() {
   }, []);
   useEffect(() => { void load(); }, [load]);
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title="Preparation Charts" subtitle="The planner's chart for each batch. Whole milk required is calculated; nothing is typed twice.">
         <button className="btn btn-primary" onClick={() => navigate('/production/charts/new')}>+ New chart</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      {loading ? <LoadingSpinner /> : (
+      {loading ? <PageLoader /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
             <thead><tr style={{ background: '#f8fafc' }}>{['Chart', 'Date', 'Product', 'Batch (Lit)', 'Whole milk required (Lit)', 'Result', 'Status'].map((h) => <th key={h} style={{ ...cell, fontWeight: 700 }}>{h}</th>)}</tr></thead>

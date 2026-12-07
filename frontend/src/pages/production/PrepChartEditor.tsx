@@ -1,10 +1,9 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { CHART_TONE } from './PrepCharts';
 
@@ -137,10 +136,10 @@ export default function PrepChartEditor() {
     if (smp) setT(smp.product_id, 'qty', String(Math.round(suggestion.smp_kg * 10) / 10));
   };
 
-  if (loading) return <Page><DeliteBack /><LoadingSpinner /></Page>;
+  if (loading) return <Page><PageLoader /></Page>;
   const dis = readOnly || busy;
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title={loaded ? `Preparation Chart ${loaded.chart_no}` : 'New Preparation Chart'} subtitle={template ? `${template.product_name} · target ${tFat}% fat / ${tSnf}% SNF` : undefined}>
         {loaded && <StatusBadge tone={CHART_TONE[loaded.status] ?? 'grey'}>{loaded.status.replace('_', ' ')}</StatusBadge>}
       </PageHeader>

@@ -1,9 +1,8 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Q { kg: number; fat: number; snf: number; l: number; nos: number }
@@ -25,14 +24,14 @@ export default function MfgDailyLedger() {
   useEffect(() => { void load(); }, [load]);
   const head = ['Product', 'Opening KG', 'In KG', 'Out KG', 'Closing KG', 'Closing Lit', 'Closing Nos', 'Fat KG', 'SNF KG', 'Fat %', 'SNF %'];
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title="Delite Daily Ledger" subtitle="Opening plus the day's movements gives the closing. Click a product to see the movements.">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6 }} />
         {data && <StatusBadge tone={data.closed ? 'green' : 'amber'}>{data.closed ? 'day closed' : 'day open'}</StatusBadge>}
         <button className="btn btn-secondary" onClick={() => window.print()}>Print</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      {!data ? <LoadingSpinner /> : (
+      {!data ? <PageLoader /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
             <thead><tr style={{ background: '#f8fafc' }}>{head.map((h, i) => <th key={h} style={{ ...(i ? cell : left), fontWeight: 700 }}>{h}</th>)}</tr></thead>
