@@ -13,8 +13,10 @@ import {
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
 import { fail as sendFail } from '../lib/http';
+import { numericParams } from '../middleware/idParams';
 
 const router = Router();
+numericParams(router, 'id', 'productId');
 router.use(authMiddleware);
 router.use(requireRole('admin', 'production'));
 

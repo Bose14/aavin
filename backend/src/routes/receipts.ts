@@ -11,8 +11,10 @@ import { listNorms } from '../lib/normStore';
 import { validateNorm } from '../lib/norms';
 import { periodSheetName } from '../lib/sheetName';
 import { fail } from '../lib/http';
+import { numericParams } from '../middleware/idParams';
 
 const router = Router();
+numericParams(router, 'id');
 router.use(authMiddleware);
 router.use(requireRole('admin'));
 

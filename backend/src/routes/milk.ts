@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { loadPortalMilkRows } from '../lib/portalMilkRows';
+import { bmcFilter } from '../middleware/scope';
 
 const router = Router();
 router.use(authMiddleware);
@@ -10,7 +11,7 @@ router.use(authMiddleware);
 router.get('/', async (req, res) => {
   const { from, to, bmc_id, shift } = req.query as Record<string, string>;
   const dairyUnitId = req.profile.dairy_unit_id;
-  const bmcId = req.profile.role === 'bmc' ? req.profile.bmc_id : (bmc_id || null);
+  const bmcId = bmcFilter(req, bmc_id);
   if (req.profile.role === 'bmc' && !bmcId) { res.json([]); return; }
   const { data, error } = await loadPortalMilkRows({
     dairyUnitId, from, to, bmcId,

@@ -9,9 +9,11 @@ import {
 } from '../lib/transferStore';
 import { DATE_RE, todayIst } from '../lib/common';
 import { fail as sendFail } from '../lib/http';
+import { numericParams } from '../middleware/idParams';
 
 const fail = (res: import('express').Response, req: import('express').Request, err: unknown) => sendFail(res, req, err, TransferError);
 const router = Router();
+numericParams(router, 'id');
 router.use(authMiddleware);
 router.use(requireRole('admin'));
 

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import dairyUnitsRouter from './routes/dairyUnits';
 import bmcsRouter from './routes/bmcs';
 import milkRouter from './routes/milk';
@@ -17,6 +18,7 @@ import portalSyncRouter from './routes/portalSync';
 import transfersRouter from './routes/transfers';
 import teamsRouter from './routes/teams';
 import { clearAuthCache } from './middleware/auth';
+import { rateLimit } from './middleware/rateLimit';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 import { randomUUID } from 'crypto';
@@ -94,51 +96,17 @@ app.use(pinoHttp({
   customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'),
 }));
 
-// Simple per-client limit (fixed one-minute window) against scripted abuse
-const RATE_LIMIT = 600;
-const hits = new Map<string, { count: number; reset: number }>();
-app.use((req, res, next) => {
-  if (req.path === '/health') { next(); return; }
-  const now = Date.now();
-  const key = req.ip ?? 'unknown';
-  const entry = hits.get(key);
-  if (!entry || entry.reset <= now) {
-    hits.set(key, { count: 1, reset: now + 60_000 });
-    if (hits.size > 10_000) for (const [k, v] of hits) if (v.reset <= now) hits.delete(k);
-    next();
-    return;
-  }
-  entry.count += 1;
-  if (entry.count > RATE_LIMIT) {
-    res.setHeader('Retry-After', String(Math.ceil((entry.reset - now) / 1000)));
-    res.status(429).json({ error: 'Too many requests — please slow down' });
-    return;
-  }
-  next();
-});
+// Rate limits per client address (one-minute window): general, account changes, and heavy work
+app.use(rateLimit({ max: 600, skip: (req) => req.path === '/health' }));
+app.use(['/users', '/teams'], rateLimit({ max: 60, skip: (req) => req.method === 'GET' }));
+app.use(['/export', '/analytics'], rateLimit({ max: 120 }));
+app.use('/portal-sync', rateLimit({ max: 30, skip: (req) => req.method === 'GET' }));
 
-// Tighter limit on account-changing routes (create/reset users etc.), per client address
-const SENSITIVE_LIMIT = 60;
-const sensitiveHits = new Map<string, { count: number; reset: number }>();
-app.use(['/users', '/teams'], (req, res, next) => {
-  if (req.method === 'GET') { next(); return; }
-  const now = Date.now();
-  const key = req.ip ?? 'unknown';
-  const entry = sensitiveHits.get(key);
-  if (!entry || entry.reset <= now) {
-    sensitiveHits.set(key, { count: 1, reset: now + 60_000 });
-    if (sensitiveHits.size > 10_000) for (const [k, v] of sensitiveHits) if (v.reset <= now) sensitiveHits.delete(k);
-    next();
-    return;
-  }
-  entry.count += 1;
-  if (entry.count > SENSITIVE_LIMIT) {
-    res.setHeader('Retry-After', String(Math.ceil((entry.reset - now) / 1000)));
-    res.status(429).json({ error: 'Too many requests — please slow down' });
-    return;
-  }
-  next();
-});
+// Smaller responses over the wire (JSON compresses ~5-10x); skip downloads that are already compressed
+app.use(compression({ filter: (req, res) => !/pdf|spreadsheet|zip|image/.test(String(res.getHeader('Content-Type') ?? '')) && compression.filter(req, res) }));
+
+// Every answer is for one signed-in person: never let a browser, proxy or CDN keep a copy
+app.use((_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next(); });
 
 app.use(express.json({ limit: '1mb' }));
 
