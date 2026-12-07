@@ -1,4 +1,3 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, getLocalTodayIso } from '../../lib/format';
@@ -38,7 +37,7 @@ export default function MfgStock() {
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save the entry.')); } finally { setBusy(false); }
   };
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title="Stock" subtitle="Quantity, total fat and total SNF of every product. Fat % and SNF % are calculated." />
       {error && <ErrorBanner message={error} />}
       {loading ? <LoadingSpinner /> : (

@@ -1,4 +1,3 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
@@ -55,7 +54,7 @@ export default function ProductionRequests() {
 
   const input = { height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6 };
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title="Production Requests" subtitle="The quantity the production team asks for. The planner builds the preparation chart from it." />
       {error && <ErrorBanner message={error} />}
       <form onSubmit={create} className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', padding: 16, marginBottom: 16 }}>

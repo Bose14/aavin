@@ -1,4 +1,3 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
@@ -40,7 +39,7 @@ export default function ProductionBatch() {
     try { apply((await api.get<Batch>(`/mfg/batches/${id}`)).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the batch.')); }
   }, [id]);
   useEffect(() => { void load(); }, [load]);
-  if (!b) return <Page><DeliteBack />{error ? <ErrorBanner message={error} /> : <LoadingSpinner />}</Page>;
+  if (!b) return <Page>{error ? <ErrorBanner message={error} /> : <LoadingSpinner />}</Page>;
   const open = b.status === 'open';
   const set = (pid: number, k: keyof Edit, v: string) => setEdit({ ...edit, [pid]: { ...edit[pid], [k]: v } });
   const save = async () => {
@@ -63,7 +62,7 @@ export default function ProductionBatch() {
   };
   const tol = b.tolerance_kg;
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title={`${b.batch_no} - ${b.product_name}`} subtitle={`Chart ${b.chart_no}`}>
         <StatusBadge tone={open ? 'amber' : 'green'}>{b.status}</StatusBadge>
       </PageHeader>

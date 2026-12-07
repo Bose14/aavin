@@ -1,4 +1,3 @@
-import { DeliteBack } from '../../components/DeliteBack';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
@@ -28,7 +27,7 @@ export default function PrepCharts() {
   }, []);
   useEffect(() => { void load(); }, [load]);
   return (
-    <Page><DeliteBack />
+    <Page>
       <PageHeader title="Preparation Charts" subtitle="The planner's chart for each batch. Whole milk required is calculated; nothing is typed twice.">
         <button className="btn btn-primary" onClick={() => navigate('/production/charts/new')}>+ New chart</button>
       </PageHeader>
