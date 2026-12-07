@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 process.env.SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
 
-const { allocateAcknowledgements, cellQualityFromQc, litresFromNetWeight, specificGravity } = await import('../dist/lib/ack.js');
+const { allocateAcknowledgements, cellQualityFromQc, litresFromNetWeight, specificGravity, tankerAverage } = await import('../dist/lib/ack.js');
 const { buildMilkAckRows, ackTitle, ACK_COLUMNS } = await import('../dist/lib/milkAckReport.js');
 
 const q = { fat: 4.2, snf: 8.4 };
@@ -30,16 +30,37 @@ test('rounding leftover goes to the last BMC so the total is exact', () => {
   assert.equal(Math.round(out.reduce((s, r) => s + r.ack_litres, 0) * 100) / 100, 2999.99);
 });
 
-test('fat/SNF follow the cell each BMC loaded; a BMC across two cells gets the litre-weighted result', () => {
+test('fat/SNF are the tanker average: each cell weighted by the litres loaded into it, the same for every BMC', () => {
   const rows = [
     { bmc_id: '1', dc_number: 'A', cell_litres: { FC: 3000, BC: 1000 } },
     { bmc_id: '2', dc_number: 'B', cell_litres: { BC: 2000 } },
   ];
   const quality = { FC: { fat: 4.0, snf: 8.0 }, BC: { fat: 5.0, snf: 9.0 } };
   const out = allocateAcknowledgements(rows, 6000, quality, q);
-  assert.equal(out[0].ack_fat_pct, 4.25); // (3000*4 + 1000*5) / 4000
-  assert.equal(out[0].ack_snf_pct, 8.25);
-  assert.equal(out[1].ack_fat_pct, 5);
+  assert.equal(out[0].ack_fat_pct, 4.5); // (3000*4 + 3000*5) / 6000
+  assert.equal(out[0].ack_snf_pct, 8.5);
+  assert.equal(out[1].ack_fat_pct, 4.5);
+  assert.equal(out[1].ack_snf_pct, 8.5);
+});
+
+test('workings check, tanker TN88V8888 DC 10637: FC 7100 L @4.49/8.48, BC 5276 L @4.38/8.45, received 12387 L', () => {
+  const rows = [
+    { bmc_id: '20', dc_number: '10637', cell_litres: { FC: 5061 } },
+    { bmc_id: '32', dc_number: '10637', cell_litres: { FC: 2039, BC: 2785 } },
+    { bmc_id: '35', dc_number: '10637', cell_litres: { BC: 875 } },
+    { bmc_id: '13', dc_number: '10637', cell_litres: { BC: 1616 } },
+  ];
+  const quality = { FC: { fat: 4.49, snf: 8.48 }, BC: { fat: 4.38, snf: 8.45 } };
+  const out = allocateAcknowledgements(rows, 12387, quality, q);
+  assert.deepEqual(out.map((r) => r.ack_litres), [5065.5, 4828.29, 875.78, 1617.43]);
+  for (const r of out) { assert.equal(r.ack_fat_pct, 4.4431); assert.equal(r.ack_snf_pct, 8.4672); }
+  const kgFat = out.reduce((s, r) => s + (r.ack_litres * r.ack_fat_pct) / 100, 0);
+  assert.ok(Math.abs(kgFat - 550.37) < 0.02);
+});
+
+test('tankerAverage ignores cells with no litres and uses the fallback for an untested cell', () => {
+  assert.deepEqual(tankerAverage({ FC: 1000, BC: 0 }, { FC: { fat: 4, snf: 8 } }, q), { fat: 4, snf: 8 });
+  assert.deepEqual(tankerAverage({ FC: 1000, BC: 1000 }, { FC: { fat: 4, snf: 8 } }, { fat: 5, snf: 9 }), { fat: 4.5, snf: 8.5 });
 });
 
 test('BMCs sharing a cell share its result; missing cell test falls back to the tanker value', () => {
