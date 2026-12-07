@@ -12,6 +12,7 @@ export interface LoadingInput {
   fat_pct: number | string | null;
   snf_pct: number | string | null;
   milk_type?: string | null;
+  advice_no?: string | null;
 }
 
 export interface AckInput {
@@ -37,6 +38,8 @@ export interface DispatchAckRow {
   bmc_name: string;
   bmc_code: string | null;
   dc_number: string;
+  /** the BMC's advice (invoice) number(s) for this DC */
+  advice_no: string;
   cells: string[];
   milk_type: string | null;
   /** MBRT recorded at QC for the cell(s) this BMC's milk was loaded into */
@@ -81,15 +84,17 @@ export function buildDispatchAckRows(
   bmcs: Map<string, { name: string; code: string | null }>,
   receivedQuality?: unknown,
 ): DispatchAckRow[] {
-  const groups = new Map<string, { bmc_id: string; dc: string; litres: number; fatL: number; snfL: number; cells: Set<string>; milk: string | null }>();
+  const groups = new Map<string, { bmc_id: string; dc: string; litres: number; fatL: number; snfL: number; cells: Set<string>; milk: string | null; advice: string[] }>();
   for (const l of loadings) {
     const key = `${l.bmc_id}|${l.dc_number}`;
-    const g = groups.get(key) ?? { bmc_id: String(l.bmc_id), dc: String(l.dc_number), litres: 0, fatL: 0, snfL: 0, cells: new Set<string>(), milk: l.milk_type ?? null };
+    const g = groups.get(key) ?? { bmc_id: String(l.bmc_id), dc: String(l.dc_number), litres: 0, fatL: 0, snfL: 0, cells: new Set<string>(), milk: l.milk_type ?? null, advice: [] as string[] };
     const q = n(l.quantity_litres);
     g.litres += q;
     g.fatL += q * n(l.fat_pct);
     g.snfL += q * n(l.snf_pct);
     g.cells.add(String(l.cell_key));
+    const adv = String(l.advice_no ?? '').trim();
+    if (adv && !g.advice.includes(adv)) g.advice.push(adv);
     groups.set(key, g);
   }
   const ackBy = new Map(acks.map((a) => [`${a.bmc_id}|${a.dc_number}`, a]));
@@ -104,6 +109,7 @@ export function buildDispatchAckRows(
       bmc_name: b?.name ?? `BMC ${g.bmc_id}`,
       bmc_code: b?.code ?? null,
       dc_number: g.dc,
+      advice_no: g.advice.join('/'),
       cells: [...g.cells].sort(),
       milk_type: g.milk,
       mbrt: mbrtForCells(receivedQuality, [...g.cells]),

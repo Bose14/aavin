@@ -720,7 +720,7 @@ router.get('/:id/dispatch-ack', async (req, res) => {
       return;
     }
     const tripId = String(found.row.id);
-    let lq = supabase.from('trip_loadings').select('bmc_id, dc_number, cell_key, quantity_litres, fat_pct, snf_pct, milk_type').eq('trip_id', tripId);
+    let lq = supabase.from('trip_loadings').select('bmc_id, dc_number, advice_no, cell_key, quantity_litres, fat_pct, snf_pct, milk_type').eq('trip_id', tripId);
     let aq = supabase.from('trip_acknowledgements').select('bmc_id, dc_number, ack_litres, ack_fat_pct, ack_snf_pct').eq('trip_id', tripId);
     if (isBmc) {
       lq = lq.eq('bmc_id', req.profile.bmc_id!);
