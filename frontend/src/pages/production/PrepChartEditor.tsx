@@ -24,11 +24,26 @@ interface Loaded { id: number; chart_no: string; status: string; version: number
 
 const f = (v: number | null | undefined, dp = 2) => (v == null || Number.isNaN(v) ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 
+export interface PrepChartEditorProps {
+  chartId?: string | number;
+  requestIdParam?: number | null;
+  onClose?: () => void;
+  onSaved?: () => void;
+  onBatchStarted?: (batchId: number) => void;
+}
+
 /** Step 3: the preparation chart. The planner types the form fields; every other number is calculated by the server. */
-export default function PrepChartEditor() {
-  const { id } = useParams();
+export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
+  const { chartId, requestIdParam, onClose, onSaved, onBatchStarted } = props;
+  const params = useParams();
   const [search] = useSearchParams();
   const navigate = useNavigate();
+  const isModal = onClose != null;
+  const [modalId, setModalId] = useState<string>(chartId != null ? String(chartId) : (params.id ?? 'new'));
+  useEffect(() => {
+    if (chartId != null) setModalId(String(chartId));
+  }, [chartId]);
+  const id = isModal ? modalId : params.id;
   const isNew = id === 'new';
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -63,7 +78,7 @@ export default function PrepChartEditor() {
           setTyped(Object.fromEntries(c.lines.map((l) => [l.product_id, { qty: l.qty_entered != null ? String(l.qty_entered) : '', fat: String(l.fat_pct), snf: String(l.snf_pct) }])));
         } else if (t[0]) {
           let pid = t[0].product_id; let qty = '20000';
-          const rq = Number(search.get('request'));
+          const rq = requestIdParam ?? Number(search.get('request'));
           if (rq) {
             const rows = (await api.get<Array<{ id: number; product_id: number; qty_requested: number }>>('/mfg/requests')).data;
             const r = rows.find((x) => x.id === rq);
@@ -74,7 +89,7 @@ export default function PrepChartEditor() {
         }
       } catch (err) { setError(getApiErrorMessage(err, 'Could not load the chart.')); } finally { setLoading(false); }
     })();
-  }, [id, isNew, search]);
+  }, [id, isNew, search, requestIdParam]);
 
   const body = useCallback(() => ({
     product_id: productId, chart_date: date, request_id: requestId, batch_litres: Number(litres), batch_sg: Number(sg), target_fat_pct: Number(tFat), target_snf_pct: Number(tSnf), remarks,
@@ -108,19 +123,34 @@ export default function PrepChartEditor() {
         cid = res.data.id;
       }
       if (then && cid) await api.post(`/mfg/charts/${cid}/${then}`);
-      if (isNew && cid) navigate(`/production/charts/${cid}`, { replace: true });
-      else if (cid) { const c = (await api.get<Loaded>(`/mfg/charts/${cid}`)).data; setLoaded(c); }
+      if (isNew && cid) {
+        if (isModal) {
+          setModalId(String(cid));
+          const c = (await api.get<Loaded>(`/mfg/charts/${cid}`)).data;
+          setLoaded(c);
+        } else {
+          navigate(`/production/charts/${cid}`, { replace: true });
+        }
+      } else if (cid) {
+        const c = (await api.get<Loaded>(`/mfg/charts/${cid}`)).data;
+        setLoaded(c);
+      }
+      onSaved?.();
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save the chart.')); } finally { setBusy(false); }
   };
   const move = async (action: 'approve' | 'reopen' | 'cancel' | 'issue' | 'acknowledge-issue') => {
     if (!loaded) return;
     setBusy(true); setError('');
-    try { await api.post(`/mfg/charts/${loaded.id}/${action}`); setLoaded((await api.get<Loaded>(`/mfg/charts/${loaded.id}`)).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not update the chart.')); } finally { setBusy(false); }
+    try { await api.post(`/mfg/charts/${loaded.id}/${action}`); setLoaded((await api.get<Loaded>(`/mfg/charts/${loaded.id}`)).data); onSaved?.(); } catch (err) { setError(getApiErrorMessage(err, 'Could not update the chart.')); } finally { setBusy(false); }
   };
   const startBatch = async () => {
     if (!loaded) return;
     setBusy(true);
-    try { const r = (await api.post<{ id: number }>(`/mfg/charts/${loaded.id}/start`)).data; navigate(`/production/batches/${r.id}`); } catch (err) { setError(getApiErrorMessage(err, 'Could not start the batch.')); } finally { setBusy(false); }
+    try {
+      const r = (await api.post<{ id: number }>(`/mfg/charts/${loaded.id}/start`)).data;
+      if (onBatchStarted) onBatchStarted(r.id);
+      else navigate(`/production/batches/${r.id}`);
+    } catch (err) { setError(getApiErrorMessage(err, 'Could not start the batch.')); } finally { setBusy(false); }
   };
   const suggest = async () => {
     setError('');
@@ -133,12 +163,28 @@ export default function PrepChartEditor() {
     if (smp) setT(smp.product_id, 'qty', String(Math.round(suggestion.smp_kg * 10) / 10));
   };
 
-  if (loading) return <Page><PageLoader /></Page>;
+  if (loading) {
+    if (isModal) {
+      return (
+        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>
+          <div style={{ width: '100%', maxWidth: 1040, margin: 'auto', background: '#fff', borderRadius: 10, padding: '1.5rem' }} onClick={(e) => e.stopPropagation()}>
+            <PageLoader />
+          </div>
+        </div>
+      );
+    }
+    return <Page><PageLoader /></Page>;
+  }
   const dis = readOnly || busy;
-  return (
-    <Page>
+  const content = (
+    <>
       <PageHeader title={loaded ? `Preparation Chart ${loaded.chart_no}` : 'New Preparation Chart'} subtitle={template ? `${template.product_name} · target ${tFat}% fat / ${tSnf}% SNF` : undefined}>
-        {loaded && <StatusBadge tone={CHART_TONE[loaded.status] ?? 'grey'}>{loaded.status.replace('_', ' ')}</StatusBadge>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {loaded && <StatusBadge tone={CHART_TONE[loaded.status] ?? 'grey'}>{loaded.status.replace('_', ' ')}</StatusBadge>}
+          {isModal && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} aria-label="Close">✕</button>
+          )}
+        </div>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
 
@@ -218,7 +264,19 @@ export default function PrepChartEditor() {
         {loaded?.status === 'issued' && <button className="btn btn-primary" disabled={busy} onClick={() => void startBatch()}>Start production batch</button>}
         {loaded && ['draft', 'submitted', 'approved'].includes(loaded.status) && <button className="btn btn-secondary" disabled={busy} onClick={() => void move('cancel')}>Cancel chart</button>}
         <button className="btn btn-secondary" onClick={() => window.print()}>Print</button>
+        {isModal && <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>}
       </div>
-    </Page>
+    </>
   );
+
+  if (isModal) {
+    return (
+      <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>
+        <div style={{ width: '100%', maxWidth: 1080, margin: 'auto', background: '#f8fafc', borderRadius: 10, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', padding: '1.25rem', maxHeight: '92dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+          {content}
+        </div>
+      </div>
+    );
+  }
+  return <Page>{content}</Page>;
 }
