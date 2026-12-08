@@ -19,8 +19,9 @@ Before writing markup or styles for a page, find the piece below that already do
 
 | Showing… | Use | Notes |
 |---|---|---|
-| A list of records people search, sort, page through | `DataTable` (`components/DataTable`) | Columns are `DataColumn<T>[]` defined next to the page. Row click via `onRowClick`, actions in a last column, date/status filters via `filters`, totals via `footerCell`. Pass `loading` – it shows the page loader. |
-| A grid people type numbers into, or an Excel-style statement (fixed columns, totals row) | `<table className="data-grid">` inside `GridCard` (or `className="card table-scroll"`) | Numbers right-aligned by default; `className="l"` on a cell for text, `"c"` to centre; add `data-grid--tight` for dense statements. Inputs inside use `className="cell-input"`. |
+| A list of records people search, sort, page through | `DataTable` (`components/DataTable`) | Columns are `DataColumn<T>[]` defined next to the page. Row click via `onRowClick`, actions in a last column, date/month/status filters via `filters` (download buttons in `filterActions`), totals via `footerCell` + `showTotalsRow`. Pass `loading` – it shows the page loader. |
+| A report or statement (fixed columns, totals row, grouped headers) | `DataTable` with `paginate={false}`, `dense`, and `headerGroups` for the grouped header row | Every row on one page, no pager. `searchable={false}` when search makes no sense. `renderDetail` shows an expandable breakdown under a row. |
+| A grid people type numbers into | `<table className="data-grid">` inside `GridCard` (or `className="card table-scroll"`) | Numbers right-aligned by default; `className="l"` on a cell for text, `"c"` to centre; add `data-grid--tight` for dense statements. Inputs inside use `className="cell-input"`. |
 | A period report that mirrors an Excel sheet with grouped headers | `SheetReportPage` with a `SheetReportConfig` | Month / week / custom period bar, Excel + PDF download, 31-day view limit and totals row come for free. See `AdminBmcDmr.tsx` for a 50-line example. |
 | A one-line "add a …" form | `FormBar` + `Field` (`components/FormKit`) with `className="field-input"` | `Field size="sm"` for narrow, `"grow"` to fill the row. |
 | A date / month filter above a report | `<div className="rf-bar">` with `<label className="rf-field">` and `className="rf-input"` | Or use `filters` on `DataTable` when the data is a `DataTable`. |
@@ -31,7 +32,7 @@ Before writing markup or styles for a page, find the piece below that already do
 
 ## Rules
 
-1. **No inline-styled `<table>`.** Lists → `DataTable`; grids → `data-grid`. (`tests/ui_structure.test.mjs`)
+1. **No inline-styled `<table>`.** Lists, reports and statements → `DataTable`; entry grids with inputs → `data-grid`. (`tests/ui_structure.test.mjs`)
 2. **No per-page style objects for cells or inputs** (`const cell = {…}`, `const inp = {…}`). Add a class to `index.css` instead and use it everywhere.
 3. **No per-page helpers that already exist in `lib/format.ts`**: `ddmmyyyy`, `formatDateDDMMYYYY`, `formatNumber`, `formatLitres`, `addDaysIso`, `getLocalTodayIso`, `triggerBlobDownload`. If you need a new one, add it there.
 4. **Two pages that differ only in endpoint and columns are one page with config** (see `SheetReportPage`). Copy-pasting a page is the wrong move.

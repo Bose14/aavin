@@ -10,7 +10,7 @@ Backend `backend/` (Express + TypeScript + Supabase), frontend `frontend/` (Reac
 
 ## Structure rules – one way to do each thing
 The full table is in **`docs/ui-structure.md`**. Short version:
-- Every page = `Page` + `PageHeader`. Lists = `DataTable`. Entry grids/statements = `<table className="data-grid">`. Forms = `FormBar`/`Field`. Period reports = `SheetReportPage`.
+- Every page = `Page` + `PageHeader`. Lists, reports and statements = `DataTable` (`paginate={false}`, `dense`, `headerGroups` for statements). Entry grids with inputs = `<table className="data-grid">`. Forms = `FormBar`/`Field`. Period reports = `SheetReportPage`.
 - No inline-styled `<table>`, no per-page `const cell = {…}` style objects, no local copies of date/number helpers (`lib/format.ts`). `frontend/tests/ui_structure.test.mjs` fails if you add them.
 - Pages that differ only by endpoint/columns become one page + config.
 - Backend: shared helpers in `lib/common.ts`, errors through `lib/http.ts` `fail()`, BMC scoping through `bmcFilter()`, ids through `numericParams()`, limits through `rateLimit()`. TypeScript runs with `noUnusedLocals`/`noUnusedParameters` – don't leave dead imports or exports.

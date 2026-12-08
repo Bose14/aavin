@@ -3,7 +3,8 @@ import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { useTranslation } from '../../context/LanguageContext';
 
@@ -111,45 +112,36 @@ export default function ProductionStatement() {
     });
   };
 
+  const tableColumns: DataColumn<Day>[] = columns.map((c, i) => ({
+    key: c.en,
+    header: ta ? c.ta : c.en,
+    align: i === 0 ? 'left' : 'right',
+    render: (d) => dayCells(d)[i],
+    footerCell: totalCells(ta ? 'மொத்தம்' : 'Total')[i],
+  }));
+
   return (
     <Page>
       <PageHeader title={ta ? 'தினசரி பால் & திடப்பொருள் அறிக்கை' : 'Daily Milk & Solids Statement'} subtitle={ta ? 'ஒவ்வொரு நாளும் பி.எம்.சி-களிலிருந்து பெறப்பட்ட பால், கொழுப்பு மற்றும் SNF.' : 'Milk received from the BMCs each day with its fat and SNF. Filled in automatically from the acknowledged quantity (Milk ACK), not the invoice quantity.'} />
-      <div className="rf-bar">
-        <label className="rf-field">
-          {ta ? 'மாதம்' : 'Month'}
-          <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rf-input" />
-        </label>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-          <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
-          <button type="button" className="rp-pdf" disabled={busy || loading || days.length === 0} onClick={downloadPdf}>{ta ? 'PDF பதிவிறக்கம்' : 'Download PDF'}</button>
-        </div>
-      </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
-      {loading ? (
-        <PageLoader />
-      ) : (
-        <div className="table-scroll" style={{ border: '1px solid var(--border)', borderRadius: 6, background: 'var(--white)' }}>
-          <table className="data-grid data-grid--tight">
-            <thead>
-              <tr>
-                {columns.map((c, i) => <th key={c.en} className={i === 0 ? 'l' : undefined}>{ta ? c.ta : c.en}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((d) => (
-                <tr key={d.date}>
-                  {dayCells(d).map((v, i) => <td key={columns[i].en} className={i === 0 ? 'l' : undefined}>{v}</td>)}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                {totalCells(ta ? 'மொத்தம்' : 'Total').map((v, i) => <td key={columns[i].en} className={i === 0 ? 'l' : undefined}>{v}</td>)}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      )}
+      <DataTable
+        rows={days}
+        columns={tableColumns}
+        getRowKey={(d) => d.date}
+        loading={loading}
+        searchable={false}
+        paginate={false}
+        dense
+        showTotalsRow
+        emptyMessage={ta ? 'இந்த மாதத்திற்கு தரவு இல்லை.' : 'No data for this month.'}
+        filters={[{ key: 'month', label: ta ? 'மாதம்' : 'Month', type: 'month', value: month, max: today.slice(0, 7), onChange: (v) => v && setMonth(v) }]}
+        filterActions={(
+          <>
+            <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
+            <button type="button" className="rp-pdf" disabled={busy || loading || days.length === 0} onClick={downloadPdf}>{ta ? 'PDF பதிவிறக்கம்' : 'Download PDF'}</button>
+          </>
+        )}
+      />
     </Page>
   );
 }

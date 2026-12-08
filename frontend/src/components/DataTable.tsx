@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../context/LanguageContext';
 import { PageLoader } from './LoadingSpinner';
@@ -19,7 +19,7 @@ export interface DataColumn<T> {
 export interface TableFilter {
   key: string;
   label: string;
-  type: 'select' | 'date' | 'text' | 'checkbox';
+  type: 'select' | 'date' | 'month' | 'text' | 'checkbox';
   value: string;
   onChange: (value: string) => void;
   /** select: the choices (the first one is usually the "All" option). */
@@ -57,6 +57,14 @@ export interface DataTableProps<T> {
   pageSizeOptions?: ReadonlyArray<number>;
   /** When true, displays the centered page loading animation instead of an empty table. */
   loading?: boolean;
+  /** false: every row on one page, no pager (statements that mirror an Excel sheet). Default true. */
+  paginate?: boolean;
+  /** Grouped header: a top row over the columns, in order (spans add up to the number of columns). An empty label leaves those columns ungrouped (their header spans both rows). */
+  headerGroups?: ReadonlyArray<{ label: ReactNode; span: number }>;
+  /** Tighter rows and a smaller font for wide statements. */
+  dense?: boolean;
+  /** Extra content shown under a row (e.g. an expanded breakdown). Return null for none. */
+  renderDetail?: (row: T) => ReactNode;
 }
 
 export function DataTable<T>({
@@ -79,6 +87,10 @@ export function DataTable<T>({
   onRowClick,
   pageSizeOptions = [15, 25, 50, 100],
   loading = false,
+  paginate = true,
+  headerGroups,
+  dense = false,
+  renderDetail,
 }: DataTableProps<T>) {
   const { t, lang } = useTranslation();
   const ta = lang === 'ta';
@@ -122,7 +134,7 @@ export function DataTable<T>({
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const startIdx = (safePage - 1) * pageSize;
-  const pageRows = sorted.slice(startIdx, startIdx + pageSize);
+  const pageRows = paginate ? sorted.slice(startIdx, startIdx + pageSize) : sorted;
 
   const toggleSort = (key: string) => {
     setPage(1);
@@ -136,8 +148,31 @@ export function DataTable<T>({
 
   const hasPageTotals = columns.some(c => Boolean(c.pageFooterCell));
 
+  const renderTh = (col: DataColumn<T>, rowSpan?: number) => {
+    const isSortable = Boolean(col.sortValue);
+    const isActive = sortKey === col.key;
+    return (
+      <th
+        key={col.key}
+        rowSpan={rowSpan}
+        style={{ textAlign: col.align ?? 'left' }}
+        className={isSortable ? 'sortable-th' : undefined}
+        onClick={isSortable ? () => toggleSort(col.key) : undefined}
+      >
+        <span className="th-inner">
+          {col.header}
+          {isSortable && (
+            <span className="sort-indicator" aria-hidden="true">
+              {isActive ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'}
+            </span>
+          )}
+        </span>
+      </th>
+    );
+  };
+
   return (
-    <div className="data-table-wrapper">
+    <div className={`data-table-wrapper${paginate ? '' : ' dt-nopage'}${dense ? ' dt-dense' : ''}`}>
       {((filters && filters.some(f => !f.hidden)) || filterActions) && (
         <div className={`dt-filters${singleLine ? ' dt-filters--single' : ''}`}>
           {(filters ?? []).filter(f => !f.hidden).map(f => (
@@ -149,8 +184,8 @@ export function DataTable<T>({
                 </select>
               ) : f.type === 'checkbox' ? (
                 <input type="checkbox" className="dt-check" checked={f.value === 'true'} disabled={f.disabled} onChange={e => { f.onChange(e.target.checked ? 'true' : ''); setPage(1); }} />
-              ) : f.type === 'date' ? (
-                <input type="date" value={f.value} min={f.min} max={f.max} disabled={f.disabled} onChange={e => { f.onChange(e.target.value); setPage(1); }} />
+              ) : f.type === 'date' || f.type === 'month' ? (
+                <input type={f.type} value={f.value} min={f.min} max={f.max} disabled={f.disabled} onChange={e => { f.onChange(e.target.value); setPage(1); }} />
               ) : (
                 <input type="search" value={f.value} placeholder={f.placeholder} disabled={f.disabled} onChange={e => { f.onChange(e.target.value); setPage(1); }} />
               )}
@@ -189,28 +224,29 @@ export function DataTable<T>({
       <div className="table-scroll-container desktop-table-wrap">
         <table className="data-table sticky-header motion-table">
           <thead>
+            {headerGroups && (
+              <tr>
+                {(() => {
+                  let at = 0;
+                  return headerGroups.map((g, gi) => {
+                    const cols = columns.slice(at, at + g.span);
+                    at += g.span;
+                    if (g.label === '' || g.label == null) return cols.map(col => renderTh(col, 2));
+                    return <th key={`g${gi}`} colSpan={g.span} style={{ textAlign: 'center' }}>{g.label}</th>;
+                  });
+                })()}
+              </tr>
+            )}
             <tr>
-              {columns.map(col => {
-                const isSortable = Boolean(col.sortValue);
-                const isActive = sortKey === col.key;
-                return (
-                  <th
-                    key={col.key}
-                    style={{ textAlign: col.align ?? 'left' }}
-                    className={isSortable ? 'sortable-th' : undefined}
-                    onClick={isSortable ? () => toggleSort(col.key) : undefined}
-                  >
-                    <span className="th-inner">
-                      {col.header}
-                      {isSortable && (
-                        <span className="sort-indicator" aria-hidden="true">
-                          {isActive ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'}
-                        </span>
-                      )}
-                    </span>
-                  </th>
-                );
-              })}
+              {(() => {
+                if (!headerGroups) return columns.map(col => renderTh(col));
+                let at = 0;
+                return headerGroups.flatMap(g => {
+                  const cols = columns.slice(at, at + g.span);
+                  at += g.span;
+                  return g.label === '' || g.label == null ? [] : cols.map(col => renderTh(col));
+                });
+              })()}
             </tr>
           </thead>
           <tbody>
@@ -233,20 +269,25 @@ export function DataTable<T>({
                 </td>
               </tr>
             ) : (
-              pageRows.map(row => (
-                <tr
-                  key={getRowKey(row)}
-                  className={getRowClassName ? getRowClassName(row) : undefined}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  style={{ cursor: onRowClick ? 'pointer' : undefined }}
-                >
-                  {columns.map(col => (
-                    <td key={col.key} style={{ textAlign: col.align ?? 'left' }}>
-                      {col.render(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))
+              pageRows.map(row => {
+                const detail = renderDetail ? renderDetail(row) : null;
+                return (
+                  <Fragment key={getRowKey(row)}>
+                    <tr
+                      className={getRowClassName ? getRowClassName(row) : undefined}
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                      style={{ cursor: onRowClick ? 'pointer' : undefined }}
+                    >
+                      {columns.map(col => (
+                        <td key={col.key} style={{ textAlign: col.align ?? 'left' }}>
+                          {col.render(row)}
+                        </td>
+                      ))}
+                    </tr>
+                    {detail != null && <tr className="dt-detail"><td colSpan={columns.length}>{detail}</td></tr>}
+                  </Fragment>
+                );
+              })
             )}
           </tbody>
           {showTotalsRow && sorted.length > 0 && (
@@ -314,6 +355,7 @@ export function DataTable<T>({
                       {actionCol.render(row)}
                     </div>
                   )}
+                  {renderDetail?.(row)}
                 </div>
               );
             })}
@@ -335,7 +377,7 @@ export function DataTable<T>({
         )}
       </div>
 
-      {sorted.length > 0 && (
+      {paginate && sorted.length > 0 && (
         <div className="table-pagination">
           <div className="pagination-controls">
             <button type="button" className="pager-btn" disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="First page">«</button>

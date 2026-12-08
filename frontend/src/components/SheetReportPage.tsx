@@ -6,6 +6,8 @@ import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy, formatNumber } from '.
 import { downloadTableAsPdf } from '../lib/pdfExport';
 import { ErrorBanner } from './UiPrimitives';
 import { PageLoader } from './LoadingSpinner';
+import { DataTable } from './DataTable';
+import type { DataColumn } from './DataTable';
 import { Page, PageHeader } from './PageLayout';
 import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, currentPeriod, periodRange, spanDays } from '../lib/reportPeriods';
 import type { PeriodKey } from '../lib/reportPeriods';
@@ -161,36 +163,30 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
       )}
       {!loading && notice && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{notice}</p>}
 
-      {hasRows && (
-        <div className="table-scroll" style={{ border: '1px solid var(--border)', borderRadius: 6, background: 'var(--white)' }}>
-          <table className="data-grid data-grid--tight" style={{ fontSize: '0.8rem' }}>
-            <thead>
-              <tr style={{ background: 'var(--bg)' }}>
-                <th className="l" rowSpan={2}>S.No</th>
-                {cfg.labelColumns.map((c) => <th key={c.header} className="l" rowSpan={2}>{c.header}</th>)}
-                {cfg.groups.map(([g, n]) => <th key={g} colSpan={n} className="c">{g}</th>)}
-              </tr>
-              <tr style={{ background: 'var(--bg)' }}>
-                {cfg.head.map((h, i) => <th key={`${h}-${i}`} style={{ whiteSpace: 'normal' }}>{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {[...report.rows, report.total].map((r, idx) => {
-                const isTotal = idx === report.rows.length;
-                return (
-                  <tr key={cfg.rowKey(r)} style={{ fontWeight: isTotal ? 700 : 400, background: isTotal ? 'var(--primary-light)' : undefined }}>
-                    <td className="l">{isTotal ? '' : idx + 1}</td>
-                    {cfg.labelColumns.map((c) => <td key={c.header} className="l">{c.value(r)}</td>)}
-                    {cfg.keys.map(([k, dp]) => {
-                      const v = Number((r as Record<string, unknown>)[k]);
-                      return <td key={k} style={{ color: cfg.isDiffKey(k) && v < 0 ? 'var(--danger)' : undefined }}>{formatNumber(v, dp)}</td>;
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      {hasRows && report && (
+        <DataTable
+          rows={report.rows}
+          columns={[
+            { key: 'sno', header: 'S.No', render: (r) => report.rows.indexOf(r) + 1, footerCell: '' },
+            ...cfg.labelColumns.map((c): DataColumn<R> => ({ key: `label-${c.header}`, header: c.header, render: (r) => c.value(r), footerCell: c.value(report.total) })),
+            ...cfg.keys.map(([k, dp], i): DataColumn<R> => {
+              const red = (r: R) => (cfg.isDiffKey(k) && Number((r as Record<string, unknown>)[k]) < 0 ? 'var(--danger)' : undefined);
+              return {
+                key: `${k}-${i}`,
+                header: cfg.head[i],
+                align: 'right',
+                render: (r) => <span style={{ color: red(r) }}>{formatNumber(Number((r as Record<string, unknown>)[k]), dp)}</span>,
+                footerCell: <span style={{ color: red(report.total) }}>{formatNumber(Number((report.total as Record<string, unknown>)[k]), dp)}</span>,
+              };
+            }),
+          ]}
+          getRowKey={cfg.rowKey}
+          searchable={false}
+          paginate={false}
+          dense
+          showTotalsRow
+          headerGroups={[{ label: '', span: 1 + cfg.labelColumns.length }, ...cfg.groups.map(([label, span]) => ({ label, span }))]}
+        />
       )}
       {hasRows && <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{cfg.footnote}</p>}
     </Page>
