@@ -1,5 +1,7 @@
 # Delite end-to-end flow (Production login)
 
+Skim milk and cream are made on the **Separation** screen (any time before the batches that use them): whole milk used + its fat/SNF, and the cream lots (litres, fat, SNF). Skim litres = whole milk − cream; skim kg, fat and SNF are what is left after the cream, so fat % / SNF % come from totals and nothing is lost on paper. The fat left in the skim is shown as the fat loss. Posting is one atomic `mfg_post_doc` (`separation`): whole milk out, skim and cream in. See `backend/src/lib/mfgSeparation.ts`.
+
 Order of work: Production Requests → Preparation Charts → (Stock check) → Issue to production → Production Batch (actuals, lab test, post) → Packing → Dispatch → Day Close → Delite Daily Ledger.
 
 Every stock movement carries quantity, total fat and total SNF. Fat % and SNF % are always calculated from those totals; they are never typed.
