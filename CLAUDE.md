@@ -18,7 +18,7 @@ The full table is in **`docs/ui-structure.md`**. Short version:
 ## Data rules that are easy to get wrong
 - PostgREST bigint ids can arrive as strings: `Number()` before comparing.
 - Stock = sum of signed rows in `mfg_stock_ledger`; posted rows are never edited; fat/SNF % are always calculated from totals. Postings go through the `mfg_post_batch` / `mfg_post_doc` RPCs (atomic). A confirmed day close locks earlier dates (`assertDayOpen`).
-- Tanker acknowledgement fat/SNF = tanker average (litres-weighted over the QC cells), same for every BMC; reports show the **advice number**, with DC as fallback. See `backend/src/lib/ack.ts`.
+- Tanker acknowledgement fat/SNF follow the BMC workings sheet: each BMC's sent value × (trip `received_fat_pct`/`received_snf_pct` ÷ litres-weighted sent average of the tanker), so BMCs differ and the litres-weighted average equals the received value; reports show the **advice number**, with DC as fallback. See `backend/src/lib/ack.ts`.
 - Every API route is authenticated (the one exception is `/cron/*`, which needs the `CRON_SECRET` header and is called by GitHub Actions); BMC logins must be limited to their own BMC with `bmcFilter()`. Backend uses the service key, so scoping is done in code, not RLS.
 
 ## Known follow-ups
