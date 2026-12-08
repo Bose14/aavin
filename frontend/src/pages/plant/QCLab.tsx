@@ -10,6 +10,7 @@ import { useTranslation } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { parseDispatchTime } from './GateOperations';
 import aavinLogo from '../../assets/aavin-logo.png';
+import gatePassWatermark from '../../assets/gatepass-watermark.jpg';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 const GATE_PASS_DEPTS = ['Stores', 'CC', 'TPT', 'ADM', 'Lab', 'P&I', 'DG', 'QC', 'Engg'] as const;
@@ -786,12 +787,37 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
       color: #0f172a;
     }
     .voucher {
+      position: relative;
+      overflow: hidden;
       max-width: 195mm;
       margin: 0 auto;
       background: #fef9c3 !important;
       border: 2px solid #ca8a04;
       border-radius: 6px;
       padding: 12px 18px 10px 18px;
+    }
+    .voucher-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .voucher-watermark img {
+      width: 68%;
+      max-width: 480px;
+      height: auto;
+      opacity: 0.14;
+      mix-blend-mode: multiply;
+      -webkit-mask-image: radial-gradient(ellipse at center, black 55%, transparent 92%);
+      mask-image: radial-gradient(ellipse at center, black 55%, transparent 92%);
+      object-fit: contain;
+    }
+    .voucher-body {
+      position: relative;
+      z-index: 1;
     }
     .header {
       display: flex;
@@ -937,6 +963,10 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
 </head>
 <body>
   <div class="voucher">
+    <div class="voucher-watermark">
+      <img src="${gatePassWatermark}" alt="" />
+    </div>
+    <div class="voucher-body">
     <div class="header">
       <img src="${aavinLogo}" class="logo" alt="Aavin" />
       <div class="title-block">
@@ -1004,6 +1034,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
         <div class="sig-title">Security.</div>
         <div class="sig-name">${passData.security_officer || 'Security Staff'}</div>
       </div>
+    </div>
     </div>
   </div>
 </body>
@@ -2040,8 +2071,36 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
               </button>
             </div>
 
-            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto' }}>
+            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', position: 'relative' }}>
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                }}
+              >
+                <img
+                  src={gatePassWatermark}
+                  alt=""
+                  style={{
+                    width: '68%',
+                    maxWidth: 480,
+                    height: 'auto',
+                    opacity: 0.14,
+                    mixBlendMode: 'multiply',
+                    WebkitMaskImage: 'radial-gradient(ellipse at center, black 55%, transparent 92%)',
+                    maskImage: 'radial-gradient(ellipse at center, black 55%, transparent 92%)',
+                    objectFit: 'contain',
+                  }}
+                />
+              </div>
               <form
+                style={{ position: 'relative', zIndex: 1 }}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void handleUpdateQc();
@@ -3178,8 +3237,36 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
               </button>
             </div>
 
-            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto' }}>
+            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', position: 'relative' }}>
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                }}
+              >
+                <img
+                  src={gatePassWatermark}
+                  alt=""
+                  style={{
+                    width: '68%',
+                    maxWidth: 480,
+                    height: 'auto',
+                    opacity: 0.14,
+                    mixBlendMode: 'multiply',
+                    WebkitMaskImage: 'radial-gradient(ellipse at center, black 55%, transparent 92%)',
+                    maskImage: 'radial-gradient(ellipse at center, black 55%, transparent 92%)',
+                    objectFit: 'contain',
+                  }}
+                />
+              </div>
               <form
+                style={{ position: 'relative', zIndex: 1 }}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void handleUpdateCip();
@@ -3501,8 +3588,36 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
               </button>
             </div>
 
-            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto' }}>
+            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', position: 'relative' }}>
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                }}
+              >
+                <img
+                  src={gatePassWatermark}
+                  alt=""
+                  style={{
+                    width: '68%',
+                    maxWidth: 480,
+                    height: 'auto',
+                    opacity: 0.14,
+                    mixBlendMode: 'multiply',
+                    WebkitMaskImage: 'radial-gradient(ellipse at center, black 55%, transparent 92%)',
+                    maskImage: 'radial-gradient(ellipse at center, black 55%, transparent 92%)',
+                    objectFit: 'contain',
+                  }}
+                />
+              </div>
               <form
+                style={{ position: 'relative', zIndex: 1 }}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void handleSaveGatePass();
