@@ -2,6 +2,7 @@ import { supabase } from '../supabase';
 import { MfgError, audit } from './mfgStore';
 import { adjustmentRow, countedQty, dailyLedger, type LedgerRaw, type Qty } from './mfgClose';
 import { DATE_RE, num } from './common';
+import { syncWholeMilkStock } from './mfgAckStock';
 import type { Row } from './json';
 
 
@@ -25,6 +26,7 @@ async function ledgerUpTo(unit: string, date: string): Promise<LedgerRaw[]> {
 
 export async function getDaily(unit: string, date: string) {
   if (!DATE_RE.test(date)) throw new MfgError('Choose the date.');
+  await syncWholeMilkStock(unit);
   const prods = await trackedProducts(unit);
   const rows = dailyLedger(await ledgerUpTo(unit, date), date, prods.map((p) => p.id));
   const { data: close } = await supabase.from('mfg_day_close').select('status').eq('dairy_unit_id', unit).eq('close_date', date).maybeSingle();

@@ -2,6 +2,7 @@ import { supabase } from '../supabase';
 import { MfgError, assertDayOpen, audit, getSettings, listTemplates, type Template } from './mfgStore';
 import { actualLine, batchTotals, postingRows, stockEntry } from './mfgBatch';
 import { DATE_RE, num } from './common';
+import { syncWholeMilkStock } from './mfgAckStock';
 import { at } from './json';
 import type { Row } from './json';
 
@@ -18,6 +19,7 @@ async function batchSettings(unit: string) {
 export interface StockRow { product_id: number; code: string; name: string; unit: string; kind: string | null; qty_kg: number; qty_l: number; qty_nos: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
 
 export async function stockBalances(unit: string): Promise<StockRow[]> {
+  await syncWholeMilkStock(unit);
   const [{ data: prods, error: pe }, { data: bal, error: be }] = await Promise.all([
     supabase.from('production_products').select('id, code, name, unit, kind, sort_order').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order'),
     supabase.from('v_mfg_stock').select('product_id, qty_kg, kg_fat, kg_snf, qty_l, qty_nos').eq('dairy_unit_id', unit),
@@ -53,7 +55,8 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   if (!MANUAL_TYPES.includes(type)) throw new MfgError('Choose Opening, Receipt or Adjustment.');
   if (!DATE_RE.test(String(body.entry_date ?? ''))) throw new MfgError('Choose the date.');
   const qty = num(body.qty);
-  if (!(qty > 0)) throw new MfgError('Enter the quantity.');
+  // An opening of 0 is allowed: it only sets the date the Whole Milk count from Milk ACK starts on
+  if (!(qty > 0) && !(type === 'OPENING' && qty === 0 && String(body.qty ?? '').trim() !== '')) throw new MfgError('Enter the quantity.');
   await assertDayOpen(unit, String(body.entry_date));
   const fat = num(body.fat_pct); const snf = num(body.snf_pct);
   if (fat < 0 || fat > 100 || snf < 0 || snf > 100) throw new MfgError('Fat and SNF must be between 0 and 100.');
@@ -264,6 +267,7 @@ export async function confirmBatch(unit: string, userId: string, userName: strin
     const row = ledger.find((r) => r.product_id === o.product_id && (o.type_code === 'PRODUCTION_OUT' ? r.movement_type === 'ISSUE_TO_PRODUCTION' : o.type_code === 'PRODUCTION_IN' ? r.movement_type === 'PRODUCTION_OUTPUT' : r.movement_type === 'LAB_SAMPLE'));
     if (row) o.qty = Math.round(Math.abs(unitOf.get(o.product_id)?.toLowerCase() === 'l' ? num(row.qty_l) : row.qty_kg) * 1000) / 1000;
   }
+  await syncWholeMilkStock(unit, true); // the stock check inside the posting reads the ledger, so bring Whole Milk up to date first
   const { error } = await supabase.rpc('mfg_post_batch', {
     p: {
       dairy_unit_id: Number(unit), batch_id: id, user_id: Number(userId), user_name: userName, date, ledger, old_lines,
