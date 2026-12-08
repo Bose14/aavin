@@ -128,6 +128,7 @@ export function summariseReceipts(trips: Array<{ date: string; litres: number; f
 export interface AckLike {
   date: string; kind: string; is_total: boolean; acked: boolean; tanker: string;
   ack_qty: number | null; ack_kg_fat: number | null; ack_kg_snf: number | null;
+  ack_kg?: number | null;
 }
 
 /**

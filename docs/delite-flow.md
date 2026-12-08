@@ -14,6 +14,9 @@ Every stock movement carries quantity, total fat and total SNF. Fat % and SNF % 
 4. For packing, add the pouch product (`kind = 'finished'`, unit `Nos`) and a row in `mfg_pack_templates`.
 The screens read these tables, so no code change is needed.
 
+## Whole Milk stock comes from Milk ACK
+Whole Milk in the Delite stock is not typed. From the date of its **Opening** entry on the Stock page (an opening of 0 is allowed), `lib/mfgAckStock.ts` adds the acknowledged BMC milk of each day (litres, kg, fat kg, SNF kg, from the same rows as the Daily Statement) and takes out the whole milk sent to other dairies (`dairy_transfers`). It runs when the stock, the daily ledger or a batch posting needs it, and only adds the difference between the sources and what is already posted for that source day (`note` = `ACK <date>` / `TRANSFER <date>`), so posted rows are never edited. A source day that is already closed is corrected on the first open day. Without a Whole Milk Opening entry nothing is added.
+
 ## Rules
 - Posted entries are never edited; corrections are new entries. A closed day takes no new postings.
 - Posting is atomic (`mfg_post_batch`, `mfg_post_doc`) and safe to repeat.
