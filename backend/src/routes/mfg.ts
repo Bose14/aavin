@@ -12,6 +12,7 @@ import {
   acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
+import { separationDefaults, previewSeparation, listSeparations, saveSeparation, confirmSeparation } from '../lib/mfgSepStore';
 import { fail as sendFail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
 
@@ -134,5 +135,13 @@ router.get('/daily-ledger', async (req, res) => { try { res.json(await getDaily(
 router.get('/day-close/:date', async (req, res) => { try { res.json(await getClose(who(req).unit, req.params.date)); } catch (err) { fail(res, req, err); } });
 router.put('/day-close/:date', async (req, res) => { try { const w = who(req); res.json(await saveClose(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/day-close/:date/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmClose(w.unit, w.id, w.name, req.params.date)); } catch (err) { fail(res, req, err); } });
+
+// ---- separation (whole milk -> skim milk and cream) ----
+router.get('/separation/defaults', async (req, res) => { try { res.json(await separationDefaults(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.post('/separation/preview', async (req, res) => { try { res.json(await previewSeparation(who(req).unit, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.get('/separations', async (req, res) => { try { res.json(await listSeparations(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.post('/separations', async (req, res) => { try { const w = who(req); res.status(201).json(await saveSeparation(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.put('/separations/:id', async (req, res) => { try { const w = who(req); res.json(await saveSeparation(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/separations/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmSeparation(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 
 export default router;

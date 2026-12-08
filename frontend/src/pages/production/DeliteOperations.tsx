@@ -34,6 +34,7 @@ export default function DeliteOperations() {
     { to: '/production/requests', title: ta ? 'தயாரிப்பு கோரிக்கைகள்' : 'Production Requests', hint: ta ? 'என்ன செய்ய வேண்டும் மற்றும் எவ்வளவு' : 'What is to be made and how much', count: counts.requests },
     { to: '/production/charts', title: ta ? 'தயாரிப்பு அட்டவணைகள்' : 'Preparation Charts', hint: ta ? 'அட்டவணை, ஒப்புதல், தயாரிப்புக்கு வழங்குதல்' : 'Chart, approval, issue to production', count: counts.charts },
     { to: '/production/batches', title: ta ? 'தயாரிப்பு தொகுப்புகள்' : 'Production Batches', hint: ta ? 'உண்மை அளவு, ஆய்வக சோதனை, இருப்பில் சேர்த்தல்' : 'Actuals, lab test, post to stock', count: counts.batches },
+    { to: '/production/separation', title: ta ? 'பிரித்தல்' : 'Separation', hint: ta ? 'முழு பால் → ஸ்கிம் பால் மற்றும் கிரீம்' : 'Whole milk to skim milk and cream' },
     { to: '/production/packing', title: ta ? 'பேக்கிங்' : 'Packing', hint: ta ? 'பைகள், வெடிப்பு, ஃபிலிம் மற்றும் கிரேட்கள்' : 'Pouches, burst, film and crates', count: counts.packing },
     { to: '/production/dispatch', title: ta ? 'அனுப்புதல்' : 'Dispatch', hint: ta ? 'வாயில் அனுமதி மற்றும் எடை அளவீடு' : 'Gate pass and weighment', count: counts.dispatch },
     { to: '/production/stock', title: ta ? 'இருப்பு' : 'Stock', hint: ta ? 'ஒவ்வொரு பொருளின் அளவு, கொழுப்பு மற்றும் SNF' : 'Quantity, fat and SNF of every product' },
