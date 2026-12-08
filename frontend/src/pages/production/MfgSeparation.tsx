@@ -28,6 +28,7 @@ export default function MfgSeparation() {
   const [lots, setLots] = useState<Lot[]>(blankLots());
   const [editId, setEditId] = useState<number | null>(null);
   const [calc, setCalc] = useState<Calc | null>(null);
+  const [stock, setStock] = useState<{ milk_l: number; milk_fat_pct: number | null; milk_snf_pct: number | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -36,6 +37,13 @@ export default function MfgSeparation() {
     try { setRows((await api.get<Sep[]>('/mfg/separations')).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the separations.')); } finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // the whole milk's fat and SNF come from the stock (Milk ACK and Stock page); they can still be changed
+  useEffect(() => {
+    api.get<{ milk_l: number; milk_fat_pct: number | null; milk_snf_pct: number | null }>('/mfg/separation/defaults').then((r) => {
+      setStock(r.data);
+      setF((cur) => ({ ...cur, milk_fat_pct: cur.milk_fat_pct || (r.data.milk_fat_pct == null ? '' : String(r.data.milk_fat_pct)), milk_snf_pct: cur.milk_snf_pct || (r.data.milk_snf_pct == null ? '' : String(r.data.milk_snf_pct)) }));
+    }).catch(() => setStock(null));
+  }, []);
 
   const body = useCallback(() => ({ ...f, cream_lots: lots.filter((l) => Number(l.litres) > 0) }), [f, lots]);
   useEffect(() => {
@@ -45,7 +53,7 @@ export default function MfgSeparation() {
   }, [f, lots, body]);
 
   const run = async (fn: () => Promise<unknown>, msg: string) => { setBusy(true); try { await fn(); setError(''); await load(); } catch (err) { setError(getApiErrorMessage(err, msg)); } finally { setBusy(false); } };
-  const reset = () => { setF(blank()); setLots(blankLots()); setEditId(null); setCalc(null); };
+  const reset = () => { setF({ ...blank(), milk_fat_pct: stock?.milk_fat_pct == null ? '' : String(stock.milk_fat_pct), milk_snf_pct: stock?.milk_snf_pct == null ? '' : String(stock.milk_snf_pct) }); setLots(blankLots()); setEditId(null); setCalc(null); };
   const save = () => run(async () => {
     if (editId) await api.put(`/mfg/separations/${editId}`, body()); else await api.post('/mfg/separations', body());
     reset();
@@ -85,7 +93,7 @@ export default function MfgSeparation() {
         <>
           <FormBar onSubmit={(e) => { e.preventDefault(); void save(); }}>
             <Field label="Date"><input className="field-input" type="date" value={f.entry_date} onChange={(e) => setF({ ...f, entry_date: e.target.value })} /></Field>
-            <Field label="Whole milk used (Lit)">{input('milk_l')}</Field>
+            <Field label={stock ? `Whole milk used (Lit) · in stock ${n(stock.milk_l, 1)}` : 'Whole milk used (Lit)'}>{input('milk_l')}</Field>
             <Field label="Milk fat %">{input('milk_fat_pct')}</Field>
             <Field label="Milk SNF %">{input('milk_snf_pct')}</Field>
             <Field label="Remarks" size="grow">{input('remarks')}</Field>

@@ -2,6 +2,7 @@ import { supabase } from '../supabase';
 import { MfgError, assertDayOpen, audit, getSettings } from './mfgStore';
 import { DATE_RE, num } from './common';
 import { sepCalc, sepRows, type CreamLot, type SepInput } from './mfgSeparation';
+import { stockBalances } from './mfgBatchStore';
 import type { Row } from './json';
 
 const MAX_LOTS = 5;
@@ -24,6 +25,12 @@ async function productIds(unit: string) {
   const milk = by.get('WHOLE_MILK'); const skim = by.get('SKIM_MILK'); const cream = by.get('CREAM');
   if (!milk || !skim || !cream) throw new MfgError('Whole Milk, Skim Milk and Cream must be set up as products.');
   return { milk, skim, cream };
+}
+
+/** Whole Milk in stock: litres and the fat / SNF % of the stock (from Milk ACK and the Stock page), used to fill the form. */
+export async function separationDefaults(unit: string) {
+  const w = (await stockBalances(unit)).find((r) => r.code === 'WHOLE_MILK');
+  return { milk_l: w?.qty_l ?? 0, milk_fat_pct: w && w.qty_kg > 0 ? Math.round(w.fat_pct * 100) / 100 : null, milk_snf_pct: w && w.qty_kg > 0 ? Math.round(w.snf_pct * 100) / 100 : null };
 }
 
 export async function previewSeparation(unit: string, body: Record<string, unknown>) {
