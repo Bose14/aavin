@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { useTranslation } from '../../context/LanguageContext';
 
@@ -53,49 +54,50 @@ export default function ProductionBmcLoss() {
       setBusy(false);
     }
   };
-  const line = (r: Row, bold = false) => (
-    <tr key={r.name + r.code} style={bold ? { fontWeight: 700, background: '#f1f5f9' } : undefined}>
-      <td className="l">{r.code ?? ''}</td><td className="l">{r.name}</td><td>{r.loads}</td>
-      <td style={{ color: r.not_acked ? '#b45309' : undefined }}>{r.not_acked || ''}</td>
-      <td>{f(r.inv_qty)}</td><td>{f(r.inv_fat_kg, 1)}</td><td>{f(r.inv_snf_kg, 1)}</td>
-      <td>{f(r.ack_qty)}</td><td>{f(r.ack_fat_kg, 1)}</td><td>{f(r.ack_snf_kg, 1)}</td>
-      <td style={{ color: diffColor(r.diff_qty) }}>{f(r.diff_qty, 1)}</td>
-      <td style={{ color: diffColor(r.diff_fat_kg) }}>{f(r.diff_fat_kg, 1)}</td>
-      <td style={{ color: diffColor(r.diff_snf_kg) }}>{f(r.diff_snf_kg, 1)}</td>
-      <td>{f(r.diff_qty_pct, 2)}</td><td>{f(r.diff_fat_pct, 2)}</td><td>{f(r.diff_snf_pct, 2)}</td>
-    </tr>
-  );
+  const t = data?.total;
+  const diff = (get: (r: Row) => number, dp: number): DataColumn<Row>['render'] => (r) => <span style={{ color: diffColor(get(r)) }}>{f(get(r), dp)}</span>;
+  const num = (key: string, header: string, get: (r: Row) => number | null, dp: number, extra?: Partial<DataColumn<Row>>): DataColumn<Row> => ({
+    key, header, align: 'right', render: (r) => f(get(r), dp), sortValue: (r) => get(r) ?? 0, footerCell: t ? f(get(t), dp) : undefined, ...extra,
+  });
+  const columns: DataColumn<Row>[] = [
+    { key: 'code', header: 'Code', render: (r) => r.code ?? '', sortValue: (r) => r.code ?? 0, searchValue: (r) => String(r.code ?? ''), footerCell: <strong>{t?.name ?? ''}</strong> },
+    { key: 'name', header: 'BMC / CC', render: (r) => r.name, sortValue: (r) => r.name, searchValue: (r) => r.name },
+    num('loads', 'Loads', (r) => r.loads, 0),
+    num('not_acked', 'Not ack.', (r) => r.not_acked, 0, { render: (r) => <span style={{ color: r.not_acked ? '#b45309' : undefined }}>{r.not_acked || ''}</span> }),
+    num('inv_qty', 'Qty (L)', (r) => r.inv_qty, 0),
+    num('inv_fat_kg', 'Fat kg', (r) => r.inv_fat_kg, 1),
+    num('inv_snf_kg', 'SNF kg', (r) => r.inv_snf_kg, 1),
+    num('ack_qty', 'Qty (L)', (r) => r.ack_qty, 0),
+    num('ack_fat_kg', 'Fat kg', (r) => r.ack_fat_kg, 1),
+    num('ack_snf_kg', 'SNF kg', (r) => r.ack_snf_kg, 1),
+    num('diff_qty', 'Qty (L)', (r) => r.diff_qty, 1, { render: diff((r) => r.diff_qty, 1) }),
+    num('diff_fat_kg', 'Fat kg', (r) => r.diff_fat_kg, 1, { render: diff((r) => r.diff_fat_kg, 1) }),
+    num('diff_snf_kg', 'SNF kg', (r) => r.diff_snf_kg, 1, { render: diff((r) => r.diff_snf_kg, 1) }),
+    num('diff_qty_pct', 'Qty', (r) => r.diff_qty_pct, 2),
+    num('diff_fat_pct', 'Fat', (r) => r.diff_fat_pct, 2),
+    num('diff_snf_pct', 'SNF', (r) => r.diff_snf_pct, 2),
+  ];
 
   return (
     <Page>
       <PageHeader title={ta ? 'பி.எம்.சி வாரியான வரவு & இழப்பு' : 'BMC-wise Receipt and Loss'} subtitle={ta ? 'ஒவ்வொரு பி.எம்.சி-க்கும் அனுப்பப்பட்ட பால் vs ஒப்புக்கொள்ளப்பட்ட பால் மற்றும் இழப்பு சதவீதம்.' : 'For each BMC: milk sent on its invoices against milk acknowledged, with the loss in litres, fat and SNF and as a percentage. Only acknowledged loads count towards the difference.'} />
-      <div className="rf-bar">
-        <label className="rf-field">{ta ? 'தொடக்கம்' : 'From'}<input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className="field-input" /></label>
-        <label className="rf-field">{ta ? 'முடிவு' : 'To'}<input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} className="field-input" /></label>
-        <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
-      </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
-      {loading ? (
-        <PageLoader />
-      ) : !data || data.rows.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)' }}>{ta ? 'இந்த காலத்தில் டேங்கர் சுமைகள் இல்லை.' : 'No tanker loads in this period.'}</p>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table className="data-grid data-grid--tight" style={{ fontSize: '0.82rem', minWidth: 1200 }}>
-            <thead>
-              <tr>
-                <th className="c" colSpan={4}> </th><th className="c" colSpan={3}>Sent (invoice)</th><th className="c" colSpan={3}>Received (acknowledged)</th>
-                <th className="c" colSpan={3}>Difference</th><th className="c" colSpan={3}>Difference %</th>
-              </tr>
-              <tr>
-                {['Code', 'BMC / CC', 'Loads', 'Not ack.', 'Qty (L)', 'Fat kg', 'SNF kg', 'Qty (L)', 'Fat kg', 'SNF kg', 'Qty (L)', 'Fat kg', 'SNF kg', 'Qty', 'Fat', 'SNF']
-                  .map((h, i) => <th key={i} className="c">{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>{data.rows.map((r) => line(r))}{line(data.total, true)}</tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        rows={data?.rows ?? []}
+        columns={columns}
+        getRowKey={(r) => `${r.code}-${r.name}`}
+        loading={loading}
+        paginate={false}
+        dense
+        showTotalsRow
+        headerGroups={[{ label: '', span: 4 }, { label: 'Sent (invoice)', span: 3 }, { label: 'Received (acknowledged)', span: 3 }, { label: 'Difference', span: 3 }, { label: 'Difference %', span: 3 }]}
+        emptyMessage={ta ? 'இந்த காலத்தில் டேங்கர் சுமைகள் இல்லை.' : 'No tanker loads in this period.'}
+        filters={[
+          { key: 'from', label: ta ? 'தொடக்கம்' : 'From', type: 'date', value: from, max: to, onChange: (v) => v && setFrom(v) },
+          { key: 'to', label: ta ? 'முடிவு' : 'To', type: 'date', value: to, min: from, max: today, onChange: (v) => v && setTo(v) },
+        ]}
+        filterActions={<button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>}
+      />
     </Page>
   );
 }

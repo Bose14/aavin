@@ -6,6 +6,8 @@ import { useTranslation } from '../../context/LanguageContext';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, currentPeriod, periodRange, spanDays } from '../../lib/reportPeriods';
 import type { PeriodKey } from '../../lib/reportPeriods';
@@ -78,6 +80,20 @@ interface AckDay { date: string; rows: AckRow[] }
 const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 
 const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Tanker', 'Inv no.', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF'];
+
+const neg = (v: number | null) => ((v ?? 0) < 0 ? 'var(--danger)' : undefined);
+const textCol = (i: number, get: (r: AckRow) => string | number): DataColumn<AckRow> => ({ key: HEAD[i], header: HEAD[i], render: (r) => get(r) });
+const numCol = (i: number, get: (r: AckRow) => number | null, dp: number, red = false): DataColumn<AckRow> => ({
+  key: HEAD[i], header: HEAD[i], align: 'right', render: (r) => (red ? <span style={{ color: neg(get(r)) }}>{fmt(get(r), dp)}</span> : fmt(get(r), dp)),
+});
+const ACK_COLUMNS: DataColumn<AckRow>[] = [
+  textCol(0, (r) => r.shift), textCol(1, (r) => r.route), textCol(2, (r) => r.code ?? ''), textCol(3, (r) => r.name), textCol(4, (r) => r.tanker), textCol(5, (r) => r.inv_no),
+  numCol(6, (r) => r.qty, 0), numCol(7, (r) => r.fat, 2), numCol(8, (r) => r.snf, 2), numCol(9, (r) => r.kg, 0),
+  numCol(10, (r) => r.ack_qty, 0), numCol(11, (r) => r.ack_fat, 2), numCol(12, (r) => r.ack_snf, 2), numCol(13, (r) => r.ack_kg, 0),
+  numCol(14, (r) => r.qty_diff, 1, true), numCol(15, (r) => r.diff_fat_kg, 1), numCol(16, (r) => r.diff_snf_kg, 1),
+  numCol(17, (r) => r.loss_fat, 1, true), numCol(18, (r) => r.loss_snf, 1, true),
+];
+
 
 
 export default function AdminMilkAck() {
@@ -279,42 +295,15 @@ export default function AdminMilkAck() {
       {!loading && days.map((day) => (
         <section key={day.date} style={{ marginBottom: 24 }}>
           <h3 style={{ fontSize: '0.95rem', margin: '0 0 6px' }}>{ddmmyyyy(day.date)}</h3>
-          <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--white)' }}>
-            <table className="data-grid data-grid--tight" style={{ fontSize: '0.8rem' }}>
-              <thead>
-                <tr style={{ background: 'var(--bg)' }}>
-                  {HEAD.map((h, i) => (
-                    <th key={h} style={{ textAlign: i >= 6 ? 'right' : 'left', fontWeight: 600, whiteSpace: 'normal' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {day.rows.map((r, idx) => (
-                  <tr key={`${r.date}-${idx}`} style={{ fontWeight: r.is_total ? 700 : 400, background: r.is_total ? 'var(--primary-light)' : undefined }}>
-                    <td className="l">{r.shift}</td>
-                    <td className="l">{r.route}</td>
-                    <td className="l">{r.code ?? ''}</td>
-                    <td className="l">{r.name}</td>
-                    <td className="l">{r.tanker}</td>
-                    <td className="l">{r.inv_no}</td>
-                    <td>{fmt(r.qty)}</td>
-                    <td>{fmt(r.fat, 2)}</td>
-                    <td>{fmt(r.snf, 2)}</td>
-                    <td>{fmt(r.kg)}</td>
-                    <td>{fmt(r.ack_qty)}</td>
-                    <td>{fmt(r.ack_fat, 2)}</td>
-                    <td>{fmt(r.ack_snf, 2)}</td>
-                    <td>{fmt(r.ack_kg)}</td>
-                    <td style={{ color: (r.qty_diff ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.qty_diff, 1)}</td>
-                    <td>{fmt(r.diff_fat_kg, 1)}</td>
-                    <td>{fmt(r.diff_snf_kg, 1)}</td>
-                    <td style={{ color: (r.loss_fat ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.loss_fat, 1)}</td>
-                    <td style={{ color: (r.loss_snf ?? 0) < 0 ? 'var(--danger)' : undefined }}>{fmt(r.loss_snf, 1)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            rows={day.rows}
+            columns={ACK_COLUMNS}
+            getRowKey={(r) => `${r.date}-${day.rows.indexOf(r)}`}
+            getRowClassName={(r) => (r.is_total ? 'dt-row-total' : '')}
+            searchable={false}
+            paginate={false}
+            dense
+          />
         </section>
       ))}
       {!loading && days.length > 0 && (

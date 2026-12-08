@@ -26,6 +26,20 @@ test('tables use DataTable (lists) or className="data-grid" (entry grids), never
   assert.deepEqual(offenders(/<table style=/, LEGACY_RAW_TABLES), []);
 });
 
+// Report and statement screens show their table through DataTable (paginate={false} for a one-page statement, headerGroups for grouped headers).
+const DATATABLE_REPORTS = [
+  'components/SheetReportPage.tsx', 'pages/admin/AdminMilkAck.tsx', 'pages/production/ProductionStatement.tsx',
+  'pages/production/ProductionReceiptRegister.tsx', 'pages/production/ProductionBmcLoss.tsx', 'pages/production/MfgDailyLedger.tsx',
+];
+test('report and statement screens use DataTable, not a hand-built <table>', () => {
+  for (const rel of DATATABLE_REPORTS) {
+    const f = files.find((x) => x.rel === rel);
+    assert.ok(f, `${rel} exists`);
+    assert.ok(/<DataTable/.test(f.text), `${rel} uses DataTable`);
+    assert.ok(!/<table/.test(f.text), `${rel} has no hand-built <table>`);
+  }
+});
+
 test('no per-page copies of table cell style objects (cell / td / th / left / box / inp)', () => {
   assert.deepEqual(offenders(/^\s*const (cell|td|th|tl|left|box|inp) = \{/m), []);
 });
