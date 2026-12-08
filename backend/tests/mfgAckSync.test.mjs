@@ -11,7 +11,7 @@ const req = createRequire(import.meta.url);
 const sp = fileURLToPath(new URL('../dist/supabase.js', import.meta.url));
 const db = {
   production_products: [{ dairy_unit_id: '6', id: '161', code: 'WHOLE_MILK', name: 'Whole Milk', unit: 'L', kind: 'ingredient', sort_order: 1 }],
-  mfg_stock_ledger: [], mfg_day_close: [], dairy_transfers: [], v_mfg_stock: [],
+  mfg_stock_ledger: [], production_ledger_openings: [], mfg_day_close: [], dairy_transfers: [], v_mfg_stock: [],
 };
 let seq = 0;
 function table(name) {
@@ -44,10 +44,18 @@ const { syncWholeMilkStock } = req('../dist/lib/mfgAckStock.js');
 const ack = (over) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'TN1', ack_qty: 1000, ack_kg: 1028, ack_kg_fat: 44, ack_kg_snf: 85, ...over });
 const balance = () => db.mfg_stock_ledger.reduce((s, r) => s + Number(r.qty_kg), 0);
 
-test('nothing is added until Whole Milk has an OPENING entry', async () => {
+test('nothing is added until Whole Milk has an opening', async () => {
   ackRows = [ack({})];
   assert.equal(await syncWholeMilkStock('6', true), 0);
   assert.equal(db.mfg_stock_ledger.length, 0);
+});
+
+test('the opening set in Product Ledgers starts the count too', async () => {
+  ackRows = [ack({})];
+  db.production_ledger_openings.push({ product_id: '161', as_of: '2026-12-01', qty: '0' });
+  assert.equal(await syncWholeMilkStock('6', true), 1);
+  assert.equal(balance(), 1028);
+  db.mfg_stock_ledger.length = 0; db.production_ledger_openings.length = 0;
 });
 
 test('with an opening of 0, acknowledged milk becomes Whole Milk stock; running again adds nothing; a later change adds only the difference', async () => {
