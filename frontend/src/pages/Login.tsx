@@ -6,7 +6,11 @@ import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../context/LanguageContext';
 import { roleHome } from '../components/ProtectedRoute';
 import Captcha from '../components/Captcha';
-import loginBg from '../assets/login-bg.webp';
+import aavinLogo from '../assets/aavin-logo.png';
+import groundImg from '../assets/login/ground.webp';
+import templeImg from '../assets/login/temple.webp';
+import skylineImg from '../assets/login/skyline.webp';
+import emblemImg from '../assets/login/emblem.webp';
 
 const Icon = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -48,11 +52,41 @@ export default function Login() {
 
   const displayError = error || authError;
   const ta = lang === 'ta';
+  const features = [
+    { label: ta ? 'தூய பொருட்கள்' : 'Pure Products', icon: <Icon><path d="M9 3h6M10 3v3l-2 3v11a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V9l-2-3V3" /><path d="M8 12h8" /></Icon> },
+    { label: ta ? 'விவசாயிகளுக்கு ஆதரவு' : 'Support Farmers', icon: <Icon><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.5 6 5" /></Icon> },
+    { label: ta ? 'நல்ல ஆரோக்கியம்' : 'Better Health', icon: <Icon><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M6 12h3l1.5-3 2 5 1.5-2H18" /></Icon> },
+    { label: ta ? 'பசுமையான நாளை' : 'A Greener Tomorrow', icon: <Icon><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14" /><path d="M5 19c3-5 6-8 10-10" /></Icon> },
+  ];
+  const assurances = [
+    { label: ta ? '24/7 ஆதரவு' : '24/7 Support', icon: <Icon><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4" height="6" rx="2" /><rect x="17" y="14" width="4" height="6" rx="2" /><path d="M19 20c0 1.5-2 2-5 2" /></Icon> },
+    { label: ta ? 'பாதுகாப்பு மற்றும் நம்பகம்' : 'Secure & Reliable', icon: <Icon><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></Icon> },
+    { label: ta ? 'மக்களுக்கு சேவை' : 'Serving the People', icon: <Icon><path d="M3 12l4-4 4 2 3-2 4 3 3-1" /><path d="M7 8l-4 4 6 6a2 2 0 0 0 3 0l8-8" /></Icon> },
+  ];
 
   return (
     <div className="login-page">
-      <div className="login-stage" style={{ backgroundImage: `url(${loginBg})`, ['--login-bg' as string]: `url(${loginBg})` }}>
-        <div className="login-m-hero" aria-hidden="true" />
+      <div className="login-stage">
+        <img className="ls-temple" src={templeImg} alt="" aria-hidden="true" width={243} height={320} />
+        <img className="ls-ground" src={groundImg} alt="" aria-hidden="true" width={948} height={260} />
+        <div className="ls-base" aria-hidden="true" />
+        <img className="ls-skyline" src={skylineImg} alt="" aria-hidden="true" width={510} height={90} />
+        <div className="ls-top">
+          <img src={emblemImg} alt="" width={70} height={72} />
+          <span className="ls-org">Tamil Nadu Co-operative<br />Milk Producers&apos; Federation Limited</span>
+        </div>
+        <div className="ls-hero">
+          <img className="ls-logo" src={aavinLogo} alt="Aavin" />
+          <p className="ls-tagline">Pure. Fresh. Healthy.</p>
+          <h1 className="ls-headline">{ta ? 'ஆரோக்கியமான நாளைக்காக' : 'Together for a'}<br /><span>{ta ? 'ஒன்றாக' : 'Healthier Tomorrow'}</span></h1>
+          <p className="ls-sub">{ta ? 'ஆவின் – தமிழ்நாடு முழுவதும் வாழ்வை வளப்படுத்துகிறது' : 'Aavin – Nourishing Lives Across Tamil Nadu'}</p>
+          <ul className="ls-features">
+            {features.map((f) => <li key={f.label}><span>{f.icon}</span>{f.label}</li>)}
+          </ul>
+        </div>
+        <ul className="ls-assure">
+          {assurances.map((x) => <li key={x.label}>{x.icon}{x.label}</li>)}
+        </ul>
         <section className="login-card">
           <h2>{ta ? 'மீண்டும் வருக!' : 'Welcome Back!'}</h2>
           <p className="login-sub">{ta ? 'தொடர உள்நுழையவும்' : 'Sign in to continue'}</p>
@@ -76,7 +110,6 @@ export default function Login() {
             </button>
           </form>
         </section>
-        <div className="login-m-scene" aria-hidden="true" />
       </div>
       <footer className="login-footer">
         Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
