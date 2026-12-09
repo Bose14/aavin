@@ -61,20 +61,29 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   const fat = num(body.fat_pct); const snf = num(body.snf_pct);
   if (fat < 0 || fat > 100 || snf < 0 || snf > 100) throw new MfgError('Fat and SNF must be between 0 and 100.');
   const direction = body.direction === 'out' ? 'out' : 'in';
+  // Counted items (pouches, crates) are in Nos: no litres, kg, fat or SNF. Everything else is Lit or KG.
+  const counted = String(p.unit).toLowerCase() === 'nos';
+  if (counted && qty !== Math.round(qty)) throw new MfgError('Enter a whole number of Nos.');
+  if (!counted && body.uom === 'nos') throw new MfgError(`${p.name} is not counted in Nos. Choose Lit or KG.`);
   const uom = body.uom === 'kg' ? 'kg' : 'L';
-  const s = await getSettings(unit);
-  const e = stockEntry(uom, qty, fat, snf, direction, s);
+  const sign = direction === 'out' ? -1 : 1;
+  const consumable = p.kind === 'consumable';
+  const e = counted
+    ? { qty_kg: 0, kg_fat: 0, kg_snf: 0, qty_l: null as number | null, qty_nos: sign * qty }
+    : consumable ? { qty_kg: sign * qty, kg_fat: 0, kg_snf: 0, qty_l: null as number | null, qty_nos: 0 } // film and the like: weight only
+      : { ...stockEntry(uom, qty, fat, snf, direction, await getSettings(unit)), qty_nos: 0 };
   if (direction === 'out') {
     const bal = (await stockBalances(unit)).find((r) => r.product_id === productId);
     const st = await batchSettings(unit);
-    if (!st.allowNegative && (bal?.qty_kg ?? 0) + e.qty_kg < -0.001) throw new MfgError(`Not enough ${p.name} in stock (${Math.round(bal?.qty_kg ?? 0)} KG available).`);
+    if (counted) { if (!st.allowNegative && (bal?.qty_nos ?? 0) + e.qty_nos < -0.001) throw new MfgError(`Not enough ${p.name} in stock (${Math.round(bal?.qty_nos ?? 0)} Nos available).`); }
+    else if (!st.allowNegative && (bal?.qty_kg ?? 0) + e.qty_kg < -0.001) throw new MfgError(`Not enough ${p.name} in stock (${Math.round(bal?.qty_kg ?? 0)} KG available).`);
   }
   const { data, error } = await supabase.from('mfg_stock_ledger').insert({
-    dairy_unit_id: unit, entry_date: body.entry_date, product_id: productId, qty_kg: e.qty_kg, kg_fat: e.kg_fat, kg_snf: e.kg_snf, qty_l: e.qty_l,
+    dairy_unit_id: unit, entry_date: body.entry_date, product_id: productId, qty_kg: e.qty_kg, kg_fat: e.kg_fat, kg_snf: e.kg_snf, qty_l: e.qty_l, qty_nos: e.qty_nos,
     movement_type: type, doc_type: 'manual', note: String(body.note ?? '').trim().slice(0, 200) || null, created_by: Number(userId),
   }).select('id').single();
   if (error) throw new Error(error.message);
-  await audit(unit, 'stock', data.id, 'entry', null, null, userId, userName, { product: p.name, type, direction, qty, uom });
+  await audit(unit, 'stock', data.id, 'entry', null, null, userId, userName, { product: p.name, type, direction, qty, uom: counted ? 'nos' : uom });
   return data;
 }
 
