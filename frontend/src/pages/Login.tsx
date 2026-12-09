@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
@@ -26,6 +26,23 @@ export default function Login() {
   const [captchaValid, setCaptchaValid] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  // On windows wider than 16:9 the scene picture is scaled up just enough to reach the window edges (no gaps, nothing repeated).
+  const stageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const fit = () => {
+      const el = stageRef.current;
+      if (!el) return;
+      const w = el.clientWidth;
+      const gutter = Math.max(0, (document.documentElement.clientWidth - w) / 2);
+      const gk = 1 + gutter / (0.5925 * w);
+      el.style.setProperty('--gk', String(Math.min(gk, 1.15)));
+      el.style.setProperty('--sk', String(Math.min(1 + gutter / (0.319 * w), 1.3)));
+      el.style.setProperty('--gfade', gk > 1.15 ? '8%' : '0%'); // very wide screens: soften the picture edge instead of growing it further
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
   useEffect(() => {
     if (!authLoading && profile) {
       if (profile.must_change_password) {
@@ -65,12 +82,12 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <div className="login-stage">
-        <img className="ls-temple" src={templeImg} alt="" aria-hidden="true" width={243} height={320} />
-        <img className="ls-ground-ext" src={groundImg} alt="" aria-hidden="true" />
-        <img className="ls-ground" src={groundImg} alt="" aria-hidden="true" width={948} height={260} />
+      <div className="login-stage" ref={stageRef}>
+        <div className="ls-photo" aria-hidden="true">
+          <img className="ls-temple" src={templeImg} alt="" width={243} height={320} />
+          <img className="ls-ground" src={groundImg} alt="" width={948} height={260} />
+        </div>
         <div className="ls-base" aria-hidden="true" />
-        <img className="ls-skyline-ext" src={skylineImg} alt="" aria-hidden="true" />
         <img className="ls-skyline" src={skylineImg} alt="" aria-hidden="true" width={510} height={90} />
         <div className="ls-hero">
           <img className="ls-logo" src={aavinLogo} alt="Aavin" />
