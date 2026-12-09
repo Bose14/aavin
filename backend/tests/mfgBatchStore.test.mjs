@@ -13,6 +13,7 @@ const db = {
   production_products: [
     { dairy_unit_id: '6', id: '161', code: 'WHOLE_MILK', name: 'Whole Milk', unit: 'L', kind: 'ingredient', sort_order: 1 },
     { dairy_unit_id: '6', id: '162', code: 'DELITE', name: 'Delite Milk', unit: 'L', kind: 'milk_variant', sort_order: 2 },
+    { dairy_unit_id: '6', id: '218', code: 'CRATE', name: 'Crates', unit: 'Nos', kind: 'consumable', sort_order: 9 },
     { dairy_unit_id: '6', id: '165', code: 'SKIM_MILK', name: 'Skim Milk', unit: 'L', kind: 'ingredient', sort_order: 3 },
     { dairy_unit_id: '6', id: '173', code: 'SMP', name: 'SMP', unit: 'Kg', kind: 'ingredient', sort_order: 4 },
   ],
@@ -69,6 +70,14 @@ test('stock entries keep quantity, fat and SNF; selling more than is there is re
   assert.ok(row.qty_kg > 200052 && Math.abs(row.kg_fat - (row.qty_kg * 4.1046) / 100) < 1e-6);
   await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 173, movement_type: 'PHYSICAL_ADJUSTMENT', entry_date: '2026-12-07', qty: 5, uom: 'kg', fat_pct: 1, snf_pct: 96, direction: 'out' }), /Not enough/);
   await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'SALE', entry_date: '2026-12-07', qty: 1, fat_pct: 4, snf_pct: 8 }), /Opening, Receipt or Adjustment/);
+});
+
+test('counted items (crates) are entered in Nos: no kg, litres, fat or SNF', async () => {
+  await store.addStockEntry('6', '1', 'Bose', { product_id: 218, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 50, uom: 'nos', direction: 'in' });
+  const row = db.mfg_stock_ledger.find((r) => r.product_id === 218);
+  assert.equal(row.qty_nos, 50); assert.equal(row.qty_kg, 0); assert.equal(row.kg_fat, 0); assert.equal(row.qty_l, null);
+  await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 218, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 2.5, uom: 'nos', direction: 'in' }), /whole number/);
+  await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 5, uom: 'nos', direction: 'in' }), /not counted in Nos/);
 });
 
 test('a batch cannot start before the chart is issued; the batch takes the chart as its starting point', async () => {

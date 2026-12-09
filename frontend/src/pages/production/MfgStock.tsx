@@ -25,6 +25,7 @@ export default function MfgStock() {
     setOpen(r);
     try { setLedger((await api.get<Led[]>(`/mfg/stock/${r.product_id}/ledger`)).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the ledger.')); }
   };
+  const counted = rows.find((r) => String(r.product_id) === form.product_id)?.unit.toLowerCase() === 'nos';
   const add = async () => {
     setBusy(true);
     try {
@@ -54,7 +55,7 @@ export default function MfgStock() {
       <div className="card" style={{ padding: 12, marginBottom: 16 }}>
         <strong>Add stock entry</strong>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
-          <select className="cell-input" value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })}>
+          <select className="cell-input" value={form.product_id} onChange={(e) => { const r = rows.find((x) => String(x.product_id) === e.target.value); setForm({ ...form, product_id: e.target.value, uom: r?.unit.toLowerCase() === 'nos' ? 'nos' : form.uom === 'nos' ? 'L' : form.uom }); }}>
             <option value="">Product</option>{rows.map((r) => <option key={r.product_id} value={r.product_id}>{r.name}</option>)}
           </select>
           <select className="cell-input" value={form.movement_type} onChange={(e) => setForm({ ...form, movement_type: e.target.value })}>
@@ -63,9 +64,15 @@ export default function MfgStock() {
           <select className="cell-input" value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value })}><option value="in">In</option><option value="out">Out</option></select>
           <input className="cell-input" type="date" value={form.entry_date} onChange={(e) => setForm({ ...form, entry_date: e.target.value })} />
           <input className="cell-input" style={{ width: 100 }} inputMode="decimal" placeholder="Qty" value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} />
-          <select className="cell-input" value={form.uom} onChange={(e) => setForm({ ...form, uom: e.target.value })}><option value="L">Lit</option><option value="kg">KG</option></select>
-          <input className="cell-input" style={{ width: 80 }} inputMode="decimal" placeholder="Fat %" value={form.fat_pct} onChange={(e) => setForm({ ...form, fat_pct: e.target.value })} />
-          <input className="cell-input" style={{ width: 80 }} inputMode="decimal" placeholder="SNF %" value={form.snf_pct} onChange={(e) => setForm({ ...form, snf_pct: e.target.value })} />
+          {counted
+            ? <select className="cell-input" value="nos" disabled><option value="nos">Nos</option></select>
+            : <select className="cell-input" value={form.uom} onChange={(e) => setForm({ ...form, uom: e.target.value })}><option value="L">Lit</option><option value="kg">KG</option></select>}
+          {!counted && (
+            <>
+              <input className="cell-input" style={{ width: 80 }} inputMode="decimal" placeholder="Fat %" value={form.fat_pct} onChange={(e) => setForm({ ...form, fat_pct: e.target.value })} />
+              <input className="cell-input" style={{ width: 80 }} inputMode="decimal" placeholder="SNF %" value={form.snf_pct} onChange={(e) => setForm({ ...form, snf_pct: e.target.value })} />
+            </>
+          )}
           <input className="cell-input" style={{ width: 180 }} placeholder="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           <button className="btn btn-primary" disabled={busy || !form.product_id || !form.qty} onClick={() => void add()}>Save</button>
         </div>
