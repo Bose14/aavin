@@ -10,7 +10,6 @@ import aavinLogo from '../assets/aavin-logo.png';
 import groundImg from '../assets/login/ground.webp';
 import templeImg from '../assets/login/temple.webp';
 import skylineImg from '../assets/login/skyline.webp';
-import emblemImg from '../assets/login/emblem.webp';
 
 const Icon = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -71,10 +70,6 @@ export default function Login() {
         <img className="ls-ground" src={groundImg} alt="" aria-hidden="true" width={948} height={260} />
         <div className="ls-base" aria-hidden="true" />
         <img className="ls-skyline" src={skylineImg} alt="" aria-hidden="true" width={510} height={90} />
-        <div className="ls-top">
-          <img src={emblemImg} alt="" width={70} height={72} />
-          <span className="ls-org">Tamil Nadu Co-operative<br />Milk Producers&apos; Federation Limited</span>
-        </div>
         <div className="ls-hero">
           <img className="ls-logo" src={aavinLogo} alt="Aavin" />
           <p className="ls-tagline">Pure. Fresh. Healthy.</p>
@@ -112,7 +107,7 @@ export default function Login() {
         </section>
       </div>
       <footer className="login-footer">
-        Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
+        <span>Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.</span>
       </footer>
     </div>
   );
