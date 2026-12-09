@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../context/LanguageContext';
 import { roleHome } from '../components/ProtectedRoute';
 import Captcha from '../components/Captcha';
+import LoginScene from '../components/LoginScene';
 import aavinLogo from '../assets/aavin-logo.png';
 
 const Icon = ({ children }: { children: React.ReactNode }) => (
@@ -102,11 +103,7 @@ export default function Login() {
         </section>
       </main>
 
-      <svg className="login-hills" viewBox="0 0 1600 200" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 120 C300 40 600 170 900 100 C1150 45 1400 110 1600 70 L1600 200 L0 200Z" fill="#8fd16a" opacity="0.55" />
-        <path d="M0 150 C350 90 700 190 1000 135 C1250 95 1450 150 1600 120 L1600 200 L0 200Z" fill="#5fb344" opacity="0.7" />
-        <path d="M0 180 C400 140 800 200 1200 165 C1400 150 1500 170 1600 160 L1600 200 L0 200Z" fill="#fff" opacity="0.9" />
-      </svg>
+      <LoginScene />
 
       <footer className="login-footer">
         <span>{ta ? '24/7 ஆதரவு' : '24/7 Support'}</span><span>{ta ? 'பாதுகாப்பு மற்றும் நம்பகம்' : 'Secure & Reliable'}</span><span>{ta ? 'மக்களுக்கு சேவை' : 'Serving the People'}</span>

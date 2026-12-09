@@ -944,10 +944,10 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 .login-submit { height: 54px; border: 0; border-radius: 999px; font-size: 1.15rem; font-weight: 700; color: #fff; cursor: pointer; background: linear-gradient(180deg, #2f7cf0, #0f55c8); box-shadow: 0 8px 20px rgba(21,101,216,0.35); transition: transform 0.1s, opacity 0.15s; }
 .login-submit:hover:not(:disabled) { transform: translateY(-1px); }
 .login-submit:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
-.login-hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 190px; z-index: 1; }
+.login-scene { position: absolute; left: 0; right: 0; bottom: 66px; width: 100%; height: min(42vh, 380px); z-index: 1; pointer-events: none; }
 .login-main > * { min-width: 0; box-sizing: border-box; }
 .login-card, .login-field { box-sizing: border-box; }
-.login-footer { position: relative; z-index: 2; background: rgba(255,255,255,0.88); backdrop-filter: blur(6px); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 2rem; padding: 0.9rem 1rem 1rem; font-size: 0.85rem; font-weight: 600; color: #0b2a5b; }
+.login-footer { position: relative; z-index: 2; background: rgba(255,255,255,0.9); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 2rem; padding: 0.9rem 1rem 1rem; font-size: 0.85rem; font-weight: 600; color: #0b2a5b; }
 .login-footer small { flex-basis: 100%; text-align: center; font-weight: 400; font-size: 0.75rem; color: #475569; }
 @media (max-width: 900px) {
   .login-top { padding: 1rem 1.25rem; }
