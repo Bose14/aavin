@@ -917,15 +917,18 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 .rf-field input, .rf-field select, .rf-input { height: 32px; padding: 2px 6px; font-size: 0.85rem; border-radius: 4px; border: 1px solid #cbd5e1; }
 
 /* ---- Login page: built from real elements; only the photo of the scenery is a picture ---- */
-.login-page { --foot: 2.6rem; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; color: #0b2a5b;
+.login-page { --foot: 2.6rem; overflow-x: clip; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; color: #0b2a5b;
   background: radial-gradient(48% 42% at 100% 0%, #1a5fd0 0%, rgba(26,95,208,0) 100%), radial-gradient(38% 50% at 18% 36%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 100%), linear-gradient(112deg, #e3f1ff 0%, #8fc5f6 38%, #4d98ec 62%, #2d82e2 100%); background-attachment: fixed; }
 /* the 16:9 picture-like layout is scaled to fit the screen (never cropped); the sky behind it fills any extra width or height */
-.login-stage { position: relative; width: min(100%, calc((100vh - var(--foot)) * 16 / 9)); width: min(100%, calc((100dvh - var(--foot)) * 16 / 9)); aspect-ratio: 16 / 9; margin: auto auto 0; overflow: hidden; container-type: inline-size; }
+.login-stage { position: relative; width: min(100%, calc((100vh - var(--foot)) * 16 / 9)); width: min(100%, calc((100dvh - var(--foot)) * 16 / 9)); aspect-ratio: 16 / 9; margin: auto auto 0; overflow: visible; container-type: inline-size; }
 .login-stage img { user-select: none; animation: ls-in 0.5s ease both; }
 @keyframes ls-in { from { opacity: 0; } to { opacity: 1; } }
-.ls-ground { position: absolute; left: 0; top: 63.9%; width: 59.25%; height: auto; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%), linear-gradient(to right, transparent 0, #000 5%, #000 92%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, #000 14%), linear-gradient(to right, transparent 0, #000 5%, #000 92%, transparent 100%); mask-composite: intersect; }
+.ls-ground { position: absolute; left: 0; top: 63.9%; width: 59.25%; height: auto; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%), linear-gradient(to right, #000 0, #000 92%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, #000 14%), linear-gradient(to right, #000 0, #000 92%, transparent 100%); mask-composite: intersect; }
+/* on screens wider than 16:9 the pasture, the bottom band and the skyline keep going to the window edges (mirrored copies of the picture edges) */
+.ls-ground-ext { position: absolute; right: 100%; top: 63.9%; width: 59.25%; height: auto; transform: scaleX(-1); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%), linear-gradient(to right, #000 0, #000 80%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, #000 14%), linear-gradient(to right, #000 0, #000 80%, transparent 100%); mask-composite: intersect; }
+.ls-skyline-ext { position: absolute; left: 100%; top: 88.5%; width: 31.9%; height: auto; transform: scaleX(-1); -webkit-mask-image: linear-gradient(to right, transparent 0, #000 70%), linear-gradient(to bottom, transparent 0, #000 45%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, #000 70%), linear-gradient(to bottom, transparent 0, #000 45%); mask-composite: intersect; }
 .ls-temple { position: absolute; left: 44.06%; top: 31.1%; width: 15.19%; height: auto; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%), linear-gradient(to bottom, transparent 0, #000 22%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, #000 22%), linear-gradient(to bottom, transparent 0, #000 22%); mask-composite: intersect; }
-.ls-base { position: absolute; left: 0; right: 0; bottom: 0; height: 12%; background: linear-gradient(to bottom, rgba(238,246,255,0), #eef6ff 45%); }
+.ls-base { position: absolute; left: calc(50% - 50vw); right: calc(50% - 50vw); bottom: 0; height: 12%; background: linear-gradient(to bottom, rgba(238,246,255,0), #eef6ff 45%); }
 .ls-skyline { position: absolute; left: 68.1%; top: 88.5%; width: 31.9%; height: auto; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 25%), linear-gradient(to bottom, transparent 0, #000 45%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, #000 25%), linear-gradient(to bottom, transparent 0, #000 45%); mask-composite: intersect; }
 .ls-hero { position: absolute; left: 0; top: 0; width: 59%; height: 100%; }
 .ls-logo { position: absolute; left: 7%; top: 5.8%; width: 14.5%; height: auto; }
@@ -960,7 +963,7 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 @media (max-width: 900px), (max-aspect-ratio: 5/4) {
   .login-page { background: linear-gradient(180deg, #cfe7fd 0%, #eaf4fd 55%); }
   .login-stage { width: 100%; aspect-ratio: auto; flex: 1; margin: 0; overflow: visible; display: flex; flex-direction: column; align-items: stretch; }
-  .ls-temple, .ls-base, .ls-skyline, .ls-assure { display: none; }
+  .ls-temple, .ls-base, .ls-skyline, .ls-ground-ext, .ls-skyline-ext, .ls-assure { display: none; }
   .ls-hero { position: static; width: auto; height: auto; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.4rem 1rem 1.6rem; }
   .ls-hero > * { position: static; }
   .ls-logo { width: 130px; }
