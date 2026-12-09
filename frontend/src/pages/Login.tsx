@@ -6,8 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../context/LanguageContext';
 import { roleHome } from '../components/ProtectedRoute';
 import Captcha from '../components/Captcha';
-import LoginScene from '../components/LoginScene';
-import aavinLogo from '../assets/aavin-logo.png';
+import loginBg from '../assets/login-bg.webp';
 
 const Icon = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -49,35 +48,14 @@ export default function Login() {
 
   const displayError = error || authError;
   const ta = lang === 'ta';
-  const features = [
-    { label: ta ? 'தூய பொருட்கள்' : 'Pure Products', icon: <Icon><path d="M9 3h6M10 3v3l-2 3v11a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V9l-2-3V3" /><path d="M8 12h8" /></Icon> },
-    { label: ta ? 'விவசாயிகளுக்கு ஆதரவு' : 'Support Farmers', icon: <Icon><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.5 6 5" /></Icon> },
-    { label: ta ? 'நல்ல ஆரோக்கியம்' : 'Better Health', icon: <Icon><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M6 12h3l1.5-3 2 5 1.5-2H18" /></Icon> },
-    { label: ta ? 'பசுமையான நாளை' : 'A Greener Tomorrow', icon: <Icon><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14" /><path d="M5 19c3-5 6-8 10-10" /></Icon> },
-  ];
 
   return (
     <div className="login-page">
-      <header className="login-top">
-        <img src={aavinLogo} alt="Aavin" className="login-logo" />
-        <div className="login-top-right">
-          <span className="login-org">Tamil Nadu Co-operative<br />Milk Producers&apos; Federation Limited</span>
-          <div className="lang-toggle" role="group" aria-label="Language">
-            <button type="button" className={`lang-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
-            <button type="button" className={`lang-btn ${lang === 'ta' ? 'active' : ''}`} onClick={() => setLang('ta')}>தமிழ்</button>
-          </div>
+      <div className="login-stage" style={{ backgroundImage: `url(${loginBg})` }}>
+        <div className="lang-toggle login-lang" role="group" aria-label="Language">
+          <button type="button" className={`lang-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
+          <button type="button" className={`lang-btn ${lang === 'ta' ? 'active' : ''}`} onClick={() => setLang('ta')}>தமிழ்</button>
         </div>
-      </header>
-
-      <main className="login-main">
-        <section className="login-hero">
-          <h1>{ta ? 'ஆரோக்கியமான நாளைக்காக' : 'Together for a'}<br /><span>{ta ? 'ஒன்றாக' : 'Healthier Tomorrow'}</span></h1>
-          <p>{ta ? 'ஆவின் – தமிழ்நாடு முழுவதும் வாழ்வை வளப்படுத்துகிறது' : 'Aavin – Nourishing Lives Across Tamil Nadu'}</p>
-          <ul className="login-features">
-            {features.map((f) => <li key={f.label}><span className="login-feature-icon">{f.icon}</span>{f.label}</li>)}
-          </ul>
-        </section>
-
         <section className="login-card">
           <h2>{ta ? 'மீண்டும் வருக!' : 'Welcome Back!'}</h2>
           <p className="login-sub">{ta ? 'தொடர உள்நுழையவும்' : 'Sign in to continue'}</p>
@@ -101,13 +79,9 @@ export default function Login() {
             </button>
           </form>
         </section>
-      </main>
-
-      <LoginScene />
-
+      </div>
       <footer className="login-footer">
-        <span>{ta ? '24/7 ஆதரவு' : '24/7 Support'}</span><span>{ta ? 'பாதுகாப்பு மற்றும் நம்பகம்' : 'Secure & Reliable'}</span><span>{ta ? 'மக்களுக்கு சேவை' : 'Serving the People'}</span>
-        <small>Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.</small>
+        Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
       </footer>
     </div>
   );
