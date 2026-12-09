@@ -6,7 +6,6 @@ import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../context/LanguageContext';
 import { roleHome } from '../components/ProtectedRoute';
 import Captcha from '../components/Captcha';
-import LoginMotionScene from '../components/LoginMotionScene';
 import aavinLogo from '../assets/aavin-logo.png';
 
 export default function Login() {
@@ -45,10 +44,8 @@ export default function Login() {
   const displayError = error || authError;
 
   return (
-    <div className="login-split-shell">
-      <LoginMotionScene lang={lang} />
-      <div className="login-form-pane">
-        <div className="auth-card">
+    <div className="auth-container" style={{ flexDirection: 'column', gap: '1.25rem' }}>
+      <div className="auth-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <img src={aavinLogo} alt="Aavin" style={{ height: '36px', width: 'auto', objectFit: 'contain' }} />
@@ -78,11 +75,10 @@ export default function Login() {
             {loading ? (lang === 'ta' ? 'உள்நுழைகிறது…' : 'Signing in…') : (lang === 'ta' ? 'உள்நுழை' : 'Sign in')}
           </button>
         </form>
-        </div>
-        <footer style={{ color: 'var(--text-muted)', fontSize: '0.78rem', textAlign: 'center' }}>
-          Designed and Developed by <strong style={{ color: 'var(--text)' }}>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
-        </footer>
       </div>
+      <footer style={{ color: 'var(--text-muted)', fontSize: '0.78rem', textAlign: 'center' }}>
+        Designed and Developed by <strong style={{ color: 'var(--text)' }}>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
+      </footer>
     </div>
   );
 }
