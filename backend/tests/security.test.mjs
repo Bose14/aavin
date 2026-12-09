@@ -73,3 +73,12 @@ test('fail() passes known errors through and hides everything else', () => {
     assert.equal(b.code, 500); assert.ok(!JSON.stringify(b.body).includes('secret_table'));
   } finally { console.error = noisy; console.warn = warn; }
 });
+
+test('the cron secret must match exactly, and nothing passes when none is set', () => {
+  const { cronSecretMatches } = require('../dist/lib/cronAuth.js');
+  assert.equal(cronSecretMatches('anything', undefined), false);
+  assert.equal(cronSecretMatches('anything', ''), false);
+  assert.equal(cronSecretMatches(undefined, 'right-secret'), false);
+  assert.equal(cronSecretMatches('wrong-secret', 'right-secret'), false);
+  assert.equal(cronSecretMatches('right-secret', 'right-secret'), true);
+});

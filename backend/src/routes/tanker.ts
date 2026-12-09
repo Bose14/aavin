@@ -51,6 +51,7 @@ import { computeActiveUsersPerTeam } from '../lib/teamCounts';
 import { syncTripAcknowledgements, litresFromNetWeight, tankerAverageForTrip } from '../lib/ack';
 import { buildDispatchAckRows } from '../lib/tripDetails';
 import { bmcFilter } from '../middleware/scope';
+import { at } from '../lib/json';
 
 const router = Router();
 router.use(authMiddleware);
@@ -110,22 +111,24 @@ function actorName(req: import('express').Request, fallback: string): string {
   return req.profile.full_name ?? req.user.email ?? fallback;
 }
 
+type Journey = ReturnType<typeof deriveTankerJourneyState>;
+
 export interface EnrichedTankerRow {
   [key: string]: any;
-  stages: any[];
-  journey: any;
+  stages: Journey['timelineSteps'];
+  journey: Journey;
   transit_loss_qty: number | null;
   transit_loss_pct: number | null;
   fat_diff: number | null;
   snf_diff: number | null;
   receipt_status: string;
   trip_status: TripStatus;
-  stage_color: any;
-  waiting_team: any;
+  stage_color: Journey['stageColor'];
+  waiting_team: Journey['waitingTeam'];
   waiting_since_minutes: number;
   is_over_limit: boolean;
-  auto_flags: any[];
-  calculated: any;
+  auto_flags: Journey['autoFlags'];
+  calculated: Journey['calculated'];
 }
 
 /** Adds the journey timeline, flags and transit-loss figures to a trip row. */
@@ -630,9 +633,9 @@ router.get('/', async (req, res) => {
         const tankerNo = String(r.tanker_number || '').toLowerCase();
         const sealNo = String(r.seal_number || '').toLowerCase();
         const driver = String(r.driver_name || '').toLowerCase();
-        const dcNo = String(r.dc_number || (r.stage_data as any)?.dc_number || (r.stage_data as any)?.vehicle_entered?.dc_number || '').toLowerCase();
-        const gatePass = String((r.stage_data as any)?.gate_pass_number || (r.stage_data as any)?.vehicle_exit?.gate_pass_number || '').toLowerCase();
-        const unitName = String((r.bmcs as any)?.name || '').toLowerCase();
+        const dcNo = String(r.dc_number || at(r.stage_data, 'dc_number') || at(r.stage_data, 'vehicle_entered', 'dc_number') || '').toLowerCase();
+        const gatePass = String(at(r.stage_data, 'gate_pass_number') || at(r.stage_data, 'vehicle_exit', 'gate_pass_number') || '').toLowerCase();
+        const unitName = String(at(r.bmcs, 'name') || '').toLowerCase();
         return (
           tankerNo.includes(q) ||
           sealNo.includes(q) ||
@@ -720,19 +723,26 @@ router.get('/:id/dispatch-ack', async (req, res) => {
       lq = lq.eq('bmc_id', req.profile.bmc_id!);
       aq = aq.eq('bmc_id', req.profile.bmc_id!);
     }
-    const [{ data: loadings, error: lErr }, { data: acks, error: aErr }] = await Promise.all([lq, aq]);
+    // trip row, loadings and acknowledgements do not depend on each other: one round trip instead of three
+    const [{ data: loadings, error: lErr }, { data: acks, error: aErr }, { data: tripRow }] = await Promise.all([
+      lq,
+      aq,
+      supabase.from('tanker_trips').select('tanker_id, driver_name').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle(),
+    ]);
     if (lErr) throw new Error(lErr.message);
     if (aErr) throw new Error(aErr.message);
     const ids = [...new Set((loadings ?? []).map((l) => String(l.bmc_id)))];
-    const { data: bmcRows, error: bErr } = ids.length
-      ? await supabase.from('bmcs').select('id, name, bmc_code').in('id', ids)
-      : { data: [], error: null };
+    // BMC names and the tanker's route are likewise independent
+    const [{ data: bmcRows, error: bErr }, { data: tankerRow }] = await Promise.all([
+      ids.length
+        ? supabase.from('bmcs').select('id, name, bmc_code').in('id', ids)
+        : Promise.resolve({ data: [] as { id: unknown; name: unknown; bmc_code: unknown }[], error: null }),
+      tripRow?.tanker_id
+        ? supabase.from('tankers').select('route_name, driver_name').eq('id', tripRow.tanker_id).maybeSingle()
+        : Promise.resolve({ data: null as { route_name: string | null; driver_name: string | null } | null }),
+    ]);
     if (bErr) throw new Error(bErr.message);
-    const bmcs = new Map((bmcRows ?? []).map((b) => [String(b.id), { name: String(b.name), code: b.bmc_code ?? null }]));
-    const { data: tripRow } = await supabase.from('tanker_trips').select('tanker_id, driver_name').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle();
-    const { data: tankerRow } = tripRow?.tanker_id
-      ? await supabase.from('tankers').select('route_name, driver_name').eq('id', tripRow.tanker_id).maybeSingle()
-      : { data: null };
+    const bmcs = new Map((bmcRows ?? []).map((b) => [String(b.id), { name: String(b.name), code: (b.bmc_code as string | null) ?? null }]));
     const stageData = (key: string) => (found.stages.find((st) => st.stage_name === key)?.stage_data ?? {}) as Record<string, any>;
     const qc = stageData('qc_completed');
     const unloaded = stageData('unloaded');
@@ -1005,8 +1015,8 @@ router.post('/:id/gate-pass', async (req, res) => {
     }
     const trip = found.row;
     const stages = found.stages;
-    const isQcRej = trip.qc_status === 'rejected' || (trip.stage_data as any)?.qc_completed?.qc_status === 'rejected';
-    const isCipUnsatisfied = trip.cip_status === 'unsatisfied' || (trip.stage_data as any)?.cip_completed?.cip_status === 'unsatisfied';
+    const isQcRej = trip.qc_status === 'rejected' || at(trip.stage_data, 'qc_completed', 'qc_status') === 'rejected';
+    const isCipUnsatisfied = trip.cip_status === 'unsatisfied' || at(trip.stage_data, 'cip_completed', 'cip_status') === 'unsatisfied';
     const cipDone = stages.some((s) => s.stage_name === 'cip_completed' && s.status === 'done') && !isCipUnsatisfied;
 
     if (!cipDone && !isQcRej) {
@@ -1015,7 +1025,7 @@ router.post('/:id/gate-pass', async (req, res) => {
     }
 
     const payload = req.body || {};
-    const existingGp = ((trip.gate_pass as Record<string, any> | null) ?? (trip.stage_data as any)?.gate_pass ?? null) as { gate_pass_no?: string } | null;
+    const existingGp = ((trip.gate_pass as Record<string, any> | null) ?? at(trip.stage_data, 'gate_pass') ?? null) as { gate_pass_no?: string } | null;
     const gpNumber =
       existingGp?.gate_pass_no ||
       payload.gate_pass_no ||
@@ -1058,7 +1068,7 @@ router.post('/:id/gate-pass', async (req, res) => {
       console.warn('[gate-pass] recordStage fallback to cip_completed:', stageErr?.message || stageErr);
       try {
         const cipStage = stages.find((s) => s.stage_name === 'cip_completed');
-        const prevData = ((cipStage as any)?.stage_data || (cipStage as any)?.data || {}) as Record<string, unknown>;
+        const prevData = (at(cipStage, 'stage_data') || at(cipStage, 'data') || {}) as Record<string, unknown>;
         await updateStageData(String(trip.id), 'cip_completed', {
           data: { ...prevData, gate_pass: gatePassData },
         }, req.profile.dairy_unit_id);
@@ -1108,7 +1118,7 @@ router.get('/:id/gate-pass', async (req, res) => {
     const gp =
       trip.gate_pass ||
       stageData.gate_pass ||
-      (stageData.cip_completed as any)?.gate_pass ||
+      at(stageData.cip_completed, 'gate_pass') ||
       null;
     res.json({ gate_pass: gp });
   } catch (err) {
@@ -1178,7 +1188,7 @@ async function recordStageHandler(req: import('express').Request, res: import('e
     driver_name: (trip.driver_name as string) || null,
     seal_number: (trip.seal_number as string) || null,
     quantity_dispatched: Number(trip.quantity_dispatched || 0),
-    trip_status: trip.trip_status as any,
+    trip_status: trip.trip_status as TripStatus,
     stage_data: (trip.stage_data as Record<string, unknown>) || {},
     stages: existingStages,
     created_at: (trip.created_at as string) || undefined,
@@ -1254,7 +1264,7 @@ async function recordStageHandler(req: import('express').Request, res: import('e
       const hasGatePass =
         (existingDoneKeys as Set<string>).has('gate_pass') ||
         Boolean(trip.gate_pass) ||
-        Boolean((trip.stage_data as any)?.gate_pass);
+        Boolean(at(trip.stage_data, 'gate_pass'));
       if (!isQcRejected && !hasGatePass) {
         res.status(400).json({ error: 'Cannot record Vehicle Exit: Gate pass must be issued first after CIP cleaning' });
         return;
@@ -1275,10 +1285,10 @@ async function recordStageHandler(req: import('express').Request, res: import('e
   const updateTripFields: Record<string, unknown> = {};
 
   if (stageKey === 'vehicle_entered') {
-    const dcNo = payload.dc_number || payload.dc_no || trip.dc_number || (trip.stage_data as any)?.dc_number || null;
-    const drvName = payload.driver_name || trip.driver_name || (trip.stage_data as any)?.driver_name || null;
-    const drvPhone = payload.driver_phone || (trip as any).driver_phone || (trip.stage_data as any)?.driver_phone || null;
-    const sealNo = payload.seal_number || trip.seal_number || (trip.stage_data as any)?.seal_number || null;
+    const dcNo = payload.dc_number || payload.dc_no || trip.dc_number || at(trip.stage_data, 'dc_number') || null;
+    const drvName = payload.driver_name || trip.driver_name || at(trip.stage_data, 'driver_name') || null;
+    const drvPhone = payload.driver_phone || (trip as any).driver_phone || at(trip.stage_data, 'driver_phone') || null;
+    const sealNo = payload.seal_number || trip.seal_number || at(trip.stage_data, 'seal_number') || null;
 
     stageData.tanker_number = trip.tanker_number;
     stageData.driver_name = drvName;

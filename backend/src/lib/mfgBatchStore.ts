@@ -2,8 +2,12 @@ import { supabase } from '../supabase';
 import { MfgError, assertDayOpen, audit, getSettings, listTemplates, type Template } from './mfgStore';
 import { actualLine, batchTotals, postingRows, stockEntry } from './mfgBatch';
 import { DATE_RE, num } from './common';
+import { syncWholeMilkStock } from './mfgAckStock';
+import { at } from './json';
+import type { Row } from './json';
 
-const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+/** A joined table comes back as one object or a one-item list: the object either way (null when there is none). */
+const one = (v: unknown): Row | null => { const x = Array.isArray(v) ? v[0] : v; return x !== null && typeof x === 'object' ? (x as Row) : null; };
 
 async function batchSettings(unit: string) {
   const { data } = await supabase.from('mfg_settings').select('deviation_tolerance_kg, cmpdd_loss_norm_pct, allow_negative_stock').eq('dairy_unit_id', unit).maybeSingle();
@@ -15,6 +19,7 @@ async function batchSettings(unit: string) {
 export interface StockRow { product_id: number; code: string; name: string; unit: string; kind: string | null; qty_kg: number; qty_l: number; qty_nos: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
 
 export async function stockBalances(unit: string): Promise<StockRow[]> {
+  await syncWholeMilkStock(unit);
   const [{ data: prods, error: pe }, { data: bal, error: be }] = await Promise.all([
     supabase.from('production_products').select('id, code, name, unit, kind, sort_order').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order'),
     supabase.from('v_mfg_stock').select('product_id, qty_kg, kg_fat, kg_snf, qty_l, qty_nos').eq('dairy_unit_id', unit),
@@ -50,7 +55,8 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   if (!MANUAL_TYPES.includes(type)) throw new MfgError('Choose Opening, Receipt or Adjustment.');
   if (!DATE_RE.test(String(body.entry_date ?? ''))) throw new MfgError('Choose the date.');
   const qty = num(body.qty);
-  if (!(qty > 0)) throw new MfgError('Enter the quantity.');
+  // An opening of 0 is allowed: it only sets the date the Whole Milk count from Milk ACK starts on
+  if (!(qty > 0) && !(type === 'OPENING' && qty === 0 && String(body.qty ?? '').trim() !== '')) throw new MfgError('Enter the quantity.');
   await assertDayOpen(unit, String(body.entry_date));
   const fat = num(body.fat_pct); const snf = num(body.snf_pct);
   if (fat < 0 || fat > 100 || snf < 0 || snf > 100) throw new MfgError('Fat and SNF must be between 0 and 100.');
@@ -160,7 +166,7 @@ export async function listBatches(unit: string) {
     .select('id, batch_no, chart_id, status, started_at, out_l, loss_fat_pct, loss_snf_pct, production_products(name), prep_charts(chart_no, batch_litres)')
     .eq('dairy_unit_id', unit).order('id', { ascending: false }).limit(300);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((b: any) => ({ ...b, id: Number(b.id), product_name: one<any>(b.production_products)?.name ?? '', chart_no: one<any>(b.prep_charts)?.chart_no ?? '', batch_litres: num(one<any>(b.prep_charts)?.batch_litres), production_products: undefined, prep_charts: undefined }));
+  return (data ?? []).map((b: Row) => ({ ...b, id: Number(b.id), product_name: one(b.production_products)?.name ?? '', chart_no: one(b.prep_charts)?.chart_no ?? '', batch_litres: num(one(b.prep_charts)?.batch_litres), production_products: undefined, prep_charts: undefined }));
 }
 
 export async function getBatch(unit: string, id: number) {
@@ -172,13 +178,13 @@ export async function getBatch(unit: string, id: number) {
     supabase.from('lab_tests').select('id, stage, fat_pct, snf_pct, sample_qty_l, tested_at').eq('batch_id', id).order('id'),
     batchSettings(unit),
   ]);
-  const chart = one<any>(b.prep_charts);
+  const chart = one(b.prep_charts);
   return {
-    ...b, id: Number(b.id), chart_id: Number(b.chart_id), product_name: one<any>(b.production_products)?.name ?? '', chart_no: chart?.chart_no ?? '', chart_date: chart?.chart_date ?? null,
-    chart_result: chart?.result ? { result_fat_pct: chart.result.result_fat_pct, result_snf_pct: chart.result.result_snf_pct, total_kg: chart.result.total_kg } : null,
+    ...b, id: Number(b.id), chart_id: Number(b.chart_id), product_name: one(b.production_products)?.name ?? '', chart_no: chart?.chart_no ?? '', chart_date: chart?.chart_date ?? null,
+    chart_result: chart?.result ? { result_fat_pct: at(chart.result, 'result_fat_pct'), result_snf_pct: at(chart.result, 'result_snf_pct'), total_kg: at(chart.result, 'total_kg') } : null,
     tolerance_kg: st.tolerance, norm_pct: st.norm, prep_charts: undefined, production_products: undefined,
-    lines: (lines ?? []).map((l: any) => ({ ...l, id: Number(l.id), product_id: Number(l.product_id), code: one<any>(l.production_products)?.code ?? '', name: one<any>(l.production_products)?.name ?? '', production_products: undefined })),
-    lab: (labs ?? []).map((x: any) => ({ ...x, id: Number(x.id) })),
+    lines: (lines ?? []).map((l: Row) => ({ ...l, id: Number(l.id), product_id: Number(l.product_id), code: one(l.production_products)?.code ?? '', name: one(l.production_products)?.name ?? '', production_products: undefined })),
+    lab: (labs ?? []).map((x: Row) => ({ ...x, id: Number(x.id) })),
   };
 }
 
@@ -242,18 +248,18 @@ export async function confirmBatch(unit: string, userId: string, userName: strin
   if (b.status === 'confirmed') return { id, already: true };
   const settings = await getSettings(unit);
   const st = await batchSettings(unit);
-  const lines = b.lines as any[];
+  const lines = b.lines as Row[];
   for (const l of lines) {
     if (Math.abs(num(l.deviation_kg)) > st.tolerance && !String(l.reason ?? '').trim()) throw new MfgError(`Give the reason for the difference in ${l.name} (${Math.round(num(l.deviation_kg))} KG against the chart).`);
   }
-  const post = [...(b.lab as any[])].reverse().find((x) => x.stage === 'post');
+  const post = [...(b.lab as Row[])].reverse().find((x) => x.stage === 'post');
   const outFat = post ? num(post.fat_pct) : num(b.chart_result?.result_fat_pct);
   const outSnf = post ? num(post.snf_pct) : num(b.chart_result?.result_snf_pct);
   if (!(outFat > 0) || !(outSnf > 0)) throw new MfgError('There is no fat and SNF for the produced milk. Enter the post-production lab test.');
-  const sampleL = (b.lab as any[]).filter((x) => x.stage === 'post').reduce((a, x) => a + num(x.sample_qty_l), 0);
+  const sampleL = (b.lab as Row[]).filter((x) => x.stage === 'post').reduce((a, x) => a + num(x.sample_qty_l), 0);
   const actual = lines.map((l) => ({ sg: num(l.sg), snf_pct: num(l.snf_pct), kg: num(l.actual_kg), l: num(l.actual_l), kg_fat: num(l.kg_fat), kg_snf: num(l.kg_snf) }));
   const t = batchTotals(actual, outFat, outSnf, sampleL, settings);
-  const { ledger, old_lines } = postingRows(b.batch_no, Number(b.product_id), lines.map((l) => ({ product_id: l.product_id, unit: l.qty_uom === 'L' ? 'L' : 'Kg', kg: num(l.actual_kg), l: num(l.actual_l), kg_fat: num(l.kg_fat), kg_snf: num(l.kg_snf) })), t);
+  const { ledger, old_lines } = postingRows(b.batch_no, Number(b.product_id), lines.map((l) => ({ product_id: Number(l.product_id), unit: l.qty_uom === 'L' ? 'L' : 'Kg', kg: num(l.actual_kg), l: num(l.actual_l), kg_fat: num(l.kg_fat), kg_snf: num(l.kg_snf) })), t);
   // the old Daily Statement ledgers use each product's own unit
   const { data: prods } = await supabase.from('production_products').select('id, unit').in('id', [...new Set([...ledger.map((r) => r.product_id)])]);
   const unitOf = new Map((prods ?? []).map((p) => [Number(p.id), String(p.unit)]));
@@ -261,6 +267,7 @@ export async function confirmBatch(unit: string, userId: string, userName: strin
     const row = ledger.find((r) => r.product_id === o.product_id && (o.type_code === 'PRODUCTION_OUT' ? r.movement_type === 'ISSUE_TO_PRODUCTION' : o.type_code === 'PRODUCTION_IN' ? r.movement_type === 'PRODUCTION_OUTPUT' : r.movement_type === 'LAB_SAMPLE'));
     if (row) o.qty = Math.round(Math.abs(unitOf.get(o.product_id)?.toLowerCase() === 'l' ? num(row.qty_l) : row.qty_kg) * 1000) / 1000;
   }
+  await syncWholeMilkStock(unit, true); // the stock check inside the posting reads the ledger, so bring Whole Milk up to date first
   const { error } = await supabase.rpc('mfg_post_batch', {
     p: {
       dairy_unit_id: Number(unit), batch_id: id, user_id: Number(userId), user_name: userName, date, ledger, old_lines,

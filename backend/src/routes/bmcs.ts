@@ -6,6 +6,8 @@ import { bmcSchema } from '../schemas';
 import { requireRole } from '../middleware/requireRole';
 import { writeAuditLog } from '../lib/settingsStore';
 import { idLookup } from '../lib/ids';
+import { one } from '../lib/common';
+import type { BmcOpeningRow, Joined } from '../lib/rows';
 import { createUserAccount } from '../lib/userAccounts';
 
 const router = Router();
@@ -63,7 +65,7 @@ router.get('/', async (req, res) => {
   const today = getTodayIso();
   const enriched = (unitsRes.data ?? []).map((u) => {
     const lastDate = lastDateByUnit[u.id] ?? null;
-    const ob = Array.isArray((u as any).bmc_opening_balances) ? (u as any).bmc_opening_balances[0] : (u as any).bmc_opening_balances;
+    const ob = one((u as { bmc_opening_balances?: Joined<BmcOpeningRow> }).bmc_opening_balances);
     return {
       ...u,
       bmc_opening_balances: undefined,

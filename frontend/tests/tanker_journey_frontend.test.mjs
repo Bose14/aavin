@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createRequire } from 'node:module';
+import { readPlant } from './_plant.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -223,9 +224,9 @@ test('Frontend Tanker UX: All tab first, Total Dispatched removed, BMC column an
 });
 
 test('Frontend Plant Teams & Admin DC No integration (Gate, QC, Unloading, Admin)', () => {
-  const gateSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/GateOperations.tsx'), 'utf8');
-  const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
-  const unloadSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/UnloadingBay.tsx'), 'utf8');
+  const gateSrc = readPlant('GateOperations');
+  const qcSrc = readPlant('QCLab');
+  const unloadSrc = readPlant('UnloadingBay');
   const recordsSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTankerRecords.tsx'), 'utf8');
   const drawerSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/TankerDetailDrawer.tsx'), 'utf8');
 
@@ -284,9 +285,9 @@ test('Frontend Milk Receipt Entry form: despatch note with tanker, driver, BMC l
 
 test('Frontend Feature Verification: 8-Feature Suite (User Creation, Gate/QC/Unload/BMC/Admin Dashboards, Exports)', () => {
   const teamsSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminTeams.tsx'), 'utf8');
-  const gateSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/GateOperations.tsx'), 'utf8');
-  const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
-  const unloadSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/UnloadingBay.tsx'), 'utf8');
+  const gateSrc = readPlant('GateOperations');
+  const qcSrc = readPlant('QCLab');
+  const unloadSrc = readPlant('UnloadingBay');
   const unitDashSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/UnitDashboard.tsx'), 'utf8');
   const adminUnitsSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminBmcs.tsx'), 'utf8');
   const drawerSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/TankerDetailDrawer.tsx'), 'utf8');
@@ -333,7 +334,7 @@ test('Sidebar NavLink enforces exact matching (end prop) to prevent multiple sim
 });
 
 test('GateOperations renders authentic Aavin IDMS VEHICLE GROSS WEIGHT DETAILS form matching user photo', () => {
-  const gateSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/GateOperations.tsx'), 'utf8');
+  const gateSrc = readPlant('GateOperations');
   assert.ok(gateSrc.includes('VEHICLE GROSS WEIGHT DETAILS'), 'Must render VEHICLE GROSS WEIGHT DETAILS section header');
   assert.ok(gateSrc.includes('Received From :'), 'Must render Received From label');
   assert.ok(gateSrc.includes('Number of Cells'), 'Must render Number of Cells input');
@@ -349,7 +350,7 @@ test('GateOperations renders authentic Aavin IDMS VEHICLE GROSS WEIGHT DETAILS f
 });
 
 test('QCLab renders authentic Aavin IDMS QUALITY CONTROL DETAILS form matching user photos', () => {
-  const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
+  const qcSrc = readPlant('QCLab');
   assert.ok(qcSrc.includes('QUALITY CONTROL DETAILS'), 'Must render QUALITY CONTROL DETAILS section header');
   assert.ok(qcSrc.includes('Vehicle No'), 'Must render Vehicle No label');
   assert.ok(qcSrc.includes('Received From :'), 'Must render Received From label with BMC badges');
@@ -377,7 +378,7 @@ test('QCLab renders authentic Aavin IDMS QUALITY CONTROL DETAILS form matching u
 });
 
 test('QCLab renders authentic Aavin IDMS CIP DETAILS form matching user photo', () => {
-  const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
+  const qcSrc = readPlant('QCLab');
   assert.ok(qcSrc.includes('CIP DETAILS'), 'Must render CIP DETAILS section header banner');
   assert.ok(qcSrc.includes('CIP Details') || qcSrc.includes('CIP Sanitization'), 'Must render CIP Details title');
   assert.ok(qcSrc.includes('Vehicle No'), 'Must render Vehicle No');
@@ -407,7 +408,7 @@ test('1. New Tanker Registration captures all 7 specified functional requirement
 });
 
 test('2. Vehicle Entry form captures exact 10 details and removes extraneous physical seal checkbox', () => {
-  const gateSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/GateOperations.tsx'), 'utf8');
+  const gateSrc = readPlant('GateOperations');
   assert.ok(gateSrc.includes('Vehicle No'), '1. Vehicle Number');
   assert.ok(gateSrc.includes('Driver Name'), '2. Driver Name');
   assert.ok(gateSrc.includes('Entry Date'), '3. Entry Date');
@@ -423,7 +424,7 @@ test('2. Vehicle Entry form captures exact 10 details and removes extraneous phy
 });
 
 test('3. QC Lab implements 4 test categories for FC and BC, manual entry, and gross weight queue filter', () => {
-  const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
+  const qcSrc = readPlant('QCLab');
   // Condition
   assert.ok(qcSrc.includes('gross_weight != null'), 'QC queue condition checks completed gross weight');
   // 3.1 & 3.2 & 3.3
@@ -448,7 +449,7 @@ test('3. QC Lab implements 4 test categories for FC and BC, manual entry, and gr
 });
 
 test('4. Unloading Bay implements exact 4.1, 4.2 and 4.3 details, DC Dialog Box, and QC-accepted queue condition', () => {
-  const unloadSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/UnloadingBay.tsx'), 'utf8');
+  const unloadSrc = readPlant('UnloadingBay');
   // Condition
   assert.ok(unloadSrc.includes("qc_status === 'accepted'") && unloadSrc.includes('!t.stage_data?.unloaded'), 'Unloading queue condition requires QC accepted');
   // 4.1
@@ -472,8 +473,8 @@ test('4. Unloading Bay implements exact 4.1, 4.2 and 4.3 details, DC Dialog Box,
 });
 
 test('5. Additional Forms: Tare Weight, Tanker Out, and CIP waiting conditions', () => {
-  const gateSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/GateOperations.tsx'), 'utf8');
-  const qcSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/plant/QCLab.tsx'), 'utf8');
+  const gateSrc = readPlant('GateOperations');
+  const qcSrc = readPlant('QCLab');
 
   // 6.2 Tare Weight Form (Authentic Aavin IDMS VEHICLE TARE WEIGHT DETAILS)
   assert.ok(gateSrc.includes('VEHICLE TARE WEIGHT DETAILS'), '6.2 Tare Weight Details heading');
@@ -528,7 +529,7 @@ test('gate form does not re-enter a note the BMC already sent', () => {
 
 test('BMC to CC and CC to CC are separate dispatch forms (Dairy to Dairy)', () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
-  const gate = read('pages/plant/GateOperations.tsx');
+  const gate = readPlant('GateOperations');
   assert.ok(gate.includes('+ BMCs to Dairy Tanker Dispatch Form'), 'gate has the BMCs to Dairy button');
   assert.ok(gate.includes('+ Dairy to Dairy Dispatch Form'), 'gate has the Dairy to Dairy button');
   assert.ok(!read('components/ReceiptEntryModal.tsx').includes('setMovement'), 'no movement toggle inside one form');

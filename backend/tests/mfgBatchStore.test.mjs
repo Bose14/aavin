@@ -35,6 +35,7 @@ function table(name) {
     eq: (k, v) => { filters.push((r) => String(r[k]) === String(v)); return o; },
     in: (k, vs) => { filters.push((r) => vs.map(String).includes(String(r[k]))); return o; },
     gte: (k, v) => { filters.push((r) => String(r[k]) >= String(v)); return o; },
+    lte: (k, v) => { filters.push((r) => String(r[k]) <= String(v)); return o; },
     order: (k) => { ord = k; return o; },
     insert: (p) => { op = 'insert'; payload = p; return o; }, update: (p) => { op = 'update'; payload = p; return o; },
     maybeSingle: () => { one = 'maybe'; return o; }, single: () => { one = 'single'; return o; },
@@ -56,6 +57,9 @@ req.cache[sp] = { id: sp, filename: sp, loaded: true, exports: { supabase: {
   from: (t) => table(t),
   rpc: async (fn, args) => { rpcCalls.push({ fn, args }); return { data: 1, error: null }; },
 } } };
+// Milk ACK has no rows in this stand-in, so the Whole Milk link adds nothing here
+const ackPath = fileURLToPath(new URL('../dist/lib/milkAckData.js', import.meta.url));
+req.cache[ackPath] = { id: ackPath, filename: ackPath, loaded: true, exports: { loadAckDays: async () => [] } };
 const store = req('../dist/lib/mfgBatchStore.js');
 const base = req('../dist/lib/mfgStore.js');
 

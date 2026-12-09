@@ -1,0 +1,21 @@
+name: Sync milk entries
+# Pulls yesterday's and today's milk collection from the portal into the app, every hour.
+# Needs the repository secret CRON_SECRET (same value as CRON_SECRET on Render).
+on:
+  schedule:
+    - cron: '5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call /cron/portal-sync
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 240 --retry 2 --retry-delay 20 \
+            -X POST -H "x-cron-secret: $CRON_SECRET" https://aavin.onrender.com/cron/portal-sync

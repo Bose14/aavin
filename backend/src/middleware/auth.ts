@@ -40,12 +40,78 @@ async function verifyUserToken(token: string) {
 
 // A verified token + profile is reused for a short time so most requests skip the Supabase Auth
 // call and the profile lookups. Cleared whenever users, teams or BMCs are changed (see index.ts).
-const AUTH_CACHE_TTL_MS = 60_000;
+const AUTH_CACHE_TTL_MS = 5 * 60_000;
 const AUTH_CACHE_MAX = 500;
 const authCache = new Map<string, { user: Request['user']; profile: UserProfile; expires: number }>();
+// Several requests with the same token often arrive together (a page loads 5-10 calls at once): they share one check
+const inFlight = new Map<string, Promise<AuthOutcome>>();
+
+type AuthOutcome =
+  | { ok: true; user: NonNullable<Request['user']>; profile: UserProfile; expires: number }
+  | { ok: false; status: number; error: string };
+
+/** The `sub` (user id) and `exp` (seconds) inside a JWT, read without verifying it. Only used to start work early. */
+function peekToken(token: string): { sub?: string; exp?: number } {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'));
+    return { sub: typeof payload.sub === 'string' ? payload.sub : undefined, exp: typeof payload.exp === 'number' ? payload.exp : undefined };
+  } catch { return {}; }
+}
 
 export function clearAuthCache(): void {
   authCache.clear();
+}
+
+async function checkToken(token: string): Promise<AuthOutcome> {
+  const peek = peekToken(token);
+  // Verify the token and load the profile at the same time (the profile is only used if the token proves to be that user's)
+  const early = peek.sub ? loadProfile(peek.sub) : null;
+  early?.catch(() => undefined);
+
+  const { result: { data: { user }, error }, transientFailure } = await verifyUserToken(token);
+  if (transientFailure) {
+    console.error('[authMiddleware] Auth verification unavailable:', error?.status, error?.message);
+    return { ok: false, status: 503, error: 'Authentication service temporarily unavailable — please try again' };
+  }
+  if (error || !user) {
+    console.warn('[authMiddleware] Token rejected:', error?.status ?? 'no_status', error?.code ?? '', error?.message ?? 'no_user');
+    return { ok: false, status: 401, error: 'Invalid or expired token' };
+  }
+
+  const { data: row, error: profileError } = await (early && peek.sub === user.id ? early : loadProfile(user.id));
+
+  if (profileError) {
+    console.error('[authMiddleware] User lookup failed for', user.id, profileError.message);
+    return { ok: false, status: 500, error: 'Failed to verify user' };
+  }
+  if (!row) {
+    console.warn('[authMiddleware] No users row for auth user', user.id, user.email);
+    return { ok: false, status: 403, error: 'Your account is not set up. Contact your dairy unit administrator.' };
+  }
+
+  const { teams: team, ...rest } = row as unknown as Omit<UserProfile, 'role' | 'team_code'> & {
+    teams: { code: UserProfile['team_code']; active: boolean } | null;
+  };
+  if (!team) return { ok: false, status: 403, error: 'Your account has no team assigned. Contact your dairy unit administrator.' };
+  if (rest.is_active === false) return { ok: false, status: 403, error: 'Your account has been deactivated. Contact your dairy unit administrator.' };
+  if (team.active === false && team.code !== 'ADMIN') return { ok: false, status: 403, error: 'Your team is currently deactivated. Contact your dairy unit administrator.' };
+
+  const profile: UserProfile = { ...rest, role: ROLE_BY_TEAM[team.code], team_code: team.code };
+  if (profile.role === 'bmc' && !profile.bmc_id) {
+    return { ok: false, status: 403, error: 'Your login is not linked to a BMC. Contact your dairy unit administrator.' };
+  }
+
+  // Block BMC users whose BMC has been deactivated
+  if (profile.role === 'bmc' && profile.bmc_id) {
+    const { data: bmcRow } = await supabase.from('bmcs').select('is_active').eq('id', profile.bmc_id).maybeSingle();
+    if (bmcRow && bmcRow.is_active === false) {
+      return { ok: false, status: 403, error: 'Your BMC is currently deactivated. Contact your dairy unit administrator.' };
+    }
+  }
+
+  // Never trust a cached session past the moment the token itself expires
+  const tokenEnds = peek.exp ? peek.exp * 1000 : Infinity;
+  return { ok: true, user, profile, expires: Math.min(Date.now() + AUTH_CACHE_TTL_MS, tokenEnds) };
 }
 
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
@@ -67,74 +133,20 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     authCache.delete(token);
   }
 
-  const { result: { data: { user }, error }, transientFailure } = await verifyUserToken(token);
-  if (transientFailure) {
-    console.error('[authMiddleware] Auth verification unavailable:', error?.status, error?.message);
-    res.status(503).json({ error: 'Authentication service temporarily unavailable — please try again' });
-    return;
+  let pending = inFlight.get(token);
+  if (!pending) {
+    pending = checkToken(token).finally(() => inFlight.delete(token));
+    inFlight.set(token, pending);
   }
-  if (error || !user) {
-    console.warn('[authMiddleware] Token rejected:', error?.status ?? 'no_status', error?.code ?? '', error?.message ?? 'no_user');
-    res.status(401).json({ error: 'Invalid or expired token' });
+  const outcome = await pending;
+  if (!outcome.ok) {
+    res.status(outcome.status).json({ error: outcome.error });
     return;
-  }
-
-  const { data: row, error: profileError } = await loadProfile(user.id);
-
-  if (profileError) {
-    console.error('[authMiddleware] User lookup failed for', user.id, profileError.message);
-    res.status(500).json({ error: 'Failed to verify user' });
-    return;
-  }
-
-  if (!row) {
-    console.warn('[authMiddleware] No users row for auth user', user.id, user.email);
-    res.status(403).json({ error: 'Your account is not set up. Contact your dairy unit administrator.' });
-    return;
-  }
-
-  const { teams: team, ...rest } = row as unknown as Omit<UserProfile, 'role' | 'team_code'> & {
-    teams: { code: UserProfile['team_code']; active: boolean } | null;
-  };
-  if (!team) {
-    res.status(403).json({ error: 'Your account has no team assigned. Contact your dairy unit administrator.' });
-    return;
-  }
-
-  if (rest.is_active === false) {
-    res.status(403).json({ error: 'Your account has been deactivated. Contact your dairy unit administrator.' });
-    return;
-  }
-
-  if (team.active === false && team.code !== 'ADMIN') {
-    res.status(403).json({ error: 'Your team is currently deactivated. Contact your dairy unit administrator.' });
-    return;
-  }
-
-  const profile: UserProfile = { ...rest, role: ROLE_BY_TEAM[team.code], team_code: team.code };
-
-  if (profile.role === 'bmc' && !profile.bmc_id) {
-    res.status(403).json({ error: 'Your login is not linked to a BMC. Contact your dairy unit administrator.' });
-    return;
-  }
-
-  // Block BMC users whose BMC has been deactivated
-  if (profile.role === 'bmc' && profile.bmc_id) {
-    const { data: bmcRow } = await supabase
-      .from('bmcs')
-      .select('is_active')
-      .eq('id', profile.bmc_id)
-      .maybeSingle();
-    if (bmcRow && bmcRow.is_active === false) {
-      res.status(403).json({ error: 'Your BMC is currently deactivated. Contact your dairy unit administrator.' });
-      return;
-    }
   }
 
   if (authCache.size >= AUTH_CACHE_MAX) authCache.clear();
-  authCache.set(token, { user, profile, expires: Date.now() + AUTH_CACHE_TTL_MS });
-
-  req.user = user;
-  req.profile = profile;
+  authCache.set(token, { user: outcome.user, profile: outcome.profile, expires: outcome.expires });
+  req.user = outcome.user;
+  req.profile = outcome.profile;
   next();
 }

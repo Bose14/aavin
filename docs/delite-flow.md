@@ -1,5 +1,7 @@
 # Delite end-to-end flow (Production login)
 
+Skim milk and cream are made on the **Separation** screen (any time before the batches that use them): whole milk used + its fat/SNF, and the cream lots (litres, fat, SNF). Skim litres = whole milk − cream; skim kg, fat and SNF are what is left after the cream, so fat % / SNF % come from totals and nothing is lost on paper. The fat left in the skim is shown as the fat loss. Posting is one atomic `mfg_post_doc` (`separation`): whole milk out, skim and cream in. See `backend/src/lib/mfgSeparation.ts`.
+
 Order of work: Production Requests → Preparation Charts → (Stock check) → Issue to production → Production Batch (actuals, lab test, post) → Packing → Dispatch → Day Close → Delite Daily Ledger.
 
 Every stock movement carries quantity, total fat and total SNF. Fat % and SNF % are always calculated from those totals; they are never typed.
@@ -13,6 +15,9 @@ Every stock movement carries quantity, total fat and total SNF. Fat % and SNF % 
 3. Add its ingredients in `product_template_ingredients` (role `balancing` for the whole-milk line, `free` for the others; `qty_uom` L or kg).
 4. For packing, add the pouch product (`kind = 'finished'`, unit `Nos`) and a row in `mfg_pack_templates`.
 The screens read these tables, so no code change is needed.
+
+## Whole Milk stock comes from Milk ACK
+Whole Milk in the Delite stock is not typed. From the date of its opening (the one set in Product Ledgers, or an **Opening** entry on the Stock page; 0 is allowed), `lib/mfgAckStock.ts` adds the acknowledged BMC milk of each day (litres, kg, fat kg, SNF kg, from the same rows as the Daily Statement) and takes out the whole milk sent to other dairies (`dairy_transfers`). It runs when the stock, the daily ledger or a batch posting needs it, and only adds the difference between the sources and what is already posted for that source day (`note` = `ACK <date>` / `TRANSFER <date>`), so posted rows are never edited. A source day that is already closed is corrected on the first open day. Without a Whole Milk opening nothing is added. The opening quantity itself is not copied between the two ledgers.
 
 ## Rules
 - Posted entries are never edited; corrections are new entries. A closed day takes no new postings.

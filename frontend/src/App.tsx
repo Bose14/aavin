@@ -37,6 +37,7 @@ import PrepCharts from './pages/production/PrepCharts';
 import PrepChartEditor from './pages/production/PrepChartEditor';
 import DeliteOperations from './pages/production/DeliteOperations';
 import MfgPacking from './pages/production/MfgPacking';
+import MfgSeparation from './pages/production/MfgSeparation';
 import MfgDispatch from './pages/production/MfgDispatch';
 import MfgDailyLedger from './pages/production/MfgDailyLedger';
 import MfgDayClose from './pages/production/MfgDayClose';
@@ -94,6 +95,7 @@ export default function App() {
             <Route path="/production/charts" element={<ProtectedRoute role="production"><Layout><PrepCharts /></Layout></ProtectedRoute>} />
             <Route path="/production/delite" element={<ProtectedRoute role="production"><Layout><DeliteOperations /></Layout></ProtectedRoute>} />
             <Route path="/production/packing" element={<ProtectedRoute role="production"><Layout><MfgPacking /></Layout></ProtectedRoute>} />
+            <Route path="/production/separation" element={<ProtectedRoute role="production"><Layout><MfgSeparation /></Layout></ProtectedRoute>} />
             <Route path="/production/dispatch" element={<ProtectedRoute role="production"><Layout><MfgDispatch /></Layout></ProtectedRoute>} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />

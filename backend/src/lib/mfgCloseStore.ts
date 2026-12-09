@@ -2,12 +2,14 @@ import { supabase } from '../supabase';
 import { MfgError, audit } from './mfgStore';
 import { adjustmentRow, countedQty, dailyLedger, type LedgerRaw, type Qty } from './mfgClose';
 import { DATE_RE, num } from './common';
+import { syncWholeMilkStock } from './mfgAckStock';
+import type { Row } from './json';
 
 
 async function trackedProducts(unit: string) {
   const { data, error } = await supabase.from('production_products').select('id, code, name, unit, kind, sort_order').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order');
   if (error) throw new Error(error.message);
-  return (data ?? []).map((p: any) => ({ id: Number(p.id), code: p.code as string, name: p.name as string, unit: p.unit as string, kind: p.kind as string }));
+  return (data ?? []).map((p: Row) => ({ id: Number(p.id), code: p.code as string, name: p.name as string, unit: p.unit as string, kind: p.kind as string }));
 }
 
 async function ledgerUpTo(unit: string, date: string): Promise<LedgerRaw[]> {
@@ -24,6 +26,7 @@ async function ledgerUpTo(unit: string, date: string): Promise<LedgerRaw[]> {
 
 export async function getDaily(unit: string, date: string) {
   if (!DATE_RE.test(date)) throw new MfgError('Choose the date.');
+  await syncWholeMilkStock(unit);
   const prods = await trackedProducts(unit);
   const rows = dailyLedger(await ledgerUpTo(unit, date), date, prods.map((p) => p.id));
   const { data: close } = await supabase.from('mfg_day_close').select('status').eq('dairy_unit_id', unit).eq('close_date', date).maybeSingle();
@@ -34,12 +37,12 @@ export async function getDaily(unit: string, date: string) {
 export async function getClose(unit: string, date: string) {
   const daily = await getDaily(unit, date);
   const { data: close } = await supabase.from('mfg_day_close').select('id, status, remarks').eq('dairy_unit_id', unit).eq('close_date', date).maybeSingle();
-  const { data: lines } = close ? await supabase.from('mfg_day_close_lines').select('product_id, physical_qty, diff_qty, reason').eq('close_id', close.id) : { data: [] as any[] };
-  const by = new Map((lines ?? []).map((l: any) => [Number(l.product_id), l]));
+  const { data: lines } = close ? await supabase.from('mfg_day_close_lines').select('product_id, physical_qty, diff_qty, reason').eq('close_id', close.id) : { data: [] as Row[] };
+  const by = new Map((lines ?? []).map((l: Row) => [Number(l.product_id), l]));
   return {
     date, id: close ? Number(close.id) : null, status: (close?.status ?? 'new') as string, remarks: close?.remarks ?? '',
     lines: daily.products.map((p) => {
-      const l: any = by.get(p.id);
+      const l = by.get(p.id);
       const system = countedQty(p.unit, p.closing);
       return { product_id: p.id, name: p.name, unit: p.unit, system_qty: system, physical_qty: l?.physical_qty == null ? null : num(l.physical_qty), diff_qty: l?.physical_qty == null ? null : Math.round((num(l.physical_qty) - system) * 1000) / 1000, reason: l?.reason ?? '' };
     }),

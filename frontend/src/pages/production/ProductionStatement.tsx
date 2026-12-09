@@ -3,7 +3,8 @@ import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
-import { PageLoader } from '../../components/LoadingSpinner';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { useTranslation } from '../../context/LanguageContext';
 
@@ -13,6 +14,21 @@ interface Day {
 }
 
 const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+
+/** Screen headers (English / Tamil); the PDF uses the English ones. The last two only show when the plant keeps a whole-milk stock. */
+const COLUMNS: Array<{ en: string; ta: string }> = [
+  { en: 'Date', ta: 'தேதி' },
+  { en: 'Loads', ta: 'லோடுகள்' },
+  { en: 'Milk received (L)', ta: 'பெறப்பட்ட பால் (லி)' },
+  { en: 'Fat %', ta: 'கொழுப்பு %' },
+  { en: 'SNF %', ta: 'SNF %' },
+  { en: 'Fat (kg)', ta: 'கொழுப்பு (கிலோ)' },
+  { en: 'SNF (kg)', ta: 'SNF (கிலோ)' },
+];
+const STOCK_COLUMNS: Array<{ en: string; ta: string }> = [
+  { en: 'Whole milk O/B (L)', ta: 'முழு பால் தொடக்க இருப்பு (லி)' },
+  { en: 'Whole milk C/B (L)', ta: 'முழு பால் இறுதி இருப்பு (லி)' },
+];
 
 export default function ProductionStatement() {
   const { lang } = useTranslation();
@@ -62,100 +78,70 @@ export default function ProductionStatement() {
   }), { trips: 0, litres: 0, kg_fat: 0, kg_snf: 0 });
   const pct = (kg: number) => (total.litres ? Math.round((kg / total.litres) * 10000) / 100 : 0);
   const showStock = days.some((d) => d.whole_milk_ob != null);
+  const columns = showStock ? [...COLUMNS, ...STOCK_COLUMNS] : COLUMNS;
+
+  // One list of cells per row, shared by the screen and the PDF
+  const dayCells = (d: Day): string[] => [
+    ddmmyyyy(d.date),
+    d.trips ? String(d.trips) : '',
+    d.litres ? fmt(d.litres) : '',
+    d.litres ? fmt(d.fat_pct, 2) : '',
+    d.litres ? fmt(d.snf_pct, 2) : '',
+    d.litres ? fmt(d.kg_fat, 1) : '',
+    d.litres ? fmt(d.kg_snf, 1) : '',
+    ...(showStock ? [fmt(d.whole_milk_ob), fmt(d.whole_milk_cb)] : []),
+  ];
+  const totalCells = (label: string): string[] => [
+    label,
+    String(total.trips),
+    fmt(total.litres),
+    fmt(pct(total.kg_fat), 2),
+    fmt(pct(total.kg_snf), 2),
+    fmt(total.kg_fat, 1),
+    fmt(total.kg_snf, 1),
+    ...(showStock ? ['', ''] : []),
+  ];
 
   const downloadPdf = () => {
-    const headers = [
-      'Date',
-      'Loads',
-      'Milk received (L)',
-      'Fat %',
-      'SNF %',
-      'Fat (kg)',
-      'SNF (kg)',
-      ...(showStock ? ['Whole milk O/B (L)', 'Whole milk C/B (L)'] : []),
-    ];
-    const rows = [
-      ...days.map((d) => [
-        ddmmyyyy(d.date),
-        d.trips || '',
-        d.litres ? fmt(d.litres) : '',
-        d.litres ? fmt(d.fat_pct, 2) : '',
-        d.litres ? fmt(d.snf_pct, 2) : '',
-        d.litres ? fmt(d.kg_fat, 1) : '',
-        d.litres ? fmt(d.kg_snf, 1) : '',
-        ...(showStock ? [fmt(d.whole_milk_ob), fmt(d.whole_milk_cb)] : []),
-      ]),
-      [
-        'Total',
-        total.trips,
-        fmt(total.litres),
-        fmt(pct(total.kg_fat), 2),
-        fmt(pct(total.kg_snf), 2),
-        fmt(total.kg_fat, 1),
-        fmt(total.kg_snf, 1),
-        ...(showStock ? ['', ''] : []),
-      ],
-    ];
     downloadTableAsPdf({
       title: 'Daily Production Statement',
       subtitle: `Month: ${month}`,
-      headers,
-      rows,
+      headers: columns.map((c) => c.en),
+      rows: [...days.map(dayCells), totalCells('Total')],
       filename: `Daily_Statement_${month}.pdf`,
     });
   };
 
+  const tableColumns: DataColumn<Day>[] = columns.map((c, i) => ({
+    key: c.en,
+    header: ta ? c.ta : c.en,
+    align: i === 0 ? 'left' : 'right',
+    render: (d) => dayCells(d)[i],
+    footerCell: totalCells(ta ? 'மொத்தம்' : 'Total')[i],
+  }));
+
   return (
     <Page>
       <PageHeader title={ta ? 'தினசரி பால் & திடப்பொருள் அறிக்கை' : 'Daily Milk & Solids Statement'} subtitle={ta ? 'ஒவ்வொரு நாளும் பி.எம்.சி-களிலிருந்து பெறப்பட்ட பால், கொழுப்பு மற்றும் SNF.' : 'Milk received from the BMCs each day with its fat and SNF. Filled in automatically from the acknowledged quantity (Milk ACK), not the invoice quantity.'} />
-      <div className="rf-bar">
-        <label className="rf-field">
-          {ta ? 'மாதம்' : 'Month'}
-          <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="field-input" />
-        </label>
-        <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
-        <button type="button" className="rp-pdf" disabled={busy || loading || days.length === 0} onClick={downloadPdf}>{ta ? 'PDF பதிவிறக்கம்' : 'Download PDF'}</button>
-      </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
-      {loading ? (
-        <PageLoader />
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table className="data-grid data-grid--tight" style={{ fontSize: '0.85rem', width: 'auto' }}>
-            <thead>
-              <tr>
-                {['Date', 'Loads', 'Milk received (L)', 'Fat %', 'SNF %', 'Fat (kg)', 'SNF (kg)', ...(showStock ? ['Whole milk O/B (L)', 'Whole milk C/B (L)'] : [])].map((h, i) => (
-                  <th key={h} className={i === 0 ? 'l' : undefined}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((d) => (
-                <tr key={d.date}>
-                  <td className="l">{ddmmyyyy(d.date)}</td>
-                  <td>{d.trips || ''}</td>
-                  <td>{d.litres ? fmt(d.litres) : ''}</td>
-                  <td>{d.litres ? fmt(d.fat_pct, 2) : ''}</td>
-                  <td>{d.litres ? fmt(d.snf_pct, 2) : ''}</td>
-                  <td>{d.litres ? fmt(d.kg_fat, 1) : ''}</td>
-                  <td>{d.litres ? fmt(d.kg_snf, 1) : ''}</td>
-                  {showStock && <><td>{fmt(d.whole_milk_ob)}</td><td>{fmt(d.whole_milk_cb)}</td></>}
-                </tr>
-              ))}
-              <tr style={{ fontWeight: 700 }}>
-                <td className="l">Total</td>
-                <td>{total.trips}</td>
-                <td>{fmt(total.litres)}</td>
-                <td>{fmt(pct(total.kg_fat), 2)}</td>
-                <td>{fmt(pct(total.kg_snf), 2)}</td>
-                <td>{fmt(total.kg_fat, 1)}</td>
-                <td>{fmt(total.kg_snf, 1)}</td>
-                {showStock && <><td /><td /></>}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        rows={days}
+        columns={tableColumns}
+        getRowKey={(d) => d.date}
+        loading={loading}
+        searchable={false}
+        paginate={false}
+        dense
+        showTotalsRow
+        emptyMessage={ta ? 'இந்த மாதத்திற்கு தரவு இல்லை.' : 'No data for this month.'}
+        filters={[{ key: 'month', label: ta ? 'மாதம்' : 'Month', type: 'month', value: month, max: today.slice(0, 7), onChange: (v) => v && setMonth(v) }]}
+        filterActions={(
+          <>
+            <button type="button" className="rp-pdf" disabled={busy} onClick={() => void download()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
+            <button type="button" className="rp-pdf" disabled={busy || loading || days.length === 0} onClick={downloadPdf}>{ta ? 'PDF பதிவிறக்கம்' : 'Download PDF'}</button>
+          </>
+        )}
+      />
     </Page>
   );
 }

@@ -15,6 +15,7 @@ import receiptsRouter from './routes/receipts';
 import productionRouter from './routes/production';
 import mfgRouter from './routes/mfg';
 import portalSyncRouter from './routes/portalSync';
+import cronRouter from './routes/cron';
 import transfersRouter from './routes/transfers';
 import teamsRouter from './routes/teams';
 import { clearAuthCache } from './middleware/auth';
@@ -105,8 +106,9 @@ app.use('/portal-sync', rateLimit({ max: 30, skip: (req) => req.method === 'GET'
 // Smaller responses over the wire (JSON compresses ~5-10x); skip downloads that are already compressed
 app.use(compression({ filter: (req, res) => !/pdf|spreadsheet|zip|image/.test(String(res.getHeader('Content-Type') ?? '')) && compression.filter(req, res) }));
 
-// Every answer is for one signed-in person: never let a browser, proxy or CDN keep a copy
-app.use((_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next(); });
+// Every answer is for one signed-in person: shared caches (proxy, CDN) must not keep it; the browser may keep it but must
+// check with the server first, so an unchanged answer comes back as a tiny 304 (ETag) instead of the full body
+app.use((_req, res, next) => { res.setHeader('Cache-Control', 'private, no-cache'); next(); });
 
 app.use(express.json({ limit: '1mb' }));
 
@@ -132,6 +134,7 @@ app.use('/receipts', receiptsRouter);
 app.use('/production', productionRouter);
 app.use('/mfg', mfgRouter);
 app.use('/portal-sync', portalSyncRouter);
+app.use('/cron', rateLimit({ max: 20 }), cronRouter);
 app.use('/transfers', transfersRouter);
 
 // Unknown routes

@@ -97,6 +97,7 @@ const productionNav: NavItem[] = [
       { to: '/production/requests', labelKey: 'navProductionRequests', fallbackLabel: 'Production Requests' },
       { to: '/production/charts', labelKey: 'navPrepCharts', fallbackLabel: 'Preparation Charts' },
       { to: '/production/batches', labelKey: 'navBatches', fallbackLabel: 'Production Batches' },
+      { to: '/production/separation', labelKey: 'navSeparation', fallbackLabel: 'Separation' },
       { to: '/production/packing', labelKey: 'navPacking', fallbackLabel: 'Packing' },
       { to: '/production/dispatch', labelKey: 'navMfgDispatch', fallbackLabel: 'Dispatch' },
       { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },

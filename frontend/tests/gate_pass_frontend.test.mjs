@@ -1,3 +1,4 @@
+import { readPlant } from './_plant.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,7 +30,7 @@ test('2. Gate Pass translations in English and Tamil', () => {
 
 test('3. QCLab Gate Pass sub-tab, queue conditions and authentic yellow modal slip', () => {
   const qcPath = path.join(frontendDir, 'src', 'pages', 'plant', 'QCLab.tsx');
-  const qcContent = fs.readFileSync(qcPath, 'utf8');
+  const qcContent = readPlant('QCLab');
 
   // Prop & view state
   assert.ok(qcContent.includes("'gate-pass'"), 'QCLab must support gate-pass view');
@@ -61,7 +62,7 @@ test('3. QCLab Gate Pass sub-tab, queue conditions and authentic yellow modal sl
 
 test('4. GateOperations requires Gate Pass before allowing vehicle exit (Tanker Out)', () => {
   const gatePath = path.join(frontendDir, 'src', 'pages', 'plant', 'GateOperations.tsx');
-  const gateContent = fs.readFileSync(gatePath, 'utf8');
+  const gateContent = readPlant('GateOperations');
 
   assert.ok(gateContent.includes('gatePassDone'), 'GateOperations must compute gatePassDone');
   assert.ok(
