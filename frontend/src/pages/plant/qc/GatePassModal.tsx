@@ -1,4 +1,5 @@
 import aavinLogo from '../../../assets/aavin-logo.png';
+import gatePassWatermark from '../../../assets/gatepass-watermark.jpg';
 import { GATE_PASS_DEPTS } from './useQCLab';
 import type { QCLabState } from './useQCLab';
 
@@ -62,8 +63,36 @@ export function GatePassModal({ s }: { s: QCLabState }) {
               </button>
             </div>
 
-            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto' }}>
+            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', position: 'relative' }}>
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                }}
+              >
+                <img
+                  src={gatePassWatermark}
+                  alt=""
+                  style={{
+                    width: '68%',
+                    maxWidth: 480,
+                    height: 'auto',
+                    opacity: 0.14,
+                    mixBlendMode: 'multiply',
+                    WebkitMaskImage: 'radial-gradient(ellipse at center, black 55%, transparent 92%)',
+                    maskImage: 'radial-gradient(ellipse at center, black 55%, transparent 92%)',
+                    objectFit: 'contain',
+                  }}
+                />
+              </div>
               <form
+                style={{ position: 'relative', zIndex: 1 }}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void handleSaveGatePass();
