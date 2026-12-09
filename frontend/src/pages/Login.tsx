@@ -15,7 +15,7 @@ const Icon = ({ children }: { children: React.ReactNode }) => (
 export default function Login() {
   const navigate = useNavigate();
   const { profile, loading: authLoading, authError, clearAuthError } = useAuth();
-  const { lang, setLang } = useTranslation();
+  const { lang } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -51,11 +51,8 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <div className="login-stage" style={{ backgroundImage: `url(${loginBg})` }}>
-        <div className="lang-toggle login-lang" role="group" aria-label="Language">
-          <button type="button" className={`lang-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
-          <button type="button" className={`lang-btn ${lang === 'ta' ? 'active' : ''}`} onClick={() => setLang('ta')}>தமிழ்</button>
-        </div>
+      <div className="login-stage" style={{ backgroundImage: `url(${loginBg})`, ['--login-bg' as string]: `url(${loginBg})` }}>
+        <div className="login-m-hero" aria-hidden="true" />
         <section className="login-card">
           <h2>{ta ? 'மீண்டும் வருக!' : 'Welcome Back!'}</h2>
           <p className="login-sub">{ta ? 'தொடர உள்நுழையவும்' : 'Sign in to continue'}</p>
@@ -79,6 +76,7 @@ export default function Login() {
             </button>
           </form>
         </section>
+        <div className="login-m-scene" aria-hidden="true" />
       </div>
       <footer className="login-footer">
         Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.

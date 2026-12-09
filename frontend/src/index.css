@@ -919,7 +919,7 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 /* ---- Login page: the picture is the background, the form sits where the picture's card is ---- */
 .login-page { min-height: 100vh; background: #e6f2fd; display: flex; flex-direction: column; color: #0b2a5b; }
 .login-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background-size: 100% 100%; background-repeat: no-repeat; }
-.login-lang { position: absolute; top: 4.6%; right: 29.5%; z-index: 2; }
+.login-m-hero, .login-m-scene { display: none; }
 .login-card { position: absolute; left: 58.6%; top: 15.6%; width: 37.2%; height: 72.4%; box-sizing: border-box; border-radius: 2.2vw; padding: 3.4% 3.3% 2%; text-align: center;
   background: linear-gradient(180deg, #f4f9ff, #e9f2fd); box-shadow: 0 0 0 4px #eaf3fe, 0 1.2vw 3vw rgba(21,101,216,0.18); display: flex; flex-direction: column; }
 .login-card h2 { font-size: clamp(1.5rem, 2.55vw, 2.4rem); font-weight: 800; color: #0b2a5b; line-height: 1.1; }
@@ -936,8 +936,12 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 .login-submit:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
 .login-footer { padding: 0.7rem 1rem; text-align: center; font-size: 0.75rem; color: #475569; background: #fff; }
 @media (max-width: 900px) {
-  .login-stage { aspect-ratio: auto; flex: 1; min-height: 100vh; background-size: cover; background-position: 8% bottom; display: flex; align-items: flex-start; justify-content: center; padding: 5.5rem 1rem 14rem; box-sizing: border-box; }
-  .login-lang { top: 1rem; right: 1rem; }
-  .login-card { position: static; width: 100%; max-width: 440px; height: auto; border-radius: 28px; padding: 1.6rem 1.25rem; background: #f4f9ff; }
+  /* phones: the left part of the picture (logo, headline, icons) on top, the form, then the cows */
+  .login-stage { aspect-ratio: auto; flex: 1; background: #eaf4fd !important; display: flex; flex-direction: column; align-items: stretch; }
+  .login-m-hero, .login-m-scene { display: block; width: 100%; background-image: var(--login-bg); background-repeat: no-repeat; background-size: 230% auto; }
+  .login-m-hero { aspect-ratio: 390 / 338; background-position: 0 0; }
+  .login-m-scene { aspect-ratio: 390 / 124; background-position: 0 calc(-0.848 * 100vw); margin-top: 1rem; }
+  .login-card { position: static; width: calc(100% - 2rem); max-width: 440px; height: auto; margin: -0.3rem auto 0; left: auto; top: auto; border-radius: 28px; padding: 1.6rem 1.25rem; background: #f4f9ff; box-shadow: 0 14px 36px rgba(21,101,216,0.2); position: relative; z-index: 1; }
   .login-card h2 { font-size: 1.8rem; }
+  .login-sub { font-size: 1rem; }
 }
