@@ -67,8 +67,10 @@ export default function Login() {
     <div className="login-page">
       <div className="login-stage">
         <img className="ls-temple" src={templeImg} alt="" aria-hidden="true" width={243} height={320} />
+        <img className="ls-ground-ext" src={groundImg} alt="" aria-hidden="true" />
         <img className="ls-ground" src={groundImg} alt="" aria-hidden="true" width={948} height={260} />
         <div className="ls-base" aria-hidden="true" />
+        <img className="ls-skyline-ext" src={skylineImg} alt="" aria-hidden="true" />
         <img className="ls-skyline" src={skylineImg} alt="" aria-hidden="true" width={510} height={90} />
         <div className="ls-hero">
           <img className="ls-logo" src={aavinLogo} alt="Aavin" />
