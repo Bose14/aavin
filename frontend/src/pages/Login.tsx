@@ -7,9 +7,7 @@ import { useTranslation } from '../context/LanguageContext';
 import { roleHome } from '../components/ProtectedRoute';
 import Captcha from '../components/Captcha';
 import aavinLogo from '../assets/aavin-logo.png';
-import groundImg from '../assets/login/ground.webp';
-import templeImg from '../assets/login/temple.webp';
-import skylineImg from '../assets/login/skyline.webp';
+import { LoginScene, LoginSky, LoginSkyline } from '../components/LoginScene';
 
 const Icon = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -66,10 +64,9 @@ export default function Login() {
   return (
     <div className="login-page">
       <div className="login-stage">
-        <img className="ls-temple" src={templeImg} alt="" aria-hidden="true" width={243} height={320} />
-        <img className="ls-ground" src={groundImg} alt="" aria-hidden="true" width={948} height={260} />
-        <div className="ls-base" aria-hidden="true" />
-        <img className="ls-skyline" src={skylineImg} alt="" aria-hidden="true" width={510} height={90} />
+        <LoginSky />
+        <LoginScene />
+        <LoginSkyline />
         <div className="ls-hero">
           <img className="ls-logo" src={aavinLogo} alt="Aavin" />
           <p className="ls-tagline">Pure. Fresh. Healthy.</p>
