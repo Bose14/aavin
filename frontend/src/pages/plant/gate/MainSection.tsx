@@ -28,6 +28,10 @@ export function MainSection({ s }: { s: GateOperationsState }) {
               )}
             </div>
           )}
+        </div>
+
+        {/* Search & Filter Toolbar */}
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '10px 20px' }}>
           <div style={{ display: 'inline-flex', background: 'var(--border)', borderRadius: '8px', padding: '3px', gap: '3px' }}>
             <button
               type="button"
@@ -64,10 +68,6 @@ export function MainSection({ s }: { s: GateOperationsState }) {
               Completed / Modify Data ({currentCompletedCount})
             </button>
           </div>
-        </div>
-
-        {/* Search & Filter Toolbar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#334155' }}>Search Vehicles:</span>
             <input
