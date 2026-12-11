@@ -41,7 +41,7 @@ export function buildTankerColumns(opts: { unionName: string; serialById: Map<st
     };
     const statusText = (r: any) => (
       r.is_transfer
-        ? `${ta ? 'பண்ணை முதல் பண்ணை' : 'Dairy to Dairy'} · ${STATUS_TEXT[r.status] ?? r.status}`
+        ? `${ta ? 'பண்ணை முதல் மெட்ரோ / யூனியன்' : 'Dairy to Metro / Union'} · ${STATUS_TEXT[r.status] ?? r.status}`
         : r.journey?.tripStatusLabel || (ta ? 'வழியில்' : 'On the way')
     );
 

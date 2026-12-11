@@ -18,7 +18,7 @@ const STATUS: Record<Transfer['status'], { label: string; color: string }> = {
   in_transit: { label: 'In transit', color: '#b45309' }, received: { label: 'Received', color: '#15803d' }, rejected: { label: 'Rejected', color: '#b91c1c' },
 };
 
-/** Read-only list of the Dairy to Dairy dispatches typed on the CC to CC form (edit them on the Transfers page). */
+/** Read-only list of the Dairy to Metro / Union dispatches typed on the CC to CC form (edit them on the Transfers page). */
 export default function CcToCcRecords() {
   const today = getLocalTodayIso();
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
@@ -34,7 +34,7 @@ export default function CcToCcRecords() {
       const res = await api.get<Transfer[]>('/transfers', { params: { from, to } });
       setRows(res.data);
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not load the Dairy to Dairy dispatches.'));
+      setError(getApiErrorMessage(err, 'Could not load the Dairy to Metro / Union dispatches.'));
       setRows([]);
     } finally {
       setLoading(false);
@@ -65,7 +65,7 @@ export default function CcToCcRecords() {
         columns={columns}
         getRowKey={(r) => String(r.id)}
         searchPlaceholder="Search DC, tanker, driver or destination"
-        emptyMessage="No Dairy to Dairy dispatches in this period."
+        emptyMessage="No Dairy to Metro / Union dispatches in this period."
         filters={[
           { key: 'from', label: 'From', type: 'date', value: from, max: to, onChange: (v) => v && setFrom(v) },
           { key: 'to', label: 'To', type: 'date', value: to, min: from, onChange: (v) => v && setTo(v) },

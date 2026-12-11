@@ -452,7 +452,7 @@ export default function AdminTankerRecords() {
             borderBottom: activeTab === 'cc' ? '3px solid var(--primary)' : '3px solid transparent',
           }}
         >
-          {ta ? 'பண்ணை முதல் பண்ணை' : 'Dairy to Dairy'}
+          {ta ? 'பண்ணை முதல் மெட்ரோ / யூனியன்' : 'Dairy to Metro / Union'}
         </button>
       </div>
 
