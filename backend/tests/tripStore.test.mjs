@@ -235,3 +235,8 @@ test('weightedQuality weights the newest milk that is still available', () => {
   assert.deepEqual(store.weightedQuality(entries, 0), { fat: null, snf: null });
   assert.deepEqual(store.weightedQuality([], 100), { fat: null, snf: null });
 });
+
+test('dispatch form destination: nothing chosen means no destination (no database call)', async () => {
+  for (const v of [undefined, null, '', '  ']) assert.equal(await store.resolveDestinationId('6', v), null);
+  assert.equal(await store.setTripDestination('6', '11', null), undefined);
+});

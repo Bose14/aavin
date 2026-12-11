@@ -822,6 +822,27 @@ export async function dispatchToTanker(input: DispatchInput): Promise<string> {
   return String(data);
 }
 
+/**
+ * The destination chosen on a BMC dispatch form: checked against this dairy unit's destinations (null when none was chosen).
+ * Throws a 400 for an unknown one, so a note is never saved with a wrong destination.
+ */
+export async function resolveDestinationId(dairyUnitId: string, raw: unknown): Promise<string | null> {
+  const wanted = raw != null && String(raw).trim() !== '' ? String(raw).trim() : null;
+  if (!wanted) return null;
+  const destinations = await listDestinations(dairyUnitId);
+  if (!destinations.some((d) => d.id === wanted)) throw new DispatchError('Select a destination of this dairy unit', 400);
+  return wanted;
+}
+
+/** Puts the destination on the trip a dispatch note created. With onlyIfEmpty a trip that already has one (an earlier BMC chose it) keeps it. */
+export async function setTripDestination(dairyUnitId: string, tripId: string, destinationId: string | null, onlyIfEmpty = false): Promise<void> {
+  if (!destinationId) return;
+  let q = supabase.from('tanker_trips').update({ destination_id: destinationId }).eq('id', tripId).eq('dairy_unit_id', dairyUnitId);
+  if (onlyIfEmpty) q = q.is('destination_id', null);
+  const { error } = await q;
+  if (error) throw new Error(error.message);
+}
+
 export interface ReceiptNoteInput {
   tankerId: string;
   dcNumber: string;

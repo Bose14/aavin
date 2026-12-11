@@ -17,7 +17,9 @@ interface TankerOption {
   is_at_plant?: boolean;
   has_active_trip?: boolean;
   active_dc_number?: string | null;
+  destination_id?: string | null;
 }
+interface DestinationOption { id: string; code: string; name: string }
 interface BmcOption { id: string; name: string; bmc_code: string; is_active?: boolean }
 
 interface CellForm { qty: string; fat: string; snf: string; temp: string; cob: '' | 'Negative' | 'Positive'; manhole: string; valve: string }
@@ -71,6 +73,8 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
   const isCc = mode === 'cc' && isAdmin;
   const [tankers, setTankers] = useState<TankerOption[]>([]);
   const [bmcs, setBmcs] = useState<BmcOption[]>([]);
+  const [destinations, setDestinations] = useState<DestinationOption[]>([]);
+  const [destinationId, setDestinationId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -93,8 +97,14 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     let alive = true;
     (async () => {
       try {
-        const [t, b] = await Promise.all([api.get<TankerOption[]>('/tanker/registered'), api.get('/bmcs')]);
+        const [t, b, d] = await Promise.all([
+          api.get<TankerOption[]>('/tanker/registered'), api.get('/bmcs'),
+          api.get<DestinationOption[]>('/tanker/destinations').catch(() => ({ data: [] as DestinationOption[] })),
+        ]);
         if (!alive) return;
+        const dests = Array.isArray(d.data) ? d.data : [];
+        setDestinations(dests);
+        setDestinationId((cur) => cur || dests[0]?.id || '');
         setTankers(Array.isArray(t.data) ? t.data : []);
         const list = Array.isArray(b.data) ? b.data : (b.data?.bmcs ?? []);
         setBmcs((list as BmcOption[]).filter((x) => x.is_active !== false));
@@ -127,6 +137,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     const key = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const t = key ? tankers.find((x) => x.vehicle_number.toUpperCase().replace(/[^A-Z0-9]/g, '') === key) : null;
     if (t) {
+      if (t.destination_id) setDestinationId(t.destination_id); // the destination this tanker normally takes milk to
       setDriverName((v) => v || t.driver_name || '');
       setDriverPhone((v) => v || t.driver_phone || '');
     }
@@ -168,6 +179,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     if (!tanker) { setError('Choose a registered tanker.'); return; }
     if (isBmc && !lines[0]?.bmc_id) { setError('Your login is not linked to a BMC.'); return; }
     if (isBmc && !dispatchTime) { setError('Enter the dispatch time.'); return; }
+    if (destinations.length > 0 && !destinationId) { setError('Select the destination of this milk.'); return; }
     if (sentByBmc) { setError('The BMC has already sent the despatch note for this tanker. Use Vehicle Entry to confirm its arrival.'); return; }
     if (overCapacity) { setError(`The note carries ${totals.litres.toLocaleString('en-IN')} L, more than the tanker capacity of ${tanker.total_capacity.toLocaleString('en-IN')} L.`); return; }
     const body = {
@@ -180,6 +192,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
       ...(isBmc ? {} : { entry_date: entryDate, entry_time: to12h(entryTime) }),
       outlet_seal_no: outletSeal,
       milk_type: milkType,
+      destination_id: destinationId || null,
       vehicle_status: vehicleStatus,
       delay_reason: delayReason,
       advice_no: lines[0]?.advice_no ?? '',
@@ -245,6 +258,12 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                 <div><label style={label}>DC No (serial no) *</label><input style={input} value={dcNumber} onChange={(e) => setDcNumber(e.target.value)} required placeholder="e.g. 008081" /></div>
                 <div><label style={label}>Dispatch date *</label><input style={input} type="date" value={dispatchDate} onChange={(e) => setDispatchDate(e.target.value)} required /></div>
                 <div><label style={label}>Dispatch time{isBmc ? ' *' : ''}</label><input style={input} type="time" value={dispatchTime} onChange={(e) => setDispatchTime(e.target.value)} required={isBmc} /></div>
+                {destinations.length > 0 && (
+                  <div><label style={label}>Destination *</label>
+                    <SearchSelect value={destinationId} onChange={setDestinationId} required placeholder="Select destination…"
+                      options={toOptions(destinations, (d) => d.id, (d) => `${d.name} (${d.code})`)} />
+                  </div>
+                )}
                 <div><label style={label}>Type of milk</label>
                   <select style={input} value={milkType} onChange={(e) => setMilkType(e.target.value)}>{MILK_TYPES.map((m) => <option key={m}>{m}</option>)}</select>
                 </div>
