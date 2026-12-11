@@ -51,8 +51,10 @@ export interface ReconLine {
   snf: number;
   /** Ack at union: only on the last line of each cell */
   union: { litres: number; fat: number; snf: number; temp: number | null; mbrt: string } | null;
-  /** Ack to BMC numbers per line: a BMC in several cells has its acknowledgement split between them */
+  /** Ack to BMC: one entry per BMC (all its cells together), on the BMC's last line */
   to_bmc: { litres: number; fat: number; snf: number } | null;
+  /** True when this line belongs to a BMC whose Ack to BMC block closes on a later line (merged cells) */
+  to_bmc_merged: boolean;
 }
 
 export interface ReconTanker {
@@ -114,11 +116,15 @@ export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<strin
 
     const lastRowOfCell = new Map<string, number>();
     rows.forEach((r, i) => lastRowOfCell.set(r.cell, i));
-    // Ack to BMC is split per cell like the dispatch: a BMC in FC and BC gets one line each, the rounded
-    // shares adding back to its acknowledged litres (the last cell takes the remainder).
+    // Ack to BMC is one entry per BMC: a BMC in FC and BC gets a single block (its acknowledged litres,
+    // fat and SNF) on its last line, merged over the BMC's adjacent lines.
     const lastRowOfBmc = new Map<string, number>();
     rows.forEach((r, i) => lastRowOfBmc.set(`${r.bmc_id}|${r.dc}`, i));
-    const givenBmc = new Map<string, number>();
+    const mergedRows = new Set<number>();
+    lastRowOfBmc.forEach((last, key) => {
+      if (!ackBy.has(key)) return;
+      for (let j = last - 1; j >= 0 && `${rows[j].bmc_id}|${rows[j].dc}` === key; j--) mergedRows.add(j);
+    });
 
     const lines: ReconLine[] = rows.map((r, i) => {
       let union: ReconLine['union'] = null;
@@ -134,17 +140,10 @@ export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<strin
         };
       }
       const key = `${r.bmc_id}|${r.dc}`;
-      let to_bmc: ReconLine['to_bmc'] = null;
       const a = ackBy.get(key);
-      if (a) {
-        const total = Math.round(n(a.ack_litres));
-        const given = givenBmc.get(key) ?? 0;
-        const litres = lastRowOfBmc.get(key) === i
-          ? total - given
-          : Math.round((n(a.ack_litres) * r.litres) / (bmcTotal.get(key) || 1));
-        givenBmc.set(key, given + litres);
-        to_bmc = { litres, fat: n(a.ack_fat_pct), snf: n(a.ack_snf_pct) };
-      }
+      const to_bmc: ReconLine['to_bmc'] = a && lastRowOfBmc.get(key) === i
+        ? { litres: Math.round(n(a.ack_litres)), fat: n(a.ack_fat_pct), snf: n(a.ack_snf_pct) }
+        : null;
       return {
         cell: r.cell,
         bmc_name: nameOf(r.bmc_id),
@@ -155,6 +154,7 @@ export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<strin
         snf: r.litres ? r.snfL / r.litres : 0,
         union,
         to_bmc,
+        to_bmc_merged: mergedRows.has(i),
       };
     });
 
