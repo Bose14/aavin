@@ -268,14 +268,14 @@ async function validateRoute(dairyUnitId: string, ids: (string | number)[]): Pro
   if (error) throw new Error(error.message);
   const ok = new Set((data ?? []).map((b) => String(b.id)));
   const bad = unique.filter((id) => !ok.has(id));
-  if (bad.length) throw new Error('Route contains a BMC that does not belong to this dairy unit');
+  if (bad.length) throw new DispatchError('Route contains a BMC that does not belong to this dairy unit');
   return unique;
 }
 
 /** Register a new tanker, or update the details of one that already exists. */
 export async function saveTanker(dairyUnitId: string, input: TankerRegistrationInput): Promise<TankerRecord> {
   const cells = cellsFromRegistration(input);
-  if (cells.length === 0) throw new Error('At least one cell with a capacity is required');
+  if (cells.length === 0) throw new DispatchError('At least one cell with a capacity is required');
   const total = cells.reduce((s, c) => s + c.capacity_litres, 0);
   const vehicle = input.vehicle_number.trim().toUpperCase();
 
@@ -293,16 +293,16 @@ export async function saveTanker(dairyUnitId: string, input: TankerRegistrationI
     route_name: input.route_name?.trim() || null,
   };
   const route = input.route_bmc_ids ? await validateRoute(dairyUnitId, input.route_bmc_ids) : null;
-  if (!existing && (!route || route.length === 0)) throw new Error('Select at least one BMC for the tanker route');
+  if (!existing && (!route || route.length === 0)) throw new DispatchError('Select at least one BMC for the tanker route');
   const withRoute: Record<string, unknown> = route ? { ...fields, route_bmc_ids: route } : { ...fields };
 
   const destinations = await listDestinations(dairyUnitId);
   const wanted = input.destination_id != null && String(input.destination_id) !== '' ? String(input.destination_id) : null;
   if (wanted) {
-    if (!destinations.some((d) => d.id === wanted)) throw new Error('Select a destination of this dairy unit');
+    if (!destinations.some((d) => d.id === wanted)) throw new DispatchError('Select a destination of this dairy unit');
     withRoute.destination_id = wanted;
   } else if (!existing && destinations.length > 0) {
-    throw new Error('Select the destination of the tanker');
+    throw new DispatchError('Select the destination of the tanker');
   }
 
   if (existing) {
@@ -324,7 +324,7 @@ export async function saveTanker(dairyUnitId: string, input: TankerRegistrationI
     .select('*, dairy_destinations(code, name)')
     .single();
   if (error) {
-    if (error.code === '23505') throw new Error(`Tanker ${vehicle} is already registered`);
+    if (error.code === '23505') throw new DispatchError(`Tanker ${vehicle} is already registered`, 409);
     throw new Error(error.message);
   }
   return (await attachRouteNames([shapeTanker(data)]))[0];
@@ -347,16 +347,16 @@ export async function createSimpleTanker(dairyUnitId: string, input: SimpleTanke
   const vehicle = input.vehicle_number.trim().toUpperCase();
   const numCells = Number(input.number_of_cells);
   const totalCap = Number(input.vehicle_capacity_kg);
-  if (!vehicle) throw new Error('Vehicle No is required');
-  if (!input.contractor_name?.trim()) throw new Error('Contractor is required');
-  if (!input.supplier_name?.trim()) throw new Error('UNION is required');
-  if (!input.from_date?.trim()) throw new Error('From Date is required');
-  if (!Number.isFinite(totalCap) || totalCap <= 0) throw new Error('Vehicle Capacity(Kgs) is required');
-  if (![1, 2, 3].includes(numCells)) throw new Error('No.of Cells must be 1, 2, or 3');
+  if (!vehicle) throw new DispatchError('Vehicle No is required');
+  if (!input.contractor_name?.trim()) throw new DispatchError('Contractor is required');
+  if (!input.supplier_name?.trim()) throw new DispatchError('UNION is required');
+  if (!input.from_date?.trim()) throw new DispatchError('From Date is required');
+  if (!Number.isFinite(totalCap) || totalCap <= 0) throw new DispatchError('Vehicle Capacity(Kgs) is required');
+  if (![1, 2, 3].includes(numCells)) throw new DispatchError('No.of Cells must be 1, 2, or 3');
 
   const existing = await findTanker(dairyUnitId, vehicle);
   if (existing) {
-    throw new Error(`Tanker ${vehicle} is already registered`);
+    throw new DispatchError(`Tanker ${vehicle} is already registered`, 409);
   }
 
   const perCell = Math.floor(totalCap / numCells);
@@ -407,7 +407,7 @@ export async function createSimpleTanker(dairyUnitId: string, input: SimpleTanke
   }
 
   if (error) {
-    if (error.code === '23505') throw new Error(`Tanker ${vehicle} is already registered`);
+    if (error.code === '23505') throw new DispatchError(`Tanker ${vehicle} is already registered`, 409);
     throw new Error(error.message);
   }
   return (await attachRouteNames([shapeTanker(data)]))[0];
