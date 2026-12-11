@@ -44,6 +44,8 @@ import {
   istTimestamp,
   receiveTankerNote,
   bmcDispatchNote,
+  resolveDestinationId,
+  setTripDestination,
 } from '../lib/tripStore';
 import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
 import { supabase } from '../supabase';
@@ -291,8 +293,8 @@ router.get('/stock', async (req, res) => {
   }
 });
 
-// GET /tanker/destinations — where this dairy unit sends milk (the dropdown on tanker registration)
-router.get('/destinations', requireRole('admin'), async (req, res) => {
+// GET /tanker/destinations — where this dairy unit sends milk (the dropdown on tanker registration and on the BMC dispatch form)
+router.get('/destinations', requireRole('admin', 'gate', 'bmc'), async (req, res) => {
   try {
     res.json(await listDestinations(req.profile.dairy_unit_id));
   } catch (err) {
@@ -891,6 +893,7 @@ router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
       res.status(404).json({ error: `Tanker ${plan.tanker_number} is not registered for this dairy unit` });
       return;
     }
+    const destinationId = await resolveDestinationId(dairyUnitId, req.body?.destination_id);
     const userName = actorName(req, 'Staff');
     const tripId = await receiveTankerNote({
       tankerId: tanker.id,
@@ -924,6 +927,7 @@ router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
       userName,
       clientRequestId: req.body?.client_request_id ? String(req.body.client_request_id) : null,
     });
+    await setTripDestination(dairyUnitId, tripId, destinationId);
 
     await writeAuditLog({
       dairy_unit_id: dairyUnitId,
@@ -964,6 +968,7 @@ router.post('/bmc-dispatch', requireRole('bmc'), async (req, res) => {
     const tanker = await findTanker(dairyUnitId, plan.tanker_number);
     if (!tanker) { res.status(404).json({ error: `Tanker ${plan.tanker_number} is not registered for this dairy unit` }); return; }
     const line = plan.lines[0];
+    const destinationId = await resolveDestinationId(dairyUnitId, b.destination_id);
     const tripId = await bmcDispatchNote({
       tankerId: tanker.id,
       bmcId: String(bmcId),
@@ -980,6 +985,7 @@ router.post('/bmc-dispatch', requireRole('bmc'), async (req, res) => {
       userId: req.profile.id,
       clientRequestId: b.client_request_id ? String(b.client_request_id) : null,
     });
+    await setTripDestination(dairyUnitId, tripId, destinationId, true); // the first BMC on the tanker chooses it
     await writeAuditLog({
       dairy_unit_id: dairyUnitId,
       bmc_id: String(bmcId),
