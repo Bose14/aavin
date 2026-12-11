@@ -61,3 +61,24 @@ test('each cell line carries the BMC advice number; the DC number stays on the t
   assert.deepEqual(t.lines.map((l) => l.advice_no), ['A-4', 'A-3', 'A-3']);
   assert.equal(t.dc_number, '031431');
 });
+
+test('a BMC in two cells is placed next to itself across the cell boundary', () => {
+  const t2 = {
+    ...trip,
+    loadings: [
+      { id: 1, bmc_id: 3, dc_number: '121853', advice_no: 'A-3', cell_key: 'FC', quantity_litres: 3476, fat_pct: 4.6, snf_pct: 8.5, dispatch_at: '2026-11-23T08:00:00Z' },
+      { id: 2, bmc_id: 4, dc_number: '031431', advice_no: 'A-4', cell_key: 'FC', quantity_litres: 4024, fat_pct: 4.1, snf_pct: 8.1, dispatch_at: '2026-11-23T08:10:00Z' },
+      { id: 3, bmc_id: 1, dc_number: '777', advice_no: 'A-1', cell_key: 'BC', quantity_litres: 900, fat_pct: 4.2, snf_pct: 8.2, dispatch_at: '2026-11-23T08:20:00Z' },
+      { id: 4, bmc_id: 3, dc_number: '121853', advice_no: 'A-3', cell_key: 'BC', quantity_litres: 1242, fat_pct: 4.6, snf_pct: 8.5, dispatch_at: '2026-11-23T08:30:00Z' },
+    ],
+    acks: [
+      { bmc_id: 3, dc_number: '121853', ack_litres: 4676, ack_fat_pct: 4.57, ack_snf_pct: 8.51 },
+      { bmc_id: 4, dc_number: '031431', ack_litres: 3988, ack_fat_pct: 4.08, ack_snf_pct: 8.11 },
+      { bmc_id: 1, dc_number: '777', ack_litres: 900, ack_fat_pct: 4.2, ack_snf_pct: 8.2 },
+    ],
+  };
+  const [t] = buildReconciliation([t2], names);
+  assert.deepEqual(t.lines.map((l) => `${l.cell}:${l.bmc_name}`), ['FC:VERIVUKAL', 'FC:V. PUTHUPALAYAM BMC', 'BC:V. PUTHUPALAYAM BMC', 'BC:NATTAR AGRAHARAM BMC']);
+  assert.equal(t.lines[1].to_bmc_merged, true);
+  assert.equal(t.lines[2].to_bmc.litres, 4676);
+});
