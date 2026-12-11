@@ -192,7 +192,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
   return (
     <Page>
       <PageHeader
-        title={isAck ? (ta ? 'பிற பண்ணைக்கு மாற்றம்: ஒப்புதல்' : 'Transfer to Other Dairy: Acknowledgement') : (ta ? 'பிற பண்ணைக்கு மாற்றம்: பண்ணை முதல் பண்ணை அனுப்புதல்' : 'Transfer to Other Dairy: Dairy to Dairy Dispatch')}
+        title={isAck ? (ta ? 'பிற பண்ணைக்கு மாற்றம்: ஒப்புதல்' : 'Transfer to Other Dairy: Acknowledgement') : (ta ? 'பிற பண்ணைக்கு மாற்றம்: பண்ணை முதல் மெட்ரோ / யூனியன் அனுப்புதல்' : 'Transfer to Other Dairy: Dairy to Metro / Union Dispatch')}
         subtitle={isAck ? (ta ? 'ஒவ்வொரு அனுப்புதலுக்கும் பிற பண்ணை தெரிவிக்கும் விவரங்களைப் பதிவு செய்க: பெறப்பட்ட அளவு, கொழுப்பு, SNF.' : 'Record what the other dairy reports back for each dispatch: quantity received, fat, SNF and their reference.') : (ta ? 'நமது பண்ணையிலிருந்து பிற பண்ணைக்கு அனுப்பப்பட்ட பால் மற்றும் பொருட்கள்.' : 'Milk and products sent from our dairy to another dairy. The other dairy\'s acknowledgement is recorded under Acknowledgement.')}
       />
       <div className="rf-bar">
@@ -202,7 +202,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
             <option value="">{ta ? 'அனைத்தும்' : 'All'}</option><option value="in_transit">{ta ? 'பயணத்தில்' : 'In transit'}</option><option value="received">{ta ? 'பெறப்பட்டது' : 'Received'}</option><option value="rejected">{ta ? 'நிராகரிக்கப்பட்டது' : 'Rejected'}</option>
           </select>
         </Field>
-        {!isAck && <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowDispatchForm(true)}>+ {ta ? 'பண்ணை முதல் பண்ணை அனுப்புதல் படிவம்' : 'Dairy to Dairy Dispatch Form'}</button>}
+        {!isAck && <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowDispatchForm(true)}>+ {ta ? 'பண்ணை முதல் மெட்ரோ / யூனியன் அனுப்புதல் படிவம்' : 'Dairy to Metro / Union Dispatch Form'}</button>}
       </div>
       {destinations.length === 0 && !loading && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{ta ? 'இந்த பிரிவுக்கு இன்னும் சேருமிடப் பண்ணைகள் அமைக்கப்படவில்லை.' : 'No destination dairies are set up for this unit yet.'}</p>}
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}

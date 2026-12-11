@@ -267,7 +267,7 @@ test('Frontend Milk Receipt Entry form: despatch note with tanker, driver, BMC l
   assert.ok(dispatchSrc.includes('COB') && dispatchSrc.includes('Manhole seal') && dispatchSrc.includes('Valve seal'), 'Receipt entry has COB and seal numbers per cell');
   assert.ok(dispatchSrc.includes('Milk (Litres)'), 'Receipt entry has the litres per cell');
   assert.ok(dispatchSrc.includes('/tanker/receipt'), 'Receipt entry posts to the single receipt endpoint');
-  assert.ok(dispatchSrc.includes('BMCs to Dairy') && dispatchSrc.includes('Dairy to Dairy'), 'Receipt entry offers BMCs to Dairy and Dairy to Dairy');
+  assert.ok(dispatchSrc.includes('BMCs to Metro / Union') && dispatchSrc.includes('Dairy to Metro / Union'), 'Receipt entry offers BMCs to Metro / Union and Dairy to Metro / Union');
   assert.ok(dispatchSrc.includes('isAdmin'), 'CC to CC is only offered to admin');
   assert.ok(dispatchSrc.includes('Approved / Alternate') && dispatchSrc.includes('Reason for delay'), 'Receipt entry has approved/alternate and reason for delay');
   const ccSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/CcToCcForm.tsx'), 'utf8');
@@ -517,7 +517,7 @@ test('BMC login has its own Tanker Dispatch Form posting to the BMC endpoint', (
   assert.ok(modal.includes('!isBmc && ('), 'bmc mode hides the arrival section');
   const records = read('pages/unit/UnitRecords.tsx');
   assert.ok(records.includes('<ReceiptEntryModal mode="bmc"'), 'BMC records page opens the form');
-  assert.ok(records.includes('Tanker Dispatch Form'), 'button is labelled Tanker Dispatch Form');
+  assert.ok(records.includes('Metro / Union Dispatch Form'), 'button is labelled Metro / Union Dispatch Form');
 });
 
 test('gate form does not re-enter a note the BMC already sent', () => {
@@ -530,8 +530,8 @@ test('gate form does not re-enter a note the BMC already sent', () => {
 test('BMC to CC and CC to CC are separate dispatch forms (Dairy to Dairy)', () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
   const gate = readPlant('GateOperations');
-  assert.ok(gate.includes('+ BMCs to Dairy Tanker Dispatch Form'), 'gate has the BMCs to Dairy button');
-  assert.ok(gate.includes('+ Dairy to Dairy Dispatch Form'), 'gate has the Dairy to Dairy button');
+  assert.ok(gate.includes('+ BMCs to Metro / Union Dispatch Form'), 'gate has the BMCs to Metro / Union button');
+  assert.ok(gate.includes('+ Dairy to Metro / Union Dispatch Form'), 'gate has the Dairy to Metro / Union button');
   assert.ok(!read('components/ReceiptEntryModal.tsx').includes('setMovement'), 'no movement toggle inside one form');
 });
 
@@ -576,7 +576,7 @@ test('BMC login nav: Abstract, Detailed, Analytics, Tanker Dispatch (no My Recor
   for (const l of ['BMC Abstract Report', 'Detailed BMC Report', 'Analytics', 'Tanker Dispatch']) assert.ok(unitNav.includes(l), l);
   assert.ok(!unitNav.includes('My Records'), 'no My Records for BMC');
   const bmc = fs.readFileSync(path.resolve(__dirname, '../src/pages/unit/UnitRecords.tsx'), 'utf8');
-  assert.ok(bmc.includes('BMCs to Dairy Tanker Dispatch Form'), 'dispatch form button on the page');
+  assert.ok(bmc.includes('BMCs to Metro / Union Dispatch Form'), 'dispatch form button on the page');
   assert.ok(!bmc.includes('triggerBlobDownload') && !bmc.includes('>Excel<') && !bmc.includes('>CSV<'), 'no export for BMC logins');
   assert.ok(unitNav.indexOf('Tanker Dispatch') < unitNav.indexOf('BMC Abstract Report'), 'Tanker Dispatch is the first menu item');
   assert.ok(fs.readFileSync(path.resolve(__dirname, '../src/components/ProtectedRoute.tsx'), 'utf8').includes("return '/bmc/dispatch'"), 'BMC lands on Tanker Dispatch');

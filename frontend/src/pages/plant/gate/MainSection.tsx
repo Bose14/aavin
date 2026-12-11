@@ -19,11 +19,11 @@ export function MainSection({ s }: { s: GateOperationsState }) {
           {gateSubTab === 'receipt' && !embedded && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('bmc')}>
-                + BMCs to Dairy Tanker Dispatch Form
+                + BMCs to Metro / Union Dispatch Form
               </button>
               {isAdmin && (
                 <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('cc')}>
-                  + Dairy to Dairy Dispatch Form
+                  + Dairy to Metro / Union Dispatch Form
                 </button>
               )}
             </div>
@@ -166,7 +166,7 @@ export function MainSection({ s }: { s: GateOperationsState }) {
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
-                  No tankers waiting. Use “+ BMCs to Dairy Tanker Dispatch Form” when a tanker arrives with its despatch note
+                  No tankers waiting. Use “+ BMCs to Metro / Union Dispatch Form” when a tanker arrives with its despatch note
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
                   The despatch note is typed in once, and the tanker then moves straight on to Gross Weight.
