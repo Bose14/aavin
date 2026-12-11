@@ -240,3 +240,11 @@ test('dispatch form destination: nothing chosen means no destination (no databas
   for (const v of [undefined, null, '', '  ']) assert.equal(await store.resolveDestinationId('6', v), null);
   assert.equal(await store.setTripDestination('6', '11', null), undefined);
 });
+
+test('own destination: named like the dairy unit, else like its first word', () => {
+  const dests = [{ name: 'Sholinganallur' }, { name: 'Namakkal Dairy' }, { name: 'Coimbatore' }];
+  assert.equal(store.pickOwnDestination('Namakkal', dests).name, 'Namakkal Dairy');
+  assert.equal(store.pickOwnDestination('Namakkal Test Dairy Unit', dests).name, 'Namakkal Dairy');
+  assert.equal(store.pickOwnDestination('Salem', dests), null);
+  assert.equal(store.pickOwnDestination('', dests), null);
+});

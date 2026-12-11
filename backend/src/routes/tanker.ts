@@ -37,6 +37,7 @@ import {
   updateStageData,
   updateTrip,
   listDestinations,
+  createDestination,
   CorrectionError,
   correctTripLoadings,
   correctDispatchQuality,
@@ -297,6 +298,15 @@ router.get('/stock', async (req, res) => {
 router.get('/destinations', requireRole('admin', 'gate', 'bmc'), async (req, res) => {
   try {
     res.json(await listDestinations(req.profile.dairy_unit_id));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// POST /tanker/destinations — add a destination ({ code, name }) to this dairy unit
+router.post('/destinations', requireRole('admin'), async (req, res) => {
+  try {
+    res.status(201).json(await createDestination(req.profile.dairy_unit_id, (req.body ?? {}) as { code?: unknown; name?: unknown }));
   } catch (err) {
     sendError(res, err);
   }
