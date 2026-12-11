@@ -68,6 +68,31 @@ export interface ReconTanker {
 const CELL_ORDER: Record<string, number> = { FC: 0, MC: 1, BC: 2 };
 const n = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? 0 : Number(v));
 
+type SortedRow = { cell: string; bmc_id: string; dc: string };
+
+/**
+ * Cells stay in FC, MC, BC order, but a BMC sent from two cells is placed at the end of the first cell and the
+ * start of the next one, so its Ack to BMC block can be a single merged row. Only one BMC can touch each
+ * cell boundary; any others keep their normal place.
+ */
+function keepBmcCellsTogether<T extends SortedRow>(rows: T[]): T[] {
+  const cells: T[][] = [];
+  for (const r of rows) {
+    const last = cells[cells.length - 1];
+    if (last && last[0].cell === r.cell) last.push(r);
+    else cells.push([r]);
+  }
+  const key = (r: SortedRow) => `${r.bmc_id}|${r.dc}`;
+  for (let i = 0; i + 1 < cells.length; i++) {
+    const next = new Set(cells[i + 1].map(key));
+    const shared = cells[i].map(key).find((k) => next.has(k));
+    if (!shared) continue;
+    cells[i] = [...cells[i].filter((r) => key(r) !== shared), ...cells[i].filter((r) => key(r) === shared)];
+    cells[i + 1] = [...cells[i + 1].filter((r) => key(r) === shared), ...cells[i + 1].filter((r) => key(r) !== shared)];
+  }
+  return cells.flat();
+}
+
 export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<string, string>): ReconTanker[] {
   const out: ReconTanker[] = [];
   for (const t of trips) {
@@ -87,9 +112,10 @@ export function buildReconciliation(trips: ReconTripInput[], bmcNames: Map<strin
       r.snfL += q * n(l.snf_pct);
       rowsMap.set(key, r);
     }
-    const rows = [...rowsMap.values()].sort(
+    const sorted = [...rowsMap.values()].sort(
       (a, b) => (CELL_ORDER[a.cell] ?? 9) - (CELL_ORDER[b.cell] ?? 9) || a.order.localeCompare(b.order),
     );
+    const rows = keepBmcCellsTogether(sorted);
 
     // Each BMC's total sent across cells, to split its acknowledgement between cells
     const bmcTotal = new Map<string, number>();
