@@ -221,19 +221,43 @@ export interface TankerRegistrationInput {
   destination_id?: string | number | null;
 }
 
-export interface DairyDestination { id: string; code: string; name: string }
+export interface DairyDestination { id: string; code: string; name: string; /** the dairy unit's own destination (for example 'Namakkal Dairy' for Namakkal): the form's default */ is_default?: boolean }
 
-/** The destinations a dairy unit sends milk to, in display order. */
+/** The destination named after the dairy unit itself: the full unit name, else its first word ("Namakkal Test Dairy Unit" -> "Namakkal Dairy"). */
+export function pickOwnDestination<T extends { name: string }>(unitName: string, dests: T[]): T | null {
+  const unit = unitName.trim().toLowerCase();
+  if (!unit) return null;
+  const first = unit.split(/\s+/)[0];
+  return dests.find((d) => d.name.toLowerCase().includes(unit)) ?? dests.find((d) => d.name.toLowerCase().includes(first)) ?? null;
+}
+
+/** The destinations a dairy unit sends milk to, in display order; the unit's own one is marked as the default. */
 export async function listDestinations(dairyUnitId: string): Promise<DairyDestination[]> {
-  const { data, error } = await supabase
-    .from('dairy_destinations')
-    .select('id, code, name')
-    .eq('dairy_unit_id', dairyUnitId)
-    .eq('is_active', true)
-    .order('sort_order')
-    .order('code');
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((d) => ({ id: String(d.id), code: String(d.code), name: String(d.name) }));
+  const [res, unit] = await Promise.all([
+    supabase.from('dairy_destinations').select('id, code, name').eq('dairy_unit_id', dairyUnitId).eq('is_active', true).order('sort_order').order('code'),
+    supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
+  ]);
+  if (res.error) throw new Error(res.error.message);
+  const list = (res.data ?? []).map((d) => ({ id: String(d.id), code: String(d.code), name: String(d.name) }));
+  const own = pickOwnDestination(String(unit.data?.name ?? ''), list);
+  return list.map((d) => (own && d.id === own.id ? { ...d, is_default: true } : d));
+}
+
+/** Adds a destination to a dairy unit (the "+ Add destination" link on the dispatch form). */
+export async function createDestination(dairyUnitId: string, input: { code?: unknown; name?: unknown }): Promise<DairyDestination> {
+  const name = String(input.name ?? '').trim();
+  const code = String(input.code ?? '').trim().toUpperCase();
+  if (!name) throw new DispatchError('Enter the destination name', 400);
+  if (!/^[A-Z0-9]{2,10}$/.test(code)) throw new DispatchError('The code must be 2 to 10 letters or digits (for example ND)', 400);
+  const { data: last } = await supabase.from('dairy_destinations').select('sort_order').eq('dairy_unit_id', dairyUnitId).order('sort_order', { ascending: false }).limit(1);
+  const sort = Number((last?.[0] as { sort_order?: number } | undefined)?.sort_order ?? 0) + 1;
+  const { data, error } = await supabase.from('dairy_destinations')
+    .insert({ dairy_unit_id: dairyUnitId, code, name, is_active: true, sort_order: sort }).select('id, code, name').single();
+  if (error) {
+    if (error.code === '23505') throw new DispatchError(`A destination with code ${code} already exists`, 409);
+    throw new Error(error.message);
+  }
+  return { id: String(data.id), code: String(data.code), name: String(data.name) };
 }
 
 /** Keeps only valid BMC ids of this dairy unit; throws when one is unknown. */

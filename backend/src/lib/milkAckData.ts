@@ -6,6 +6,7 @@ import { buildAckDays, mergeInvoiceLines } from './milkAck';
 import { loadNormsFor } from './normStore';
 import type { AckDay, AckInput, AckRow } from './milkAck';
 import { listTransfers } from './transferStore';
+import { listDestinations } from './tripStore';
 import { transfersToAckInputs } from './transferAck';
 import { ddmmyyyy, one } from './common';
 import type { AckLoadingRow, AckNearRow, AckStageRow, AckTripRow, MilkAckHistoryRow } from './rows';
@@ -299,12 +300,6 @@ export async function buildAckWorkbook(days: AckDay[], title: string, sheetName:
 
 /** The destination code of this dairy itself (e.g. the 'Namakkal Dairy' row for the Namakkal unit); '' when none matches. */
 async function loadDefaultDestination(dairyUnitId: string): Promise<string> {
-  const [unit, dests] = await Promise.all([
-    supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
-    supabase.from('dairy_destinations').select('code, name').eq('dairy_unit_id', dairyUnitId).eq('is_active', true).order('sort_order'),
-  ]);
-  const unitName = String(unit.data?.name ?? '').trim().toLowerCase();
-  if (!unitName) return '';
-  const hit = (dests.data ?? []).find((d) => String(d.name ?? '').toLowerCase().includes(unitName));
-  return hit ? String(hit.code) : '';
+  const own = (await listDestinations(dairyUnitId)).find((d) => d.is_default);
+  return own ? own.code : '';
 }

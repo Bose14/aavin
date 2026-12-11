@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import CcToCcForm from './CcToCcForm';
 import SearchSelect from './SearchSelect';
 import InlineCreateTanker from './InlineCreateTanker';
+import InlineAddDestination from './InlineAddDestination';
 import { toOptions } from '../lib/searchOptions';
 
 interface TankerOption {
@@ -19,7 +20,7 @@ interface TankerOption {
   active_dc_number?: string | null;
   destination_id?: string | null;
 }
-interface DestinationOption { id: string; code: string; name: string }
+interface DestinationOption { id: string; code: string; name: string; is_default?: boolean }
 interface BmcOption { id: string; name: string; bmc_code: string; is_active?: boolean }
 
 interface CellForm { qty: string; fat: string; snf: string; temp: string; cob: '' | 'Negative' | 'Positive'; manhole: string; valve: string }
@@ -104,7 +105,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
         if (!alive) return;
         const dests = Array.isArray(d.data) ? d.data : [];
         setDestinations(dests);
-        setDestinationId((cur) => cur || dests[0]?.id || '');
+        setDestinationId((cur) => cur || (dests.find((x) => x.is_default) ?? dests[0])?.id || '');
         setTankers(Array.isArray(t.data) ? t.data : []);
         const list = Array.isArray(b.data) ? b.data : (b.data?.bmcs ?? []);
         setBmcs((list as BmcOption[]).filter((x) => x.is_active !== false));
@@ -258,10 +259,12 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                 <div><label style={label}>DC No (serial no) *</label><input style={input} value={dcNumber} onChange={(e) => setDcNumber(e.target.value)} required placeholder="e.g. 008081" /></div>
                 <div><label style={label}>Dispatch date *</label><input style={input} type="date" value={dispatchDate} onChange={(e) => setDispatchDate(e.target.value)} required /></div>
                 <div><label style={label}>Dispatch time{isBmc ? ' *' : ''}</label><input style={input} type="time" value={dispatchTime} onChange={(e) => setDispatchTime(e.target.value)} required={isBmc} /></div>
-                {destinations.length > 0 && (
-                  <div><label style={label}>Destination *</label>
-                    <SearchSelect value={destinationId} onChange={setDestinationId} required placeholder="Select destination…"
+                {(destinations.length > 0 || isAdmin) && (
+                  <div>
+                    <label style={label}>Destination {destinations.length > 0 && '*'} {isAdmin && <InlineAddDestination onCreated={(d) => { setDestinations((l) => [...l, d]); setDestinationId(d.id); }} />}</label>
+                    <SearchSelect value={destinationId} onChange={setDestinationId} required={destinations.length > 0} placeholder="Select destination…"
                       options={toOptions(destinations, (d) => d.id, (d) => `${d.name} (${d.code})`)} />
+                    {destinations.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No destinations yet. Add one.</div>}
                   </div>
                 )}
                 <div><label style={label}>Type of milk</label>
