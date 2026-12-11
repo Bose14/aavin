@@ -154,7 +154,7 @@ export function buildReconPdf(input: ReconPdfInput): Promise<Buffer> {
           if (x === X[0] || x === X[15] || x <= X[6] || x >= X[11] || [X[7], X[8], X[9], X[10]].includes(x) || x === X[6] || x === X[11]) line(x, y, x, y + ROW);
         });
         hseg(0, UNION_FROM, y + ROW);
-        hseg(UNION_TO, 15, y + ROW);
+        if (!l.to_bmc_merged) hseg(UNION_TO, 15, y + ROW);
         if (closesCell) hseg(UNION_FROM, UNION_TO, y + ROW);
 
         const ty = y + 2.7 + PAD;
@@ -173,7 +173,7 @@ export function buildReconPdf(input: ReconPdfInput): Promise<Buffer> {
           if (u.temp != null) put(String(u.temp), 'ut', uy, true);
           if (u.mbrt) put(`${u.mbrt}Hrs`, 'um', uy, true);
         }
-        put(l.bmc_name, 'loc', ty);
+        if (!l.to_bmc_merged) put(l.bmc_name, 'loc', ty);
         if (l.to_bmc) {
           put(String(l.to_bmc.litres), 'bl', ty);
           put(f2(l.to_bmc.fat), 'bf', ty);
