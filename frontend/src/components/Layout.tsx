@@ -16,17 +16,15 @@ interface NavItem {
 const adminNav: NavItem[] = [
   { to: '/admin/tanker', labelKey: 'navTankerRecords', fallbackLabel: 'Tanker Records' },
   {
-    to: '/admin/reports',
-    labelKey: 'navReports',
-    fallbackLabel: 'REPORTS',
+    to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
     children: [
-      { to: '/admin/milk-ack', labelKey: 'navMilkAckReport', fallbackLabel: 'Tanker Milk Acknowledgement' },
-      { to: '/admin/dmr-report', labelKey: 'navDmrReport', fallbackLabel: 'DMR Report' },
-      { to: '/admin/reports/ack', labelKey: 'navMilkAckAnalytical', fallbackLabel: 'Milk ACK (Analytical) Report' },
-      { to: '/admin/reports/recon', labelKey: 'navReconReport', fallbackLabel: 'Reconciliation Report' },
+      { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
+      { to: '/admin/bmc-abstract', labelKey: 'navBmcAbstract', fallbackLabel: 'BMC Abstract Report' },
+      { to: '/admin/bmc-detail', labelKey: 'navBmcDetail', fallbackLabel: 'Detailed BMC Report' },
+      { to: '/admin/bmc-receipts', labelKey: 'navBmcReceipts', fallbackLabel: 'BMC Receipts' },
+      { to: '/admin/bmc-dmr', labelKey: 'navBmcDmr', fallbackLabel: 'BMC DMR Loss Report' },
     ],
   },
-  { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
   {
     to: '/admin/operations',
     labelKey: 'navPlantOperations',
@@ -43,23 +41,25 @@ const adminNav: NavItem[] = [
     ],
   },
   {
-    to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
-    children: [
-      { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
-      { to: '/admin/bmc-abstract', labelKey: 'navBmcAbstract', fallbackLabel: 'BMC Abstract Report' },
-      { to: '/admin/bmc-detail', labelKey: 'navBmcDetail', fallbackLabel: 'Detailed BMC Report' },
-      { to: '/admin/bmc-receipts', labelKey: 'navBmcReceipts', fallbackLabel: 'BMC Receipts' },
-      { to: '/admin/bmc-dmr', labelKey: 'navBmcDmr', fallbackLabel: 'BMC DMR Loss Report' },
-    ],
-  },
-  { to: '/admin/norms', labelKey: 'navNorms', fallbackLabel: 'Norms' },
-  {
     to: '/admin/transfers', labelKey: 'navTransfers', fallbackLabel: 'Transfer to Other Dairy',
     children: [
       { to: '/admin/transfers', labelKey: 'navDairyDispatch', fallbackLabel: 'Dairy to Metro / Union Dispatch' },
       { to: '/admin/transfers/acknowledgement', labelKey: 'navTransferAck', fallbackLabel: 'Acknowledgement' },
     ],
   },
+  {
+    to: '/admin/reports',
+    labelKey: 'navReports',
+    fallbackLabel: 'REPORTS',
+    children: [
+      { to: '/admin/milk-ack', labelKey: 'navMilkAckReport', fallbackLabel: 'Tanker Milk Acknowledgement' },
+      { to: '/admin/dmr-report', labelKey: 'navDmrReport', fallbackLabel: 'DMR Report' },
+      { to: '/admin/reports/ack', labelKey: 'navMilkAckAnalytical', fallbackLabel: 'Milk ACK (Analytical) Report' },
+      { to: '/admin/reports/recon', labelKey: 'navReconReport', fallbackLabel: 'Reconciliation Report' },
+    ],
+  },
+  { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
+  { to: '/admin/norms', labelKey: 'navNorms', fallbackLabel: 'Norms' },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
   { to: '/admin/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
