@@ -100,6 +100,8 @@ export interface TankerRecord {
   contractor_name: string;
   from_date: string | null;
   vehicle_type: string | null;
+  ownership_type: string | null;
+  contract_period: string | null;
   number_of_cells: number;
   front_cell_capacity: number;
   middle_cell_capacity: number;
@@ -151,6 +153,8 @@ export function shapeTanker(row: Record<string, any>): TankerRecord {
     contractor_name: String(row.contractor_name ?? ''),
     from_date: row.from_date ?? null,
     vehicle_type: row.vehicle_type ?? null,
+    ownership_type: row.ownership_type ?? null,
+    contract_period: row.contract_period ?? null,
     number_of_cells: cells.length,
     front_cell_capacity: cap('FC'),
     middle_cell_capacity: cap('MC'),
@@ -340,15 +344,6 @@ export interface SimpleTankerCreateInput {
   number_of_cells: 1 | 2 | 3;
   supplier_name: string;
   contract_period?: string | null;
-  /** Optional (admin): explicit cell capacities instead of an even split of the vehicle capacity */
-  front_cell_capacity?: number;
-  middle_cell_capacity?: number;
-  back_cell_capacity?: number;
-  driver_name?: string | null;
-  driver_phone?: string | null;
-  route_name?: string | null;
-  route_bmc_ids?: string[];
-  destination_id?: string | null;
 }
 
 /** Create a new tanker from the Admin "Create Tanker" dialog without requiring route/destination upfront. */
@@ -370,10 +365,9 @@ export async function createSimpleTanker(dairyUnitId: string, input: SimpleTanke
 
   const perCell = Math.floor(totalCap / numCells);
   const remainder = totalCap - perCell * numCells;
-  const explicit = Number(input.front_cell_capacity) > 0;
-  const frontCap = explicit ? Number(input.front_cell_capacity) : perCell + remainder;
-  const middleCap = numCells === 3 ? (explicit ? Number(input.middle_cell_capacity) || 0 : perCell) : 0;
-  const backCap = numCells >= 2 ? (explicit ? Number(input.back_cell_capacity) || 0 : perCell) : 0;
+  const frontCap = perCell + remainder;
+  const middleCap = numCells === 3 ? perCell : 0;
+  const backCap = numCells >= 2 ? perCell : 0;
 
   const cells = cellsFromRegistration({
     number_of_cells: numCells as 1 | 2 | 3,
@@ -389,21 +383,9 @@ export async function createSimpleTanker(dairyUnitId: string, input: SimpleTanke
     vehicle_type: input.vehicle_type?.trim() || null,
     from_date: input.from_date.trim(),
     cells,
-    total_capacity_litres: explicit ? frontCap + middleCap + backCap : totalCap,
+    total_capacity_litres: totalCap,
     dairy_unit_id: dairyUnitId,
-    driver_name: input.driver_name?.trim() || null,
-    driver_phone: input.driver_phone?.trim() || null,
-    route_name: input.route_name?.trim() || null,
   };
-  if (input.route_bmc_ids && input.route_bmc_ids.length > 0) {
-    baseRow.route_bmc_ids = await validateRoute(dairyUnitId, input.route_bmc_ids);
-  }
-  const wantedDestination = input.destination_id != null && String(input.destination_id) !== '' ? String(input.destination_id) : null;
-  if (wantedDestination) {
-    const destinations = await listDestinations(dairyUnitId);
-    if (!destinations.some((d) => d.id === wantedDestination)) throw new DispatchError('Select a destination of this dairy unit');
-    baseRow.destination_id = wantedDestination;
-  }
 
   const extendedRow: Record<string, unknown> = {
     ...baseRow,
@@ -433,6 +415,47 @@ export async function createSimpleTanker(dairyUnitId: string, input: SimpleTanke
     throw new Error(error.message);
   }
   return (await attachRouteNames([shapeTanker(data)]))[0];
+}
+
+/** Edit a tanker with the same fields as the Create Tanker form (the vehicle number stays as it is). */
+export async function updateSimpleTanker(dairyUnitId: string, tankerId: string, input: Omit<SimpleTankerCreateInput, 'vehicle_number'>): Promise<TankerRecord> {
+  const numCells = Number(input.number_of_cells);
+  const totalCap = Number(input.vehicle_capacity_kg);
+  if (!input.contractor_name?.trim()) throw new DispatchError('Contractor is required');
+  if (!input.supplier_name?.trim()) throw new DispatchError('UNION is required');
+  if (!input.from_date?.trim()) throw new DispatchError('From Date is required');
+  if (!Number.isFinite(totalCap) || totalCap <= 0) throw new DispatchError('Vehicle Capacity(Kgs) is required');
+  if (![1, 2, 3].includes(numCells)) throw new DispatchError('No.of Cells must be 1, 2, or 3');
+
+  const existing = (await listTankers(dairyUnitId)).find((t) => t.id === String(tankerId));
+  if (!existing) throw new DispatchError('Tanker not found', 404);
+
+  const patch: Record<string, unknown> = {
+    contractor_name: input.contractor_name.trim(),
+    supplier_name: input.supplier_name.trim(),
+    vehicle_type: input.vehicle_type?.trim() || null,
+    from_date: input.from_date.trim(),
+    ownership_type: input.ownership_type?.trim() || null,
+    contract_period: input.contract_period?.trim() || null,
+  };
+  const existingTotal = existing.cells.reduce((sum, c) => sum + Number(c.capacity_litres || 0), 0);
+  if (numCells !== existing.number_of_cells || totalCap !== existingTotal) {
+    // capacity or cells changed: split the vehicle capacity again (otherwise the saved cell capacities stay)
+    const perCell = Math.floor(totalCap / numCells);
+    patch.cells = cellsFromRegistration({
+      number_of_cells: numCells as 1 | 2 | 3,
+      front_cell_capacity: perCell + (totalCap - perCell * numCells),
+      middle_cell_capacity: numCells === 3 ? perCell : 0,
+      back_cell_capacity: numCells >= 2 ? perCell : 0,
+    });
+    patch.total_capacity_litres = totalCap;
+  }
+
+  const { error } = await supabase.from('tankers').update(patch).eq('id', existing.id).eq('dairy_unit_id', dairyUnitId);
+  if (error) throw new Error(error.message);
+  const saved = (await listTankers(dairyUnitId)).find((t) => t.id === existing.id);
+  if (!saved) throw new DispatchError('Tanker not found', 404);
+  return saved;
 }
 
 async function getOpenTripForTanker(tankerId: string): Promise<{ id: string } | null> {

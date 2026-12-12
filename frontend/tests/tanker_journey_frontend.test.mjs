@@ -403,9 +403,9 @@ test('1. Create / Edit Tanker form captures the specified fields', () => {
   assert.ok(regSrc.includes('From Date'), '3. Must capture From Date');
   assert.ok(regSrc.includes('Registered') && regSrc.includes('Unregistered'), '4. Must capture Vehicle Type (Registered / Unregistered)');
   assert.ok(regSrc.includes('No.of Cells'), '5. Must capture Number of Cells (1, 2, 3)');
-  assert.ok(regSrc.includes('Cell Capacities'), '6. Edit must capture Cell Capacities');
+  assert.ok(regSrc.includes('Vehicle Capacity(Kgs)'), '6. Must capture the vehicle capacity');
   assert.ok(regSrc.includes('UNION'), '7. Must capture the Union');
-  assert.ok(regSrc.includes('Route (BMCs)') && regSrc.includes('Destination') && regSrc.includes('Driver Name'), 'Edit must capture route, destination and driver');
+  assert.ok(!regSrc.includes('Route Name'), 'No route name in the tanker form');
   assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/components/NewTankerRegistrationModal.tsx')), 'The separate registration form is removed');
 });
 
