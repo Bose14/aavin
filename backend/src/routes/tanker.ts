@@ -405,6 +405,20 @@ router.post('/create', requireRole('admin', 'gate', 'bmc'), async (req, res) => 
       supplier_name,
       contract_period,
     } = req.body ?? {};
+    const body = req.body ?? {};
+    // Only the admin dialog sets cell capacities, driver, route and destination while creating
+    const extras = req.profile.role === 'admin'
+      ? {
+          front_cell_capacity: Number(body.front_cell_capacity) || undefined,
+          middle_cell_capacity: Number(body.middle_cell_capacity) || undefined,
+          back_cell_capacity: Number(body.back_cell_capacity) || undefined,
+          driver_name: body.driver_name ? String(body.driver_name) : null,
+          driver_phone: body.driver_phone ? String(body.driver_phone) : null,
+          route_name: body.route_name ? String(body.route_name) : null,
+          route_bmc_ids: Array.isArray(body.route_bmc_ids) ? body.route_bmc_ids.map(String) : undefined,
+          destination_id: body.destination_id ? String(body.destination_id) : null,
+        }
+      : {};
 
     if (!vehicle_number || !String(vehicle_number).trim()) {
       res.status(400).json({ error: 'Vehicle No is required' });
@@ -443,6 +457,7 @@ router.post('/create', requireRole('admin', 'gate', 'bmc'), async (req, res) => 
       number_of_cells: cells as 1 | 2 | 3,
       supplier_name: String(supplier_name),
       contract_period: contract_period ? String(contract_period) : null,
+      ...extras,
     });
 
     res.status(201).json(created);
