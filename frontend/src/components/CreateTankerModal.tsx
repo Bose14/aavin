@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import api from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
 import { MotionModal } from './Motion';
-import SearchSelect from './SearchSelect';
-import { toOptions } from '../lib/searchOptions';
 
 export const VEHICLE_CAPACITIES_KG = [
   1400, 5000, 8000, 9000, 9100, 9200, 9500, 10000, 11000, 11600,
@@ -18,28 +16,21 @@ export const CELL_COUNTS = [1, 2, 3] as const;
 
 /** An existing tanker, for editing */
 export interface TankerEditData {
+  id: string;
   vehicle_number: string;
+  ownership_type?: string | null;
   contractor_name: string;
   from_date?: string | null;
-  vehicle_type: 'Registered' | 'Unregistered';
-  number_of_cells: 1 | 2 | 3;
-  front_cell_capacity: number;
-  middle_cell_capacity?: number;
-  back_cell_capacity?: number;
+  vehicle_type?: 'Registered' | 'Unregistered' | null;
+  vehicle_capacity_kg: number;
+  number_of_cells: number;
   supplier_name: string;
-  driver_name?: string;
-  driver_phone?: string;
-  route_name?: string;
-  route_bmc_ids?: string[];
-  destination_id?: string | null;
+  contract_period?: string | null;
 }
-
-interface DestinationOption { id: string; code: string; name: string }
-interface BmcOption { id: string; name: string; bmc_code: string; is_active?: boolean }
 
 interface Props {
   isOpen: boolean;
-  /** Set to edit this tanker: the form then also has cell capacities, driver, route name, destination and route BMCs. */
+  /** Set to edit this tanker: the same form, filled in */
   initial?: TankerEditData | null;
   onClose: () => void;
   onSuccess: (tanker: { vehicle_number: string }) => void;
@@ -50,42 +41,19 @@ interface Props {
 export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex = 1050, initial = null }: Props) {
   const editing = !!initial;
   const [vehicleNo, setVehicleNo] = useState(initial?.vehicle_number ?? '');
-  const [ownershipType, setOwnershipType] = useState<(typeof OWNERSHIP_TYPES)[number]>('Private');
+  const [ownershipType, setOwnershipType] = useState<(typeof OWNERSHIP_TYPES)[number]>((OWNERSHIP_TYPES as readonly string[]).includes(initial?.ownership_type ?? '') ? (initial!.ownership_type as (typeof OWNERSHIP_TYPES)[number]) : 'Private');
   const [contractor, setContractor] = useState(initial?.contractor_name ?? '');
   const [fromDate, setFromDate] = useState(() => initial?.from_date || getLocalTodayIso());
   const [vehicleType, setVehicleType] = useState<'' | 'Registered' | 'Unregistered'>(initial?.vehicle_type ?? '');
-  const [vehicleCapacityKg, setVehicleCapacityKg] = useState('');
+  const [vehicleCapacityKg, setVehicleCapacityKg] = useState(initial ? String(initial.vehicle_capacity_kg) : '');
   const [numberOfCells, setNumberOfCells] = useState(initial ? String(initial.number_of_cells) : '');
   const [unionName, setUnionName] = useState(initial?.supplier_name ?? '');
-  // Edit only
-  const [frontCap, setFrontCap] = useState(String(initial?.front_cell_capacity ?? ''));
-  const [middleCap, setMiddleCap] = useState(String(initial?.middle_cell_capacity || ''));
-  const [backCap, setBackCap] = useState(String(initial?.back_cell_capacity || ''));
-  const [driverName, setDriverName] = useState(initial?.driver_name ?? '');
-  const [driverPhone, setDriverPhone] = useState(initial?.driver_phone ?? '');
-  const [routeName, setRouteName] = useState(initial?.route_name ?? '');
-  const [routeIds, setRouteIds] = useState<string[]>(initial?.route_bmc_ids ?? []);
-  const [destinationId, setDestinationId] = useState(initial?.destination_id ?? '');
-  const [destinations, setDestinations] = useState<DestinationOption[]>([]);
-  const [bmcs, setBmcs] = useState<BmcOption[]>([]);
-  const [bmcSearch, setBmcSearch] = useState('');
-  const [contractPeriod, setContractPeriod] = useState('');
+  const [contractPeriod, setContractPeriod] = useState(initial?.contract_period ?? '');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!editing || !isOpen) return;
-    let cancelled = false;
-    api.get<BmcOption[]>('/bmcs').then((r) => { if (!cancelled) setBmcs((r.data || []).filter((b) => b.is_active !== false)); }).catch(() => { if (!cancelled) setError('Could not load the BMC list'); });
-    api.get<DestinationOption[]>('/tanker/destinations').then((r) => { if (!cancelled) setDestinations(r.data || []); }).catch(() => { if (!cancelled) setError('Could not load the destinations'); });
-    return () => { cancelled = true; };
-  }, [editing, isOpen]);
-
   if (!isOpen) return null;
-
-  const cells = Number(numberOfCells);
-  const toggleRoute = (id: string) => setRouteIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,7 +70,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
       setError('From Date is required.');
       return;
     }
-    if (!editing && !vehicleCapacityKg) {
+    if (!vehicleCapacityKg) {
       setError('Vehicle Capacity(Kgs) is required.');
       return;
     }
@@ -115,41 +83,10 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
       return;
     }
 
-    if (editing) {
-      if (!(Number(frontCap) > 0)) { setError('Front cell capacity is required.'); return; }
-      if (cells === 3 && !(Number(middleCap) > 0)) { setError('Middle cell capacity is required.'); return; }
-      if (cells >= 2 && !(Number(backCap) > 0)) { setError('Back cell capacity is required.'); return; }
-      if (!driverName.trim()) { setError('Driver Name is required.'); return; }
-      if (!routeName.trim()) { setError('Route Name is required.'); return; }
-      if (routeIds.length === 0) { setError('Select at least one BMC for the tanker route.'); return; }
-      if (destinations.length > 0 && !destinationId) { setError('Select the destination of the tanker.'); return; }
-    }
-
     setSubmitting(true);
     setError('');
     try {
-      if (editing) {
-        const res = await api.post('/tanker/registration', {
-          vehicle_number: vehicleNo.trim().toUpperCase(),
-          contractor_name: contractor.trim(),
-          from_date: fromDate,
-          vehicle_type: vehicleType || 'Registered',
-          number_of_cells: cells,
-          front_cell_capacity: Number(frontCap) || 0,
-          middle_cell_capacity: cells === 3 ? Number(middleCap) || 0 : 0,
-          back_cell_capacity: cells >= 2 ? Number(backCap) || 0 : 0,
-          supplier_name: unionName.trim(),
-          driver_name: driverName.trim(),
-          driver_phone: driverPhone.trim() || undefined,
-          route_name: routeName.trim(),
-          route_bmc_ids: routeIds,
-          destination_id: destinationId || null,
-        });
-        onSuccess(res.data || { vehicle_number: vehicleNo.trim().toUpperCase() });
-        onClose();
-        return;
-      }
-      const res = await api.post('/tanker/create', {
+      const body = {
         vehicle_number: vehicleNo.trim().toUpperCase(),
         ownership_type: ownershipType,
         contractor_name: contractor.trim(),
@@ -159,7 +96,8 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
         number_of_cells: Number(numberOfCells),
         supplier_name: unionName.trim(),
         contract_period: contractPeriod.trim() || null,
-      });
+      };
+      const res = initial ? await api.put(`/tanker/registered/${initial.id}`, body) : await api.post('/tanker/create', body);
       onSuccess(res.data || { vehicle_number: vehicleNo.trim().toUpperCase() });
       onClose();
     } catch (err: any) {
@@ -196,7 +134,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
       backdropStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex }}
       panelStyle={{
         width: '100%',
-        maxWidth: editing ? '640px' : '540px',
+        maxWidth: '540px',
         backgroundColor: '#ffffff',
         borderRadius: '8px',
         overflow: 'hidden',
@@ -249,7 +187,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
               <span style={{ color: '#ef4444', fontWeight: 700 }}>*</span>
             </div>
 
-            {!editing && (<>
             <label style={labelStyle}>Type</label>
             <div>
               <select
@@ -263,7 +200,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
               </select>
             </div>
 
-            </>)}
             <label style={labelStyle}>Contractor</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <input
@@ -302,7 +238,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
               </select>
             </div>
 
-            {!editing && (<>
             <label style={labelStyle}>Vehicle Capacity(Kgs)</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <select
@@ -312,6 +247,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
                 style={{ ...inputStyle, width: '140px' }}
               >
                 <option value="">Select</option>
+                {vehicleCapacityKg && !(VEHICLE_CAPACITIES_KG as readonly number[]).includes(Number(vehicleCapacityKg)) && <option value={vehicleCapacityKg}>{vehicleCapacityKg}</option>}
                 {VEHICLE_CAPACITIES_KG.map((cap) => (
                   <option key={cap} value={cap}>{cap}</option>
                 ))}
@@ -319,7 +255,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
               <span style={{ color: '#ef4444', fontWeight: 700 }}>*</span>
             </div>
 
-            </>)}
             <label style={labelStyle}>No.of Cells</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <select
@@ -336,15 +271,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
               <span style={{ color: '#ef4444', fontWeight: 700 }}>*</span>
             </div>
 
-            {editing && cells >= 1 && (<>
-              <label style={labelStyle}>Cell Capacities (Ltrs)</label>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <input type="number" min={1} value={frontCap} onChange={(e) => setFrontCap(e.target.value)} placeholder="Front" style={{ ...inputStyle, width: '90px' }} />
-                {cells === 3 && <input type="number" min={1} value={middleCap} onChange={(e) => setMiddleCap(e.target.value)} placeholder="Middle" style={{ ...inputStyle, width: '90px' }} />}
-                {cells >= 2 && <input type="number" min={1} value={backCap} onChange={(e) => setBackCap(e.target.value)} placeholder="Back" style={{ ...inputStyle, width: '90px' }} />}
-              </div>
-            </>)}
-
             <label style={labelStyle}>UNION</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <input
@@ -357,7 +283,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
               <span style={{ color: '#ef4444', fontWeight: 700 }}>*</span>
             </div>
 
-            {!editing && (<>
             <label style={labelStyle}>Contract Period</label>
             <div>
               <input
@@ -367,52 +292,6 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
                 style={{ ...inputStyle, width: '250px' }}
               />
             </div>
-
-            </>)}
-            {editing && (<>
-              <label style={labelStyle}>Driver Name</label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <input type="text" value={driverName} onChange={(e) => setDriverName(e.target.value)} style={inputStyle} />
-                <span style={{ color: '#ef4444', fontWeight: 700 }}>*</span>
-              </div>
-
-              <label style={labelStyle}>Driver Mobile</label>
-              <div><input type="tel" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} style={{ ...inputStyle, width: '160px' }} /></div>
-
-              <label style={labelStyle}>Route Name</label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <input type="text" value={routeName} onChange={(e) => setRouteName(e.target.value)} placeholder="e.g. Rasipuram Route 1" style={inputStyle} />
-                <span style={{ color: '#ef4444', fontWeight: 700 }}>*</span>
-              </div>
-
-              <label style={labelStyle}>Destination</label>
-              <div>
-                <SearchSelect
-                  value={String(destinationId ?? '')}
-                  onChange={setDestinationId}
-                  style={{ width: 250 }}
-                  placeholder={destinations.length === 0 ? 'No destinations set up' : 'Select destination…'}
-                  options={toOptions(destinations, (d) => String(d.id), (d) => `${d.code} – ${d.name}`, 'Select destination…')}
-                />
-              </div>
-
-              <label style={{ ...labelStyle, alignSelf: 'start', paddingTop: '4px' }}>Route (BMCs)</label>
-              <div>
-                <input type="text" value={bmcSearch} onChange={(e) => setBmcSearch(e.target.value)} placeholder="Search BMC…" style={{ ...inputStyle, width: '100%', marginBottom: 6 }} />
-                <div style={{ maxHeight: 170, overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: 3, padding: '4px 8px' }}>
-                  {bmcs
-                    .filter((b) => `${b.name} ${b.bmc_code}`.toLowerCase().includes(bmcSearch.trim().toLowerCase()))
-                    .map((b) => (
-                      <label key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 0', fontSize: '0.84rem', cursor: 'pointer' }}>
-                        <input type="checkbox" checked={routeIds.includes(String(b.id))} onChange={() => toggleRoute(String(b.id))} />
-                        <span>{b.name}</span>
-                        <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>{b.bmc_code}</span>
-                      </label>
-                    ))}
-                </div>
-                <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: 4 }}>{routeIds.length} selected</div>
-              </div>
-            </>)}
 
             <div />
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '0.4rem' }}>

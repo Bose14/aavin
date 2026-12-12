@@ -20,6 +20,8 @@ interface TankerRow {
   middle_cell_capacity: number;
   back_cell_capacity: number;
   total_capacity: number;
+  ownership_type?: string | null;
+  contract_period?: string | null;
   driver_name: string | null;
   driver_phone: string | null;
   route_name: string | null;
@@ -74,20 +76,16 @@ export default function AdminTankers() {
 
   const initial: TankerEditData | null = editing
     ? {
+        id: editing.id,
         vehicle_number: editing.vehicle_number,
+        ownership_type: editing.ownership_type,
         contractor_name: editing.contractor_name,
         from_date: editing.from_date,
-        supplier_name: editing.supplier_name,
-        vehicle_type: editing.vehicle_type ?? 'Registered',
+        vehicle_type: editing.vehicle_type,
+        vehicle_capacity_kg: editing.total_capacity,
         number_of_cells: editing.number_of_cells,
-        front_cell_capacity: editing.front_cell_capacity,
-        middle_cell_capacity: editing.middle_cell_capacity,
-        back_cell_capacity: editing.back_cell_capacity,
-        driver_name: editing.driver_name ?? '',
-        driver_phone: editing.driver_phone ?? '',
-        route_name: editing.route_name ?? '',
-        route_bmc_ids: editing.route_bmc_ids,
-        destination_id: editing.destination_id,
+        supplier_name: editing.supplier_name,
+        contract_period: editing.contract_period,
       }
     : null;
 

@@ -34,6 +34,7 @@ import {
   recordStage,
   saveTanker,
   createSimpleTanker,
+  updateSimpleTanker,
   updateStageData,
   updateTrip,
   listDestinations,
@@ -330,6 +331,26 @@ router.get('/registered/:vehicleNumber', async (req, res) => {
       return;
     }
     res.json(found);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// PUT /tanker/registered/:id — edit a tanker (same fields as Create Tanker)
+router.put('/registered/:id', requireRole('admin'), async (req, res) => {
+  try {
+    const b = req.body ?? {};
+    const out = await updateSimpleTanker(req.profile.dairy_unit_id, String(req.params.id), {
+      ownership_type: b.ownership_type ? String(b.ownership_type) : null,
+      contractor_name: String(b.contractor_name ?? ''),
+      from_date: String(b.from_date ?? ''),
+      vehicle_type: b.vehicle_type ? String(b.vehicle_type) : null,
+      vehicle_capacity_kg: Number(b.vehicle_capacity_kg),
+      number_of_cells: Number(b.number_of_cells) as 1 | 2 | 3,
+      supplier_name: String(b.supplier_name ?? ''),
+      contract_period: b.contract_period ? String(b.contract_period) : null,
+    });
+    res.json(out);
   } catch (err) {
     sendError(res, err);
   }
