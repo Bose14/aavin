@@ -396,15 +396,17 @@ test('QCLab renders authentic Aavin IDMS CIP DETAILS form matching user photo', 
   assert.ok(qcSrc.includes('Is CIP Checked'), 'Must render Is CIP Checked checkbox');
 });
 
-test('1. New Tanker Registration captures all 7 specified functional requirement fields', () => {
-  const regSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/NewTankerRegistrationModal.tsx'), 'utf8');
-  assert.ok(regSrc.includes('Vehicle Number'), '1. Must capture Vehicle Number');
-  assert.ok(regSrc.includes('Contractor Name'), '2. Must capture Contractor Name');
+test('1. Create / Edit Tanker form captures the specified fields', () => {
+  const regSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/CreateTankerModal.tsx'), 'utf8');
+  assert.ok(regSrc.includes('Vehicle No'), '1. Must capture Vehicle Number');
+  assert.ok(regSrc.includes('Contractor'), '2. Must capture Contractor Name');
   assert.ok(regSrc.includes('From Date'), '3. Must capture From Date');
   assert.ok(regSrc.includes('Registered') && regSrc.includes('Unregistered'), '4. Must capture Vehicle Type (Registered / Unregistered)');
-  assert.ok(regSrc.includes('Number of Cells'), '5. Must capture Number of Cells (1, 2, 3)');
-  assert.ok(regSrc.includes('Front Cell Capacity') && regSrc.includes('Middle Cell Capacity') && regSrc.includes('Back Cell Capacity'), '6. Must capture Cell Capacities (Front, Middle, Back)');
-  assert.ok(regSrc.includes('Supplier Name'), '7. Must capture Supplier Name');
+  assert.ok(regSrc.includes('No.of Cells'), '5. Must capture Number of Cells (1, 2, 3)');
+  assert.ok(regSrc.includes('Cell Capacities'), '6. Edit must capture Cell Capacities');
+  assert.ok(regSrc.includes('UNION'), '7. Must capture the Union');
+  assert.ok(regSrc.includes('Route (BMCs)') && regSrc.includes('Destination') && regSrc.includes('Driver Name'), 'Edit must capture route, destination and driver');
+  assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/components/NewTankerRegistrationModal.tsx')), 'The separate registration form is removed');
 });
 
 test('2. Vehicle Entry form captures exact 10 details and removes extraneous physical seal checkbox', () => {
