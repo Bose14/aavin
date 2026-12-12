@@ -340,15 +340,6 @@ export interface SimpleTankerCreateInput {
   number_of_cells: 1 | 2 | 3;
   supplier_name: string;
   contract_period?: string | null;
-  /** Optional (admin): explicit cell capacities instead of an even split of the vehicle capacity */
-  front_cell_capacity?: number;
-  middle_cell_capacity?: number;
-  back_cell_capacity?: number;
-  driver_name?: string | null;
-  driver_phone?: string | null;
-  route_name?: string | null;
-  route_bmc_ids?: string[];
-  destination_id?: string | null;
 }
 
 /** Create a new tanker from the Admin "Create Tanker" dialog without requiring route/destination upfront. */
@@ -370,10 +361,9 @@ export async function createSimpleTanker(dairyUnitId: string, input: SimpleTanke
 
   const perCell = Math.floor(totalCap / numCells);
   const remainder = totalCap - perCell * numCells;
-  const explicit = Number(input.front_cell_capacity) > 0;
-  const frontCap = explicit ? Number(input.front_cell_capacity) : perCell + remainder;
-  const middleCap = numCells === 3 ? (explicit ? Number(input.middle_cell_capacity) || 0 : perCell) : 0;
-  const backCap = numCells >= 2 ? (explicit ? Number(input.back_cell_capacity) || 0 : perCell) : 0;
+  const frontCap = perCell + remainder;
+  const middleCap = numCells === 3 ? perCell : 0;
+  const backCap = numCells >= 2 ? perCell : 0;
 
   const cells = cellsFromRegistration({
     number_of_cells: numCells as 1 | 2 | 3,
@@ -389,21 +379,9 @@ export async function createSimpleTanker(dairyUnitId: string, input: SimpleTanke
     vehicle_type: input.vehicle_type?.trim() || null,
     from_date: input.from_date.trim(),
     cells,
-    total_capacity_litres: explicit ? frontCap + middleCap + backCap : totalCap,
+    total_capacity_litres: totalCap,
     dairy_unit_id: dairyUnitId,
-    driver_name: input.driver_name?.trim() || null,
-    driver_phone: input.driver_phone?.trim() || null,
-    route_name: input.route_name?.trim() || null,
   };
-  if (input.route_bmc_ids && input.route_bmc_ids.length > 0) {
-    baseRow.route_bmc_ids = await validateRoute(dairyUnitId, input.route_bmc_ids);
-  }
-  const wantedDestination = input.destination_id != null && String(input.destination_id) !== '' ? String(input.destination_id) : null;
-  if (wantedDestination) {
-    const destinations = await listDestinations(dairyUnitId);
-    if (!destinations.some((d) => d.id === wantedDestination)) throw new DispatchError('Select a destination of this dairy unit');
-    baseRow.destination_id = wantedDestination;
-  }
 
   const extendedRow: Record<string, unknown> = {
     ...baseRow,
