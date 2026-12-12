@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../lib/api';
-import NewTankerRegistrationModal from '../../components/NewTankerRegistrationModal';
-import type { RegisteredTankerData } from '../../components/NewTankerRegistrationModal';
 import CreateTankerModal from '../../components/CreateTankerModal';
+import type { TankerEditData } from '../../components/CreateTankerModal';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
@@ -73,10 +72,11 @@ export default function AdminTankers() {
     setShowModal(true);
   };
 
-  const initial: Partial<RegisteredTankerData> | null = editing
+  const initial: TankerEditData | null = editing
     ? {
         vehicle_number: editing.vehicle_number,
         contractor_name: editing.contractor_name,
+        from_date: editing.from_date,
         supplier_name: editing.supplier_name,
         vehicle_type: editing.vehicle_type ?? 'Registered',
         number_of_cells: editing.number_of_cells,
@@ -164,9 +164,9 @@ export default function AdminTankers() {
         emptyMessage={loading ? (ta ? 'ஏற்றுகிறது…' : 'Loading…') : (ta ? 'இதுவரை டேங்கர்கள் பதிவு செய்யப்படவில்லை.' : 'No tankers registered yet. Click “+ Create Tanker” to add one.')}
       />
 
-      {showModal && (
-        <NewTankerRegistrationModal
-          key={editing?.id ?? 'new'}
+      {showModal && initial && (
+        <CreateTankerModal
+          key={editing?.id}
           isOpen
           initial={initial}
           onClose={() => setShowModal(false)}
