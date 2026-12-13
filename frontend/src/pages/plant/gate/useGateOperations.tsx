@@ -734,9 +734,12 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
     setSuccessMsg('');
     try {
       if (isEditingStage) {
+        // The destination is a trip value, not a stage field: it goes beside the changes
+        const { destination_id: destinationId, ...changes } = payload;
         await api.post(`/tanker/${activeTanker.id}/correct`, {
           stage_name: stageKey,
-          changes: payload,
+          changes,
+          ...(destinationId ? { destination_id: destinationId } : {}),
           reason: editReason.trim() || 'Admin modification of stage data',
         });
         setSuccessMsg(
