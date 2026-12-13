@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Locked } from '../../../components/Locked';
 import SearchSelect from '../../../components/SearchSelect';
 import api, { getApiErrorMessage } from '../../../lib/api';
@@ -5,7 +6,25 @@ import type { GateOperationsState } from './useGateOperations';
 
 /** One step of the GateOperations screen — markup moved as it was; all state and handlers come from useGateOperations. */
 export function EntryModal({ s }: { s: GateOperationsState }) {
+  const [destinations, setDestinations] = useState<{ id: string; code: string; name: string; is_default?: boolean }[]>([]);
+  const [receivingId, setReceivingId] = useState('');
   const { setError, setSuccessMsg, isEditingStage, editReason, setEditReason, bmcOptions, showAddBmcs, setShowAddBmcs, addingBmcs, setAddingBmcs, addBmcError, setAddBmcError, addBmcLines, setAddBmcLines, showEntryModal, setShowEntryModal, submitting, vehicleNo, driverName, setDriverName, entryDate, setEntryDate, entryTime, setEntryTime, entryAmPm, setEntryAmPm, dispatchDate, setDispatchDate, dispatchTime, setDispatchTime, dispatchAmPm, setDispatchAmPm, dcNumber, setDcNumber, vehicleStatus, setVehicleStatus, delayReason, setDelayReason, outletSealNo, setOutletSealNo, fetchTankers, activeTanker, calculatedTimeDiff, handleRecordStage } = s;
+  const tripDestinationId = activeTanker?.destination_id ? String(activeTanker.destination_id) : '';
+  useEffect(() => {
+    if (!showEntryModal) return;
+    let cancelled = false;
+    api
+      .get<{ id: string; code: string; name: string; is_default?: boolean }[]>('/tanker/destinations')
+      .then((r) => {
+        if (cancelled) return;
+        const list = r.data || [];
+        setDestinations(list);
+        setReceivingId(tripDestinationId || String(list.find((d) => d.is_default)?.id ?? list[0]?.id ?? ''));
+      })
+      .catch(() => { if (!cancelled) setDestinations([]); });
+    return () => { cancelled = true; };
+  }, [showEntryModal, tripDestinationId]);
+  const receivingName = destinations.find((d) => String(d.id) === receivingId)?.name.toUpperCase() ?? 'NAMAKKAL DAIRY';
   return (
     <>
       {showEntryModal && activeTanker && (
@@ -93,7 +112,8 @@ export function EntryModal({ s }: { s: GateOperationsState }) {
                     time_diff: calculatedTimeDiff,
                     dc_number: dcNumber.trim(),
                     outlet_seal_no: outletSealNo.trim(),
-                    receiving_dairy: 'NAMAKKAL DAIRY',
+                    receiving_dairy: receivingName,
+                    ...(receivingId ? { destination_id: receivingId } : {}),
                     seal_verified: true,
                     vehicle_status: vehicleStatus || null,
                     delay_reason: delayReason.trim() || null,
@@ -377,9 +397,19 @@ export function EntryModal({ s }: { s: GateOperationsState }) {
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Receiving Dairy
                   </label>
-                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem' }}>
-                    NAMAKKAL DAIRY
-                  </div>
+                  {destinations.length > 0 ? (
+                    <select
+                      value={receivingId}
+                      onChange={(e) => setReceivingId(e.target.value)}
+                      style={{ width: 260, height: 30, padding: '2px 8px', border: '1px solid #94a3b8', borderRadius: 3, fontWeight: 700 }}
+                    >
+                      {destinations.map((d) => (
+                        <option key={d.id} value={String(d.id)}>{d.name.toUpperCase()}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem' }}>NAMAKKAL DAIRY</div>
+                  )}
                 </div>
 
                 {/* Action Submit Button */}
