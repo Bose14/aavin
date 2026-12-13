@@ -1341,6 +1341,11 @@ async function recordStageHandler(req: import('express').Request, res: import('e
     stageData.dispatch_ampm = payload.dispatch_ampm || null;
     stageData.time_difference = payload.time_difference || null;
     stageData.receiving_dairy = payload.receiving_dairy || 'NAMAKKAL DAIRY';
+    if (payload.destination_id) {
+      // The receiving dairy chosen on the vehicle entry form is the trip's destination
+      const chosen = await resolveDestinationId(dairyUnitId, payload.destination_id as string);
+      if (chosen) await setTripDestination(dairyUnitId, String(trip.id), chosen);
+    }
     updateTripFields.trip_status = 'vehicle_entered';
     if (dcNo) updateTripFields.dc_number = dcNo;
     if (drvName) updateTripFields.driver_name = drvName;
