@@ -31,7 +31,7 @@ export function buildTankerColumns(opts: { unionName: string; serialById: Map<st
       if (names.length) return names.join(', ');
       return r.bmcs?.name ? `${r.bmcs.name}[${r.bmcs.bmc_code ?? ''}]` : 'BMC';
     };
-    const toText = (r: any): string => (r.is_transfer ? r.destination_name || '—' : unionName);
+    const toText = (r: any): string => (r.is_transfer ? r.destination_name || '—' : r.destination_id && r.destination ? r.destination : unionName);
     // The team that did the latest step (Gate, QC, Unloading ...), not the person
     const lastModified = (r: any): string => {
       if (r.is_transfer) return '—';
