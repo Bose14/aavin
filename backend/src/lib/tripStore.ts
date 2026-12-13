@@ -644,7 +644,8 @@ export function shapeTrip(trip: Record<string, any>, loadings: LoadingRow[], sta
   const compartments = buildCompartments(cells, sortedLoadings);
   const bmcDispatches = buildBmcDispatches(trip, sortedLoadings);
   const dcNumber = joinUnique(sortedLoadings.map((l) => l.dc_number));
-  const destination = trip.dairy_units?.name ? `${trip.dairy_units.name} Dairy` : 'Dairy';
+  const chosen = Array.isArray(trip.dairy_destinations) ? trip.dairy_destinations[0] : trip.dairy_destinations;
+  const destination = chosen?.name ? String(chosen.name) : trip.dairy_units?.name ? `${trip.dairy_units.name} Dairy` : 'Dairy';
   const loaded = round2(sortedLoadings.reduce((s, l) => s + Number(l.quantity_litres), 0));
   const dispatchFat = weighted(sortedLoadings, 'fat_pct');
   const dispatchSnf = weighted(sortedLoadings, 'snf_pct');
@@ -691,6 +692,7 @@ export function shapeTrip(trip: Record<string, any>, loadings: LoadingRow[], sta
     dispatch_ampm: ampm,
     quantity_dispatched: loaded,
     destination,
+    destination_id: trip.destination_id != null ? String(trip.destination_id) : null,
     dispatch_fat_pct: dispatchFat,
     dispatch_snf_pct: dispatchSnf,
     compartments,
@@ -718,7 +720,7 @@ export function shapeTrip(trip: Record<string, any>, loadings: LoadingRow[], sta
 // Trips: queries
 // ---------------------------------------------------------------------------
 
-const TRIP_SELECT = '*, tankers(id, id_token, vehicle_number), dairy_units(id, id_token, name)';
+const TRIP_SELECT = '*, tankers(id, id_token, vehicle_number), dairy_units(id, id_token, name), dairy_destinations(id, code, name)';
 
 export interface TripQuery {
   dairyUnitId: string;

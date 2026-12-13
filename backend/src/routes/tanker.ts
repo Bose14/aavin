@@ -1630,6 +1630,11 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
       return;
     }
 
+    // The destination chosen on the dispatch form (a trip value, not a stage field)
+    const bodyDestination = (req.body as { destination_id?: unknown }).destination_id;
+    const newDestinationId = bodyDestination !== undefined ? await resolveDestinationId(dairyUnitId, bodyDestination as string | null) : null;
+    if (newDestinationId) await setTripDestination(dairyUnitId, tripId, newDestinationId);
+
     // Values kept on the BMC loading rows (seal, dispatch time, DC number) first: it can refuse the change
     await correctTripLoadings(tripId, String(trip.date ?? ''), { ...plan.loadingPatch, dcNumber: plan.dcNumber });
     if (plan.dispatchEdits) await correctDispatchQuality(tripId, dairyUnitId, plan.dispatchEdits);
@@ -1668,7 +1673,7 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
         stage: stage_name,
         reason: reason.trim(),
         old_value: oldData,
-        new_value: changes,
+        new_value: newDestinationId ? { ...(changes ?? {}), destination_id: newDestinationId } : changes,
       },
       actor_id: req.user.id,
       actor_name: actorName(req, 'Admin'),

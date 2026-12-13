@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import SearchSelect from './SearchSelect';
+import { toOptions } from '../lib/searchOptions';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../lib/format';
@@ -188,6 +190,8 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
   const [modifyReason, setModifyReason] = useState('');
   const [modifyError, setModifyError] = useState('');
   const [savingModify, setSavingModify] = useState(false);
+  const [destinations, setDestinations] = useState<{ id: string; code: string; name: string }[]>([]);
+  const [modifyDestination, setModifyDestination] = useState('');
 
   const openModifyStage = (stage: any) => {
     if (!trip) return;
@@ -215,6 +219,10 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
     }
     setViewingStage(null);
     setModifyValues(initial);
+    setModifyDestination(trip.destination_id ? String(trip.destination_id) : '');
+    if (stage.key === 'vehicle_entered') {
+      api.get<{ id: string; code: string; name: string }[]>('/tanker/destinations').then((r) => setDestinations(r.data || [])).catch(() => setDestinations([]));
+    }
     setModifyReason('');
     setModifyError('');
     setModifyingStage(stage);
@@ -249,6 +257,9 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
         stage_name: modifyingStage.key,
         changes,
         reason: modifyReason.trim(),
+        ...(modifyingStage.key === 'vehicle_entered' && modifyDestination && modifyDestination !== String(trip.destination_id ?? '')
+          ? { destination_id: modifyDestination }
+          : {}),
       });
       const stageTitle = modifyingStage.title;
       setModifyingStage(null);
@@ -659,6 +670,17 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
               {modifyError && <div style={{ marginBottom: 12 }}><ErrorBanner message={modifyError} /></div>}
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, padding: 12, background: '#f8fafc', borderRadius: 8, marginBottom: 14 }}>
+                {modifyingStage.key === 'vehicle_entered' && destinations.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>Destination</label>
+                    <SearchSelect
+                      value={modifyDestination}
+                      onChange={setModifyDestination}
+                      placeholder="Select destination…"
+                      options={toOptions(destinations, (d) => String(d.id), (d) => `${d.code} – ${d.name}`, 'Select destination…')}
+                    />
+                  </div>
+                )}
                 {Object.keys(modifyValues).map((k) => (
                   <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
