@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import api from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
 import { MotionModal } from './Motion';
+import SearchSelect from './SearchSelect';
+import { toOptions } from '../lib/searchOptions';
 
 export const VEHICLE_CAPACITIES_KG = [
   1400, 5000, 8000, 9000, 9100, 9200, 9500, 10000, 11000, 11600,
@@ -26,7 +28,10 @@ export interface TankerEditData {
   number_of_cells: number;
   supplier_name: string;
   contract_period?: string | null;
+  destination_id?: string | null;
 }
+
+interface DestinationOption { id: string; code: string; name: string }
 
 interface Props {
   isOpen: boolean;
@@ -49,6 +54,15 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
   const [numberOfCells, setNumberOfCells] = useState(initial ? String(initial.number_of_cells) : '');
   const [unionName, setUnionName] = useState(initial?.supplier_name ?? '');
   const [contractPeriod, setContractPeriod] = useState(initial?.contract_period ?? '');
+  const [destinationId, setDestinationId] = useState(initial?.destination_id ?? '');
+  const [destinations, setDestinations] = useState<DestinationOption[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    api.get<DestinationOption[]>('/tanker/destinations').then((r) => { if (!cancelled) setDestinations(r.data || []); }).catch(() => { /* optional */ });
+    return () => { cancelled = true; };
+  }, [isOpen]);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -96,6 +110,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
         number_of_cells: Number(numberOfCells),
         supplier_name: unionName.trim(),
         contract_period: contractPeriod.trim() || null,
+        destination_id: destinationId || null,
       };
       const res = initial ? await api.put(`/tanker/registered/${initial.id}`, body) : await api.post('/tanker/create', body);
       onSuccess(res.data || { vehicle_number: vehicleNo.trim().toUpperCase() });
@@ -281,6 +296,17 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
                 style={inputStyle}
               />
               <span style={{ color: '#ef4444', fontWeight: 700 }}>*</span>
+            </div>
+
+            <label style={labelStyle}>Destination</label>
+            <div>
+              <SearchSelect
+                value={String(destinationId ?? '')}
+                onChange={setDestinationId}
+                style={{ width: 250 }}
+                placeholder={destinations.length === 0 ? 'No destinations set up' : 'Select destination…'}
+                options={toOptions(destinations, (d) => String(d.id), (d) => `${d.code} – ${d.name}`, 'Select destination…')}
+              />
             </div>
 
             <label style={labelStyle}>Contract Period</label>
