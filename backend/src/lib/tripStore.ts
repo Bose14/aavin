@@ -344,6 +344,16 @@ export interface SimpleTankerCreateInput {
   number_of_cells: 1 | 2 | 3;
   supplier_name: string;
   contract_period?: string | null;
+  destination_id?: string | null;
+}
+
+/** A destination id of this dairy unit, or null when none was chosen. */
+async function checkedDestination(dairyUnitId: string, destinationId?: string | null): Promise<string | null> {
+  const id = destinationId != null && String(destinationId) !== '' ? String(destinationId) : null;
+  if (!id) return null;
+  const found = (await listDestinations(dairyUnitId)).some((d) => String(d.id) === id);
+  if (!found) throw new DispatchError('Select a destination of this dairy unit');
+  return id;
 }
 
 /** Create a new tanker from the Admin "Create Tanker" dialog without requiring route/destination upfront. */
@@ -376,7 +386,9 @@ export async function createSimpleTanker(dairyUnitId: string, input: SimpleTanke
     back_cell_capacity: backCap,
   });
 
+  const destinationId = await checkedDestination(dairyUnitId, input.destination_id);
   const baseRow: Record<string, unknown> = {
+    ...(destinationId ? { destination_id: destinationId } : {}),
     vehicle_number: vehicle,
     contractor_name: input.contractor_name.trim(),
     supplier_name: input.supplier_name.trim(),
@@ -437,6 +449,7 @@ export async function updateSimpleTanker(dairyUnitId: string, tankerId: string, 
     from_date: input.from_date.trim(),
     ownership_type: input.ownership_type?.trim() || null,
     contract_period: input.contract_period?.trim() || null,
+    destination_id: await checkedDestination(dairyUnitId, input.destination_id),
   };
   const existingTotal = existing.cells.reduce((sum, c) => sum + Number(c.capacity_litres || 0), 0);
   if (numCells !== existing.number_of_cells || totalCap !== existingTotal) {

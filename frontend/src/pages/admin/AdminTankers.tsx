@@ -86,6 +86,7 @@ export default function AdminTankers() {
         number_of_cells: editing.number_of_cells,
         supplier_name: editing.supplier_name,
         contract_period: editing.contract_period,
+        destination_id: editing.destination_id,
       }
     : null;
 

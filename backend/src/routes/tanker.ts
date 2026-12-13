@@ -349,6 +349,7 @@ router.put('/registered/:id', requireRole('admin'), async (req, res) => {
       number_of_cells: Number(b.number_of_cells) as 1 | 2 | 3,
       supplier_name: String(b.supplier_name ?? ''),
       contract_period: b.contract_period ? String(b.contract_period) : null,
+      destination_id: b.destination_id ? String(b.destination_id) : null,
     });
     res.json(out);
   } catch (err) {
@@ -464,6 +465,7 @@ router.post('/create', requireRole('admin', 'gate', 'bmc'), async (req, res) => 
       number_of_cells: cells as 1 | 2 | 3,
       supplier_name: String(supplier_name),
       contract_period: contract_period ? String(contract_period) : null,
+      destination_id: req.body?.destination_id ? String(req.body.destination_id) : null,
     });
 
     res.status(201).json(created);
