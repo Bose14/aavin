@@ -1187,7 +1187,13 @@ export async function correctDispatchQuality(tripId: string, dairyUnitId: string
   if (error) throw new Error(error.message);
   const rows = data ?? [];
   for (const e of edits) {
-    const group = rows.filter((r) => `${r.cell_key}|${r.bmc_id}|${r.dc_number}` === e.key);
+    let group = rows.filter((r) => `${r.cell_key}|${r.bmc_id}|${r.dc_number}` === e.key);
+    if (group.length === 0) {
+      // The DC number may have been changed in this same save (it is applied to the loading rows first): match on cell and BMC
+      const [cell, bmc] = e.key.split('|');
+      const byCellBmc = rows.filter((r) => `${r.cell_key}` === cell && String(r.bmc_id) === bmc);
+      if (byCellBmc.length > 0 && new Set(byCellBmc.map((r) => String(r.dc_number))).size === 1) group = byCellBmc;
+    }
     if (group.length === 0) throw new CorrectionError('A dispatch row no longer matches this tanker. Close the form and open it again.');
     const old = group.reduce((s, r) => s + Number(r.quantity_litres), 0);
     let left = round2(e.qty);
