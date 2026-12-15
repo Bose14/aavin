@@ -11,6 +11,8 @@ export interface GrossQualityRow {
   id: string;
   /** cell|bmc|dc of the BMC loading this row stands for (used when correcting the dispatch figures) */
   key?: string;
+  /** ids of the loading rows this row stands for: the correction addresses them by id */
+  loading_ids?: string[];
   cell: string; // 'FC' | 'MC' | 'BC'
   bmc: string;
   fat: string;
@@ -501,6 +503,7 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
         initialRows.push({
           id: `comp_${idx}`,
           key: c.key,
+          loading_ids: Array.isArray(c.loading_ids) ? c.loading_ids.map(String) : undefined,
           cell: cellLabel,
           bmc: (c.bmc_name || activeTanker.bmcs?.name || activeTanker.unit_name || '').toUpperCase(),
           fat: String(c.fat_pct ?? c.fat ?? activeTanker.dispatch_fat_pct ?? ''),
