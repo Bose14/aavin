@@ -105,7 +105,7 @@ export default function Login() {
           <h2>{ta ? 'மீண்டும் வருக!' : 'Welcome Back!'}</h2>
           <p className="login-sub">{ta ? 'தொடர உள்நுழையவும்' : 'Sign in to continue'}</p>
           <div className="login-rule" />
-          <form onSubmit={handleSubmit} className="login-form">
+          <form onSubmit={handleSubmit} className="login-form" data-no-confirm>
             <label className="login-field">
               <span className="login-field-icon"><Icon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></Icon></span>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={ta ? 'பயனர் பெயர் (மின்னஞ்சல்)' : 'Username (email)'} aria-label={ta ? 'மின்னஞ்சல்' : 'Username (email)'} autoComplete="username" required />

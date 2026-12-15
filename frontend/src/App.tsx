@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
+import FormBehavior from './components/FormBehavior';
 
 import Login from './pages/Login';
 import ChangePassword from './pages/ChangePassword';
@@ -69,6 +70,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
     <ClearCacheOnSignOut />
+    <FormBehavior />
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
