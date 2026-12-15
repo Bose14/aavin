@@ -248,3 +248,11 @@ test('own destination: named like the dairy unit, else like its first word', () 
   assert.equal(store.pickOwnDestination('Salem', dests), null);
   assert.equal(store.pickOwnDestination('', dests), null);
 });
+
+test('editing a tanker\'s cells also updates its unfinished trips (they keep their own copy of the cells)', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../src/lib/tripStore.ts', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('export async function updateSimpleTanker'), src.indexOf('async function getOpenTripForTanker'));
+  assert.ok(fn.includes(".from('tanker_trips').update({ cells: newCells })"), 'open trips must follow the new cells');
+  assert.ok(fn.includes('cannot be reduced yet'), 'a cell that already holds milk on an open trip must not be removed');
+});

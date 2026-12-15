@@ -451,8 +451,28 @@ export async function updateSimpleTanker(dairyUnitId: string, tankerId: string, 
     patch.total_capacity_litres = totalCap;
   }
 
+  // A trip keeps its own copy of the tanker's cells, so a trip still on the road or in the plant must follow the change
+  const newCells = patch.cells as TankerCell[] | undefined;
+  let openTripIds: number[] = [];
+  if (newCells) {
+    const { data: trips, error: tErr } = await supabase.from('tanker_trips').select('id').eq('tanker_id', existing.id).is('exited_at', null).neq('status', 'cancelled');
+    if (tErr) throw new Error(tErr.message);
+    openTripIds = (trips ?? []).map((t) => Number(t.id));
+    if (openTripIds.length > 0) {
+      const { data: used, error: uErr } = await supabase.from('trip_loadings').select('cell_key').in('trip_id', openTripIds);
+      if (uErr) throw new Error(uErr.message);
+      const keep = new Set(newCells.map((c) => c.cell_key));
+      const lost = [...new Set((used ?? []).map((r) => String(r.cell_key)))].filter((k) => !keep.has(k as TankerCell['cell_key']));
+      if (lost.length > 0) throw new DispatchError(`This tanker has milk loaded in cell ${lost.join(', ')} on a trip that is not finished, so its cells cannot be reduced yet.`, 409);
+    }
+  }
+
   const { error } = await supabase.from('tankers').update(patch).eq('id', existing.id).eq('dairy_unit_id', dairyUnitId);
   if (error) throw new Error(error.message);
+  if (newCells && openTripIds.length > 0) {
+    const { error: cErr } = await supabase.from('tanker_trips').update({ cells: newCells }).in('id', openTripIds).eq('dairy_unit_id', dairyUnitId);
+    if (cErr) throw new Error(cErr.message);
+  }
   const saved = (await listTankers(dairyUnitId)).find((t) => t.id === existing.id);
   if (!saved) throw new DispatchError('Tanker not found', 404);
   return saved;
