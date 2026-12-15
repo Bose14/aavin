@@ -411,6 +411,73 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
     return tankers[0] || null;
   }, [selectedTankerId, tankers, gateSubTab, receiptWaiters, grossWaiters, tareWaiters, exitWaiters]);
 
+  /** The Dispatch Quality rows of the gross-weight form, built from this tanker's own loading rows. */
+  const applyGrossRows = (t: any) => {
+    const resolvedDc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || t.stage_data?.vehicle_entered?.dc_number || '';
+    const dispQty = t.quantity_dispatched ?? t.stage_data?.dispatch_qty ?? 0;
+    const initialRows: GrossQualityRow[] = [];
+    const comps = t.compartments || t.stage_data?.compartments;
+    if (comps && Array.isArray(comps) && comps.length > 0) {
+      comps.forEach((c: any, idx: number) => {
+        const rawCell = c.cell ?? c.cell_key;
+        let cellLabel = 'FC';
+        if (rawCell && ['FC', 'MC', 'BC'].includes(String(rawCell).toUpperCase())) {
+          cellLabel = String(rawCell).toUpperCase();
+        } else if (comps.length === 3) {
+          cellLabel = idx === 0 ? 'FC' : idx === 1 ? 'MC' : 'BC';
+        } else if (comps.length === 2) {
+          cellLabel = idx === 0 ? 'FC' : 'BC';
+        }
+
+        initialRows.push({
+          id: `comp_${idx}`,
+          key: c.key,
+          loading_ids: Array.isArray(c.loading_ids) ? c.loading_ids.map(String) : undefined,
+          cell: cellLabel,
+          bmc: (c.bmc_name || t.bmcs?.name || t.unit_name || '').toUpperCase(),
+          fat: String(c.fat_pct ?? c.fat ?? t.dispatch_fat_pct ?? ''),
+          snf: String(c.snf_pct ?? c.snf ?? t.dispatch_snf_pct ?? ''),
+          temp: String(c.temperature ?? c.temp ?? '4.0'),
+          qty: String(c.quantity_litres ?? c.qty ?? (dispQty > 0 ? Math.round(dispQty / comps.length) : '')),
+          dcNo: c.dc_number || resolvedDc || '',
+          cob: c.cob ?? '',
+          manhole_seal: c.seal_number ?? '',
+          valve_seal: c.valve_seal_no ?? '',
+          advice_no: c.advice_no ?? '',
+        });
+      });
+    } else {
+      const defaultBmc = (t.bmcs?.name || t.unit_name || '').toUpperCase();
+      const defaultFat = t.dispatch_fat_pct != null ? String(t.dispatch_fat_pct) : '';
+      const defaultSnf = t.dispatch_snf_pct != null ? String(t.dispatch_snf_pct) : '';
+      initialRows.push({
+        id: 'fc_1',
+        cell: 'FC',
+        bmc: defaultBmc,
+        fat: defaultFat,
+        snf: defaultSnf,
+        temp: '4.0',
+        qty: dispQty > 0 ? String(Math.round(dispQty / 2)) : '',
+        dcNo: resolvedDc || '',
+      });
+      initialRows.push({
+        id: 'bc_1',
+        cell: 'BC',
+        bmc: defaultBmc,
+        fat: defaultFat,
+        snf: defaultSnf,
+        temp: '4.0',
+        qty: dispQty > 0 ? String(Math.round(dispQty / 2)) : '',
+        dcNo: resolvedDc || '',
+      });
+    }
+    const activeCellsCount = (['FC', 'MC', 'BC'] as const).filter((cellKey) =>
+      initialRows.some((r) => r.cell === cellKey)
+    ).length;
+    setNumberOfCells(Math.min(3, Math.max(1, activeCellsCount)));
+    setGrossQualityRows(initialRows);
+  };
+
   // Pre-populate form when activeTanker changes (guarded to avoid wiping active edits or polling reset)
   useEffect(() => {
     if (!activeTanker) return;
@@ -486,67 +553,7 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
     setGrossDispatchQty(dispQty > 0 ? String(dispQty) : '');
 
     // Build quality rows
-    const initialRows: GrossQualityRow[] = [];
-    const comps = activeTanker.compartments || activeTanker.stage_data?.compartments;
-    if (comps && Array.isArray(comps) && comps.length > 0) {
-      comps.forEach((c: any, idx: number) => {
-        const rawCell = c.cell ?? c.cell_key;
-        let cellLabel = 'FC';
-        if (rawCell && ['FC', 'MC', 'BC'].includes(String(rawCell).toUpperCase())) {
-          cellLabel = String(rawCell).toUpperCase();
-        } else if (comps.length === 3) {
-          cellLabel = idx === 0 ? 'FC' : idx === 1 ? 'MC' : 'BC';
-        } else if (comps.length === 2) {
-          cellLabel = idx === 0 ? 'FC' : 'BC';
-        }
-
-        initialRows.push({
-          id: `comp_${idx}`,
-          key: c.key,
-          loading_ids: Array.isArray(c.loading_ids) ? c.loading_ids.map(String) : undefined,
-          cell: cellLabel,
-          bmc: (c.bmc_name || activeTanker.bmcs?.name || activeTanker.unit_name || '').toUpperCase(),
-          fat: String(c.fat_pct ?? c.fat ?? activeTanker.dispatch_fat_pct ?? ''),
-          snf: String(c.snf_pct ?? c.snf ?? activeTanker.dispatch_snf_pct ?? ''),
-          temp: String(c.temperature ?? c.temp ?? '4.0'),
-          qty: String(c.quantity_litres ?? c.qty ?? (dispQty > 0 ? Math.round(dispQty / comps.length) : '')),
-          dcNo: c.dc_number || resolvedDc || '',
-          cob: c.cob ?? '',
-          manhole_seal: c.seal_number ?? '',
-          valve_seal: c.valve_seal_no ?? '',
-          advice_no: c.advice_no ?? '',
-        });
-      });
-    } else {
-      const defaultBmc = (activeTanker.bmcs?.name || activeTanker.unit_name || '').toUpperCase();
-      const defaultFat = activeTanker.dispatch_fat_pct != null ? String(activeTanker.dispatch_fat_pct) : '';
-      const defaultSnf = activeTanker.dispatch_snf_pct != null ? String(activeTanker.dispatch_snf_pct) : '';
-      initialRows.push({
-        id: 'fc_1',
-        cell: 'FC',
-        bmc: defaultBmc,
-        fat: defaultFat,
-        snf: defaultSnf,
-        temp: '4.0',
-        qty: dispQty > 0 ? String(Math.round(dispQty / 2)) : '',
-        dcNo: resolvedDc || '',
-      });
-      initialRows.push({
-        id: 'bc_1',
-        cell: 'BC',
-        bmc: defaultBmc,
-        fat: defaultFat,
-        snf: defaultSnf,
-        temp: '4.0',
-        qty: dispQty > 0 ? String(Math.round(dispQty / 2)) : '',
-        dcNo: resolvedDc || '',
-      });
-    }
-    const activeCellsCount = (['FC', 'MC', 'BC'] as const).filter((cellKey) =>
-      initialRows.some((r) => r.cell === cellKey)
-    ).length;
-    setNumberOfCells(Math.min(3, Math.max(1, activeCellsCount)));
-    setGrossQualityRows(initialRows);
+    applyGrossRows(activeTanker);
 
     // Tare Weight Form pre-fills
     setTareVehicleNo(vNo);
@@ -638,6 +645,8 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
       const m = stageMoment(t, 'gross_weight', 'gross_date', 'entry_time');
       if (m) { setGrossDate(m.date); setGrossEntryTime(m.time); setGrossEntryAmPm(m.ampm); }
     }
+    // Rows come from this tanker, never from the one the page last pre-filled
+    applyGrossRows(t);
     setShowGrossModal(true);
   };
 
