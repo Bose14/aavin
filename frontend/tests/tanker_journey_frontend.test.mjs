@@ -583,3 +583,9 @@ test('BMC login nav: Abstract, Detailed, Analytics, Tanker Dispatch (no My Recor
   assert.ok(unitNav.indexOf('Tanker Dispatch') < unitNav.indexOf('BMC Abstract Report'), 'Tanker Dispatch is the first menu item');
   assert.ok(fs.readFileSync(path.resolve(__dirname, '../src/components/ProtectedRoute.tsx'), 'utf8').includes("return '/bmc/dispatch'"), 'BMC lands on Tanker Dispatch');
 });
+
+test('Gross weight form rows are built from the opened tanker, not from the last pre-filled one', () => {
+  const src = fs.readFileSync(new URL('../src/pages/plant/gate/useGateOperations.tsx', import.meta.url), 'utf8');
+  const open = src.slice(src.indexOf('const openGrossModal'), src.indexOf('const openTareModal'));
+  assert.ok(open.includes('applyGrossRows(t)'), 'openGrossModal must rebuild the dispatch rows from the tanker it opens');
+});
