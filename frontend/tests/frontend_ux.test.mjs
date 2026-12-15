@@ -309,3 +309,13 @@ test('shared form kit and sheet report page render with the standard classes', (
   const page = renderToStaticMarkup(React.createElement(LanguageProvider, null, React.createElement(SheetReportPage, { cfg })));
   assert.ok(page.includes('Sample Report') && page.includes('rf-bar') && page.includes('Download Excel') && page.includes('Download PDF'));
 });
+
+test('Forms: Enter moves to the next field, submit asks for confirmation, decimals stop at 2', () => {
+  const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const fb = read('components/FormBehavior.tsx');
+  assert.ok(fb.includes("e.key !== 'Enter'") && fb.includes('nextField'), 'Enter must move to the next field');
+  assert.ok(fb.includes("addEventListener('submit'") && fb.includes('ConfirmDialog'), 'submit must go through a confirmation');
+  assert.ok(fb.includes('Math.max(2, fromStep)'), 'decimals default to 2');
+  assert.ok(read('App.tsx').includes('<FormBehavior />'), 'App must mount FormBehavior');
+  assert.ok(read('pages/Login.tsx').includes('data-no-confirm'), 'login must not ask to confirm');
+});
