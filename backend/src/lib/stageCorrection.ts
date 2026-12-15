@@ -26,6 +26,7 @@ export interface CorrectionPlan {
   dcNumber?: string;
   /** New litres / fat / SNF / temperature of what each BMC loaded into each cell (gross weight form). */
   dispatchEdits?: Array<{
+    loading_ids?: string[];
     key: string; qty: number; fat: number; snf: number; temp: number | null;
     cob?: 'Negative' | 'Positive' | null; manhole_seal?: string | null; valve_seal?: string | null; advice_no?: string | null;
   }>;
@@ -125,6 +126,7 @@ export function planCorrection(input: {
       if (r.manhole_seal !== undefined) edit.manhole_seal = has(r.manhole_seal) ? text(r.manhole_seal).toUpperCase() : null;
       if (r.valve_seal !== undefined) edit.valve_seal = has(r.valve_seal) ? text(r.valve_seal).toUpperCase() : null;
       if (r.advice_no !== undefined) edit.advice_no = has(r.advice_no) ? text(r.advice_no).toUpperCase() : null;
+      if (Array.isArray(r.loading_ids)) edit.loading_ids = (r.loading_ids as unknown[]).map(String);
       edits.push(edit);
     }
     if (edits.length) { plan.dispatchEdits = edits; plan.refreshAck = true; }

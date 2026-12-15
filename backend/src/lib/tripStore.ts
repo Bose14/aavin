@@ -546,6 +546,8 @@ export interface Compartment {
   quantity_litres: number; capacity_litres: TankerCell['capacity_litres']; fat_pct: number | null; snf_pct: number | null;
   seal_number: string | null; valve_seal_no: string | null; advice_no: string | null; cob: string | null; milk_type: ReturnType<typeof milkTypeToLabel>;
   temperature: number | null; bmc_id: string; bmc_name: string; dc_number: string;
+  /** Ids of the loading rows (trip_loadings.id) this compartment is made of: corrections address rows by these */
+  loading_ids: string[];
 }
 
 export function buildCompartments(cells: TankerCell[], loadings: LoadingRow[]): Compartment[] {
@@ -582,6 +584,7 @@ export function buildCompartments(cells: TankerCell[], loadings: LoadingRow[]): 
         bmc_id: String(last.bmc_id),
         bmc_name: bmcLabel(last),
         dc_number: last.dc_number,
+        loading_ids: rows.map((r) => String(r.id)),
       });
     }
   }
@@ -1174,6 +1177,8 @@ export interface DispatchEdit {
   valve_seal?: string | null;
   /** The BMC's advice number on the note: applies to every cell that BMC loaded on this DC. */
   advice_no?: string | null;
+  /** The loading row ids (trip_loadings.id) this row stands for. Used first; `key` is only the fallback. */
+  loading_ids?: string[];
 }
 
 /**
@@ -1187,7 +1192,9 @@ export async function correctDispatchQuality(tripId: string, dairyUnitId: string
   if (error) throw new Error(error.message);
   const rows = data ?? [];
   for (const e of edits) {
-    let group = rows.filter((r) => `${r.cell_key}|${r.bmc_id}|${r.dc_number}` === e.key);
+    const wanted = new Set((e.loading_ids ?? []).map(String));
+    let group = wanted.size > 0 ? rows.filter((r) => wanted.has(String(r.id))) : [];
+    if (group.length === 0) group = rows.filter((r) => `${r.cell_key}|${r.bmc_id}|${r.dc_number}` === e.key);
     if (group.length === 0) {
       // The DC number may have been changed in this same save (it is applied to the loading rows first): match on cell and BMC
       const [cell, bmc] = e.key.split('|');
