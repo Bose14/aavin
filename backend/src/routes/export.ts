@@ -369,7 +369,7 @@ router.get('/gate-pass/:id', async (req, res) => {
       sl_no: gp.sl_no || '1)',
       item: gp.item || 'EMPTY TANKER',
       quantity: gp.quantity != null ? String(gp.quantity) : '1',
-      purpose: gp.purpose || (trip.destination ? `TO ${trip.destination.toUpperCase()}` : 'TO BMC'),
+      purpose: gp.purpose || 'BMC ROUTE',
       whether_returnable: gp.whether_returnable || 'Returnable',
       to_whom_issued: gp.to_whom_issued || trip.driver_name || 'Driver',
       issued_by: gp.issued_by || 'Lab',
