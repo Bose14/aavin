@@ -155,7 +155,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
   const [gatePassSlNo, setGatePassSlNo] = useState('1)');
   const [gatePassItem, setGatePassItem] = useState('EMPTY TANKER');
   const [gatePassQty, setGatePassQty] = useState('1');
-  const [gatePassPurpose, setGatePassPurpose] = useState('TO BMC');
+  const [gatePassPurpose, setGatePassPurpose] = useState('BMC ROUTE');
   const [gatePassReturnable, setGatePassReturnable] = useState('Returnable');
   const [gatePassToWhom, setGatePassToWhom] = useState('');
   const [gatePassIssuedBy, setGatePassIssuedBy] = useState('Lab');
@@ -682,8 +682,8 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     setGatePassSlNo(existing.sl_no || '1)');
     setGatePassItem(existing.item || 'EMPTY TANKER');
     setGatePassQty(existing.quantity || '1');
-    const bmcName = t.bmcs?.name ? `TO ${t.bmcs.name.toUpperCase()}` : 'TO BMC';
-    setGatePassPurpose(existing.purpose || bmcName);
+    // Never the village or route name: the purpose is the general term
+    setGatePassPurpose(existing.purpose || 'BMC ROUTE');
     setGatePassReturnable(existing.whether_returnable || 'Returnable');
 
     const driver = t.driver_name || t.stage_data?.vehicle_entered?.driver_name || 'S. PERIYASAMY';
@@ -997,7 +997,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
           <td style="text-align: center;">${passData.sl_no || '1)'}</td>
           <td>${passData.item || 'EMPTY TANKER'}</td>
           <td style="text-align: center;">${passData.quantity || '1'}</td>
-          <td>${passData.purpose || 'TO BMC'}</td>
+          <td>${passData.purpose || 'BMC ROUTE'}</td>
           <td style="text-align: center;">${passData.whether_returnable || 'Returnable'}</td>
         </tr>
       </tbody>
@@ -1089,7 +1089,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
             sl_no: gp.sl_no || '1)',
             item: gp.item || 'EMPTY TANKER',
             quantity: gp.quantity || '1',
-            purpose: gp.purpose || (t?.bmcs?.name ? `TO ${t.bmcs.name.toUpperCase()}` : 'TO BMC'),
+            purpose: gp.purpose || 'BMC ROUTE',
             whether_returnable: gp.whether_returnable || 'Returnable',
             to_whom_issued: gp.to_whom_issued || t?.driver_name || '—',
             issued_by: gp.issued_by || 'Lab',
@@ -1112,7 +1112,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
               sl_no: '1)',
               item: 'EMPTY TANKER',
               quantity: '1',
-              purpose: t?.bmcs?.name ? `TO ${t.bmcs.name.toUpperCase()}` : 'TO BMC',
+              purpose: 'BMC ROUTE',
               whether_returnable: 'Returnable',
               to_whom_issued: t?.driver_name || '—',
               issued_by: 'Lab',

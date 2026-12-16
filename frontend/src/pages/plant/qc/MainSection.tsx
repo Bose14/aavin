@@ -532,7 +532,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                         const gp = t.gate_pass || t.stage_data?.gate_pass || {};
                         const gpNo = gp.gate_pass_no || t.gate_pass_no || '000001';
                         const driver = gp.to_whom_issued || t.driver_name || '—';
-                        const purpose = gp.purpose || (t.bmcs?.name ? `TO ${t.bmcs.name.toUpperCase()}` : 'TO BMC');
+                        const purpose = gp.purpose || 'BMC ROUTE';
                         const isExited = t.journey?.tripStatus === 'exited' || t.stage_data?.vehicle_exit != null;
 
                         return (

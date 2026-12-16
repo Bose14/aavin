@@ -1081,7 +1081,7 @@ router.post('/:id/gate-pass', async (req, res) => {
       sl_no: payload.sl_no || '1)',
       item: payload.item || 'EMPTY TANKER',
       quantity: payload.quantity != null ? String(payload.quantity) : '1',
-      purpose: payload.purpose || (trip.destination ? `TO ${trip.destination.toUpperCase()}` : 'TO BMC'),
+      purpose: payload.purpose || 'BMC ROUTE',
       whether_returnable: payload.whether_returnable || 'Returnable',
       to_whom_issued: payload.to_whom_issued || trip.driver_name || 'Driver',
       issued_by: payload.issued_by || 'Lab',

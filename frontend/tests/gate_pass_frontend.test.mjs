@@ -52,7 +52,7 @@ test('3. QCLab Gate Pass sub-tab, queue conditions and authentic yellow modal sl
   assert.ok(qcContent.includes('GATE PASS'), 'Modal voucher must contain GATE PASS header from photo');
   assert.ok(qcContent.includes('Whether returnable'), 'Modal voucher must have Whether returnable column');
   assert.ok(qcContent.includes('EMPTY TANKER'), 'Modal voucher must default item to EMPTY TANKER');
-  assert.ok(qcContent.includes('TO BMC'), 'Modal voucher must default purpose to TO BMC');
+  assert.ok(qcContent.includes("useState('BMC ROUTE')") && !qcContent.includes('TO BMC'), 'Gate pass purpose must default to the general term BMC ROUTE, never a village or route name');
   assert.ok(qcContent.includes('Issuing Officer'), 'Modal voucher must have Issuing Officer signature');
   assert.ok(qcContent.includes('Security'), 'Modal voucher must have Security signature');
   for (const d of ['Stores', 'CC', 'TPT', 'ADM', 'Lab', 'P&I', 'DG', 'QC', 'Engg']) {

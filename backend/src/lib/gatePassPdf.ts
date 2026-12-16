@@ -154,7 +154,7 @@ export function buildGatePassPdf(input: GatePassPdfInput): Promise<Buffer> {
     doc.text(input.sl_no || '1)', colX[0], rowY, { width: colX[1] - colX[0], align: 'center' });
     doc.text((input.item || 'EMPTY TANKER').toUpperCase(), colX[1] + 6, rowY, { width: colX[2] - colX[1] - 12 });
     doc.text(input.quantity || '1', colX[2], rowY, { width: colX[3] - colX[2], align: 'center' });
-    doc.text((input.purpose || 'TO BMC').toUpperCase(), colX[3] + 6, rowY, { width: colX[4] - colX[3] - 12 });
+    doc.text((input.purpose || 'BMC ROUTE').toUpperCase(), colX[3] + 6, rowY, { width: colX[4] - colX[3] - 12 });
     doc.text(input.whether_returnable || 'Returnable', colX[4] + 6, rowY, { width: colX[5] - colX[4] - 12 });
 
     // 8. Bottom Details Section
