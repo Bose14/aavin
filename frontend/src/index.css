@@ -1033,3 +1033,30 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
   .ls-features svg { width: 30px; height: 30px; }
   .login-card { max-width: 520px; }
 }
+
+/* ---- Phones: popup forms ----
+   The gate, QC and unloading popups lay each field out as "label 220px | control" and the Create Tanker form as
+   "170px | field"; on a phone that is wider than the screen. Below 640px a label sits above its field, fixed-width
+   controls shrink to the screen and every control is tall enough to tap. */
+@media (max-width: 640px) {
+  [aria-modal="true"] form label[style*="width: 220px"],
+  [aria-modal="true"] form label[style*="width: 200px"] {
+    width: 100% !important; flex: 0 0 100%; margin-bottom: 4px; text-align: left;
+  }
+  [aria-modal="true"] form div:has(> label[style*="width: 220px"]),
+  [aria-modal="true"] form div:has(> label[style*="width: 200px"]) {
+    flex-wrap: wrap; align-items: flex-start !important;
+  }
+  [aria-modal="true"] form div:has(> label[style*="width: 220px"]) > :not(label) { min-width: 0; max-width: 100%; flex: 1 1 100%; }
+  [aria-modal="true"] form input:not([type="checkbox"]):not([type="radio"]),
+  [aria-modal="true"] form select { max-width: 100%; min-height: 40px; }
+  [aria-modal="true"] form textarea { max-width: 100%; }
+  /* Create / Edit Tanker */
+  .tanker-form-grid { grid-template-columns: 1fr !important; row-gap: 0.35rem !important; }
+  .tanker-form-grid > label { text-align: left !important; padding-right: 0 !important; margin-top: 0.4rem; }
+  .tanker-form-grid input, .tanker-form-grid select { width: 100% !important; min-width: 0; flex: 1 1 auto; }
+  [aria-modal="true"] form .tanker-form-grid > div[style*="display: flex"] { flex-wrap: nowrap !important; min-width: 0; }
+  /* popup header bars and action rows wrap instead of overflowing */
+  [aria-modal="true"] [style*="justify-content: flex-end"] { flex-wrap: wrap; }
+  [aria-modal="true"] button { min-height: 40px; }
+}

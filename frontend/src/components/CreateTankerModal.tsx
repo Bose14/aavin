@@ -172,7 +172,7 @@ export default function CreateTankerModal({ isOpen, onClose, onSuccess, zIndex =
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '170px 1fr', rowGap: '0.75rem', alignItems: 'center' }}>
+          <div className="tanker-form-grid" style={{ display: 'grid', gridTemplateColumns: '170px 1fr', rowGap: '0.75rem', alignItems: 'center' }}>
             <label style={labelStyle}>Vehicle No</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <input
