@@ -1059,4 +1059,9 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
   /* popup header bars and action rows wrap instead of overflowing */
   [aria-modal="true"] [style*="justify-content: flex-end"] { flex-wrap: wrap; }
   [aria-modal="true"] button { min-height: 40px; }
+  /* A long popup scrolls inside the screen: keep its title bar (and the close button) in view while scrolling */
+  [aria-modal="true"] > div:not([style*="max-height"]) { overflow: visible !important; }
+  [aria-modal="true"] > div:not([style*="max-height"]) > div[style*="rgb(82, 82, 91)"] {
+    position: sticky; top: 0; z-index: 20; border-radius: 8px 8px 0 0;
+  }
 }
