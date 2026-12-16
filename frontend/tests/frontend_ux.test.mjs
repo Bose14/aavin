@@ -320,3 +320,13 @@ test('Forms: Enter moves to the next field, submit asks for confirmation, decima
   assert.ok(read('App.tsx').includes('<FormBehavior />'), 'App must mount FormBehavior');
   assert.ok(read('pages/Login.tsx').includes('data-no-confirm'), 'login must not ask to confirm');
 });
+
+test('Dispatch forms offer only the cells of the chosen tanker', () => {
+  const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  for (const f of ['components/ReceiptEntryModal.tsx', 'components/CcToCcForm.tsx']) {
+    const src = read(f);
+    assert.ok(src.includes('tankerCellKeys') && src.includes('cellKeys.map'), `${f} must list the tanker's own cells`);
+    assert.ok(!src.includes('ALL_CELLS'), `${f} must not offer all three cells`);
+  }
+  assert.ok(read('pages/plant/gate/EntryModal.tsx').includes('tankerCellKeys({ cells: activeTanker.cells })'), 'Add BMC must use the trip\'s cells');
+});

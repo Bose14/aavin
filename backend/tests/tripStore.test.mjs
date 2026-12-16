@@ -256,3 +256,14 @@ test('editing a tanker\'s cells also updates its unfinished trips (they keep the
   assert.ok(fn.includes(".from('tanker_trips').update({ cells: newCells })"), 'open trips must follow the new cells');
   assert.ok(fn.includes('cannot be reduced yet'), 'a cell that already holds milk on an open trip must not be removed');
 });
+
+test('a tanker only accepts the cells it was created with', async () => {
+  const { assertCellsOnTanker, cellsFromRegistration } = await import('../dist/lib/tripStore.js');
+  const two = cellsFromRegistration({ number_of_cells: 2, front_cell_capacity: 6000, back_cell_capacity: 6000 });
+  assert.deepEqual(two.map((c) => c.cell_key), ['FC', 'BC']);
+  const three = cellsFromRegistration({ number_of_cells: 3, front_cell_capacity: 4000, middle_cell_capacity: 4000, back_cell_capacity: 4000 });
+  assert.deepEqual(three.map((c) => c.cell_key), ['FC', 'MC', 'BC']);
+  assert.doesNotThrow(() => assertCellsOnTanker(two, ['FC', 'BC'], 'TN1'));
+  assert.throws(() => assertCellsOnTanker(two, ['FC', 'MC'], 'TN1'), /MC cannot be used/);
+  assert.doesNotThrow(() => assertCellsOnTanker(three, ['MC'], 'TN1'));
+});

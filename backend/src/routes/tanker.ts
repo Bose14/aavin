@@ -43,6 +43,7 @@ import {
   correctTripLoadings,
   correctDispatchQuality,
   addTripLoadings,
+  assertCellsOnTanker,
   istTimestamp,
   receiveTankerNote,
   bmcDispatchNote,
@@ -861,6 +862,7 @@ router.post('/', requireRole('admin', 'gate'), async (req, res) => {
       return;
     }
 
+    assertCellsOnTanker(tanker.cells, loadings.map((l) => l.cell_key), tanker.vehicle_number);
     const tripId = await dispatchToTanker({
       tankerId: tanker.id,
       bmcId: String(bmcId),
@@ -924,6 +926,7 @@ router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
       res.status(404).json({ error: `Tanker ${plan.tanker_number} is not registered for this dairy unit` });
       return;
     }
+    assertCellsOnTanker(tanker.cells, plan.lines.flatMap((l) => l.loadings.map((x) => x.cell_key)), tanker.vehicle_number);
     const destinationId = await resolveDestinationId(dairyUnitId, req.body?.destination_id);
     const userName = actorName(req, 'Staff');
     const tripId = await receiveTankerNote({
@@ -999,6 +1002,7 @@ router.post('/bmc-dispatch', requireRole('bmc'), async (req, res) => {
     const tanker = await findTanker(dairyUnitId, plan.tanker_number);
     if (!tanker) { res.status(404).json({ error: `Tanker ${plan.tanker_number} is not registered for this dairy unit` }); return; }
     const line = plan.lines[0];
+    assertCellsOnTanker(tanker.cells, line.loadings.map((x) => x.cell_key), tanker.vehicle_number);
     const destinationId = await resolveDestinationId(dairyUnitId, b.destination_id);
     const tripId = await bmcDispatchNote({
       tankerId: tanker.id,
