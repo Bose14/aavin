@@ -115,6 +115,7 @@ export default function FormBehavior() {
       title="Confirm submit"
       message="Please check the details. Do you want to submit this form?"
       confirmLabel="Yes, submit"
+      zIndex={100000}
       onConfirm={confirm}
       onCancel={() => setPending(null)}
     />

@@ -316,6 +316,7 @@ test('Forms: Enter moves to the next field, submit asks for confirmation, decima
   assert.ok(fb.includes("e.key !== 'Enter'") && fb.includes('nextField'), 'Enter must move to the next field');
   assert.ok(fb.includes("addEventListener('submit'") && fb.includes('ConfirmDialog'), 'submit must go through a confirmation');
   assert.ok(fb.includes('Math.max(2, fromStep)'), 'decimals default to 2');
+  assert.ok(fb.includes('zIndex={100000}'), 'the confirmation must open above the page modals (they use z-index up to 10050)');
   assert.ok(read('App.tsx').includes('<FormBehavior />'), 'App must mount FormBehavior');
   assert.ok(read('pages/Login.tsx').includes('data-no-confirm'), 'login must not ask to confirm');
 });

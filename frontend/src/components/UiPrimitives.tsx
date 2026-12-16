@@ -88,6 +88,7 @@ export function ConfirmDialog({
   cancelLabel,
   danger = false,
   loading = false,
+  zIndex,
   onConfirm,
   onCancel,
 }: {
@@ -98,6 +99,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   danger?: boolean;
   loading?: boolean;
+  /** Above other modals when the dialog is opened from inside one (default: the page modal level) */
+  zIndex?: number;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -105,7 +108,7 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title" style={zIndex ? { zIndex } : undefined}>
       <div className="modal-card">
         <h3 id="confirm-dialog-title" className="modal-title">{title}</h3>
         <p className="modal-body-text">{message}</p>
