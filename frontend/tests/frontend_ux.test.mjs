@@ -330,3 +330,9 @@ test('Dispatch forms offer only the cells of the chosen tanker', () => {
   }
   assert.ok(read('pages/plant/gate/EntryModal.tsx').includes('tankerCellKeys({ cells: activeTanker.cells })'), 'Add BMC must use the trip\'s cells');
 });
+
+test('Popup title bars stay in view on phones and the dispatch form lets Enter move to the next field', () => {
+  const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  assert.ok(read('index.css').includes('position: sticky; top: 0; z-index: 20; border-radius: 8px 8px 0 0;'), 'popup title bars must be sticky on phones');
+  assert.ok(!read('components/ReceiptEntryModal.tsx').includes("e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON'"), 'the dispatch form must not block Enter (FormBehavior moves to the next field)');
+});
