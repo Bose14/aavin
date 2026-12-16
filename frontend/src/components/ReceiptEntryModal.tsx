@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { fitRowsToCells, tankerCellKeys } from '../lib/tankerCells';
 import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
@@ -28,7 +29,6 @@ interface CellRow extends CellForm { cell: string }
 interface LineForm { bmc_id: string; advice_no: string; rows: CellRow[] }
 
 const CELL_LABEL: Record<string, string> = { FC: 'Front (FC)', MC: 'Middle (MC)', BC: 'Rear (RC)' };
-const ALL_CELLS = ['FC', 'MC', 'BC'];
 const MILK_TYPES = ['Raw Cow Milk', 'Skim Separated Milk'];
 const blankCell = (): CellForm => ({ qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' });
 const blankRow = (cell: string): CellRow => ({ cell, ...blankCell() });
@@ -132,6 +132,12 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     return key ? tankers.find((t) => t.vehicle_number.toUpperCase().replace(/[^A-Z0-9]/g, '') === key) ?? null : null;
   }, [vehicle, tankers]);
 
+  // the cells offered are the ones this tanker was created with
+  const cellKeys = useMemo(() => tankerCellKeys(tanker), [tanker]);
+  useEffect(() => {
+    setLines((ls) => ls.map((l) => (l.rows.every((r) => cellKeys.includes(r.cell)) ? l : { ...l, rows: fitRowsToCells(l.rows, cellKeys) })));
+  }, [cellKeys]);
+
   // choosing a registered tanker fills the driver it last had
   const chooseVehicle = (value: string) => {
     setVehicle(value);
@@ -150,7 +156,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
   const addRow = (i: number) =>
     setLines((ls) => ls.map((l, j) => {
       if (j !== i) return l;
-      const next = ALL_CELLS.find((c) => !l.rows.some((x) => x.cell === c));
+      const next = cellKeys.find((c) => !l.rows.some((x) => x.cell === c));
       return next ? { ...l, rows: [...l.rows, blankRow(next)] } : l;
     }));
   const removeRow = (i: number, r: number) =>
@@ -311,7 +317,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                           <tr key={r} style={{ borderTop: '1px solid #f1f5f9' }}>
                             <td style={{ padding: 3 }}>
                               <select style={{ ...input, minWidth: 120, fontWeight: 700 }} value={c.cell} onChange={(e) => setRow(i, r, { cell: e.target.value })}>
-                                {ALL_CELLS.map((k) => <option key={k} value={k} disabled={k !== c.cell && line.rows.some((x) => x.cell === k)}>{CELL_LABEL[k]}</option>)}
+                                {cellKeys.map((k) => <option key={k} value={k} disabled={k !== c.cell && line.rows.some((x) => x.cell === k)}>{CELL_LABEL[k]}</option>)}
                               </select>
                             </td>
                             <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} type="number" min="0" step="0.01" value={c.qty} onChange={(e) => setRow(i, r, { qty: e.target.value })} placeholder="—" /></td>
@@ -326,7 +332,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                         ))}
                       </tbody>
                     </table>
-                    {line.rows.length < ALL_CELLS.length && <button type="button" className="btn-secondary btn-sm" style={{ marginTop: 6 }} onClick={() => addRow(i)}>+ Add cell</button>}
+                    {line.rows.length < cellKeys.length && <button type="button" className="btn-secondary btn-sm" style={{ marginTop: 6 }} onClick={() => addRow(i)}>+ Add cell</button>}
                   </div>
                 </div>
               ))}

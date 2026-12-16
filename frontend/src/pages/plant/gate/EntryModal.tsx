@@ -1,3 +1,4 @@
+import { tankerCellKeys } from '../../../lib/tankerCells';
 import { useEffect, useState } from 'react';
 import { Locked } from '../../../components/Locked';
 import SearchSelect from '../../../components/SearchSelect';
@@ -484,7 +485,7 @@ export function EntryModal({ s }: { s: GateOperationsState }) {
                             .filter(Boolean)
                         );
                         if (activeTanker.bmc_id) existingBmcIds.add(String(activeTanker.bmc_id));
-                        const cellChoices = ['FC', 'MC', 'BC'];
+                        const cellChoices = tankerCellKeys({ cells: activeTanker.cells });
                         return (
                           <div key={i} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '10px', marginBottom: 10 }}>
                             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 2fr) minmax(130px, 1fr) auto', gap: 10, alignItems: 'end' }}>

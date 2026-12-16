@@ -1,3 +1,4 @@
+import { fitRowsToCells, tankerCellKeys } from '../lib/tankerCells';
 import { useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso } from '../lib/format';
@@ -7,11 +8,10 @@ import { toOptions } from '../lib/searchOptions';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Destination { id: string; code: string; name: string }
-interface TankerOption { id: string | number; vehicle_number: string; driver_name?: string | null; driver_phone?: string | null; total_capacity?: number }
+interface TankerOption { id: string | number; vehicle_number: string; driver_name?: string | null; driver_phone?: string | null; total_capacity?: number; cells?: Array<{ cell_key: string }> }
 interface CellRow { cell: string; qty: string; fat: string; snf: string; cob: '' | 'Negative' | 'Positive'; temp: string; mbrt: string; seal: string }
 
 const CELL_LABEL: Record<string, string> = { FC: 'Front (FC)', MC: 'Middle (MC)', BC: 'Rear (RC)' };
-const ALL_CELLS = ['FC', 'MC', 'BC'];
 const blankRow = (cell: string): CellRow => ({ cell, qty: '', fat: '', snf: '', cob: 'Negative', temp: '', mbrt: '', seal: '' });
 
 const label: React.CSSProperties = { display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#1e293b', marginBottom: 3 };
@@ -45,6 +45,11 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
   });
   const [rows, setRows] = useState<CellRow[]>([blankRow('FC')]);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
+  // the compartments offered are the cells this tanker was created with
+  const cellKeys = useMemo(() => tankerCellKeys(tankers.find((x) => x.vehicle_number === f.vehicle_number)), [tankers, f.vehicle_number]);
+  useEffect(() => {
+    setRows((rs) => (rs.every((r) => cellKeys.includes(r.cell)) ? rs : fitRowsToCells(rs, cellKeys)));
+  }, [cellKeys]);
   // choosing a registered tanker fills the driver it last had
   const chooseTanker = (value: string) => {
     const t = tankers.find((x) => x.vehicle_number === value);
@@ -166,7 +171,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
               <tr key={r} style={{ borderTop: '1px solid #f1f5f9' }}>
                 <td style={{ padding: 3 }}>
                   <select style={{ ...input, minWidth: 120, fontWeight: 700 }} value={c.cell} onChange={(e) => setRow(r, { cell: e.target.value })}>
-                    {ALL_CELLS.map((k) => <option key={k} value={k} disabled={k !== c.cell && rows.some((x) => x.cell === k)}>{CELL_LABEL[k]}</option>)}
+                    {cellKeys.map((k) => <option key={k} value={k} disabled={k !== c.cell && rows.some((x) => x.cell === k)}>{CELL_LABEL[k]}</option>)}
                   </select>
                 </td>
                 <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} type="number" min="0" step="0.01" value={c.qty} onChange={(e) => setRow(r, { qty: e.target.value })} /></td>
@@ -181,9 +186,9 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
             ))}
           </tbody>
         </table>
-        {rows.length < ALL_CELLS.length && (
+        {rows.length < cellKeys.length && (
           <button type="button" className="btn-secondary btn-sm" style={{ marginTop: 6 }}
-            onClick={() => setRows((rs) => [...rs, blankRow(ALL_CELLS.find((k) => !rs.some((x) => x.cell === k)) ?? 'FC')])}>+ Add compartment</button>
+            onClick={() => setRows((rs) => [...rs, blankRow(cellKeys.find((k) => !rs.some((x) => x.cell === k)) ?? cellKeys[0])])}>+ Add compartment</button>
         )}
       </div>
       <div style={{ marginTop: 10, padding: '8px 12px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 6, fontSize: '0.88rem', display: 'flex', gap: 24, flexWrap: 'wrap' }}>

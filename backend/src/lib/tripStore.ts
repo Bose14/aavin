@@ -142,6 +142,14 @@ export function cellsFromRegistration(input: {
   return cells;
 }
 
+/** A tanker only has the cells it was registered with (2 cells: FC and BC; 3 cells: FC, MC and BC). */
+export function assertCellsOnTanker(cells: TankerCell[], used: string[], vehicle: string): void {
+  const have = new Set(cells.map((c) => String(c.cell_key)));
+  const bad = [...new Set(used.map((k) => String(k).toUpperCase()))].filter((k) => !have.has(k));
+  if (bad.length === 0) return;
+  throw new DispatchError(`Tanker ${vehicle} has ${have.size} cell(s) (${[...have].join(', ')}); ${bad.join(', ')} cannot be used.`, 400);
+}
+
 export function shapeTanker(row: Record<string, any>): TankerRecord {
   const dest = Array.isArray(row.dairy_destinations) ? row.dairy_destinations[0] : row.dairy_destinations;
   const cells: TankerCell[] = Array.isArray(row.cells) ? row.cells : [];
@@ -719,6 +727,7 @@ export function shapeTrip(trip: Record<string, any>, loadings: LoadingRow[], sta
     dispatch_fat_pct: dispatchFat,
     dispatch_snf_pct: dispatchSnf,
     compartments,
+    cells,
     gross_weight_kg: num(trip.gross_weight_kg),
     tare_weight_kg: num(trip.tare_weight_kg),
     net_weight_kg: num(trip.net_weight_kg),
@@ -1315,7 +1324,7 @@ export async function addTripLoadings(
   for (const l of lines) {
     for (const c of l.loadings) {
       if (!currentCells.some((x) => x.cell_key === c.cell_key)) {
-        currentCells.push({ cell_key: c.cell_key, capacity_litres: 0 });
+        throw new CorrectionError(`This tanker has ${currentCells.length} cell(s) (${currentCells.map((x) => x.cell_key).join(', ')}); ${c.cell_key} cannot be used.`);
       }
       toInsert.push({
         trip_id: tripId,
