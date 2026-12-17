@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fitRowsToCells, tankerCellKeys } from '../lib/tankerCells';
 import api, { getApiErrorMessage } from '../lib/api';
-import { getLocalTodayIso } from '../lib/format';
+import { getLocalTodayIso, mobile10 } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import CcToCcForm from './CcToCcForm';
 import SearchSelect from './SearchSelect';
@@ -146,7 +146,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     if (t) {
       if (t.destination_id) setDestinationId(t.destination_id); // the destination this tanker normally takes milk to
       setDriverName((v) => v || t.driver_name || '');
-      setDriverPhone((v) => v || t.driver_phone || '');
+      setDriverPhone((v) => v || mobile10(t.driver_phone || ''));
     }
   };
 
@@ -184,6 +184,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     e.preventDefault();
     setError('');
     if (!tanker) { setError('Choose a registered tanker.'); return; }
+    if (!/^\d{10}$/.test(driverPhone)) { setError('Enter the driver mobile number (10 digits).'); return; }
     if (isBmc && !lines[0]?.bmc_id) { setError('Your login is not linked to a BMC.'); return; }
     if (isBmc && !dispatchTime) { setError('Enter the dispatch time.'); return; }
     if (destinations.length > 0 && !destinationId) { setError('Select the destination of this milk.'); return; }
@@ -284,7 +285,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                   {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>Capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
                 </div>
                 <div><label style={label}>Driver name *</label><input style={input} value={driverName} onChange={(e) => setDriverName(e.target.value)} required /></div>
-                <div><label style={label}>Driver mobile</label><input style={input} value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} inputMode="tel" /></div>
+                <div><label style={label}>Driver mobile *</label><input style={input} value={driverPhone} onChange={(e) => setDriverPhone(mobile10(e.target.value))} inputMode="numeric" maxLength={10} pattern="[0-9]{10}" title="10-digit mobile number" required /></div>
                 <div><label style={label}>Outlet seal no *</label><input style={input} value={outletSeal} onChange={(e) => setOutletSeal(e.target.value)} required /></div>
                 <div><label style={label}>Approved / Alternate vehicle</label>
                   <select style={input} value={vehicleStatus} onChange={(e) => setVehicleStatus(e.target.value)}><option value="">—</option><option>Approved</option><option>Alternate</option></select>
