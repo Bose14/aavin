@@ -269,7 +269,7 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
     }
     try {
       const [ackDays, unit] = await Promise.all([
-        loadAckDays(dairyUnitId, from, to),
+        loadAckDays(dairyUnitId, from, to, 'dispatch'),
         supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
       ]);
       const title = `${String(unit.data?.name ?? '').toUpperCase()} UNION - MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${from} TO ${to}`;
