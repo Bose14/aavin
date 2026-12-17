@@ -200,6 +200,9 @@ export function getEffectiveSellingRate(
 }
 
 /** Validate & normalize Indian mobile phone numbers (+91 XXXXX XXXXX). Returns null if invalid. */
+/** Keeps digits only, at most 10 (for mobile number inputs). */
+export const mobile10 = (raw: string): string => raw.replace(/\D/g, '').slice(0, 10);
+
 export function normalizeIndianPhone(raw: string): string | null {
   const digits = raw.replace(/\D/g, '');
   const ten = digits.length === 12 && digits.startsWith('91')

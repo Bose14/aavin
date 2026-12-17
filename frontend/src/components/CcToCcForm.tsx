@@ -1,7 +1,7 @@
 import { fitRowsToCells, tankerCellKeys } from '../lib/tankerCells';
 import { useEffect, useMemo, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
-import { getLocalTodayIso } from '../lib/format';
+import { getLocalTodayIso, mobile10 } from '../lib/format';
 import SearchSelect from './SearchSelect';
 import InlineCreateTanker from './InlineCreateTanker';
 import { toOptions } from '../lib/searchOptions';
@@ -53,7 +53,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
   // choosing a registered tanker fills the driver it last had
   const chooseTanker = (value: string) => {
     const t = tankers.find((x) => x.vehicle_number === value);
-    setF((x) => ({ ...x, vehicle_number: value, driver_name: x.driver_name || t?.driver_name || '', driver_phone: x.driver_phone || t?.driver_phone || '' }));
+    setF((x) => ({ ...x, vehicle_number: value, driver_name: x.driver_name || t?.driver_name || '', driver_phone: x.driver_phone || mobile10(t?.driver_phone || '') }));
   };
   // a tanker created from inside this form: refresh the list and pick it
   const addedTanker = async (vehicleNumber: string) => {
@@ -101,6 +101,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
     e.preventDefault();
     setError('');
     const used = rows.filter((c) => Number(c.qty) > 0);
+    if (!/^\d{10}$/.test(f.driver_phone)) { setError('Enter the driver mobile number (10 digits).'); return; }
     if (used.length === 0) { setError('Enter the litres of at least one compartment.'); return; }
     setSaving(true);
     try {
@@ -157,7 +158,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
           <select style={input} value={f.vehicle_status} onChange={(e) => set('vehicle_status', e.target.value)}><option value="">—</option><option>Approved</option><option>Alternate</option></select>
         </div>
         <div><label style={label}>Driver name</label><input style={input} value={f.driver_name} onChange={(e) => set('driver_name', e.target.value)} /></div>
-        <div><label style={label}>Driver mobile</label><input style={input} value={f.driver_phone} onChange={(e) => set('driver_phone', e.target.value)} inputMode="tel" /></div>
+        <div><label style={label}>Driver mobile *</label><input style={input} value={f.driver_phone} onChange={(e) => set('driver_phone', mobile10(e.target.value))} inputMode="numeric" maxLength={10} pattern="[0-9]{10}" title="10-digit mobile number" required /></div>
       </div>
 
       <div style={section}>Milk despatch details (compartments)</div>
