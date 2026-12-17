@@ -159,13 +159,15 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
       fat: num(l.fat_pct),
       snf: num(l.snf_pct),
       ack: ackMap.get(`${l.trip_id}|${l.bmc_id}|${l.dc_number}`) ?? null,
+      // each trip is its own block: two trips of one tanker acknowledged on the same day keep their own TOTAL
+      block: `trip-${l.trip_id}`,
     };
   });
   // one line per BMC per DC (the acknowledgement is per DC); the invoice column then shows the advice number(s) of that line
   const adviceOf = new Map<AckInput, string>();
   liveRows.forEach((r, i) => { const a = String((live[i] as { advice_no?: string | null } | undefined)?.advice_no ?? '').trim(); if (a) adviceOf.set(r, a); });
   const adviceByLine = new Map<string, string[]>();
-  const lineKey = (r: AckInput) => `${r.date}|${r.tanker}|${r.code ?? r.name}|${r.inv_no}|${r.shift}|${r.milk_type}`;
+  const lineKey = (r: AckInput) => `${r.date}|${r.block ?? ''}|${r.tanker}|${r.code ?? r.name}|${r.inv_no}|${r.shift}|${r.milk_type}`;
   for (const r of liveRows) {
     const a = adviceOf.get(r);
     if (!a) continue;
@@ -182,7 +184,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string)
   const liveDates = new Set(liveRows.map((r) => r.date));
   liveRows.push(...ccToCc);
   // routes first, lines without a route (CC to CC) at the end of the day, as on the printed statement
-  liveRows.sort((a, b) => a.date.localeCompare(b.date) || Number(a.route === '') - Number(b.route === '') || a.route.localeCompare(b.route) || (a.code ?? 0) - (b.code ?? 0));
+  liveRows.sort((a, b) => a.date.localeCompare(b.date) || Number(a.route === '') - Number(b.route === '') || a.route.localeCompare(b.route) || String(a.block ?? '').localeCompare(String(b.block ?? ''), undefined, { numeric: true }) || (a.code ?? 0) - (b.code ?? 0));
 
   const historyRows: AckInput[] = (history.data ?? [])
     .filter((h) => !liveDates.has(String(h.ack_date)))

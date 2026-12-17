@@ -82,6 +82,15 @@ test('an extra evening block on the same tanker and day has its own 30 kg allowa
   near(live[0].kg30 + live[1].kg30, 30, 0.001);
 });
 
+test('two trips of one tanker acknowledged on the same day keep separate TOTAL lines', async () => {
+  const { buildAckDays, mergeInvoiceLines } = await import('../dist/lib/milkAck.js');
+  const mk = (trip, dc, qty) => ({ ...base, date: '2026-12-16', shift: 'EVE', block: `trip-${trip}`, kind: 'BMC', route: 'R', code: 76, name: 'A', inv_no: dc, qty, fat: 4, snf: 8, ack: { qty, fat: 4, snf: 8 } });
+  const rows = buildAckDays(mergeInvoiceLines([mk(61, '1', 4285), mk(82, '1', 4367)]))[0].rows;
+  assert.equal(rows.filter((r) => r.is_total).length, 2);
+  assert.equal(rows.length, 4);
+  near(rows[1].qty, 4285, 0.001); // the first TOTAL holds only the first trip
+});
+
 test('norms can change by date: kg per tanker and percentage come from the norms in force', async () => {
   const { buildAckDays } = await import('../dist/lib/milkAck.js');
   const { normsLookup } = await import('../dist/lib/norms.js');

@@ -244,7 +244,7 @@ export function monthPeriods(month: string): Array<{ key: '1-10' | '11-20' | '21
 export function mergeInvoiceLines(rows: AckInput[]): AckInput[] {
   const merged = new Map<string, { row: AckInput; fatL: number; snfL: number }>();
   for (const r of rows) {
-    const k = `${r.date}|${r.tanker}|${r.code ?? r.name}|${r.inv_no}|${r.shift}|${r.milk_type}`;
+    const k = `${r.date}|${r.block ?? ''}|${r.tanker}|${r.code ?? r.name}|${r.inv_no}|${r.shift}|${r.milk_type}`;
     const m = merged.get(k);
     if (!m) { merged.set(k, { row: { ...r }, fatL: r.qty * r.fat, snfL: r.qty * r.snf }); continue; }
     m.row.qty += r.qty; m.fatL += r.qty * r.fat; m.snfL += r.qty * r.snf;
