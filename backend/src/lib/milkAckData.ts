@@ -15,35 +15,47 @@ const num = (v: unknown) => (v == null ? 0 : Number(v));
 
 const istDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-/** trip id -> the IST day its acknowledgement was complete, for the trips whose day falls in the range. */
-async function ackDatesInRange(dairyUnitId: string, from: string, to: string): Promise<Map<string, string>> {
+/** Which date a trip is filed under: the day its acknowledgement was complete, or its dispatch date (trip_date). */
+export type AckDateBasis = 'ack' | 'dispatch';
+
+/** trip id -> the date it is filed under (see AckDateBasis), for the acknowledged trips whose date falls in the range. */
+async function ackDatesInRange(dairyUnitId: string, from: string, to: string, basis: AckDateBasis): Promise<Map<string, string>> {
   const fromIso = new Date(`${from}T00:00:00+05:30`).toISOString();
   const toIso = new Date(`${to}T23:59:59.999+05:30`).toISOString();
-  // trips with one of the two steps inside the range (a superset), then look at both steps of each
-  const near = await fetchAllPages<AckNearRow>((a, b) =>
-    supabase
-      .from('trip_stages')
-      .select('trip_id, tanker_trips!inner(dairy_unit_id, status)')
-      .in('stage_key', ['qc_completed', 'tare_weight'])
-      .eq('status', 'done')
-      .eq('tanker_trips.dairy_unit_id', dairyUnitId)
-      .neq('tanker_trips.status', 'cancelled')
-      .gte('done_at', fromIso)
-      .lte('done_at', toIso)
-      .order('id')
-      .range(a, b) as never,
-  );
+  let near: { data: Array<{ trip_id?: string | number; id?: string | number }> | null; error: { message: string } | null };
+  if (basis === 'dispatch') {
+    // trips dispatched in the range; the acknowledgement may have been completed on any later day
+    near = await fetchAllPages<{ id: string | number }>((a, b) =>
+      supabase.from('tanker_trips').select('id').eq('dairy_unit_id', dairyUnitId).neq('status', 'cancelled').gte('trip_date', from).lte('trip_date', to).order('id').range(a, b) as never,
+    );
+  } else {
+    // trips with one of the two steps inside the range (a superset), then look at both steps of each
+    near = await fetchAllPages<AckNearRow>((a, b) =>
+      supabase
+        .from('trip_stages')
+        .select('trip_id, tanker_trips!inner(dairy_unit_id, status)')
+        .in('stage_key', ['qc_completed', 'tare_weight'])
+        .eq('status', 'done')
+        .eq('tanker_trips.dairy_unit_id', dairyUnitId)
+        .neq('tanker_trips.status', 'cancelled')
+        .gte('done_at', fromIso)
+        .lte('done_at', toIso)
+        .order('id')
+        .range(a, b) as never,
+    );
+  }
   if (near.error) throw new Error(near.error.message);
-  const candidates = [...new Set((near.data ?? []).map((r) => String(r.trip_id)))];
+  const candidates = [...new Set((near.data ?? []).map((r) => String(r.trip_id ?? r.id)))];
   const out = new Map<string, string>();
   for (const ids of chunk(candidates)) {
     const [stages, trips] = await Promise.all([
       fetchAllPages<AckStageRow>((a, b) => supabase.from('trip_stages').select('trip_id, stage_key, done_at').in('trip_id', ids).in('stage_key', ['qc_completed', 'tare_weight']).eq('status', 'done').order('id').range(a, b) as never),
-      fetchAllPages<AckTripRow>((a, b) => supabase.from('tanker_trips').select('id, qc_status').in('id', ids).order('id').range(a, b) as never),
+      fetchAllPages<AckTripRow>((a, b) => supabase.from('tanker_trips').select('id, qc_status, trip_date').in('id', ids).order('id').range(a, b) as never),
     ]);
     if (stages.error) throw new Error(stages.error.message);
     if (trips.error) throw new Error(trips.error.message);
     const qcStatus = new Map((trips.data ?? []).map((t) => [String(t.id), t.qc_status as string | null]));
+    const tripDate = new Map((trips.data ?? []).map((t) => [String(t.id), String((t as { trip_date?: string }).trip_date ?? '')]));
     const at = new Map<string, { qc?: string; tare?: string }>();
     for (const r of stages.data ?? []) {
       const e = at.get(String(r.trip_id)) ?? {};
@@ -54,7 +66,7 @@ async function ackDatesInRange(dairyUnitId: string, from: string, to: string): P
       if (!e.qc) continue;                                   // no QC yet: not acknowledged
       if (qcStatus.get(id) !== 'rejected' && !e.tare) continue; // accepted but the received quantity is not known yet
       const done = [e.qc, e.tare].filter((x): x is string => !!x).sort().pop()!;
-      const day = istDay(done);
+      const day = basis === 'dispatch' ? (tripDate.get(id) ?? '') : istDay(done);
       if (day >= from && day <= to) out.set(id, day);
     }
   }
@@ -67,14 +79,15 @@ async function ackDatesInRange(dairyUnitId: string, from: string, to: string): P
  * A tanker is in the statement once, on the day its acknowledgement was complete: the later of QC completed and the
  * tare weight (which gives the received quantity). Entry, CIP and exit times do not move it, so a tanker that enters
  * on the 5th and exits on the 6th is still on one date. Tankers still waiting for QC or tare weight are not in it yet.
+ * With basis 'dispatch' (the Milk ACK statement) the trip is filed under its dispatch date instead; it still needs QC and tare done.
  */
-export async function loadAckDays(dairyUnitId: string, from: string, to: string): Promise<AckDay[]> {
+export async function loadAckDays(dairyUnitId: string, from: string, to: string, basis: AckDateBasis = 'ack'): Promise<AckDay[]> {
   // these do not depend on the acknowledged trips: start them now and use them at the end
   const defaultDestP = loadDefaultDestination(dairyUnitId);
   const normsP = loadNormsFor(dairyUnitId);
   const ccToCcP = listTransfers(dairyUnitId, { from, to });
   for (const p of [defaultDestP, normsP, ccToCcP]) p.catch(() => undefined);
-  const ackDateByTrip = await ackDatesInRange(dairyUnitId, from, to);
+  const ackDateByTrip = await ackDatesInRange(dairyUnitId, from, to, basis);
   const ackedTripIds = [...ackDateByTrip.keys()];
 
   // Received tankers get their acknowledgement filled in on first use, the same as the older export did.
