@@ -100,9 +100,16 @@ export default function App() {
             <Route path="/production/dispatch" element={<Navigate to="/production/vehicles" replace />} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
-            <Route path="/production/chain" element={<ProtectedRoute role="production"><Layout><ProductionChain /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles" element={<ProtectedRoute role="production"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
+            <Route path="/production/vehicles/entry" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="entry" /></Layout></ProtectedRoute>} />
+            <Route path="/production/vehicles/weighment" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="weighment" /></Layout></ProtectedRoute>} />
+            <Route path="/production/vehicles/loading" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="loading" /></Layout></ProtectedRoute>} />
+            <Route path="/production/vehicles/out" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="out" /></Layout></ProtectedRoute>} />
             <Route path="/gate/vehicles" element={<ProtectedRoute role="gate"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
+            <Route path="/gate/vehicles/entry" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="entry" /></Layout></ProtectedRoute>} />
+            <Route path="/gate/vehicles/weighment" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="weighment" /></Layout></ProtectedRoute>} />
+            <Route path="/gate/vehicles/out" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="out" /></Layout></ProtectedRoute>} />
+            <Route path="/production/chain" element={<ProtectedRoute role="production"><Layout><ProductionChain /></Layout></ProtectedRoute>} />
             <Route path="/production/products" element={<ProtectedRoute role="production"><Layout><ProductionProducts /></Layout></ProtectedRoute>} />
             <Route path="/production/stock" element={<ProtectedRoute role="production"><Layout><MfgStock /></Layout></ProtectedRoute>} />
             <Route path="/production/batches" element={<Navigate to="/production/chain" replace />} />

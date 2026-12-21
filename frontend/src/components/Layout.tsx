@@ -78,7 +78,17 @@ const gateNav: NavItem[] = [
   { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weighment' },
   { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weighment & Net Weight Calculation' },
   { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Security Gate Outward' },
-  { to: '/gate/vehicles', labelKey: 'navVehicleTrips', fallbackLabel: 'Vehicle Trips (Dispatch / Purchase)' },
+  {
+    to: '/gate/vehicles',
+    labelKey: 'navVehicleTrips',
+    fallbackLabel: 'Vehicle Trips (Dispatch / Purchase)',
+    children: [
+      { to: '/gate/vehicles/entry', labelKey: 'navVehicleEntry', fallbackLabel: 'Vehicle Entry (Gate In)' },
+      { to: '/gate/vehicles/weighment', labelKey: 'navVehicleWeighment', fallbackLabel: 'Weighment (Tare / Gross)' },
+      { to: '/gate/vehicles/out', labelKey: 'navVehicleOut', fallbackLabel: 'Vehicle Out' },
+      { to: '/gate/vehicles', labelKey: 'navVehicleRecords', fallbackLabel: 'All Vehicle Trips' },
+    ],
+  },
   { to: '/gate/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
 ];
 
@@ -98,10 +108,21 @@ const productionNav: NavItem[] = [
       { to: '/production/chain', labelKey: 'navProductionChain', fallbackLabel: 'Production Chain' },
       { to: '/production/packing', labelKey: 'navPacking', fallbackLabel: 'Packing' },
       { to: '/production/separation', labelKey: 'navSeparation', fallbackLabel: 'Separation' },
-      { to: '/production/vehicles', labelKey: 'navVehicleTrips', fallbackLabel: 'Vehicle Trips' },
       { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },
       { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Daily Ledger' },
       { to: '/production/day-close', labelKey: 'navDayClose', fallbackLabel: 'Day Close' },
+    ],
+  },
+  {
+    to: '/production/vehicles',
+    labelKey: 'navVehicleTrips',
+    fallbackLabel: 'Vehicle Trips',
+    children: [
+      { to: '/production/vehicles/entry', labelKey: 'navVehicleEntry', fallbackLabel: 'Vehicle Entry (Gate In)' },
+      { to: '/production/vehicles/weighment', labelKey: 'navVehicleWeighment', fallbackLabel: 'Weighment (Tare / Gross)' },
+      { to: '/production/vehicles/loading', labelKey: 'navVehicleLoading', fallbackLabel: 'Loading / Receiving' },
+      { to: '/production/vehicles/out', labelKey: 'navVehicleOut', fallbackLabel: 'Vehicle Out' },
+      { to: '/production/vehicles', labelKey: 'navVehicleRecords', fallbackLabel: 'All Vehicle Trips' },
     ],
   },
   { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
