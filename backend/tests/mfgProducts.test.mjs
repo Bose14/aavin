@@ -94,6 +94,20 @@ test('products are common: a new product is on for the adding unit and listed OF
   assert.equal(db.production_products.find((p) => p.dairy_unit_id === '10' && p.code === 'SACHET_CURD_PLUS').is_active, false);
 });
 
+test('turning on a milk product in another unit copies the recipe of the unit that has it, matched by code', async () => {
+  const w = db.production_products.find((p) => p.dairy_unit_id === '6' && p.code === 'WHOLE_MILK') ?? await (async () => { const r = await store.createProduct('6', '1', 'Bose', { name: 'Whole Milk', kind: 'ingredient', unit: 'L' }); return db.production_products.find((p) => p.id === r.id); })();
+  const m = await store.createProduct('6', '1', 'Bose', { name: 'Recipe Curd', kind: 'milk_variant', unit: 'L' });
+  await store.saveProductTemplate('6', '1', 'Bose', m.id, { batch_sg: 1.03, target_fat_pct: 3, target_snf_pct: 8.5, allowance_factor: 100.2, ingredients: [{ product_id: w.id, role: 'balancing', qty_uom: 'L', sg_mode: 'formula', snf_mode: 'entered' }] });
+  const theirs = (await store.listProducts('7')).find((p) => p.code === 'RECIPE_CURD');
+  assert.equal(theirs.has_template, false);
+  const r = await store.updateProduct('7', '1', 'Bose', theirs.id, { is_active: true });
+  assert.equal(r.template_copied, true);
+  const t = await store.getProductTemplate('7', theirs.id);
+  assert.equal(t.batch_sg, 1.03);
+  const own = db.production_products.find((p) => p.dairy_unit_id === '7' && p.code === 'WHOLE_MILK');
+  assert.deepEqual(t.ingredients.map((i) => i.product_id), [own.id]);
+});
+
 test('a unit that has never had a product still lists it (off) from the common list', async () => {
   const list = await store.listProducts('10');
   assert.ok(list.length >= 3 && list.every((p) => p.kind));

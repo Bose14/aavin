@@ -128,8 +128,33 @@ export async function createProduct(unit: string, userId: string, userName: stri
 }
 
 /** Rename or switch a product on/off. Kind and unit change only while nothing has been posted for it. */
+/**
+ * When a unit turns on a milk product it has no recipe for, it starts from the recipe another unit already uses for the
+ * same product code (ingredients matched by code). The unit can change it afterwards. Returns true when one was copied.
+ */
+async function copyTemplateFromOtherUnit(unit: string, userId: string, userName: string, prod: Row): Promise<boolean> {
+  if (prod.kind !== 'milk_variant') return false;
+  const { data: mine } = await supabase.from('product_templates').select('id').eq('dairy_unit_id', unit).eq('product_id', prod.id).maybeSingle();
+  if (mine) return false;
+  const { data: same, error } = await supabase.from('production_products').select('id, dairy_unit_id, code').eq('code', prod.code).neq('dairy_unit_id', unit);
+  if (error) throw new Error(error.message);
+  for (const o of same ?? []) {
+    const src = await getProductTemplate(String(o.dairy_unit_id), Number(o.id));
+    if (!src || !src.is_active) continue;
+    const { data: srcProds } = await supabase.from('production_products').select('id, code').eq('dairy_unit_id', String(o.dairy_unit_id)).in('id', src.ingredients.map((i) => i.product_id));
+    const codeOf = new Map((srcProds ?? []).map((p) => [Number(p.id), String(p.code)]));
+    const { data: myProds } = await supabase.from('production_products').select('id, code').eq('dairy_unit_id', unit);
+    const idOf = new Map((myProds ?? []).map((p) => [String(p.code), Number(p.id)]));
+    const ings = src.ingredients.map((i) => ({ ...i, product_id: idOf.get(codeOf.get(i.product_id) ?? '') ?? 0 }));
+    if (ings.some((i) => !i.product_id)) continue;
+    await saveProductTemplate(unit, userId, userName, Number(prod.id), { ...src, ingredients: ings } as unknown as TemplateBody);
+    return true;
+  }
+  return false;
+}
+
 export async function updateProduct(unit: string, userId: string, userName: string, id: number, body: Record<string, unknown>) {
-  const cur = await ownProduct(unit, id);
+  const cur = { ...(await ownProduct(unit, id)) };
   const patch: Record<string, unknown> = {};
   if (body.name != null) {
     const name = String(body.name).trim();
@@ -156,7 +181,8 @@ export async function updateProduct(unit: string, userId: string, userName: stri
   // a switched-off product also stops being offered for new requests
   if (patch.is_active != null) await supabase.from('product_templates').update({ is_active: !!patch.is_active }).eq('dairy_unit_id', unit).eq('product_id', id);
   await audit(unit, 'product', id, 'update', null, null, userId, userName, patch);
-  return { id };
+  const copied = patch.is_active === true && !cur.is_active ? await copyTemplateFromOtherUnit(unit, userId, userName, { ...cur, id, ...patch }) : false;
+  return { id, template_copied: copied };
 }
 
 export interface TemplateBody {
