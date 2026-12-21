@@ -38,7 +38,7 @@ export default function ProductionChain() {
   const [charts, setCharts] = useState<ChartRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [showAll, setShowAll] = useState(false);
+  const [show, setShow] = useState('open');
   // null = closed; 'new' = a new job; otherwise the job being carried on
   const [flow, setFlow] = useState<Item | 'new' | null>(null);
   const load = useCallback(async () => {
@@ -61,7 +61,7 @@ export default function ProductionChain() {
     }));
     return [...fromRequests, ...alone].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.key.localeCompare(a.key)));
   }, [requests, charts]);
-  const rows = showAll ? items : items.filter((i) => STAGE[i.stage].open);
+  const rows = show === 'all' ? items : show === 'done' ? items.filter((i) => i.stage === 'done') : show === 'cancelled' ? items.filter((i) => i.stage === 'cancelled') : items.filter((i) => STAGE[i.stage].open);
 
   const columns: DataColumn<Item>[] = [
     { key: 'no', header: 'Job', render: (r) => r.no, sortValue: (r) => r.no, searchValue: (r) => `${r.no} ${r.product} ${r.team}` },
@@ -77,10 +77,13 @@ export default function ProductionChain() {
     <Page>
       <PageHeader title="Production Chain" subtitle="Request, preparation chart, production batch and adding to stock, in one window. Each job shows where it is and its button takes it to the next step. No acknowledgement is needed for a request.">
         <button className="btn btn-primary" onClick={() => setFlow('new')}>+ New production</button>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show finished and cancelled</label>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      <DataTable loading={loading} rows={rows} columns={columns} getRowKey={(r) => r.key} searchPlaceholder="Search job, product or team" emptyMessage="Nothing in progress. Start with + New production." />
+      <DataTable
+        filters={[{ key: 'show', label: 'Show', type: 'select', value: show, onChange: setShow, options: [{ value: 'open', label: 'In progress' }, { value: 'done', label: 'Added to stock' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'all', label: 'All' }] }]}
+        onClearFilters={() => setShow('open')}
+        filtersActive={show !== 'open'}
+        loading={loading} rows={rows} columns={columns} getRowKey={(r) => r.key} searchPlaceholder="Search job, product or team" emptyMessage="Nothing in progress. Start with + New production." />
       {flow != null && (
         <ProductionFlowDialog
           request={flow === 'new' ? null : flow.request}
