@@ -1,7 +1,9 @@
 /**
- * Products of one production dairy unit: add, rename, switch off, and the preparation template of a milk product.
- * Every query is filtered by the caller's own dairy unit (taken from the login, never from the request), so a unit
- * can only ever see or change its own products. Nothing is deleted: a product is switched off, not removed.
+ * Products of one production dairy unit: add, rename, switch on/off, and the preparation template of a milk product.
+ * The product list is common to every dairy unit: a product added by one unit is ON for that unit and listed but OFF
+ * for all the others, which can turn it on for themselves. Each unit keeps its own row (its own stock, templates and
+ * requests), and every query is filtered by the caller's own dairy unit (taken from the login, never from the request).
+ * Nothing is deleted: a product is switched off, not removed.
  */
 import { supabase } from '../supabase';
 import { audit, MfgError } from './mfgStore';
@@ -40,7 +42,43 @@ async function nameTaken(unit: string, name: string, exceptId?: number): Promise
   return data && data.length > 0 ? String(data[0].name) : null;
 }
 
+interface CatalogSpec { code: string; name: string; unit: string; kind: string }
+
+/** Gives `unit` an OFF row for every common product it does not have yet (matched by code). Safe to repeat. */
+export async function syncCatalog(unit: string): Promise<void> {
+  const [{ data: mine, error: me }, { data: others, error: oe }] = await Promise.all([
+    supabase.from('production_products').select('code, sort_order').eq('dairy_unit_id', unit),
+    supabase.from('production_products').select('code, name, unit, kind, sort_order').neq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order'),
+  ]);
+  if (me) throw new Error(me.message);
+  if (oe) throw new Error(oe.message);
+  const have = new Set((mine ?? []).map((p) => String(p.code)));
+  const missing = new Map<string, CatalogSpec>();
+  for (const o of others ?? []) if (!have.has(String(o.code)) && !missing.has(String(o.code))) missing.set(String(o.code), { code: String(o.code), name: String(o.name), unit: String(o.unit), kind: String(o.kind) });
+  if (missing.size === 0) return;
+  let sort = Math.max(0, ...(mine ?? []).map((p) => Number(p.sort_order))) ;
+  const rows = [...missing.values()].map((m) => ({ dairy_unit_id: unit, ...m, sort_order: ++sort, is_active: false }));
+  const { error } = await supabase.from('production_products').upsert(rows, { onConflict: 'dairy_unit_id,code', ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+}
+
+/** A newly added product is listed, switched OFF, for every other dairy unit that does not have its code. */
+async function offerToOtherUnits(unit: string, spec: CatalogSpec): Promise<void> {
+  const [{ data: units, error: ue }, { data: have, error: he }] = await Promise.all([
+    supabase.from('dairy_units').select('id'),
+    supabase.from('production_products').select('dairy_unit_id').eq('code', spec.code),
+  ]);
+  if (ue) throw new Error(ue.message);
+  if (he) throw new Error(he.message);
+  const has = new Set((have ?? []).map((r) => String(r.dairy_unit_id)));
+  const rows = (units ?? []).filter((u) => String(u.id) !== unit && !has.has(String(u.id))).map((u) => ({ dairy_unit_id: u.id, ...spec, sort_order: 900, is_active: false }));
+  if (rows.length === 0) return;
+  const { error } = await supabase.from('production_products').upsert(rows, { onConflict: 'dairy_unit_id,code', ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+}
+
 export async function listProducts(unit: string): Promise<ProductRow[]> {
+  await syncCatalog(unit);
   const [{ data: prods, error }, { data: tpls, error: te }, { data: used, error: ue }] = await Promise.all([
     supabase.from('production_products').select('id, code, name, unit, kind, is_active, sort_order').eq('dairy_unit_id', unit).order('sort_order').order('id'),
     supabase.from('product_templates').select('product_id').eq('dairy_unit_id', unit).eq('is_active', true),
@@ -75,7 +113,7 @@ export async function createProduct(unit: string, userId: string, userName: stri
   const code = (String(body.code ?? '').trim() ? codeFromName(String(body.code)) : codeFromName(name));
   if (!code) throw new MfgError('Enter a code made of letters or digits.');
   const taken = await nameTaken(unit, name);
-  if (taken) throw new MfgError(`This unit already has a product "${taken}" with this name.`);
+  if (taken) throw new MfgError(`This unit already has a product "${taken}" with this name. If it is switched off, turn it on in the list.`);
   const { data: sameCode, error: se } = await supabase.from('production_products').select('name').eq('dairy_unit_id', unit).eq('code', code).limit(1);
   if (se) throw new Error(se.message);
   if (sameCode && sameCode.length > 0) throw new MfgError(`This unit already has a product "${sameCode[0].name}" with the code ${code}.`);
@@ -84,6 +122,7 @@ export async function createProduct(unit: string, userId: string, userName: stri
     dairy_unit_id: unit, code, name, unit: pUnit, kind, sort_order: Number(last?.sort_order ?? 0) + 1, is_active: true,
   }).select('id').single();
   if (error) throw new Error(error.message);
+  await offerToOtherUnits(unit, { code, name, unit: pUnit, kind });
   await audit(unit, 'product', data.id, 'create', null, null, userId, userName, { name, code, kind, unit: pUnit });
   return { id: Number(data.id), code };
 }

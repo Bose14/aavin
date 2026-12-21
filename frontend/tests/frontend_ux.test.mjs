@@ -315,6 +315,8 @@ test('production Products page: add and edit a product of your own unit, never s
   const kinds = renderToStaticMarkup(React.createElement(ProductDialog, { product: { id: 4, code: 'CRATE', name: 'Crates', unit: 'Nos', kind: 'consumable', is_active: true, sort_order: 3, has_template: false, in_use: true }, products: [], onClose() {}, onSaved() {} }));
   assert.doesNotMatch(kinds, /Preparation template/);
   assert.match(kinds, /cannot change/); // stock posted: kind and unit are locked
+  assert.match(page, /Turn on/);
+  assert.match(page, /common to all dairy units/);
 });
 
 test('stock entry units follow the product: Nos, weighed consumables, Kg products and litre milks', () => {

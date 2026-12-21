@@ -14,17 +14,20 @@ const db = {
     { id: 3, dairy_unit_id: '7', code: 'WHOLE_MILK', name: 'Whole Milk', unit: 'L', kind: 'ingredient', sort_order: 1, is_active: true },
     { id: 4, dairy_unit_id: '6', code: 'CRATE', name: 'Crates', unit: 'Nos', kind: 'consumable', sort_order: 3, is_active: true },
   ],
+  dairy_units: [{ id: '6' }, { id: '7' }, { id: '10' }],
   product_templates: [], product_template_ingredients: [], mfg_stock_ledger: [{ id: 1, dairy_unit_id: '6', product_id: 4 }], mfg_audit_log: [],
 };
 let seq = 100;
 const builder = (table) => {
-  let rows = db[table]; let op = 'select'; let payload = null; let head = false; let sort = null;
+  let rows = db[table]; let op = 'select'; let payload = null; let head = false; let sort = null; let upsertKey = null;
   const filters = [];
   const o = {
     select: (_c, opts) => { if (opts?.head) head = true; return o; },
     insert: (p) => { op = 'insert'; payload = p; return o; },
     update: (p) => { op = 'update'; payload = p; return o; },
     delete: () => { op = 'delete'; return o; },
+    upsert: (p, opts) => { op = 'upsert'; payload = p; upsertKey = opts?.onConflict; return o; },
+    not: (k, _op, v) => { filters.push((r) => (v === null ? r[k] != null : true)); return o; },
     eq: (k, v) => { filters.push((r) => String(r[k]) === String(v)); return o; },
     neq: (k, v) => { filters.push((r) => String(r[k]) !== String(v)); return o; },
     in: (k, v) => { filters.push((r) => v.map(String).includes(String(r[k]))); return o; },
@@ -38,6 +41,11 @@ const builder = (table) => {
     if (op === 'insert') {
       const list = (Array.isArray(payload) ? payload : [payload]).map((p) => ({ id: ++seq, ...p }));
       db[table].push(...list); return list;
+    }
+    if (op === 'upsert') {
+      const keys = upsertKey.split(',');
+      const fresh = (Array.isArray(payload) ? payload : [payload]).filter((p) => !db[table].some((r) => keys.every((k) => String(r[k]) === String(p[k])))).map((p) => ({ id: ++seq, ...p }));
+      db[table].push(...fresh); return fresh;
     }
     const hit = rows.filter((r) => filters.every((f) => f(r)));
     if (op === 'update') { hit.forEach((r) => Object.assign(r, payload)); return hit; }
@@ -65,10 +73,32 @@ test('a product is added to the caller\'s own dairy unit only; duplicate names a
   assert.equal(row.dairy_unit_id, '6'); assert.equal(row.code, 'PANEER'); assert.equal(row.sort_order, 4);
   await assert.rejects(store.createProduct('6', '1', 'Bose', { name: 'paneer', kind: 'finished', unit: 'Nos' }), /already has a product/);
   await assert.rejects(store.createProduct('6', '1', 'Bose', { name: 'Another', code: 'Whole Milk', kind: 'ingredient', unit: 'L' }), /code WHOLE_MILK/);
-  // the same name in another unit is fine
-  await store.createProduct('7', '1', 'Bose', { name: 'Paneer', kind: 'finished', unit: 'Nos' });
-  assert.equal((await store.listProducts('7')).length, 2); // its own products only
+  // the product is common: unit 7 already lists it (off), so it is turned on there instead of being added again
+  await assert.rejects(store.createProduct('7', '1', 'Bose', { name: 'Paneer', kind: 'finished', unit: 'Nos' }), /turn it on/);
+  assert.equal(db.production_products.find((p) => p.dairy_unit_id === '7' && p.code === 'PANEER').is_active, false);
   assert.ok((await store.listProducts('6')).every((p) => p.id !== 3));
+});
+
+test('products are common: a new product is on for the adding unit and listed OFF for the others, which can turn it on', async () => {
+  const r = await store.createProduct('6', '1', 'Bose', { name: 'Sachet Curd Plus', kind: 'milk_variant', unit: 'L' });
+  const mine = db.production_products.find((p) => p.id === r.id);
+  assert.equal(mine.is_active, true);
+  const copies = db.production_products.filter((p) => p.code === 'SACHET_CURD_PLUS' && p.dairy_unit_id !== '6');
+  assert.deepEqual(copies.map((c) => c.dairy_unit_id).sort(), ['10', '7']);
+  assert.ok(copies.every((c) => c.is_active === false && c.name === 'Sachet Curd Plus' && c.kind === 'milk_variant'));
+  // the other unit sees it in its list, off, and can turn it on for itself only
+  const seen = (await store.listProducts('7')).find((p) => p.code === 'SACHET_CURD_PLUS');
+  assert.equal(seen.is_active, false);
+  await store.updateProduct('7', '1', 'Bose', seen.id, { is_active: true });
+  assert.equal(db.production_products.find((p) => p.id === seen.id).is_active, true);
+  assert.equal(db.production_products.find((p) => p.dairy_unit_id === '10' && p.code === 'SACHET_CURD_PLUS').is_active, false);
+});
+
+test('a unit that has never had a product still lists it (off) from the common list', async () => {
+  const list = await store.listProducts('10');
+  assert.ok(list.length >= 3 && list.every((p) => p.kind));
+  assert.ok(list.find((p) => p.code === 'CRATE' && p.is_active === false));
+  assert.ok(db.production_products.filter((p) => p.dairy_unit_id === '10').every((p) => p.is_active === false || p.code === 'X'));
 });
 
 test('a product of another unit cannot be changed; kind and unit lock once stock is posted', async () => {

@@ -13,10 +13,10 @@ const columns: DataColumn<ProductRow>[] = [
   { key: 'kind', header: 'Kind', render: (r) => (r.kind ? KIND_LABEL[r.kind] ?? r.kind : 'Statement only'), sortValue: (r) => r.kind ?? '' },
   { key: 'unit', header: 'Counted in', render: (r) => UNIT_LABEL[r.unit] ?? r.unit, sortValue: (r) => r.unit },
   { key: 'template', header: 'Preparation template', render: (r) => (r.kind === 'milk_variant' ? (r.has_template ? 'Yes' : <StatusBadge tone="amber">Missing</StatusBadge>) : '-') },
-  { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={r.is_active ? 'green' : 'grey'}>{r.is_active ? 'Active' : 'Off'}</StatusBadge>, sortValue: (r) => (r.is_active ? 0 : 1) },
+  { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={r.is_active ? 'green' : 'grey'}>{r.is_active ? 'On' : 'Off'}</StatusBadge>, sortValue: (r) => (r.is_active ? 0 : 1) },
 ];
 
-/** The products of this production dairy unit. A product is added to the logged-in unit only and is switched off, never deleted. */
+/** The common product list. A product added by a unit is on for that unit and shown, off, in every other unit, which turns it on for itself. Never deleted. */
 export default function ProductionProducts() {
   const [rows, setRows] = useState<ProductRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,16 +27,19 @@ export default function ProductionProducts() {
     try { setRows((await api.get<ProductRow[]>('/mfg/products')).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the products.')); } finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const toggle = async (r: ProductRow) => {
+    try { await api.put(`/mfg/products/${r.id}`, { name: r.name, is_active: !r.is_active }); await load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not change the product.')); }
+  };
   return (
     <Page>
-      <PageHeader title="Products" subtitle="The products of your dairy unit. A milk product needs a preparation template before it can be requested; every other product shows up in Stock.">
+      <PageHeader title="Products" subtitle="The product list is common to all dairy units. A product you add is on for your unit and shown, off, to the others; turn on the ones your unit makes. A milk product needs a preparation template before it can be requested; every other product shows up in Stock once it is on.">
         <button className="btn btn-primary" onClick={() => setDialog('new')}>+ Add product</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
       <DataTable
         loading={loading}
         rows={rows}
-        columns={columns}
+        columns={[...columns, { key: 'switch', header: '', render: (r: ProductRow) => <button className="btn btn-secondary btn-sm" onClick={(e) => { e.stopPropagation(); void toggle(r); }}>{r.is_active ? 'Turn off' : 'Turn on'}</button> }]}
         getRowKey={(r) => String(r.id)}
         onRowClick={(r) => setDialog(r)}
         searchPlaceholder="Search product or code"
