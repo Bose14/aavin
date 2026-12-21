@@ -285,6 +285,30 @@ test('production login has Production Requests and Preparation Charts, calculate
   assert.doesNotMatch(ed, /\/ 250|0\.36/);
 });
 
+test('production: one dialog carries a product from request to lab test; the chart keeps the requested product', () => {
+  const read = (f) => fs.readFileSync(new URL(`../src/pages/production/${f}`, import.meta.url), 'utf8');
+  const flow = fs.readFileSync(new URL('../src/components/ProductionFlowDialog.tsx', import.meta.url), 'utf8');
+  assert.match(flow, /PrepChartEditor[\s\S]*embedded/);
+  assert.match(flow, /<ProductionBatch embedded/);
+  for (const f of ['ProductionRequests.tsx', 'PrepCharts.tsx', 'ProductionBatches.tsx']) assert.match(read(f), /<ProductionFlowDialog/, `${f} opens the one dialog`);
+  // no separate chart/batch overlays are opened from the pages any more
+  for (const f of ['ProductionRequests.tsx', 'PrepCharts.tsx', 'ProductionBatches.tsx']) assert.doesNotMatch(read(f), /<PrepChartEditor|<ProductionBatch\b(?!es)/, `${f} has no overlay of its own`);
+  // the product on a chart made from a request (or a saved chart) cannot be switched
+  const ed = read('PrepChartEditor.tsx');
+  assert.match(ed, /const productLocked = !isNew \|\| requestId != null/);
+  assert.match(ed, /productLocked \? templates\.filter/);
+});
+
+test('stock entry units follow the product: Nos, weighed consumables, Kg products and litre milks', () => {
+  const { stockInputMode } = loadTsModule('lib/stockUnits.ts');
+  assert.deepEqual(stockInputMode({ unit: 'Nos', kind: 'consumable' }), { uoms: ['nos'], defaultUom: 'nos', fatSnf: false }); // crates, cup boards
+  assert.deepEqual(stockInputMode({ unit: 'Nos', kind: 'finished' }), { uoms: ['nos'], defaultUom: 'nos', fatSnf: false }); // pouches
+  assert.deepEqual(stockInputMode({ unit: 'Kg', kind: 'consumable' }), { uoms: ['kg'], defaultUom: 'kg', fatSnf: false }); // film
+  assert.deepEqual(stockInputMode({ unit: 'Kg', kind: 'ingredient' }), { uoms: ['kg', 'L'], defaultUom: 'kg', fatSnf: true }); // SMP
+  assert.deepEqual(stockInputMode({ unit: 'L', kind: 'ingredient' }), { uoms: ['L', 'kg'], defaultUom: 'L', fatSnf: true }); // whole milk
+  assert.deepEqual(stockInputMode({ unit: 'L', kind: 'milk_variant' }), { uoms: ['L', 'kg'], defaultUom: 'L', fatSnf: true });
+});
+
 test('shared form kit and sheet report page render with the standard classes', () => {
   const { FormBar, Field, GridCard } = loadTsModule('components/FormKit.tsx');
   const html = renderToStaticMarkup(

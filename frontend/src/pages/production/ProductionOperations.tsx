@@ -8,8 +8,8 @@ interface Tile { to: string; title: string; hint: string; count?: string }
 
 const open = (rows: Array<{ status: string }>, ...statuses: string[]) => rows.filter((r) => statuses.includes(r.status)).length;
 
-/** Every Delite step as its own entry. Nothing here waits for another step; each form checks only what its own numbers need. */
-export default function DeliteOperations() {
+/** Every production step as its own entry (any product with a preparation template). Nothing here waits for another step; each form checks only what its own numbers need. */
+export default function ProductionOperations() {
   const { lang } = useTranslation();
   const ta = lang === 'ta';
   const navigate = useNavigate();
@@ -38,7 +38,7 @@ export default function DeliteOperations() {
     { to: '/production/packing', title: ta ? 'பேக்கிங்' : 'Packing', hint: ta ? 'பைகள், வெடிப்பு, ஃபிலிம் மற்றும் கிரேட்கள்' : 'Pouches, burst, film and crates', count: counts.packing },
     { to: '/production/dispatch', title: ta ? 'அனுப்புதல்' : 'Dispatch', hint: ta ? 'வாயில் அனுமதி மற்றும் எடை அளவீடு' : 'Gate pass and weighment', count: counts.dispatch },
     { to: '/production/stock', title: ta ? 'இருப்பு' : 'Stock', hint: ta ? 'ஒவ்வொரு பொருளின் அளவு, கொழுப்பு மற்றும் SNF' : 'Quantity, fat and SNF of every product' },
-    { to: '/production/delite-ledger', title: ta ? 'டெலைட் தினசரி பேரேடு' : 'Delite Daily Ledger', hint: ta ? 'எந்த தேதிக்கும் தொடக்க, இயக்க, இறுதி இருப்பு' : 'Opening, movements, closing for any date' },
+    { to: '/production/delite-ledger', title: ta ? 'தினசரி பேரேடு' : 'Daily Ledger', hint: ta ? 'எந்த தேதிக்கும் தொடக்க, இயக்க, இறுதி இருப்பு' : 'Opening, movements, closing for any date' },
     { to: '/production/day-close', title: ta ? 'நாள் முடிவு' : 'Day Close', hint: ta ? 'எந்த நேரத்திலும் நேரடி எண்ணிக்கை மற்றும் இருப்பு' : 'Physical count and balance, any time' },
   ];
   return (

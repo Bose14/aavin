@@ -5,9 +5,9 @@ import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
-import ProductionBatch from './ProductionBatch';
+import ProductionFlowDialog from '../../components/ProductionFlowDialog';
 
-interface B { id: number; batch_no: string; chart_no: string; product_name: string; batch_litres: number; status: string; started_at: string | null; out_l: number | null }
+interface B { id: number; chart_id: number | string; batch_no: string; chart_no: string; product_name: string; batch_litres: number; status: string; started_at: string | null; out_l: number | null }
 
 const columns: DataColumn<B>[] = [
   { key: 'batch', header: 'Batch', render: (r) => r.batch_no, sortValue: (r) => r.batch_no, searchValue: (r) => `${r.batch_no} ${r.chart_no} ${r.product_name}` },
@@ -24,7 +24,7 @@ export default function ProductionBatches() {
   const [rows, setRows] = useState<B[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeBatchId, setActiveBatchId] = useState<number | null>(null);
+  const [active, setActive] = useState<B | null>(null);
   const load = useCallback(async () => {
     try { setRows((await api.get<B[]>('/mfg/batches')).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the batches.')); } finally { setLoading(false); }
   }, []);
@@ -38,15 +38,17 @@ export default function ProductionBatches() {
         rows={rows}
         columns={columns}
         getRowKey={(r) => String(r.id)}
-        onRowClick={(r) => setActiveBatchId(r.id)}
+        onRowClick={(r) => setActive(r)}
         searchPlaceholder="Search batch, chart or product"
         emptyMessage="No batches yet."
       />
-      {activeBatchId != null && (
-        <ProductionBatch
-          batchId={activeBatchId}
-          onClose={() => { setActiveBatchId(null); void load(); }}
-          onSaved={() => void load()}
+      {active != null && (
+        <ProductionFlowDialog
+          chartId={Number(active.chart_id)}
+          batchId={active.id}
+          startStep="batch"
+          onClose={() => { setActive(null); void load(); }}
+          onChanged={() => void load()}
         />
       )}
     </Page>

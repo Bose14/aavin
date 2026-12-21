@@ -21,14 +21,16 @@ export interface ProductionBatchProps {
   batchId?: string | number;
   onClose?: () => void;
   onSaved?: () => void;
+  /** Rendered inside another dialog (the production flow): no overlay of its own and no close buttons. */
+  embedded?: boolean;
 }
 
 /** Steps 5 to 7: actual quantities against the chart, the post-production lab test, and posting to stock. */
 export default function ProductionBatch(props: ProductionBatchProps = {}) {
-  const { batchId, onClose, onSaved } = props;
+  const { batchId, onClose, onSaved, embedded = false } = props;
   const params = useParams();
   const id = batchId != null ? String(batchId) : params.id;
-  const isModal = onClose != null;
+  const isModal = onClose != null || embedded;
   const [b, setB] = useState<Batch | null>(null);
   const [edit, setEdit] = useState<Record<number, Edit>>({});
   const [lab, setLab] = useState({ fat_pct: '', snf_pct: '', sample_qty_l: '' });
@@ -45,6 +47,7 @@ export default function ProductionBatch(props: ProductionBatchProps = {}) {
   }, [id]);
   useEffect(() => { void load(); }, [load]);
   if (!b) {
+    if (embedded) return error ? <ErrorBanner message={error} /> : <PageLoader />;
     if (isModal) {
       return (
         <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>
@@ -83,7 +86,7 @@ export default function ProductionBatch(props: ProductionBatchProps = {}) {
       <PageHeader title={`${b.batch_no} - ${b.product_name}`} subtitle={`Chart ${b.chart_no}`}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <StatusBadge tone={open ? 'amber' : 'green'}>{b.status}</StatusBadge>
-          {isModal && (
+          {isModal && !embedded && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} aria-label="Close">✕</button>
           )}
         </div>
@@ -143,12 +146,13 @@ export default function ProductionBatch(props: ProductionBatchProps = {}) {
           <button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>Save</button>
           <input className="cell-input" style={{ width: 140 }} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           <button className="btn btn-primary" disabled={busy} onClick={() => void confirm()}>Confirm and post to stock</button>
-          {isModal && <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>}
+          {isModal && !embedded && <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>}
         </div>
       )}
     </>
   );
 
+  if (embedded) return <div>{content}</div>;
   if (isModal) {
     return (
       <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>

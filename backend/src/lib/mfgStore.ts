@@ -77,7 +77,26 @@ export async function listRequests(dairyUnitId: string) {
     .select('id, request_no, request_date, product_id, qty_requested, uom, team, remarks, status, acknowledged_at, created_at, production_products(name)')
     .eq('dairy_unit_id', dairyUnitId).order('id', { ascending: false }).limit(300);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r: Row) => ({ ...r, product_name: (Array.isArray(r.production_products) ? r.production_products[0] : r.production_products)?.name ?? '', production_products: undefined }));
+  // the chart and batch of each request, so one dialog can carry the request through every step
+  const ids = (data ?? []).map((r: Row) => Number(r.id));
+  const chartOf = new Map<number, { id: number; status: string }>();
+  const batchOf = new Map<number, number>();
+  if (ids.length > 0) {
+    const { data: charts, error: ce } = await supabase.from('prep_charts').select('id, request_id, status').eq('dairy_unit_id', dairyUnitId).in('request_id', ids).neq('status', 'cancelled').order('id');
+    if (ce) throw new Error(ce.message);
+    for (const c of charts ?? []) chartOf.set(Number(c.request_id), { id: Number(c.id), status: String(c.status) });
+    const chartIds = [...chartOf.values()].map((c) => c.id);
+    if (chartIds.length > 0) {
+      const { data: batches, error: be } = await supabase.from('production_batches').select('id, chart_id').eq('dairy_unit_id', dairyUnitId).in('chart_id', chartIds).order('id');
+      if (be) throw new Error(be.message);
+      const byChart = new Map((batches ?? []).map((b) => [Number(b.chart_id), Number(b.id)]));
+      for (const [rid, c] of chartOf) { const b = byChart.get(c.id); if (b != null) batchOf.set(rid, b); }
+    }
+  }
+  return (data ?? []).map((r: Row) => ({
+    ...r, product_name: (Array.isArray(r.production_products) ? r.production_products[0] : r.production_products)?.name ?? '', production_products: undefined,
+    chart_id: chartOf.get(Number(r.id))?.id ?? null, chart_status: chartOf.get(Number(r.id))?.status ?? null, batch_id: batchOf.get(Number(r.id)) ?? null,
+  }));
 }
 
 export async function createRequest(dairyUnitId: string, userId: string, userName: string, body: Record<string, unknown>) {

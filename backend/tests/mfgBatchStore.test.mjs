@@ -80,6 +80,29 @@ test('counted items (crates) are entered in Nos: no kg, litres, fat or SNF', asy
   await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 5, uom: 'nos', direction: 'in' }), /not counted in Nos/);
 });
 
+test('the unit of a stock entry follows the product: film in KG only, Kg products default to KG, board counts in Nos', async () => {
+  const added = [
+    { dairy_unit_id: '6', id: '217', code: 'FILM', name: 'Packing Film', unit: 'Kg', kind: 'consumable', sort_order: 10 },
+    { dairy_unit_id: '6', id: '230', code: 'CUP_BOARD', name: 'Cup Boards', unit: 'Nos', kind: 'consumable', sort_order: 11 },
+  ];
+  db.production_products.push(...added);
+  try {
+    await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 217, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 10, uom: 'L', direction: 'in' }), /KG, not Lit/);
+    await store.addStockEntry('6', '1', 'Bose', { product_id: 217, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 12.5, direction: 'in' });
+    const film = db.mfg_stock_ledger.filter((r) => r.product_id === 217).pop();
+    assert.equal(film.qty_kg, 12.5); assert.equal(film.qty_nos, 0); assert.equal(film.kg_fat, 0);
+    await store.addStockEntry('6', '1', 'Bose', { product_id: 230, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 300, uom: 'nos', direction: 'in' });
+    const boards = db.mfg_stock_ledger.filter((r) => r.product_id === 230).pop();
+    assert.equal(boards.qty_nos, 300); assert.equal(boards.qty_kg, 0);
+    // SMP is a Kg product: with no unit given the quantity is KG, not litres
+    await store.addStockEntry('6', '1', 'Bose', { product_id: 173, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 100, direction: 'in', fat_pct: 1, snf_pct: 96 });
+    const smp = db.mfg_stock_ledger.filter((r) => r.product_id === 173).pop();
+    assert.equal(smp.qty_kg, 100);
+  } finally {
+    for (const a of added) db.production_products.splice(db.production_products.indexOf(a), 1);
+  }
+});
+
 test('a batch cannot start before the chart is issued; the batch takes the chart as its starting point', async () => {
   db.prep_charts.push({ id: '1', dairy_unit_id: '6', status: 'draft', version: 1, product_id: '162', template_id: '8', request_id: null });
   await assert.rejects(store.startBatch('6', '1', 'Bose', 1), /Issue the chart/);

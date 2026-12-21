@@ -65,9 +65,11 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   const counted = String(p.unit).toLowerCase() === 'nos';
   if (counted && qty !== Math.round(qty)) throw new MfgError('Enter a whole number of Nos.');
   if (!counted && body.uom === 'nos') throw new MfgError(`${p.name} is not counted in Nos. Choose Lit or KG.`);
-  const uom = body.uom === 'kg' ? 'kg' : 'L';
-  const sign = direction === 'out' ? -1 : 1;
   const consumable = p.kind === 'consumable';
+  // the unit follows the product: a blank unit means the product's own (Lit, KG or Nos); consumables (film, boards) are weighed or counted, never in litres
+  const uom: 'L' | 'kg' = body.uom === 'kg' ? 'kg' : body.uom === 'L' ? 'L' : String(p.unit).toLowerCase() === 'kg' ? 'kg' : 'L';
+  if (consumable && !counted && uom === 'L') throw new MfgError(`${p.name} is entered in KG, not Lit.`);
+  const sign = direction === 'out' ? -1 : 1;
   const e = counted
     ? { qty_kg: 0, kg_fat: 0, kg_snf: 0, qty_l: null as number | null, qty_nos: sign * qty }
     : consumable ? { qty_kg: sign * qty, kg_fat: 0, kg_snf: 0, qty_l: null as number | null, qty_nos: 0 } // film and the like: weight only

@@ -4,8 +4,10 @@ import { formatDateDDMMYYYY, getLocalTodayIso, formatNumber as n } from '../../l
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { stockInputMode, UOM_LABEL } from '../../lib/stockUnits';
+import type { StockUom } from '../../lib/stockUnits';
 
-interface Row { product_id: number; name: string; unit: string; qty_nos: number; qty_kg: number; qty_l: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
+interface Row { product_id: number; name: string; unit: string; kind: string | null; qty_nos: number; qty_kg: number; qty_l: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
 interface Led { id: number; entry_date: string; qty_kg: number; kg_fat: number; kg_snf: number; qty_l: number; qty_nos: number; movement_type: string; note: string | null }
 
 /** Step 2: stock with quantity, total fat and total SNF for every product, with a ledger per product. */
@@ -25,11 +27,12 @@ export default function MfgStock() {
     setOpen(r);
     try { setLedger((await api.get<Led[]>(`/mfg/stock/${r.product_id}/ledger`)).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the ledger.')); }
   };
-  const counted = rows.find((r) => String(r.product_id) === form.product_id)?.unit.toLowerCase() === 'nos';
+  const mode = stockInputMode(rows.find((r) => String(r.product_id) === form.product_id));
+  const uom: StockUom = mode.uoms.includes(form.uom as StockUom) ? (form.uom as StockUom) : mode.defaultUom;
   const add = async () => {
     setBusy(true);
     try {
-      await api.post('/mfg/stock/entries', { ...form, product_id: Number(form.product_id) });
+      await api.post('/mfg/stock/entries', { ...form, uom, product_id: Number(form.product_id) });
       setForm({ ...form, qty: '', note: '' }); setError(''); await load(); if (open) await show(open);
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save the entry.')); } finally { setBusy(false); }
   };
@@ -55,7 +58,7 @@ export default function MfgStock() {
       <div className="card" style={{ padding: 12, marginBottom: 16 }}>
         <strong>Add stock entry</strong>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
-          <select className="cell-input" value={form.product_id} onChange={(e) => { const r = rows.find((x) => String(x.product_id) === e.target.value); setForm({ ...form, product_id: e.target.value, uom: r?.unit.toLowerCase() === 'nos' ? 'nos' : form.uom === 'nos' ? 'L' : form.uom }); }}>
+          <select className="cell-input" value={form.product_id} onChange={(e) => { const m = stockInputMode(rows.find((x) => String(x.product_id) === e.target.value)); setForm({ ...form, product_id: e.target.value, uom: m.defaultUom, fat_pct: '', snf_pct: '' }); }}>
             <option value="">Product</option>{rows.map((r) => <option key={r.product_id} value={r.product_id}>{r.name}</option>)}
           </select>
           <select className="cell-input" value={form.movement_type} onChange={(e) => setForm({ ...form, movement_type: e.target.value })}>
@@ -63,11 +66,11 @@ export default function MfgStock() {
           </select>
           <select className="cell-input" value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value })}><option value="in">In</option><option value="out">Out</option></select>
           <input className="cell-input" type="date" value={form.entry_date} onChange={(e) => setForm({ ...form, entry_date: e.target.value })} />
-          <input className="cell-input" style={{ width: 100 }} inputMode="decimal" placeholder="Qty" value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} />
-          {counted
-            ? <select className="cell-input" value="nos" disabled><option value="nos">Nos</option></select>
-            : <select className="cell-input" value={form.uom} onChange={(e) => setForm({ ...form, uom: e.target.value })}><option value="L">Lit</option><option value="kg">KG</option></select>}
-          {!counted && (
+          <input className="cell-input" style={{ width: 100 }} inputMode="decimal" placeholder={`Qty (${UOM_LABEL[uom]})`} value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} />
+          {mode.uoms.length === 1
+            ? <select className="cell-input" value={mode.uoms[0]} disabled><option value={mode.uoms[0]}>{UOM_LABEL[mode.uoms[0]]}</option></select>
+            : <select className="cell-input" value={uom} onChange={(e) => setForm({ ...form, uom: e.target.value })}>{mode.uoms.map((u: StockUom) => <option key={u} value={u}>{UOM_LABEL[u]}</option>)}</select>}
+          {mode.fatSnf && (
             <>
               <input className="cell-input" style={{ width: 80 }} inputMode="decimal" placeholder="Fat %" value={form.fat_pct} onChange={(e) => setForm({ ...form, fat_pct: e.target.value })} />
               <input className="cell-input" style={{ width: 80 }} inputMode="decimal" placeholder="SNF %" value={form.snf_pct} onChange={(e) => setForm({ ...form, snf_pct: e.target.value })} />
