@@ -78,6 +78,7 @@ const gateNav: NavItem[] = [
   { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weighment' },
   { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weighment & Net Weight Calculation' },
   { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Security Gate Outward' },
+  { to: '/gate/vehicles', labelKey: 'navVehicleTrips', fallbackLabel: 'Vehicle Trips (Dispatch / Purchase)' },
   { to: '/gate/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
 ];
 
@@ -106,6 +107,7 @@ const productionNav: NavItem[] = [
     ],
   },
   { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
+  { to: '/production/vehicles', labelKey: 'navVehicleTrips', fallbackLabel: 'Vehicle Trips' },
   { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
   { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
   { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },

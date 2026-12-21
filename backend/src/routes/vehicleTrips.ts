@@ -1,0 +1,36 @@
+import { Router } from 'express';
+import { authMiddleware } from '../middleware/auth';
+import { requireRole } from '../middleware/requireRole';
+import { MfgError } from '../lib/mfgStore';
+import { cancelTrip, completeProduction, enterVehicle, listTrips, recordWeight, vehicleOut, type ItemBody } from '../lib/vehicleTripStore';
+import { listProducts } from '../lib/mfgProductStore';
+import { fail as sendFail } from '../lib/http';
+import { numericParams } from '../middleware/idParams';
+
+// Vehicle trips live in the Production and Gate dashboards only (not Admin): the gate team does entry, weighments and out,
+// the production team does loading / receiving. The dairy unit always comes from the login.
+const router = Router();
+numericParams(router, 'id');
+router.use(authMiddleware);
+
+const fail = (res: import('express').Response, req: import('express').Request, err: unknown) => sendFail(res, req, err, MfgError);
+const who = (req: import('express').Request) => ({ unit: req.profile.dairy_unit_id as string, id: String(req.profile.id), name: String(req.profile.full_name ?? req.user.email ?? 'Staff') });
+const gate = requireRole('gate', 'production');
+const production = requireRole('production');
+
+router.get('/', gate, async (req, res) => {
+  try { res.json(await listTrips(who(req).unit, { from: String(req.query.from ?? ''), to: String(req.query.to ?? ''), open: req.query.open === '1' })); } catch (err) { fail(res, req, err); }
+});
+// products a vehicle can carry (counted in Nos or KG), for the loading screen
+router.get('/products', production, async (req, res) => {
+  try { res.json((await listProducts(who(req).unit)).filter((p) => p.kind && p.is_active && p.unit.toLowerCase() !== 'l')); } catch (err) { fail(res, req, err); }
+});
+router.post('/', requireRole('gate'), async (req, res) => { try { const w = who(req); res.status(201).json(await enterVehicle(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/:id/weight', requireRole('gate'), async (req, res) => { try { const w = who(req); res.json(await recordWeight(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/:id/production', production, async (req, res) => {
+  try { const w = who(req); res.json(await completeProduction(w.unit, w.id, w.name, Number(req.params.id), { items: (req.body?.items ?? []) as ItemBody[], date: req.body?.date })); } catch (err) { fail(res, req, err); }
+});
+router.post('/:id/out', requireRole('gate'), async (req, res) => { try { const w = who(req); res.json(await vehicleOut(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.post('/:id/cancel', gate, async (req, res) => { try { const w = who(req); res.json(await cancelTrip(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+
+export default router;

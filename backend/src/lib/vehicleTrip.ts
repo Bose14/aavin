@@ -1,0 +1,29 @@
+/** Pure rules of a vehicle trip (no database): which weighment comes first and which step may happen next. */
+export type Direction = 'dispatch' | 'purchase';
+export type Stage = 'at_gate' | 'first_weighed' | 'production_done' | 'second_weighed' | 'out' | 'cancelled';
+export type Step = 'entry' | 'first_weight' | 'production' | 'second_weight' | 'out';
+
+/** Goods going out are weighed empty first (tare) and loaded (gross); goods coming in are weighed full first (gross). */
+export const firstWeight = (d: Direction): 'tare' | 'gross' => (d === 'dispatch' ? 'tare' : 'gross');
+export const secondWeight = (d: Direction): 'tare' | 'gross' => (d === 'dispatch' ? 'gross' : 'tare');
+
+const AFTER: Record<Step, Stage> = { entry: 'at_gate', first_weight: 'first_weighed', production: 'production_done', second_weight: 'second_weighed', out: 'out' };
+const BEFORE: Record<Step, Stage> = { entry: 'at_gate', first_weight: 'at_gate', production: 'first_weighed', second_weight: 'production_done', out: 'second_weighed' };
+export const stageAfter = (s: Step): Stage => AFTER[s];
+export const stageBefore = (s: Step): Stage => BEFORE[s];
+
+/** The step a trip is waiting for, and who does it. */
+export function nextStep(stage: Stage): { step: Step; team: 'gate' | 'production' } | null {
+  if (stage === 'at_gate') return { step: 'first_weight', team: 'gate' };
+  if (stage === 'first_weighed') return { step: 'production', team: 'production' };
+  if (stage === 'production_done') return { step: 'second_weight', team: 'gate' };
+  if (stage === 'second_weighed') return { step: 'out', team: 'gate' };
+  return null;
+}
+
+export function netWeight(gross: number, tare: number): number {
+  const n = Math.round((gross - tare) * 1000) / 1000;
+  if (!(gross > 0) || !(tare > 0)) throw new Error('Enter the weight from the weighbridge.');
+  if (n <= 0) throw new Error('The gross weight must be more than the tare weight.');
+  return n;
+}

@@ -22,3 +22,10 @@ Whole Milk in the Delite stock is not typed. From the date of its opening (the o
 - Posted entries are never edited; corrections are new entries. A closed day takes no new postings.
 - Posting is atomic (`mfg_post_batch`, `mfg_post_doc`) and safe to repeat.
 - Production postings are also copied into the older quantity-only Daily Statement and Product Ledgers.
+
+## Vehicle trips (products out, products bought in)
+Screen: **Vehicle Trips**, in the Production and Gate dashboards only (`/production/vehicles`, `/gate/vehicles`; not Admin). Same list for both teams, different buttons. Tables `mfg_vehicle_trips` / `mfg_vehicle_trip_items`, rules in `lib/vehicleTrip.ts`, steps in `lib/vehicleTripStore.ts`, API `/vehicle-trips`.
+- **Dispatch** (our products go out): gate entry → **tare** (gate) → **loading** (production) → **gross** (gate) → vehicle out (gate).
+- **Purchase** (bought products come in): gate entry → **gross** first (gate) → **receiving** (production) → **tare** (gate) → vehicle out (gate).
+- Loading posts stock **out** (`DISPATCH`), receiving posts stock **in** (`RECEIPT`), both with `doc_type = vehicle_trip`; products counted in litres are refused (milk goes through Transfer to Other Dairy). Net = gross − tare; when every item is in KG it is compared with the loaded KG using the weighment tolerance (reason needed beyond it).
+- A vehicle that is already inside cannot be entered again. A trip can be cancelled only before production has posted stock. Not built yet: delivery acknowledgement at the destination and returns (sachet / marketing return).
