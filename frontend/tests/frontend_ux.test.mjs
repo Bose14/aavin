@@ -290,9 +290,20 @@ test('production: one dialog carries a product from request to lab test; the cha
   const flow = fs.readFileSync(new URL('../src/components/ProductionFlowDialog.tsx', import.meta.url), 'utf8');
   assert.match(flow, /PrepChartEditor[\s\S]*embedded/);
   assert.match(flow, /<ProductionBatch embedded/);
-  for (const f of ['ProductionRequests.tsx', 'PrepCharts.tsx', 'ProductionBatches.tsx']) assert.match(read(f), /<ProductionFlowDialog/, `${f} opens the one dialog`);
-  // no separate chart/batch overlays are opened from the pages any more
-  for (const f of ['ProductionRequests.tsx', 'PrepCharts.tsx', 'ProductionBatches.tsx']) assert.doesNotMatch(read(f), /<PrepChartEditor|<ProductionBatch\b(?!es)/, `${f} has no overlay of its own`);
+  assert.match(read('ProductionChain.tsx'), /<ProductionFlowDialog/);
+  assert.doesNotMatch(read('ProductionChain.tsx'), /<PrepChartEditor|<ProductionBatch\b/);
+  // a request needs no acknowledgement; one button takes a chart to a running batch; the batch adds to stock
+  assert.doesNotMatch(flow, /Acknowledge and prepare|act\('acknowledge'\)/);
+  assert.match(read('PrepChartEditor.tsx'), /Submit, approve and start batch/);
+  assert.match(read('ProductionBatch.tsx'), /Confirm and add to stock/);
+  // menu: one Production Chain entry (no separate requests/charts/batches/dispatch); old addresses redirect
+  const layout = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
+  const prodNav = layout.slice(layout.indexOf('const productionNav'), layout.indexOf('const unloadingNav'));
+  assert.match(prodNav, /\/production\/chain/);
+  assert.doesNotMatch(prodNav, /production\/(requests|charts|batches|dispatch)/);
+  const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /path="\/production\/dispatch" element=\{<Navigate to="\/production\/vehicles"/);
+  assert.match(app, /path="\/production\/requests" element=\{<Navigate to="\/production\/chain"/);
   // the product on a chart made from a request (or a saved chart) cannot be switched
   const ed = read('PrepChartEditor.tsx');
   assert.match(ed, /const productLocked = !isNew \|\| requestId != null/);

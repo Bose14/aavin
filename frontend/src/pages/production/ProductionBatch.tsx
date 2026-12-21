@@ -145,7 +145,7 @@ export default function ProductionBatch(props: ProductionBatchProps = {}) {
           <input className="cell-input l" style={{ width: 180 }} placeholder="Team" value={team} onChange={(e) => setTeam(e.target.value)} />
           <button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>Save</button>
           <input className="cell-input" style={{ width: 140 }} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <button className="btn btn-primary" disabled={busy} onClick={() => void confirm()}>Confirm and post to stock</button>
+          <button className="btn btn-primary" disabled={busy} onClick={() => void confirm()}>Confirm and add to stock</button>
           {isModal && !embedded && <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>}
         </div>
       )}

@@ -3,9 +3,11 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
+import type { BadgeTone } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { CHART_TONE } from './PrepCharts';
+
+const CHART_TONE: Record<string, BadgeTone> = { draft: 'grey', submitted: 'amber', approved: 'green', issued: 'indigo', in_production: 'indigo', produced: 'green', closed: 'grey', cancelled: 'red' };
 
 interface Ingredient {
   product_id: number; code: string; name: string; role: 'balancing' | 'free'; qty_uom: 'L' | 'kg';
@@ -159,6 +161,31 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
       else navigate(`/production/batches/${r.id}`);
     } catch (err) { setError(getApiErrorMessage(err, 'Could not start the batch.')); } finally { setBusy(false); }
   };
+  /** One click from the chart to a running batch: save, submit, approve, issue and start, stopping with a message at the first step that is not allowed (for example, only the nominated approver may approve). */
+  const quickStart = async () => {
+    setBusy(true); setError('');
+    let stage = 'draft';
+    try {
+      let cid = loaded?.id ?? null;
+      let status = loaded?.status ?? 'draft';
+      if (!readOnly) {
+        const res = cid ? await api.put<{ id: number }>(`/mfg/charts/${cid}`, body()) : await api.post<{ id: number }>('/mfg/charts', body());
+        cid = res.data.id;
+      }
+      if (!cid) return;
+      if (status === 'draft') { stage = 'submit'; await api.post(`/mfg/charts/${cid}/submit`); status = 'submitted'; }
+      if (status === 'submitted') { stage = 'approve'; await api.post(`/mfg/charts/${cid}/approve`); status = 'approved'; }
+      if (status === 'approved') { stage = 'issue'; await api.post(`/mfg/charts/${cid}/issue`); status = 'issued'; }
+      stage = 'start';
+      const r = (await api.post<{ id: number }>(`/mfg/charts/${cid}/start`)).data;
+      onSaved?.();
+      if (onBatchStarted) onBatchStarted(r.id); else navigate(`/production/batches/${r.id}`);
+    } catch (err) {
+      setError(getApiErrorMessage(err, `Could not ${stage} the chart.`));
+      if (loaded?.id || stage !== 'draft') { try { const id = loaded?.id; if (id) setLoaded((await api.get<Loaded>(`/mfg/charts/${id}`)).data); } catch { /* the buttons below still work */ } }
+      onSaved?.();
+    } finally { setBusy(false); }
+  };
   const suggest = async () => {
     setError('');
     try { setSuggestion((await api.post<NonNullable<typeof suggestion>>('/mfg/charts/suggest', body())).data); } catch (err) { setSuggestion(null); setError(getApiErrorMessage(err, 'Could not work out a suggestion.')); }
@@ -264,7 +291,8 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {!readOnly && <button className="btn btn-secondary" disabled={busy} onClick={() => void suggest()}>Suggest</button>}
         {!readOnly && <button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>Save draft</button>}
-        {!readOnly && <button className="btn btn-primary" disabled={busy} onClick={() => void save('submit')}>Submit</button>}
+        {(!loaded || ['draft', 'submitted', 'approved'].includes(loaded.status)) && <button className="btn btn-primary" disabled={busy} onClick={() => void quickStart()}>{!loaded || loaded.status === 'draft' ? 'Submit, approve and start batch' : loaded.status === 'submitted' ? 'Approve and start batch' : 'Issue and start batch'}</button>}
+        {!readOnly && <button className="btn btn-secondary" disabled={busy} onClick={() => void save('submit')}>Submit only</button>}
         {loaded?.status === 'submitted' && <button className="btn btn-primary" disabled={busy} onClick={() => void move('approve')}>Approve</button>}
         {(loaded?.status === 'submitted' || loaded?.status === 'approved') && <button className="btn btn-secondary" disabled={busy} onClick={() => void move('reopen')}>Reopen</button>}
         {loaded?.status === 'approved' && <button className="btn btn-primary" disabled={busy} onClick={() => void move('issue')}>Issue to production</button>}

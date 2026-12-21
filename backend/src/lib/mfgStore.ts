@@ -112,9 +112,11 @@ export async function createRequest(dairyUnitId: string, userId: string, userNam
   const { data, error } = await supabase.from('production_requests').insert({
     dairy_unit_id: dairyUnitId, request_date: date, product_id: t.product_id, qty_requested: qty, uom: 'L', team: team.slice(0, 80),
     remarks: String(body.remarks ?? '').trim().slice(0, 300) || null, requested_by: Number(userId),
+    // no acknowledgement step: a new request is ready for its preparation chart straight away
+    status: 'acknowledged', acknowledged_by: Number(userId), acknowledged_at: new Date().toISOString(),
   }).select('id, request_no').single();
   if (error) throw new Error(error.message);
-  await audit(dairyUnitId, 'request', data.id, 'create', null, 'requested', userId, userName, { qty, team });
+  await audit(dairyUnitId, 'request', data.id, 'create', null, 'acknowledged', userId, userName, { qty, team });
   return data;
 }
 
