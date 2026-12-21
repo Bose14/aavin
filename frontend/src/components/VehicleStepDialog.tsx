@@ -8,7 +8,7 @@ export interface TripItem { product_id: number; product: string; qty: number; uo
 export interface Trip {
   id: number; trip_no: string; direction: 'dispatch' | 'purchase'; entry_date: string; vehicle_no: string; driver: string | null; driver_phone: string | null; party: string | null; purpose: string | null;
   stage: 'at_gate' | 'first_weighed' | 'production_done' | 'second_weighed' | 'out' | 'cancelled'; tare_kg: number | null; gross_kg: number | null; net_kg: number | null; expected_kg: number | null; diff_kg: number | null;
-  reason: string | null; first_weight: 'tare' | 'gross'; next: { step: string; team: 'gate' | 'production' } | null; items: TripItem[];
+  reason: string | null; crates: number | null; ticket_no: string | null; first_weight: 'tare' | 'gross'; next: { step: string; team: 'gate' | 'production' } | null; items: TripItem[];
 }
 interface Prod { id: number; name: string; unit: string }
 
@@ -21,6 +21,8 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
   const [f, setF] = useState({ direction: 'dispatch', vehicle_no: '', driver: '', driver_phone: '', party: '', purpose: '', entry_date: getLocalTodayIso() });
   const [kg, setKg] = useState('');
   const [reason, setReason] = useState('');
+  const [ticket, setTicket] = useState('');
+  const [crates, setCrates] = useState('');
   const [prods, setProds] = useState<Prod[]>([]);
   const [lines, setLines] = useState<Array<{ product_id: string; qty: string }>>([{ product_id: '', qty: '' }]);
   const [date, setDate] = useState(getLocalTodayIso());
@@ -39,8 +41,8 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
     setBusy(true); setError('');
     try {
       if (mode.kind === 'entry') await api.post('/vehicle-trips', f);
-      else if (mode.kind === 'weight') await api.post(`/vehicle-trips/${mode.trip.id}/weight`, { kg: Number(kg), reason });
-      else await api.post(`/vehicle-trips/${mode.trip.id}/production`, { date, items: lines.filter((l) => l.product_id).map((l) => ({ product_id: Number(l.product_id), qty: Number(l.qty) })) });
+      else if (mode.kind === 'weight') await api.post(`/vehicle-trips/${mode.trip.id}/weight`, { kg: Number(kg), reason, ticket_no: ticket });
+      else await api.post(`/vehicle-trips/${mode.trip.id}/production`, { date, crates: crates === '' ? null : Number(crates), items: lines.filter((l) => l.product_id).map((l) => ({ product_id: Number(l.product_id), qty: Number(l.qty) })) });
       onDone(); onClose();
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save.')); } finally { setBusy(false); }
   };
@@ -73,6 +75,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
         {mode.kind === 'weight' && (
           <div className="card" style={{ padding: 16, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <Field label={`${weightName === 'tare' ? 'Tare' : 'Gross'} weight (KG)`}><input className="field-input" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} required autoFocus /></Field>
+            <Field label="Ticket no (weighbridge slip)" size="sm"><input className="field-input" value={ticket} onChange={(e) => setTicket(e.target.value)} maxLength={20} /></Field>
             {second && <Field label="Reason (only if the net differs from the loaded weight)" size="grow"><input className="field-input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></Field>}
             {second && trip!.items.length > 0 && <div style={{ fontSize: '0.82rem', color: '#64748b' }}>{trip!.direction === 'dispatch' ? 'Loaded' : 'Received'}: {trip!.items.map((i) => `${i.product} ${i.qty} ${i.uom === 'nos' ? 'Nos' : 'KG'}`).join(', ')}</div>}
           </div>
@@ -80,6 +83,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
         {mode.kind === 'production' && (
           <div className="card" style={{ padding: 16 }}>
             <Field label="Date" size="sm"><input type="date" className="field-input" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+            {trip!.direction === 'dispatch' && <Field label="No. of crates (marketing vehicle)" size="sm"><input className="field-input" inputMode="numeric" value={crates} onChange={(e) => setCrates(e.target.value.replace(/\D/g, ''))} /></Field>}
             <table className="data-grid" style={{ marginTop: 10 }}>
               <thead><tr><th className="l">Product</th><th>Quantity</th><th /></tr></thead>
               <tbody>
@@ -96,7 +100,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
               </tbody>
             </table>
             <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={() => setLines((x) => [...x, { product_id: '', qty: '' }])}>+ Add product</button>
-            <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 8 }}>{trip!.direction === 'dispatch' ? 'Saving takes these out of stock.' : 'Saving adds these to stock.'} Milk in litres goes through Transfer to Other Dairy.</div>
+            <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 8 }}>{trip!.direction === 'dispatch' ? 'Saving takes these out of stock. A marketing vehicle can be saved with crates only.' : 'Saving adds these to stock.'} Milk in litres goes through Transfer to Other Dairy.</div>
           </div>
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>

@@ -36,3 +36,9 @@ Screen: **Vehicle Trips**, in the Production and Gate dashboards only (`/product
 
 ### Vehicle Trips section
 Own menu group in Production (and in Gate), like Plant Operations: **Vehicle Entry**, **Weighment** (tare or gross, whichever the vehicle is waiting for), **Loading / Receiving** (production only), **Vehicle Out**, **All Vehicle Trips**. Each page lists only the vehicles waiting at that step. The Production login can do the gate steps too; the Gate login has the same section without Loading / Receiving.
+
+### Vehicle Weighment Report (Production → Vehicle Trips)
+Same two sheets as the plant's `MKT_TANKER_VEHICLE` workbook, for one date, on screen and as Excel (`GET /vehicle-trips/report` and `/report/xlsx`, Production only; `lib/vehicleReport.ts`).
+- **MKT SHEETS** (sachet milk): dispatch vehicle trips weighed out that day (gross time), split into DAY (6 AM–12 noon) and NIGHT. Route = the trip's "going to"; crates entered at the loading step; ticket no entered at the weighment; name & sign = the user who did the second weighment. Formulas as in the sheet: crate wt = crates × 1.5, nett = load − empty, milk qty = crates × 13.872, diff = nett − milk qty.
+- **TANKER**: raw milk tankers whose gate gross weighment was that day (existing tanker flow): time, tanker, REC, BMC/CC, invoice (DC) no and quantity, load / empty / nett weight, name & sign. The tanker flow has no ticket number, so that column is blank.
+- A marketing vehicle can be loaded with crates only (no products, so no stock movement), or with products and crates.

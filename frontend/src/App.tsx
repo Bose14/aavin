@@ -42,6 +42,7 @@ import MfgDayClose from './pages/production/MfgDayClose';
 import MfgStock from './pages/production/MfgStock';
 import ProductionProducts from './pages/production/ProductionProducts';
 import ProductionChain from './pages/production/ProductionChain';
+import VehicleReport from './pages/production/VehicleReport';
 import VehicleTrips from './pages/production/VehicleTrips';
 import ProductionBatch from './pages/production/ProductionBatch';
 import AdminNorms from './pages/admin/AdminNorms';
@@ -100,6 +101,7 @@ export default function App() {
             <Route path="/production/dispatch" element={<Navigate to="/production/vehicles" replace />} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
+            <Route path="/production/vehicles/report" element={<ProtectedRoute role="production"><Layout><VehicleReport /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles" element={<ProtectedRoute role="production"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/entry" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="entry" /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/weighment" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="weighment" /></Layout></ProtectedRoute>} />
