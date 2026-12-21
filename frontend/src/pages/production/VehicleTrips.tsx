@@ -15,21 +15,32 @@ const STAGE: Record<string, { label: string; tone: BadgeTone }> = {
   second_weighed: { label: 'Waiting to go out', tone: 'amber' }, out: { label: 'Out', tone: 'green' }, cancelled: { label: 'Cancelled', tone: 'grey' },
 };
 
+export type VehicleView = 'records' | 'entry' | 'weighment' | 'loading' | 'out';
+const VIEW: Record<VehicleView, { title: string; subtitle: string; stages: string[] | null }> = {
+  records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is. Dispatch: entry, tare, loading, gross, out. Purchase: entry, gross, receiving, tare, out.', stages: null },
+  entry: { title: 'Vehicle Entry', subtitle: 'A vehicle arrives at the gate. Enter it here; its first weighment is next.', stages: ['at_gate'] },
+  weighment: { title: 'Weighment', subtitle: 'Vehicles waiting for the weighbridge. A vehicle taking products out is weighed empty first (tare); one bringing bought products is weighed full first (gross).', stages: ['at_gate', 'production_done'] },
+  loading: { title: 'Loading / Receiving', subtitle: 'Vehicles that have had their first weighment. Enter what is loaded (stock goes out) or received (stock comes in).', stages: ['first_weighed'] },
+  out: { title: 'Vehicle Out', subtitle: 'Vehicles with both weighments done, waiting to leave.', stages: ['second_weighed'] },
+};
+
 /**
  * Vehicles that take our products out (tare, load, gross) or bring bought products in (gross, unload, tare).
  * The gate team does entry, weighments and out; the production team does loading / receiving. Same list for both, different buttons.
  */
-export default function VehicleTrips() {
+export default function VehicleTrips({ view = 'records' }: { view?: VehicleView }) {
   const { profile } = useAuth();
   const role = String(profile?.role ?? '').toLowerCase();
+  const v = VIEW[view];
+  const canGateSteps = role === 'gate' || role === 'production';
   const [rows, setRows] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(true);
   const [dialog, setDialog] = useState<StepMode | null>(null);
   const load = useCallback(async () => {
-    try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: open ? 1 : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
-  }, [open]);
+    try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: view !== 'records' || open ? 1 : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
+  }, [open, view]);
   useEffect(() => { void load(); }, [load]);
   const call = async (path: string, msg: string, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -39,12 +50,12 @@ export default function VehicleTrips() {
   const action = (t: Trip) => {
     const nx = t.next;
     const btns: React.ReactNode[] = [];
-    if (nx && nx.team === 'gate' && role === 'gate') {
+    if (view !== 'entry' && view !== 'loading' && nx && nx.team === 'gate' && canGateSteps) {
       if (nx.step === 'out') btns.push(<button key="o" className="btn btn-primary btn-sm" onClick={() => void call(`/vehicle-trips/${t.id}/out`, 'Could not take the vehicle out.', `Take ${t.vehicle_no} out?`)}>Vehicle out</button>);
       else btns.push(<button key="w" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'weight', trip: t })}>{(nx.step === 'first_weight' ? t.first_weight : t.first_weight === 'tare' ? 'gross' : 'tare') === 'tare' ? 'Tare weight' : 'Gross weight'}</button>);
     }
-    if (nx && nx.team === 'production' && role === 'production') btns.push(<button key="p" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'production', trip: t })}>{t.direction === 'dispatch' ? 'Load' : 'Receive'}</button>);
-    if ((t.stage === 'at_gate' || t.stage === 'first_weighed') && (role === 'gate' || role === 'production')) btns.push(<button key="c" className="btn btn-secondary btn-sm" onClick={() => void call(`/vehicle-trips/${t.id}/cancel`, 'Could not cancel.', `Cancel the trip of ${t.vehicle_no}?`)}>Cancel</button>);
+    if (view !== 'entry' && view !== 'weighment' && view !== 'out' && nx && nx.team === 'production' && role === 'production') btns.push(<button key="p" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'production', trip: t })}>{t.direction === 'dispatch' ? 'Load' : 'Receive'}</button>);
+    if ((t.stage === 'at_gate' || t.stage === 'first_weighed') && canGateSteps && (view === 'records' || view === 'entry')) btns.push(<button key="c" className="btn btn-secondary btn-sm" onClick={() => void call(`/vehicle-trips/${t.id}/cancel`, 'Could not cancel.', `Cancel the trip of ${t.vehicle_no}?`)}>Cancel</button>);
     return <div style={{ display: 'flex', gap: 6 }}>{btns}</div>;
   };
 
@@ -65,12 +76,12 @@ export default function VehicleTrips() {
 
   return (
     <Page>
-      <PageHeader title="Vehicle Trips" subtitle="Dispatch: gate entry, tare, loading by production, gross, vehicle out. Purchase: gate entry, gross, receiving by production, tare, vehicle out. Gate does the weighments; production does loading.">
-        {role === 'gate' && <button className="btn btn-primary" onClick={() => setDialog({ kind: 'entry' })}>+ Vehicle entry</button>}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> Vehicles inside only</label>
+      <PageHeader title={v.title} subtitle={v.subtitle}>
+        {(view === 'entry' || view === 'records') && canGateSteps && <button className="btn btn-primary" onClick={() => setDialog({ kind: 'entry' })}>+ Vehicle entry</button>}
+        {view === 'records' && <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> Vehicles inside only</label>}
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      <DataTable loading={loading} rows={rows} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage="No vehicles." />
+      <DataTable loading={loading} rows={v.stages ? rows.filter((r) => v.stages!.includes(r.stage)) : rows} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage={view === 'records' ? 'No vehicles.' : 'No vehicle is waiting here.'} />
       {dialog && <VehicleStepDialog mode={dialog} onClose={() => setDialog(null)} onDone={() => void load()} />}
     </Page>
   );
