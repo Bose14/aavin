@@ -60,7 +60,7 @@ router.post('/charts/calc', async (req, res) => {
   try {
     const body = (req.body ?? {}) as ChartBody;
     const result = await previewChart(who(req).unit, Number(body.product_id), body);
-    const needs = result.lines.map((l) => ({ product_id: Number(l.item_id), qty_kg: l.qty_kg }));
+    const needs = result.lines.map((l) => ({ product_id: Number(l.item_id), qty_kg: l.qty_kg, qty_l: l.qty_l ?? null }));
     const avail = await availability(who(req).unit, needs, body.id ? Number(body.id) : null);
     res.json({ ...result, availability: avail });
   } catch (err) { fail(res, req, err); }

@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { postingError } from './stockMessage';
 import { MfgError, assertDayOpen, audit, getSettings, listTemplates, type Template } from './mfgStore';
 import { actualLine, batchTotals, postingRows, stockEntry } from './mfgBatch';
 import { DATE_RE, num } from './common';
@@ -79,7 +80,8 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
     const bal = (await stockBalances(unit)).find((r) => r.product_id === productId);
     const st = await batchSettings(unit);
     if (counted) { if (!st.allowNegative && (bal?.qty_nos ?? 0) + e.qty_nos < -0.001) throw new MfgError(`Not enough ${p.name} in stock (${Math.round(bal?.qty_nos ?? 0)} Nos available).`); }
-    else if (!st.allowNegative && (bal?.qty_kg ?? 0) + e.qty_kg < -0.001) throw new MfgError(`Not enough ${p.name} in stock (${Math.round(bal?.qty_kg ?? 0)} KG available).`);
+    else if (!st.allowNegative && uom === 'L' && !consumable && (bal?.qty_l ?? 0) + (e.qty_l ?? 0) < -0.001) throw new MfgError(`Not enough ${p.name} in stock (${Math.round(bal?.qty_l ?? 0)} Lit available).`);
+    else if (!st.allowNegative && (uom !== 'L' || consumable) && (bal?.qty_kg ?? 0) + e.qty_kg < -0.001) throw new MfgError(`Not enough ${p.name} in stock (${Math.round(bal?.qty_kg ?? 0)} KG available).`);
   }
   const { data, error } = await supabase.from('mfg_stock_ledger').insert({
     dairy_unit_id: unit, entry_date: body.entry_date, product_id: productId, qty_kg: e.qty_kg, kg_fat: e.kg_fat, kg_snf: e.kg_snf, qty_l: e.qty_l, qty_nos: e.qty_nos,
@@ -91,21 +93,29 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
 }
 
 /** Stock on hand less what other issued charts have reserved, against what a chart needs. A warning only, never a block. */
-export async function availability(unit: string, needs: Array<{ product_id: number; qty_kg: number }>, excludeChartId?: number | null) {
+/** Stock shortage per chart line, counted in the product's own unit: Lit for litre products (whole milk, skim, cream), KG for the rest. */
+export async function availability(unit: string, needs: Array<{ product_id: number; qty_kg: number; qty_l?: number | null }>, excludeChartId?: number | null) {
   const [bal, { data: charts }] = await Promise.all([
     stockBalances(unit),
     supabase.from('prep_charts').select('id').eq('dairy_unit_id', unit).in('status', ['issued', 'in_production']),
   ]);
   const ids = (charts ?? []).map((c) => Number(c.id)).filter((id) => id !== excludeChartId);
-  const reserved = new Map<number, number>();
+  const reservedKg = new Map<number, number>(); const reservedL = new Map<number, number>();
   if (ids.length > 0) {
-    const { data: ls } = await supabase.from('prep_chart_lines').select('product_id, qty_kg').in('chart_id', ids);
-    for (const l of ls ?? []) reserved.set(Number(l.product_id), (reserved.get(Number(l.product_id)) ?? 0) + num(l.qty_kg));
+    const { data: ls } = await supabase.from('prep_chart_lines').select('product_id, qty_kg, qty_l').in('chart_id', ids);
+    for (const l of ls ?? []) {
+      const k = Number(l.product_id);
+      reservedKg.set(k, (reservedKg.get(k) ?? 0) + num(l.qty_kg)); reservedL.set(k, (reservedL.get(k) ?? 0) + num(l.qty_l));
+    }
   }
-  return needs.filter((n) => n.qty_kg > 0).map((n) => {
+  return needs.filter((n) => n.qty_kg > 0 || num(n.qty_l) > 0).map((n) => {
     const b = bal.find((x) => x.product_id === n.product_id);
-    const available = (b?.qty_kg ?? 0) - (reserved.get(n.product_id) ?? 0);
-    return { product_id: n.product_id, name: b?.name ?? '', required_kg: n.qty_kg, on_hand_kg: b?.qty_kg ?? 0, reserved_kg: reserved.get(n.product_id) ?? 0, available_kg: available, short: n.qty_kg > available + 0.001 };
+    const inLitres = String(b?.unit ?? '').toLowerCase() === 'l' && n.qty_l != null;
+    const required = inLitres ? num(n.qty_l) : n.qty_kg;
+    const onHand = inLitres ? b?.qty_l ?? 0 : b?.qty_kg ?? 0;
+    const reserved = (inLitres ? reservedL : reservedKg).get(n.product_id) ?? 0;
+    const available = onHand - reserved;
+    return { product_id: n.product_id, name: b?.name ?? '', unit: inLitres ? 'Lit' : 'KG', required, on_hand: onHand, reserved, available, short: required > available + 0.001 };
   });
 }
 
@@ -290,9 +300,6 @@ export async function confirmBatch(unit: string, userId: string, userName: strin
       },
     },
   });
-  if (error) {
-    if (error.code === 'P0001') throw new MfgError(error.message);
-    throw new Error(error.message);
-  }
+  if (error) throw await postingError(unit, error, ledger);
   return { id, totals: t };
 }
