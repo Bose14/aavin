@@ -44,6 +44,7 @@ import MfgDailyLedger from './pages/production/MfgDailyLedger';
 import MfgDayClose from './pages/production/MfgDayClose';
 import MfgStock from './pages/production/MfgStock';
 import ProductionBatches from './pages/production/ProductionBatches';
+import ProductionProducts from './pages/production/ProductionProducts';
 import ProductionBatch from './pages/production/ProductionBatch';
 import AdminNorms from './pages/admin/AdminNorms';
 import UnitDashboard from './pages/unit/UnitDashboard';
@@ -101,6 +102,7 @@ export default function App() {
             <Route path="/production/dispatch" element={<ProtectedRoute role="production"><Layout><MfgDispatch /></Layout></ProtectedRoute>} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
+            <Route path="/production/products" element={<ProtectedRoute role="production"><Layout><ProductionProducts /></Layout></ProtectedRoute>} />
             <Route path="/production/stock" element={<ProtectedRoute role="production"><Layout><MfgStock /></Layout></ProtectedRoute>} />
             <Route path="/production/batches" element={<ProtectedRoute role="production"><Layout><ProductionBatches /></Layout></ProtectedRoute>} />
             <Route path="/production/batches/:id" element={<ProtectedRoute role="production"><Layout><ProductionBatch /></Layout></ProtectedRoute>} />

@@ -105,6 +105,7 @@ const productionNav: NavItem[] = [
       { to: '/production/day-close', labelKey: 'navDayClose', fallbackLabel: 'Day Close' },
     ],
   },
+  { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
   { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
   { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
   { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
