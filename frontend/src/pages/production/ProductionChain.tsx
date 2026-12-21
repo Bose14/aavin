@@ -38,7 +38,7 @@ export default function ProductionChain() {
   const [charts, setCharts] = useState<ChartRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [show, setShow] = useState('open');
+  const [show, setShow] = useState('all');
   // null = closed; 'new' = a new job; otherwise the job being carried on
   const [flow, setFlow] = useState<Item | 'new' | null>(null);
   const load = useCallback(async () => {
@@ -80,9 +80,9 @@ export default function ProductionChain() {
       </PageHeader>
       {error && <ErrorBanner message={error} />}
       <DataTable
-        filters={[{ key: 'show', label: 'Show', type: 'select', value: show, onChange: setShow, options: [{ value: 'open', label: 'In progress' }, { value: 'done', label: 'Added to stock' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'all', label: 'All' }] }]}
-        onClearFilters={() => setShow('open')}
-        filtersActive={show !== 'open'}
+        filters={[{ key: 'show', label: 'Show', type: 'select', value: show, onChange: setShow, options: [{ value: 'all', label: 'All' }, { value: 'open', label: 'In progress' }, { value: 'done', label: 'Added to stock' }, { value: 'cancelled', label: 'Cancelled' }] }]}
+        onClearFilters={() => setShow('all')}
+        filtersActive={show !== 'all'}
         loading={loading} rows={rows} columns={columns} getRowKey={(r) => r.key} searchPlaceholder="Search job, product or team" emptyMessage="Nothing in progress. Start with + New production." />
       {flow != null && (
         <ProductionFlowDialog

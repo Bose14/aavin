@@ -39,7 +39,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
   // records view filters (the step pages list only the vehicles waiting at that step)
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [status, setStatus] = useState('inside');
+  const [status, setStatus] = useState('all');
   const [dialog, setDialog] = useState<StepMode | null>(null);
   const load = useCallback(async () => {
     try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: view !== 'records' || status === 'inside' ? 1 : undefined, from: view === 'records' && from ? from : undefined, to: view === 'records' && to ? to : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
@@ -89,10 +89,10 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
         filters={view === 'records' ? [
           { key: 'from', label: 'From', type: 'date', value: from, onChange: setFrom },
           { key: 'to', label: 'To', type: 'date', value: to, onChange: setTo },
-          { key: 'status', label: 'Show', type: 'select', value: status, onChange: setStatus, options: [{ value: 'inside', label: 'Vehicles inside' }, { value: 'all', label: 'All trips' }, { value: 'out', label: 'Gone out' }, { value: 'cancelled', label: 'Cancelled' }] },
+          { key: 'status', label: 'Show', type: 'select', value: status, onChange: setStatus, options: [{ value: 'all', label: 'All trips' }, { value: 'inside', label: 'Vehicles inside' }, { value: 'out', label: 'Gone out' }, { value: 'cancelled', label: 'Cancelled' }] },
         ] : undefined}
-        onClearFilters={view === 'records' ? () => { setFrom(''); setTo(''); setStatus('inside'); } : undefined}
-        filtersActive={view === 'records' && (from !== '' || to !== '' || status !== 'inside')}
+        onClearFilters={view === 'records' ? () => { setFrom(''); setTo(''); setStatus('all'); } : undefined}
+        filtersActive={view === 'records' && (from !== '' || to !== '' || status !== 'all')}
         loading={loading} rows={v.stages ? rows.filter((r) => v.stages!.includes(r.stage)) : view === 'records' && (status === 'out' || status === 'cancelled') ? rows.filter((r) => r.stage === status) : rows} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage={view === 'records' ? 'No vehicles.' : 'No vehicle is waiting here.'} />
       <ConfirmDialog open={ask != null} title={ask?.title ?? ''} message={ask?.text ?? ''} confirmLabel={ask?.label} danger={ask?.danger} onConfirm={() => void run()} onCancel={() => setAsk(null)} />
       {dialog && <VehicleStepDialog mode={dialog} onClose={() => setDialog(null)} onDone={() => void load()} />}
