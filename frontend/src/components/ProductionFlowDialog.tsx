@@ -42,7 +42,7 @@ export default function ProductionFlowDialog({ request: initialRequest, chartId:
   const [chartId, setChartId] = useState<number | 'new' | null>(initialChart ?? initialRequest?.chart_id ?? null);
   const [chartStatus, setChartStatus] = useState<string | null>(null);
   const [batchId, setBatchId] = useState<number | null>(initialBatch ?? initialRequest?.batch_id ?? null);
-  const [step, setStep] = useState<Step>(() => startStep ?? (initialBatch ?? initialRequest?.batch_id ? 'batch' : initialChart != null || initialRequest?.chart_id || initialRequest?.status === 'acknowledged' ? 'chart' : initialRequest ? 'request' : 'request'));
+  const [step, setStep] = useState<Step>(() => startStep ?? (initialBatch ?? initialRequest?.batch_id ? 'batch' : initialChart != null || initialRequest?.chart_id || initialRequest && initialRequest.status !== 'cancelled' ? 'chart' : initialRequest ? 'request' : 'request'));
   const [templates, setTemplates] = useState<Template[]>([]);
   const [form, setForm] = useState({ request_date: getLocalTodayIso(), product_id: '', qty_requested: '', team: '', remarks: '' });
   const [busy, setBusy] = useState(false);
@@ -74,16 +74,16 @@ export default function ProductionFlowDialog({ request: initialRequest, chartId:
       const res = await api.post<{ id: number }>('/mfg/requests', { ...form, product_id: Number(form.product_id), qty_requested: Number(form.qty_requested) });
       await refreshRequest(Number(res.data.id));
       onChanged();
+      setStep('chart');
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save the request.')); } finally { setBusy(false); }
   };
-  const act = async (action: 'acknowledge' | 'cancel') => {
+  const act = async (action: 'cancel') => {
     if (!request) return;
     setBusy(true); setError('');
     try {
       await api.post(`/mfg/requests/${request.id}/${action}`);
       await refreshRequest(request.id);
       onChanged();
-      if (action === 'acknowledge') setStep('chart');
     } catch (err) { setError(getApiErrorMessage(err, 'Could not update the request.')); } finally { setBusy(false); }
   };
 
@@ -101,13 +101,13 @@ export default function ProductionFlowDialog({ request: initialRequest, chartId:
 
   const onChartChange = useCallback((c: { id: number; status: string } | null) => { if (c) { setChartId(c.id); setChartStatus(c.status); } }, []);
 
-  const chartReady = chartId != null || request?.status === 'acknowledged' || request?.status === 'closed';
+  const chartReady = chartId != null || (request != null && request.status !== 'cancelled');
   const steps: Array<{ key: Step; label: string; hint: string; enabled: boolean }> = [
     ...(request || (initialChart == null && initialBatch == null) ? [{ key: 'request' as Step, label: '1. Request', hint: request ? request.status : 'new', enabled: true }] : []),
-    { key: 'chart', label: `${request || (initialChart == null && initialBatch == null) ? '2' : '1'}. Preparation chart`, hint: chartStatus ? chartStatus.replace('_', ' ') : 'approve, issue, acknowledge', enabled: chartReady },
-    { key: 'batch', label: `${request || (initialChart == null && initialBatch == null) ? '3' : '2'}. Production batch`, hint: 'actuals, lab test, post', enabled: batchId != null },
+    { key: 'chart', label: `${request || (initialChart == null && initialBatch == null) ? '2' : '1'}. Preparation chart`, hint: chartStatus ? chartStatus.replace('_', ' ') : 'plan, approve, start batch', enabled: chartReady },
+    { key: 'batch', label: `${request || (initialChart == null && initialBatch == null) ? '3' : '2'}. Production batch and stock`, hint: 'actuals, lab test, add to stock', enabled: batchId != null },
   ];
-  const title = request ? `${request.request_no} - ${request.product_name}` : initialChart != null || initialBatch != null ? 'Production' : 'New production request';
+  const title = request ? `${request.request_no} - ${request.product_name}` : initialChart != null || initialBatch != null ? 'Production' : 'New production';
 
   return (
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>
@@ -137,8 +137,7 @@ export default function ProductionFlowDialog({ request: initialRequest, chartId:
             </div>
             {request.remarks && <div style={{ marginBottom: 12, fontSize: '0.88rem' }}>{request.remarks}</div>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {request.status === 'requested' && <button className="btn btn-primary" disabled={busy} onClick={() => void act('acknowledge')}>Acknowledge and prepare chart</button>}
-              {request.status === 'acknowledged' && <button className="btn btn-primary" onClick={() => setStep('chart')}>Prepare chart</button>}
+              {(request.status === 'requested' || request.status === 'acknowledged') && <button className="btn btn-primary" onClick={() => setStep('chart')}>Prepare chart</button>}
               {(request.status === 'requested' || request.status === 'acknowledged') && !chartId && <button className="btn btn-secondary" disabled={busy} onClick={() => void act('cancel')}>Cancel request</button>}
             </div>
           </div>
@@ -154,7 +153,7 @@ export default function ProductionFlowDialog({ request: initialRequest, chartId:
               <Field label="Quantity (Lit)" size="sm"><input type="number" min="1" step="any" className="field-input" value={form.qty_requested} onChange={(e) => setForm({ ...form, qty_requested: e.target.value })} required /></Field>
               <Field label="Team"><input className="field-input" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} placeholder="Requested by team" required /></Field>
               <Field label="Remarks" size="grow"><input className="field-input" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} /></Field>
-              <button className="btn btn-primary" disabled={busy || templates.length === 0}>Add request</button>
+              <button className="btn btn-primary" disabled={busy || templates.length === 0}>Next: prepare chart</button>
             </div>
           </form>
         ))}

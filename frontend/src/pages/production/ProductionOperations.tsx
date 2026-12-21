@@ -17,29 +17,24 @@ export default function ProductionOperations() {
   useEffect(() => {
     (async () => {
       const get = async <T,>(url: string): Promise<T[]> => { try { return (await api.get<T[]>(url)).data; } catch { return []; } };
-      const [req, charts, batches, packing, disp] = await Promise.all([
-        get<{ status: string }>('/mfg/requests'), get<{ status: string }>('/mfg/charts'), get<{ status: string }>('/mfg/batches'), get<{ status: string }>('/mfg/packing'), get<{ status: string }>('/mfg/dispatches'),
+      const [req, charts, batches, packing, trips] = await Promise.all([
+        get<{ status: string }>('/mfg/requests'), get<{ status: string }>('/mfg/charts'), get<{ status: string }>('/mfg/batches'), get<{ status: string }>('/mfg/packing'), get<{ stage: string; status?: string }>('/vehicle-trips?open=1'),
       ]);
       setCounts({
-        requests: `${open(req, 'requested', 'new', 'open', 'submitted')} waiting`,
-        charts: `${open(charts, 'draft', 'submitted', 'approved')} to issue`,
-        issue: `${open(charts, 'approved')} approved, ${open(charts, 'issued')} issued`,
-        batches: `${open(batches, 'open')} open`,
+        chain: `${open(req, 'requested', 'acknowledged')} requests, ${open(charts, 'draft', 'submitted', 'approved', 'issued')} charts, ${open(batches, 'open')} batches open`,
         packing: `${open(packing, 'open')} not posted`,
-        dispatch: `${open(disp, 'open')} not posted`,
+        vehicles: `${trips.length} inside`,
       });
     })();
   }, []);
   const tiles: Tile[] = [
-    { to: '/production/requests', title: ta ? 'தயாரிப்பு கோரிக்கைகள்' : 'Production Requests', hint: ta ? 'என்ன செய்ய வேண்டும் மற்றும் எவ்வளவு' : 'What is to be made and how much', count: counts.requests },
-    { to: '/production/charts', title: ta ? 'தயாரிப்பு அட்டவணைகள்' : 'Preparation Charts', hint: ta ? 'அட்டவணை, ஒப்புதல், தயாரிப்புக்கு வழங்குதல்' : 'Chart, approval, issue to production', count: counts.charts },
-    { to: '/production/batches', title: ta ? 'தயாரிப்பு தொகுப்புகள்' : 'Production Batches', hint: ta ? 'உண்மை அளவு, ஆய்வக சோதனை, இருப்பில் சேர்த்தல்' : 'Actuals, lab test, post to stock', count: counts.batches },
-    { to: '/production/separation', title: ta ? 'பிரித்தல்' : 'Separation', hint: ta ? 'முழு பால் → ஸ்கிம் பால் மற்றும் கிரீம்' : 'Whole milk to skim milk and cream' },
+    { to: '/production/chain', title: ta ? 'உற்பத்தி வரிசை' : 'Production Chain', hint: ta ? 'கோரிக்கை, அட்டவணை, தொகுப்பு, இருப்பில் சேர்த்தல்' : 'Request, chart, batch and add to stock', count: counts.chain },
     { to: '/production/packing', title: ta ? 'பேக்கிங்' : 'Packing', hint: ta ? 'பைகள், வெடிப்பு, ஃபிலிம் மற்றும் கிரேட்கள்' : 'Pouches, burst, film and crates', count: counts.packing },
-    { to: '/production/dispatch', title: ta ? 'அனுப்புதல்' : 'Dispatch', hint: ta ? 'வாயில் அனுமதி மற்றும் எடை அளவீடு' : 'Gate pass and weighment', count: counts.dispatch },
+    { to: '/production/separation', title: ta ? 'பிரித்தல்' : 'Separation', hint: ta ? 'முழு பால் → ஸ்கிம் பால் மற்றும் கிரீம்' : 'Whole milk to skim milk and cream' },
+    { to: '/production/vehicles', title: ta ? 'வாகனப் பயணங்கள்' : 'Vehicle Trips', hint: ta ? 'அனுப்புதல் மற்றும் கொள்முதல், எடை அளவீடு' : 'Dispatch and purchase vehicles with weighment', count: counts.vehicles },
     { to: '/production/stock', title: ta ? 'இருப்பு' : 'Stock', hint: ta ? 'ஒவ்வொரு பொருளின் அளவு, கொழுப்பு மற்றும் SNF' : 'Quantity, fat and SNF of every product' },
-    { to: '/production/delite-ledger', title: ta ? 'தினசரி பேரேடு' : 'Daily Ledger', hint: ta ? 'எந்த தேதிக்கும் தொடக்க, இயக்க, இறுதி இருப்பு' : 'Opening, movements, closing for any date' },
-    { to: '/production/day-close', title: ta ? 'நாள் முடிவு' : 'Day Close', hint: ta ? 'எந்த நேரத்திலும் நேரடி எண்ணிக்கை மற்றும் இருப்பு' : 'Physical count and balance, any time' },
+    { to: '/production/delite-ledger', title: ta ? 'தினசரி பேரேடு' : 'Daily Ledger', hint: ta ? 'எந்த தேதிக்கும் தொடக்க, இயக்க, இறுதி இருப்பு' : 'Opening, movements and closing for any date' },
+    { to: '/production/day-close', title: ta ? 'நாள் முடிவு' : 'Day Close', hint: ta ? 'நேரடி எண்ணிக்கை மற்றும் இருப்பு' : 'Physical count and stock' },
   ];
   return (
     <Page>

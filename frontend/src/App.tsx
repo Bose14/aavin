@@ -33,18 +33,15 @@ import BmcAbstractReport from './pages/unit/BmcAbstractReport';
 import BmcDetailReport from './pages/unit/BmcDetailReport';
 import ProductionReceiptRegister from './pages/production/ProductionReceiptRegister';
 import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
-import ProductionRequests from './pages/production/ProductionRequests';
-import PrepCharts from './pages/production/PrepCharts';
 import PrepChartEditor from './pages/production/PrepChartEditor';
 import ProductionOperations from './pages/production/ProductionOperations';
 import MfgPacking from './pages/production/MfgPacking';
 import MfgSeparation from './pages/production/MfgSeparation';
-import MfgDispatch from './pages/production/MfgDispatch';
 import MfgDailyLedger from './pages/production/MfgDailyLedger';
 import MfgDayClose from './pages/production/MfgDayClose';
 import MfgStock from './pages/production/MfgStock';
-import ProductionBatches from './pages/production/ProductionBatches';
 import ProductionProducts from './pages/production/ProductionProducts';
+import ProductionChain from './pages/production/ProductionChain';
 import VehicleTrips from './pages/production/VehicleTrips';
 import ProductionBatch from './pages/production/ProductionBatch';
 import AdminNorms from './pages/admin/AdminNorms';
@@ -95,19 +92,20 @@ export default function App() {
             {/* Production team only (not admin) */}
             <Route path="/production/receipt-register" element={<ProtectedRoute role="production"><Layout><ProductionReceiptRegister /></Layout></ProtectedRoute>} />
             <Route path="/production/bmc-loss" element={<ProtectedRoute role="production"><Layout><ProductionBmcLoss /></Layout></ProtectedRoute>} />
-            <Route path="/production/requests" element={<ProtectedRoute role="production"><Layout><ProductionRequests /></Layout></ProtectedRoute>} />
-            <Route path="/production/charts" element={<ProtectedRoute role="production"><Layout><PrepCharts /></Layout></ProtectedRoute>} />
+            <Route path="/production/requests" element={<Navigate to="/production/chain" replace />} />
+            <Route path="/production/charts" element={<Navigate to="/production/chain" replace />} />
             <Route path="/production/delite" element={<ProtectedRoute role="production"><Layout><ProductionOperations /></Layout></ProtectedRoute>} />
             <Route path="/production/packing" element={<ProtectedRoute role="production"><Layout><MfgPacking /></Layout></ProtectedRoute>} />
             <Route path="/production/separation" element={<ProtectedRoute role="production"><Layout><MfgSeparation /></Layout></ProtectedRoute>} />
-            <Route path="/production/dispatch" element={<ProtectedRoute role="production"><Layout><MfgDispatch /></Layout></ProtectedRoute>} />
+            <Route path="/production/dispatch" element={<Navigate to="/production/vehicles" replace />} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
+            <Route path="/production/chain" element={<ProtectedRoute role="production"><Layout><ProductionChain /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles" element={<ProtectedRoute role="production"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
             <Route path="/gate/vehicles" element={<ProtectedRoute role="gate"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
             <Route path="/production/products" element={<ProtectedRoute role="production"><Layout><ProductionProducts /></Layout></ProtectedRoute>} />
             <Route path="/production/stock" element={<ProtectedRoute role="production"><Layout><MfgStock /></Layout></ProtectedRoute>} />
-            <Route path="/production/batches" element={<ProtectedRoute role="production"><Layout><ProductionBatches /></Layout></ProtectedRoute>} />
+            <Route path="/production/batches" element={<Navigate to="/production/chain" replace />} />
             <Route path="/production/batches/:id" element={<ProtectedRoute role="production"><Layout><ProductionBatch /></Layout></ProtectedRoute>} />
             <Route path="/production/charts/:id" element={<ProtectedRoute role="production"><Layout><PrepChartEditor /></Layout></ProtectedRoute>} />
 
