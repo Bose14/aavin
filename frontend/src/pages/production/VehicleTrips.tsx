@@ -36,11 +36,14 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
   const [rows, setRows] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [open, setOpen] = useState(true);
+  // records view filters (the step pages list only the vehicles waiting at that step)
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [status, setStatus] = useState('inside');
   const [dialog, setDialog] = useState<StepMode | null>(null);
   const load = useCallback(async () => {
-    try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: view !== 'records' || open ? 1 : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
-  }, [open, view]);
+    try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: view !== 'records' || status === 'inside' ? 1 : undefined, from: view === 'records' && from ? from : undefined, to: view === 'records' && to ? to : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
+  }, [status, from, to, view]);
   useEffect(() => { void load(); }, [load]);
   // asks inside the application (never the browser's own alert box) before a step that cannot be taken back
   const [ask, setAsk] = useState<{ path: string; msg: string; title: string; text: string; label: string; danger: boolean } | null>(null);
@@ -80,10 +83,17 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     <Page>
       <PageHeader title={v.title} subtitle={v.subtitle}>
         {(view === 'entry' || view === 'records') && canGateSteps && <button className="btn btn-primary" onClick={() => setDialog({ kind: 'entry' })}>+ Vehicle entry</button>}
-        {view === 'records' && <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> Vehicles inside only</label>}
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      <DataTable loading={loading} rows={v.stages ? rows.filter((r) => v.stages!.includes(r.stage)) : rows} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage={view === 'records' ? 'No vehicles.' : 'No vehicle is waiting here.'} />
+      <DataTable
+        filters={view === 'records' ? [
+          { key: 'from', label: 'From', type: 'date', value: from, onChange: setFrom },
+          { key: 'to', label: 'To', type: 'date', value: to, onChange: setTo },
+          { key: 'status', label: 'Show', type: 'select', value: status, onChange: setStatus, options: [{ value: 'inside', label: 'Vehicles inside' }, { value: 'all', label: 'All trips' }, { value: 'out', label: 'Gone out' }, { value: 'cancelled', label: 'Cancelled' }] },
+        ] : undefined}
+        onClearFilters={view === 'records' ? () => { setFrom(''); setTo(''); setStatus('inside'); } : undefined}
+        filtersActive={view === 'records' && (from !== '' || to !== '' || status !== 'inside')}
+        loading={loading} rows={v.stages ? rows.filter((r) => v.stages!.includes(r.stage)) : view === 'records' && (status === 'out' || status === 'cancelled') ? rows.filter((r) => r.stage === status) : rows} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage={view === 'records' ? 'No vehicles.' : 'No vehicle is waiting here.'} />
       <ConfirmDialog open={ask != null} title={ask?.title ?? ''} message={ask?.text ?? ''} confirmLabel={ask?.label} danger={ask?.danger} onConfirm={() => void run()} onCancel={() => setAsk(null)} />
       {dialog && <VehicleStepDialog mode={dialog} onClose={() => setDialog(null)} onDone={() => void load()} />}
     </Page>

@@ -415,3 +415,12 @@ test('vehicle trips have their own section with a page for every step, in the Pr
   assert.match(app, /path="\/production\/vehicles\/loading" element=\{<ProtectedRoute role="production"><Layout><VehicleTrips view="loading"/);
   assert.match(app, /path="\/gate\/vehicles\/entry" element=\{<ProtectedRoute role="gate">/);
 });
+
+test('vehicle trip records filter with the DataTable filter bar (dates and status), not a checkbox', () => {
+  const page = fs.readFileSync(new URL('../src/pages/production/VehicleTrips.tsx', import.meta.url), 'utf8');
+  assert.match(page, /filters=\{view === 'records'/);
+  assert.doesNotMatch(page, /type="checkbox"/);
+  const chain = fs.readFileSync(new URL('../src/pages/production/ProductionChain.tsx', import.meta.url), 'utf8');
+  assert.match(chain, /filters=\{\[/);
+  assert.doesNotMatch(chain, /type="checkbox"/);
+});
