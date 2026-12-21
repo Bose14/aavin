@@ -14,6 +14,7 @@ const shape = (t: Row, items: TripItem[]) => ({
   id: Number(t.id), trip_no: String(t.trip_no), direction: String(t.direction), entry_date: String(t.entry_date), vehicle_no: String(t.vehicle_no), driver: (t.driver as string) ?? null,
   driver_phone: (t.driver_phone as string) ?? null, party: (t.party as string) ?? null, purpose: (t.purpose as string) ?? null, stage: String(t.stage),
   entered_at: t.entered_at as string, tare_kg: t.tare_kg == null ? null : num(t.tare_kg), tare_at: (t.tare_at as string) ?? null, gross_kg: t.gross_kg == null ? null : num(t.gross_kg), gross_at: (t.gross_at as string) ?? null,
+  crates: t.crates == null ? null : Number(t.crates), ticket_no: (t.ticket_no as string) ?? null, signed_by: (t.signed_by as string) ?? null,
   net_kg: t.net_kg == null ? null : num(t.net_kg), expected_kg: t.expected_kg == null ? null : num(t.expected_kg), diff_kg: t.diff_kg == null ? null : num(t.diff_kg), reason: (t.reason as string) ?? null,
   production_at: (t.production_at as string) ?? null, out_at: (t.out_at as string) ?? null, remarks: (t.remarks as string) ?? null,
   first_weight: firstWeight(String(t.direction) as Direction), next: nextStep(String(t.stage) as Stage), items,
@@ -85,7 +86,9 @@ export async function recordWeight(unit: string, userId: string, userName: strin
   const kind = step === 'first_weight' ? firstWeight(direction) : secondWeight(direction);
   const kg = num(body.kg);
   if (!(kg > 0)) throw new MfgError(`Enter the ${kind} weight from the weighbridge.`);
-  const patch: Record<string, unknown> = { [`${kind}_kg`]: kg, [`${kind}_at`]: new Date().toISOString(), stage: stageAfter(step) };
+  const patch: Record<string, unknown> = { [`${kind}_kg`]: kg, [`${kind}_at`]: new Date().toISOString(), stage: stageAfter(step), signed_by: userName };
+  const ticket = text(body.ticket_no, 20);
+  if (ticket) patch.ticket_no = ticket;
   if (step === 'second_weight') {
     const tare = kind === 'tare' ? kg : num(t.tare_kg); const gross = kind === 'gross' ? kg : num(t.gross_kg);
     try { patch.net_kg = netWeight(gross, tare); } catch (e) { throw new MfgError((e as Error).message); }
@@ -108,14 +111,16 @@ export async function recordWeight(unit: string, userId: string, userName: strin
 
 export interface ItemBody { product_id: unknown; qty: unknown }
 /** Production step: what was loaded (dispatch) or received (purchase). Stock is posted here, out for dispatch and in for purchase. */
-export async function completeProduction(unit: string, userId: string, userName: string, id: number, body: { items?: ItemBody[]; date?: string }) {
+export async function completeProduction(unit: string, userId: string, userName: string, id: number, body: { items?: ItemBody[]; date?: string; crates?: unknown }) {
   const t = await own(unit, id);
   need(t, 'production');
   const direction = String(t.direction) as Direction;
   const date = DATE_RE.test(String(body.date ?? '')) ? String(body.date) : todayIst();
   await assertDayOpen(unit, date);
   const raw = body.items ?? [];
-  if (raw.length === 0) throw new MfgError(direction === 'dispatch' ? 'Add what was loaded.' : 'Add what was received.');
+  const crates = body.crates == null || body.crates === '' ? null : Number(body.crates);
+  if (crates != null && (!Number.isInteger(crates) || crates < 0)) throw new MfgError('The number of crates must be a whole number.');
+  if (raw.length === 0 && !(crates != null && crates > 0)) throw new MfgError(direction === 'dispatch' ? 'Add what was loaded, or the number of crates.' : 'Add what was received.');
   const ids = raw.map((i) => Number(i.product_id));
   if (new Set(ids).size !== ids.length) throw new MfgError('A product is listed twice.');
   const { data: prods, error } = await supabase.from('production_products').select('id, name, unit, kind, is_active').eq('dairy_unit_id', unit).in('id', ids);
@@ -145,10 +150,11 @@ export async function completeProduction(unit: string, userId: string, userName:
     }
   }
   // claim the stage first so a double click cannot post twice
-  const { data: claimed, error: ce } = await supabase.from('mfg_vehicle_trips').update({ stage: 'production_done', production_at: new Date().toISOString(), production_by: Number(userId) }).eq('dairy_unit_id', unit).eq('id', id).eq('stage', 'first_weighed').select('id');
+  const { data: claimed, error: ce } = await supabase.from('mfg_vehicle_trips').update({ stage: 'production_done', production_at: new Date().toISOString(), production_by: Number(userId), crates }).eq('dairy_unit_id', unit).eq('id', id).eq('stage', 'first_weighed').select('id');
   if (ce) throw new Error(ce.message);
   if ((claimed ?? []).length === 0) throw new MfgError('This trip was just changed by someone else. Refresh and try again.');
   try {
+    if (items.length > 0) {
     const { error: ie } = await supabase.from('mfg_vehicle_trip_items').insert(items.map((i) => ({ trip_id: id, product_id: i.product_id, qty: i.qty, uom: i.uom })));
     if (ie) throw new Error(ie.message);
     const ledger = items.map((i) => ({
@@ -157,9 +163,10 @@ export async function completeProduction(unit: string, userId: string, userName:
     }));
     const { error: le } = await supabase.from('mfg_stock_ledger').insert(ledger);
     if (le) throw new Error(le.message);
+    }
   } catch (e) {
     await supabase.from('mfg_vehicle_trip_items').delete().eq('trip_id', id);
-    await supabase.from('mfg_vehicle_trips').update({ stage: 'first_weighed', production_at: null, production_by: null }).eq('id', id);
+    await supabase.from('mfg_vehicle_trips').update({ stage: 'first_weighed', production_at: null, production_by: null, crates: null }).eq('id', id);
     throw e;
   }
   await audit(unit, 'vehicle_trip', id, 'production', 'first_weighed', 'production_done', userId, userName, { items: items.length });

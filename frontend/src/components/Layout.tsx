@@ -123,6 +123,7 @@ const productionNav: NavItem[] = [
       { to: '/production/vehicles/loading', labelKey: 'navVehicleLoading', fallbackLabel: 'Loading / Receiving' },
       { to: '/production/vehicles/out', labelKey: 'navVehicleOut', fallbackLabel: 'Vehicle Out' },
       { to: '/production/vehicles', labelKey: 'navVehicleRecords', fallbackLabel: 'All Vehicle Trips' },
+      { to: '/production/vehicles/report', labelKey: 'navVehicleReport', fallbackLabel: 'Vehicle Weighment Report' },
     ],
   },
   { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },

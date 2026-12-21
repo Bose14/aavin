@@ -124,3 +124,28 @@ test('a vehicle that has not been loaded yet can be cancelled and a bad mobile n
   assert.equal(trip(id).stage, 'cancelled');
   assert.equal((await store.listTrips('7', {})).length, 0);
 });
+
+test('crates, the weighbridge ticket number and who weighed are kept; crates alone are enough for a marketing vehicle', async () => {
+  const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 19 AQ 9160', party: 'NAMAKKAL DAY' });
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 3895, ticket_no: '6361' });
+  await assert.rejects(store.completeProduction(U, '1', 'P', id, { items: [] }), /crates/);
+  await assert.rejects(store.completeProduction(U, '1', 'P', id, { items: [], crates: 2.5 }), /whole number/);
+  const before = ledger().length;
+  await store.completeProduction(U, '1', 'P', id, { items: [], crates: 211 });
+  assert.equal(trip(id).crates, 211); assert.equal(ledger().length, before); // no products, so no stock movement
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 6835, ticket_no: '6361' });
+  assert.equal(trip(id).ticket_no, '6361'); assert.equal(trip(id).signed_by, 'Gate'); assert.equal(trip(id).net_kg, 2940);
+});
+
+test('the report lines follow the marketing sheet: crate weight, nett, milk quantity and difference; shifts split at noon', async () => {
+  const rep = req('../dist/lib/vehicleReport.js');
+  const m = rep.marketingRow({ shift: 'DAY', vehicle_no: 'TN19AQ9160', route: 'NAMAKKAL DAY', crates: 211, empty_kg: 3895, load_kg: 6835, ticket_no: '6361', signed_by: 'DHIVAKARAN. R' });
+  assert.equal(m.crate_kg, 316.5); assert.equal(m.nett_kg, 2940); assert.equal(m.milk_kg, 2926.992); assert.equal(m.diff_kg, 13.008);
+  assert.equal(rep.shiftOf('2026-12-14T05:29:00+05:30'), 'DAY'); assert.equal(rep.shiftOf('2026-12-14T11:59:00+05:30'), 'DAY'); assert.equal(rep.shiftOf('2026-12-14T12:01:00+05:30'), 'NIGHT');
+  assert.equal(rep.clock('2026-12-14T14:35:00+05:30'), '02.35PM'); assert.equal(rep.clock('2026-12-14T09:05:00+05:30'), '09.05AM');
+  const book = await rep.buildVehicleReportWorkbook({ date: '2026-12-14', title: 'NDCMPU LTD-NAMAKKAL', marketing: [m], tankers: [{ time: '02.35PM', tanker_no: 'TN33BM0642', direction: 'REC', milk_type: 'RAW MILK', bmc: 'THIMMANAIKENPATTY', invoice_no: '12302', invoice_qty: 7081, load_kg: 15835, empty_kg: 8565, nett_kg: 7270, ticket_no: '6368', signed_by: 'NATHIYA' }] });
+  const ExcelJS = req('exceljs'); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(book);
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['MKT SHEETS 14-12-2026', '14-12-2026 TANKER']);
+  const mk = wb.worksheets[0]; assert.equal(mk.getCell('C4').value, 'TN19AQ9160'); assert.equal(mk.getCell('J4').value.formula, 'E4*13.872');
+  const tk = wb.worksheets[1]; assert.equal(tk.getCell('G5').value, 'THIMMANAIKENPATTY'); assert.equal(tk.getCell('L5').value.formula, 'J5-K5');
+});

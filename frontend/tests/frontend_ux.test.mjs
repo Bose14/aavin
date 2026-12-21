@@ -424,3 +424,13 @@ test('vehicle trip records filter with the DataTable filter bar (dates and statu
   assert.match(chain, /filters=\{\[/);
   assert.doesNotMatch(chain, /type="checkbox"/);
 });
+
+test('vehicle weighment report: a Production page with an Excel download; crates and ticket number are entered on the steps', () => {
+  const page = fs.readFileSync(new URL('../src/pages/production/VehicleReport.tsx', import.meta.url), 'utf8');
+  assert.match(page, /\/vehicle-trips\/report/); assert.match(page, /Download Excel/);
+  const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /path="\/production\/vehicles\/report" element=\{<ProtectedRoute role="production">/);
+  assert.ok(!/\/gate\/vehicles\/report|\/admin\/vehicles\/report/.test(app));
+  const dlg = fs.readFileSync(new URL('../src/components/VehicleStepDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dlg, /Ticket no/); assert.match(dlg, /No\. of crates/);
+});
