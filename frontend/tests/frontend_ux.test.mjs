@@ -380,3 +380,17 @@ test('Popup title bars stay in view on phones and the dispatch form lets Enter m
   assert.ok(read('index.css').includes('position: sticky; top: 0; z-index: 20; border-radius: 8px 8px 0 0;'), 'popup title bars must be sticky on phones');
   assert.ok(!read('components/ReceiptEntryModal.tsx').includes("e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON'"), 'the dispatch form must not block Enter (FormBehavior moves to the next field)');
 });
+
+test('vehicle trips live in the Production and Gate dashboards only, not Admin', () => {
+  const layout = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
+  const admin = layout.slice(layout.indexOf('const adminNav'), layout.indexOf('const unitNav'));
+  assert.ok(!admin.includes('/vehicles'));
+  assert.match(layout, /\/production\/vehicles/);
+  assert.match(layout, /\/gate\/vehicles/);
+  const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /path="\/production\/vehicles" element=\{<ProtectedRoute role="production">/);
+  assert.match(app, /path="\/gate\/vehicles" element=\{<ProtectedRoute role="gate">/);
+  assert.ok(!/\/admin\/vehicles/.test(app));
+  const dlg = fs.readFileSync(new URL('../src/components/VehicleStepDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dlg, /tare first/); assert.match(dlg, /gross first/);
+});
