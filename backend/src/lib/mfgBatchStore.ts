@@ -21,7 +21,7 @@ export interface StockRow { product_id: number; code: string; name: string; unit
 export async function stockBalances(unit: string): Promise<StockRow[]> {
   await syncWholeMilkStock(unit);
   const [{ data: prods, error: pe }, { data: bal, error: be }] = await Promise.all([
-    supabase.from('production_products').select('id, code, name, unit, kind, sort_order').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order'),
+    supabase.from('production_products').select('id, code, name, unit, kind, sort_order, is_active').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order'),
     supabase.from('v_mfg_stock').select('product_id, qty_kg, kg_fat, kg_snf, qty_l, qty_nos').eq('dairy_unit_id', unit),
   ]);
   if (pe) throw new Error(pe.message);
@@ -31,7 +31,8 @@ export async function stockBalances(unit: string): Promise<StockRow[]> {
     const k = Number(r.product_id); const c = by.get(k) ?? { qty_kg: 0, qty_l: 0, qty_nos: 0, kg_fat: 0, kg_snf: 0 };
     c.qty_nos += num(r.qty_nos); c.qty_kg += num(r.qty_kg); c.qty_l += num(r.qty_l); c.kg_fat += num(r.kg_fat); c.kg_snf += num(r.kg_snf); by.set(k, c);
   }
-  return (prods ?? []).map((p) => {
+  // a product that is switched off and has no stock is not listed (it can be turned on in Products)
+  return (prods ?? []).filter((p) => p.is_active || by.has(Number(p.id))).map((p) => {
     const b = by.get(Number(p.id)) ?? { qty_kg: 0, qty_l: 0, qty_nos: 0, kg_fat: 0, kg_snf: 0 };
     return { product_id: Number(p.id), code: p.code, name: p.name, unit: p.unit, kind: p.kind, ...b, fat_pct: b.qty_kg ? (b.kg_fat / b.qty_kg) * 100 : 0, snf_pct: b.qty_kg ? (b.kg_snf / b.qty_kg) * 100 : 0 };
   });

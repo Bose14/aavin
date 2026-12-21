@@ -7,9 +7,15 @@ import type { Row } from './json';
 
 
 async function trackedProducts(unit: string) {
-  const { data, error } = await supabase.from('production_products').select('id, code, name, unit, kind, sort_order').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order');
+  const [{ data, error }, { data: used, error: ue }] = await Promise.all([
+    supabase.from('production_products').select('id, code, name, unit, kind, sort_order, is_active').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order'),
+    supabase.from('v_mfg_stock').select('product_id').eq('dairy_unit_id', unit),
+  ]);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((p: Row) => ({ id: Number(p.id), code: p.code as string, name: p.name as string, unit: p.unit as string, kind: p.kind as string }));
+  if (ue) throw new Error(ue.message);
+  const hasStock = new Set((used ?? []).map((r) => Number(r.product_id)));
+  // a product that is switched off and never had stock is not listed
+  return (data ?? []).filter((p: Row) => p.is_active || hasStock.has(Number(p.id))).map((p: Row) => ({ id: Number(p.id), code: p.code as string, name: p.name as string, unit: p.unit as string, kind: p.kind as string }));
 }
 
 async function ledgerUpTo(unit: string, date: string): Promise<LedgerRaw[]> {

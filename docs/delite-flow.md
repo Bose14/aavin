@@ -11,12 +11,9 @@ Every stock movement carries quantity, total fat and total SNF. Fat % and SNF % 
 ## Settings (table `mfg_settings`, one row per dairy unit)
 `ok_band_pct`, `self_approve`, `approver_user_id`, `deviation_tolerance_kg`, `cmpdd_loss_norm_pct`, `allow_negative_stock`, `weighment_tolerance_kg` (blank = no check). The film standard (KG per 1000 pouches) is on the Packing screen.
 
-## Adding a new product (a second milk variant, say)
-1. Add a row in `production_products` with `kind = 'milk_variant'`, unit `L`.
-2. Add a row in `product_templates` (target fat/SNF, batch SG, allowance factor, balancing product).
-3. Add its ingredients in `product_template_ingredients` (role `balancing` for the whole-milk line, `free` for the others; `qty_uom` L or kg).
-4. For packing, add the pouch product (`kind = 'finished'`, unit `Nos`) and a row in `mfg_pack_templates`.
-The screens read these tables, so no code change is needed.
+## Adding a new product
+Use **Products** in the Production menu (`/production/products`). The product list is **common to all dairy units**, but each unit keeps its own row (own stock, templates, requests). A product added by a unit is **on** for that unit (the unit comes from the login, never from the form) and is created **off** in every other unit, where it is listed so the unit can **Turn on** what it makes (`syncCatalog` also adds missing ones when a unit opens the page). Switched-off products without stock are hidden from Stock and the daily ledger; a milk product turned on in another unit needs that unit's own preparation template. Products are switched off, never deleted. Pick the kind: *Milk product* (made in a batch; needs a preparation template: targets, batch SG, allowance and the ingredient list with one balancing line), *Ingredient*, *Packed product* (pouches, cups; Nos) or *Consumable* (film, crates, cup boards; Nos or Kg). Kind and unit lock once stock has been posted for the product. Stock, requests and charts read these tables, so no code change is needed.
+Packing still needs a row in `mfg_pack_templates` (pouch product, film, crates, pack size); there is no screen for that yet.
 
 ## Whole Milk stock comes from Milk ACK
 Whole Milk in the Delite stock is not typed. From the date of its opening (the one set in Product Ledgers, or an **Opening** entry on the Stock page; 0 is allowed), `lib/mfgAckStock.ts` adds the acknowledged BMC milk of each day (litres, kg, fat kg, SNF kg, from the same rows as the Daily Statement) and takes out the whole milk sent to other dairies (`dairy_transfers`). It runs when the stock, the daily ledger or a batch posting needs it, and only adds the difference between the sources and what is already posted for that source day (`note` = `ACK <date>` / `TRANSFER <date>`), so posted rows are never edited. A source day that is already closed is corrected on the first open day. Without a Whole Milk opening nothing is added. The opening quantity itself is not copied between the two ledgers.

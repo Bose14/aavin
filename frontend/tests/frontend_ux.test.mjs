@@ -299,6 +299,26 @@ test('production: one dialog carries a product from request to lab test; the cha
   assert.match(ed, /productLocked \? templates\.filter/);
 });
 
+test('production Products page: add and edit a product of your own unit, never sending a dairy unit id', () => {
+  const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const nav = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
+  const dlg = fs.readFileSync(new URL('../src/components/ProductDialog.tsx', import.meta.url), 'utf8');
+  const page = fs.readFileSync(new URL('../src/pages/production/ProductionProducts.tsx', import.meta.url), 'utf8');
+  assert.match(app, /\/production\/products/);
+  assert.match(nav, /\/production\/products/);
+  assert.doesNotMatch(dlg + page, /dairy_unit/i); // the unit comes from the login on the server
+  assert.match(dlg, /\/mfg\/products\/\$\{id\}\/template/);
+  const { default: ProductDialog } = loadTsModule('components/ProductDialog.tsx');
+  const html = renderToStaticMarkup(React.createElement(ProductDialog, { product: null, products: [], onClose() {}, onSaved() {} }));
+  assert.match(html, /Add product/);
+  assert.match(html, /Preparation template/); // a new product starts as a milk product
+  const kinds = renderToStaticMarkup(React.createElement(ProductDialog, { product: { id: 4, code: 'CRATE', name: 'Crates', unit: 'Nos', kind: 'consumable', is_active: true, sort_order: 3, has_template: false, in_use: true }, products: [], onClose() {}, onSaved() {} }));
+  assert.doesNotMatch(kinds, /Preparation template/);
+  assert.match(kinds, /cannot change/); // stock posted: kind and unit are locked
+  assert.match(page, /Turn on/);
+  assert.match(page, /common to all dairy units/);
+});
+
 test('stock entry units follow the product: Nos, weighed consumables, Kg products and litre milks', () => {
   const { stockInputMode } = loadTsModule('lib/stockUnits.ts');
   assert.deepEqual(stockInputMode({ unit: 'Nos', kind: 'consumable' }), { uoms: ['nos'], defaultUom: 'nos', fatSnf: false }); // crates, cup boards
