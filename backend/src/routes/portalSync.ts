@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
-import { listRuns, loadAbstract, loadAnalytics, loadDetail, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
+import { PortalError, listRuns, loadAbstract, loadAnalytics, loadDetail, portalAllowedFor, portalConfigured, runMilkSync } from '../lib/portalSync';
 import { validateSyncRange } from '../lib/portalSyncCore';
 import { todayIst } from '../lib/common';
+import { fail } from '../lib/http';
 
 const router = Router();
 router.use(authMiddleware);
@@ -23,8 +24,7 @@ router.post('/milk', requireRole('admin'), async (req, res) => {
   try {
     res.json(await runMilkSync(req.profile.dairy_unit_id, req.profile.id, req.body.from, req.body.to));
   } catch (err) {
-    console.error('[portal-sync]', (err as Error).message);
-    res.status(502).json({ error: (err as Error).message });
+    fail(res, req, err, PortalError);
   }
 });
 

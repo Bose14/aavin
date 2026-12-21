@@ -57,6 +57,8 @@ import { syncTripAcknowledgements, litresFromNetWeight, tankerAverageForTrip } f
 import { buildDispatchAckRows } from '../lib/tripDetails';
 import { bmcFilter } from '../middleware/scope';
 import { at } from '../lib/json';
+import { fail } from '../lib/http';
+import { DateRangeError, dateRange } from '../lib/common';
 
 const router = Router();
 router.use(authMiddleware);
@@ -66,7 +68,7 @@ function sendError(res: import('express').Response, err: unknown) {
     res.status(err.status).json({ error: err.message });
     return;
   }
-  if (err instanceof CorrectionError) {
+  if (err instanceof CorrectionError || err instanceof DateRangeError) {
     res.status(400).json({ error: err.message });
     return;
   }
@@ -485,8 +487,7 @@ router.get('/stats', async (req, res) => {
 
     const { rows, stages: stageMap } = await fetchTrips({
       dairyUnitId,
-      from,
-      to,
+      ...dateRange(from, to),
       bmcId: bmcFilter(req, bmc_id),
     });
 
@@ -621,8 +622,7 @@ router.get('/', async (req, res) => {
 
     const { rows, stages: stageMap } = await fetchTrips({
       dairyUnitId,
-      from,
-      to,
+      ...dateRange(from, to),
       bmcId: bmcFilter(req, bmc_id),
     });
 
@@ -709,6 +709,16 @@ router.get('/', async (req, res) => {
     }
 
     res.json(enriched.map((e) => slimTankerForClient(e)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// GET /tanker/next-gate-pass-no — Preview of the next gate pass number (registered before /:id so it is reachable)
+router.get('/next-gate-pass-no', async (_req, res) => {
+  try {
+    const nextNo = await peekNextGatePassNo();
+    res.json({ next_gate_pass_no: nextNo });
   } catch (err) {
     sendError(res, err);
   }
@@ -1067,11 +1077,9 @@ router.post('/:id/gate-pass', async (req, res) => {
 
     const payload = req.body || {};
     const existingGp = ((trip.gate_pass as Record<string, any> | null) ?? at(trip.stage_data, 'gate_pass') ?? null) as { gate_pass_no?: string } | null;
-    const gpNumber =
-      existingGp?.gate_pass_no ||
-      payload.gate_pass_no ||
-      payload.gate_pass_number ||
-      (await getNextGatePassNo());
+    // A re-issued pass keeps its number; a new pass always takes the next number from the database sequence
+    // (a number sent by the browser is ignored, so two users can never issue the same number).
+    const gpNumber = existingGp?.gate_pass_no || (trip.gate_pass_no as string | null | undefined) || (await getNextGatePassNo());
     const nowIso = new Date().toISOString();
     const gatePassData = {
       gate_pass_no: String(gpNumber).padStart(6, '0'),
@@ -1094,6 +1102,7 @@ router.post('/:id/gate-pass', async (req, res) => {
     };
 
     // Save as stage record 'gate_pass' if schema allows, otherwise attach to cip_completed stage in trip_stages
+    let stageSaved = false;
     try {
       await recordStage({
         tripId: String(trip.id),
@@ -1105,40 +1114,39 @@ router.post('/:id/gate-pass', async (req, res) => {
         userName: actorName(req, 'QC Staff'),
         doneAt: nowIso,
       });
+      stageSaved = true;
     } catch (stageErr: any) {
       console.warn('[gate-pass] recordStage fallback to cip_completed:', stageErr?.message || stageErr);
       try {
         const cipStage = stages.find((s) => s.stage_name === 'cip_completed');
         const prevData = (at(cipStage, 'stage_data') || at(cipStage, 'data') || {}) as Record<string, unknown>;
-        await updateStageData(String(trip.id), 'cip_completed', {
+        const attached = await updateStageData(String(trip.id), 'cip_completed', {
           data: { ...prevData, gate_pass: gatePassData },
         }, req.profile.dairy_unit_id);
+        stageSaved = attached != null;
       } catch (attachErr) {
         console.warn('[gate-pass] attaching to cip_completed stage failed:', attachErr);
       }
     }
 
     // Update trip row (safely stripped if remote columns gate_pass / gate_pass_no do not exist yet)
+    let tripSaved = false;
     try {
       await updateTrip(String(trip.id), {
         gate_pass: gatePassData,
         gate_pass_no: gatePassData.gate_pass_no,
       }, req.profile.dairy_unit_id);
+      tripSaved = true;
     } catch (updateErr) {
       console.warn('[gate-pass] updateTrip warning:', updateErr);
     }
 
-    res.status(200).json({ success: true, gate_pass: gatePassData });
-  } catch (err) {
-    sendError(res, err);
-  }
-});
+    if (!stageSaved && !tripSaved) {
+      fail(res, req, new Error(`gate pass ${gatePassData.gate_pass_no} for trip ${trip.id} was not saved`));
+      return;
+    }
 
-// GET /tanker/next-gate-pass-no — Retrieve next sequential gate pass number
-router.get('/next-gate-pass-no', async (_req, res) => {
-  try {
-    const nextNo = await peekNextGatePassNo();
-    res.json({ next_gate_pass_no: nextNo });
+    res.status(200).json({ success: true, gate_pass: gatePassData });
   } catch (err) {
     sendError(res, err);
   }
@@ -1645,7 +1653,7 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
     if (newDestinationId) await setTripDestination(dairyUnitId, tripId, newDestinationId);
 
     // Values kept on the BMC loading rows (seal, dispatch time, DC number) first: it can refuse the change
-    await correctTripLoadings(tripId, String(trip.date ?? ''), { ...plan.loadingPatch, dcNumber: plan.dcNumber });
+    await correctTripLoadings(tripId, dairyUnitId, String(trip.date ?? ''), { ...plan.loadingPatch, dcNumber: plan.dcNumber });
     if (plan.dispatchEdits) await correctDispatchQuality(tripId, dairyUnitId, plan.dispatchEdits);
     const doneAtIso = plan.doneAt ? istTimestamp(plan.doneAt.date, plan.doneAt.time) : undefined;
     if (doneAtIso && stage_name === 'vehicle_entered') plan.tripPatch.entered_at = doneAtIso;
@@ -1800,8 +1808,7 @@ router.get('/export/stage-wise', async (req, res) => {
     const settings = await getZoneSettings(dairyUnitId);
     const { rows, stages: stageMap } = await fetchTrips({
       dairyUnitId,
-      from,
-      to,
+      ...dateRange(from, to),
       bmcId: bmcFilter(req, bmc_id),
     });
 
@@ -1864,8 +1871,7 @@ router.get('/export/pdf', async (req, res) => {
     const settings = await getZoneSettings(dairyUnitId);
     const { rows, stages: stageMap } = await fetchTrips({
       dairyUnitId,
-      from,
-      to,
+      ...dateRange(from, to),
       bmcId: bmcFilter(req, bmc_id),
     });
 

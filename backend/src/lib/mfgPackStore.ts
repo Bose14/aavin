@@ -75,7 +75,7 @@ export async function savePacking(unit: string, userId: string, userName: string
     const { data: cur } = await supabase.from('mfg_packing_runs').select('status').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
     if (!cur) throw new MfgError('Packing run not found', 404);
     if (cur.status !== 'open') throw new MfgError('A confirmed packing run cannot be changed.');
-    const { error } = await supabase.from('mfg_packing_runs').update(row).eq('id', id);
+    const { error } = await supabase.from('mfg_packing_runs').update(row).eq('id', id).eq('dairy_unit_id', unit);
     if (error) throw new Error(error.message);
     await audit(unit, 'packing', id, 'edit', 'open', 'open', userId, userName);
     return { id, ...c };
@@ -99,7 +99,7 @@ export async function confirmPacking(unit: string, userId: string, userName: str
   const milk = await avgOf(unit, t.milk_product_id);
   let built;
   try { built = packingRows(r.run_no, packInput(t, r), { milk: t.milk_product_id, pack: t.pack_product_id, film: t.film_product_id, crate: t.crate_product_id }, milk); } catch (e) { throw new MfgError((e as Error).message); }
-  await supabase.from('mfg_packing_runs').update({ milk_kg: built.milk_kg }).eq('id', id);
+  await supabase.from('mfg_packing_runs').update({ milk_kg: built.milk_kg }).eq('id', id).eq('dairy_unit_id', unit);
   await postDoc(unit, userId, userName, 'packing', id, String(r.entry_date), built.rows);
   return { id };
 }
@@ -131,7 +131,7 @@ export async function saveDispatch(unit: string, userId: string, userName: strin
     const { data: cur } = await supabase.from('mfg_dispatches').select('status').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
     if (!cur) throw new MfgError('Dispatch not found', 404);
     if (cur.status !== 'open') throw new MfgError('A confirmed dispatch cannot be changed.');
-    const { error } = await supabase.from('mfg_dispatches').update(row).eq('id', id);
+    const { error } = await supabase.from('mfg_dispatches').update(row).eq('id', id).eq('dairy_unit_id', unit);
     if (error) throw new Error(error.message);
     await audit(unit, 'dispatch', id, 'edit', 'open', 'open', userId, userName);
     return { id, ...c };

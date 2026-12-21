@@ -18,6 +18,11 @@ export const portalConfigured = () => { const c = cfg(); return !!c.email && !!c
 export const portalUnitIds = (): string[] => cfg().units;
 export const portalAllowedFor = (dairyUnitId: string) => cfg().units.includes(String(dairyUnitId));
 
+/** A portal or sync-state problem the admin can act on: its message is shown as is (database errors are not). */
+export class PortalError extends Error {
+  constructor(message: string, public status = 502) { super(message); }
+}
+
 let cached: { token: string; exp: number } | null = null;
 
 async function login(): Promise<string> {
@@ -26,9 +31,9 @@ async function login(): Promise<string> {
     method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ email: c.email, password: c.password }), signal: AbortSignal.timeout(25_000),
   });
-  if (!res.ok) throw new Error(`The portal login was refused (${res.status}).`);
+  if (!res.ok) throw new PortalError(`The portal login was refused (${res.status}).`);
   const token = extractToken(await res.json().catch(() => null));
-  if (!token) throw new Error('The portal login did not return a token.');
+  if (!token) throw new PortalError('The portal login did not return a token.');
   cached = { token, exp: tokenExpiry(token) ?? Math.floor(Date.now() / 1000) + 600 };
   return token;
 }
@@ -47,7 +52,7 @@ async function fetchDay(iso: string): Promise<unknown> {
   });
   let res = await call(await getToken());
   if (res.status === 401) res = await call(await getToken(true)); // token expired: sign in again, once
-  if (!res.ok) throw new Error(`The portal could not return milk data for ${iso} (${res.status}).`);
+  if (!res.ok) throw new PortalError(`The portal could not return milk data for ${iso} (${res.status}).`);
   return res.json();
 }
 
@@ -61,7 +66,7 @@ export async function runMilkSync(dairyUnitId: string, userId: string | null, fr
   const { data: busy, error: busyErr } = await supabase.from('portal_sync_runs').select('id')
     .eq('dairy_unit_id', dairyUnitId).eq('status', 'running').gte('started_at', new Date(Date.now() - 10 * 60_000).toISOString()).limit(1);
   if (busyErr) throw new Error(busyErr.message);
-  if (busy?.length) throw new Error('A sync is already running. Please wait for it to finish.');
+  if (busy?.length) throw new PortalError('A sync is already running. Please wait for it to finish.', 409);
 
   const { data: run, error: runErr } = await supabase.from('portal_sync_runs')
     .insert({ dairy_unit_id: dairyUnitId, started_by: userId ? Number(userId) : null, range_from: from, range_to: to }).select('id').single();

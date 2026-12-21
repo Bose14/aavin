@@ -115,10 +115,17 @@ export async function issueChart(unit: string, userId: string, userName: string,
   const { data: c } = await supabase.from('prep_charts').select('id, status, version').eq('dairy_unit_id', unit).eq('id', chartId).maybeSingle();
   if (!c) throw new MfgError('Chart not found', 404);
   if (c.status !== 'approved') throw new MfgError('Only an approved chart can be issued to production.');
-  const { error } = await supabase.from('mfg_chart_issues').insert({ chart_id: chartId, issued_by: Number(userId), remarks: String(remarks ?? '').trim().slice(0, 200) || null });
+  const { data: issue, error } = await supabase.from('mfg_chart_issues').insert({ chart_id: chartId, issued_by: Number(userId), remarks: String(remarks ?? '').trim().slice(0, 200) || null }).select('id').single();
   if (error) throw new Error(error.message);
-  const { error: ue } = await supabase.from('prep_charts').update({ status: 'issued', version: c.version + 1, updated_at: new Date().toISOString() }).eq('id', chartId).eq('version', c.version);
+  const { data: moved, error: ue } = await supabase.from('prep_charts').update({ status: 'issued', version: c.version + 1, updated_at: new Date().toISOString() })
+    .eq('id', chartId).eq('dairy_unit_id', unit).eq('version', c.version).select('id');
   if (ue) throw new Error(ue.message);
+  if (!moved?.length) {
+    // The chart changed after it was read (for example cancelled at the same moment): take back the issue slip
+    const { error: de } = await supabase.from('mfg_chart_issues').delete().eq('id', issue.id);
+    if (de) console.error('[mfg] could not remove issue slip', issue.id, de.message);
+    throw new MfgError('Someone else changed this chart. Reload it and try again.', 409);
+  }
   await audit(unit, 'chart', chartId, 'issue', 'approved', 'issued', userId, userName);
 }
 
@@ -128,7 +135,8 @@ export async function acknowledgeIssue(unit: string, userId: string, userName: s
   const { data: iss } = await supabase.from('mfg_chart_issues').select('id, acknowledged_at').eq('chart_id', chartId).maybeSingle();
   if (!iss) throw new MfgError('This chart has not been issued.');
   if (iss.acknowledged_at) return;
-  await supabase.from('mfg_chart_issues').update({ acknowledged_by: Number(userId), acknowledged_at: new Date().toISOString() }).eq('id', iss.id);
+  const { error: ae } = await supabase.from('mfg_chart_issues').update({ acknowledged_by: Number(userId), acknowledged_at: new Date().toISOString() }).eq('id', iss.id);
+  if (ae) throw new Error(ae.message);
   await audit(unit, 'chart', chartId, 'acknowledge-issue', 'issued', 'issued', userId, userName);
 }
 
@@ -167,7 +175,8 @@ export async function startBatch(unit: string, userId: string, userName: string,
   });
   const { error: le } = await supabase.from('production_batch_lines').insert(rows);
   if (le) throw new Error(le.message);
-  await supabase.from('prep_charts').update({ status: 'in_production', version: c.version + 1, updated_at: new Date().toISOString() }).eq('id', chartId);
+  const { error: ce } = await supabase.from('prep_charts').update({ status: 'in_production', version: c.version + 1, updated_at: new Date().toISOString() }).eq('id', chartId).eq('dairy_unit_id', unit);
+  if (ce) throw new Error(ce.message);
   await audit(unit, 'batch', b.id, 'start', null, 'open', userId, userName, { chart_id: chartId });
   await audit(unit, 'chart', chartId, 'start-production', 'issued', 'in_production', userId, userName);
   return { id: Number(b.id) };
@@ -231,7 +240,7 @@ export async function saveBatch(unit: string, userId: string, userName: string, 
   const { error } = await supabase.from('production_batches').update({
     team: String(body.team ?? '').trim().slice(0, 80) || null, remarks: String(body.remarks ?? '').trim().slice(0, 300) || null,
     started_at: body.started_at || undefined, ended_at: body.ended_at || null,
-  }).eq('id', id);
+  }).eq('id', id).eq('dairy_unit_id', unit);
   if (error) throw new Error(error.message);
   await audit(unit, 'batch', id, 'edit', 'open', 'open', userId, userName);
 }

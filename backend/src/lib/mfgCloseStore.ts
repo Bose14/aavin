@@ -64,7 +64,7 @@ export async function saveClose(unit: string, userId: string, userName: string, 
     if (error) throw new Error(error.message);
     id = Number(data.id);
     await audit(unit, 'dayclose', id, 'create', null, 'open', userId, userName);
-  } else await supabase.from('mfg_day_close').update({ remarks: String(body.remarks ?? '').slice(0, 300) || null }).eq('id', id);
+  } else await supabase.from('mfg_day_close').update({ remarks: String(body.remarks ?? '').slice(0, 300) || null }).eq('id', id).eq('dairy_unit_id', unit);
   const given = new Map((body.lines ?? []).map((l) => [Number(l.product_id), l]));
   await supabase.from('mfg_day_close_lines').delete().eq('close_id', id);
   const rows = cur.lines.flatMap((l) => {

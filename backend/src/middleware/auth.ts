@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { supabase } from '../supabase';
 import type { UserProfile } from '../types/express';
+import { logger } from '../lib/logger';
 
 const USER_COLUMNS =
   'id, id_token, auth_user_id, dairy_unit_id, team_id, bmc_id, full_name, email, phone, shift, sub_role, is_active, must_change_password, teams(code, active)';
@@ -85,7 +86,7 @@ async function checkToken(token: string): Promise<AuthOutcome> {
     return { ok: false, status: 500, error: 'Failed to verify user' };
   }
   if (!row) {
-    console.warn('[authMiddleware] No users row for auth user', user.id, user.email);
+    logger.warn({ authUserId: user.id }, '[authMiddleware] No users row for auth user');
     return { ok: false, status: 403, error: 'Your account is not set up. Contact your dairy unit administrator.' };
   }
 
@@ -103,7 +104,12 @@ async function checkToken(token: string): Promise<AuthOutcome> {
 
   // Block BMC users whose BMC has been deactivated
   if (profile.role === 'bmc' && profile.bmc_id) {
-    const { data: bmcRow } = await supabase.from('bmcs').select('is_active').eq('id', profile.bmc_id).maybeSingle();
+    const { data: bmcRow, error: bmcError } = await supabase.from('bmcs').select('is_active').eq('id', profile.bmc_id).maybeSingle();
+    if (bmcError) {
+      // Fail closed: without the lookup we cannot tell whether the BMC was deactivated
+      console.error('[authMiddleware] BMC lookup failed for', user.id, bmcError.message);
+      return { ok: false, status: 503, error: 'Authentication service temporarily unavailable — please try again' };
+    }
     if (bmcRow && bmcRow.is_active === false) {
       return { ok: false, status: 403, error: 'Your BMC is currently deactivated. Contact your dairy unit administrator.' };
     }
@@ -113,6 +119,16 @@ async function checkToken(token: string): Promise<AuthOutcome> {
   const tokenEnds = peek.exp ? peek.exp * 1000 : Infinity;
   return { ok: true, user, profile, expires: Math.min(Date.now() + AUTH_CACHE_TTL_MS, tokenEnds) };
 }
+
+/** The only calls a user may make while a forced password change is pending (the profile itself is read through Supabase RLS). */
+const PASSWORD_CHANGE_ROUTES = new Set(['POST /users/complete-password-change']);
+
+/** True when the request must wait until the user has replaced a temporary password. */
+export function blockedByPasswordChange(req: Request, profile: UserProfile): boolean {
+  return profile.must_change_password === true && !PASSWORD_CHANGE_ROUTES.has(`${req.method} ${req.baseUrl}${req.path}`);
+}
+
+const PASSWORD_CHANGE_ERROR = 'You must change your temporary password before continuing.';
 
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
@@ -125,6 +141,10 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   const cached = authCache.get(token);
   if (cached) {
     if (cached.expires > Date.now()) {
+      if (blockedByPasswordChange(req, cached.profile)) {
+        res.status(403).json({ error: PASSWORD_CHANGE_ERROR });
+        return;
+      }
       req.user = cached.user;
       req.profile = cached.profile;
       next();
@@ -146,6 +166,10 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
   if (authCache.size >= AUTH_CACHE_MAX) authCache.clear();
   authCache.set(token, { user: outcome.user, profile: outcome.profile, expires: outcome.expires });
+  if (blockedByPasswordChange(req, outcome.profile)) {
+    res.status(403).json({ error: PASSWORD_CHANGE_ERROR });
+    return;
+  }
   req.user = outcome.user;
   req.profile = outcome.profile;
   next();

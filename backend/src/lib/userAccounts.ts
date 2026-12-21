@@ -149,7 +149,8 @@ export async function createUserAccount(opts: {
   if (insertError || !inserted) {
     await supabase.auth.admin.deleteUser(authData.user.id);
     const friendly = insertError ? uniqueViolation(insertError) : null;
-    return { ok: false, status: friendly ? 409 : 500, error: friendly ?? insertError?.message ?? 'Failed to create user' };
+    if (!friendly) console.error('[userAccounts] user insert failed:', insertError?.message ?? 'no row returned');
+    return { ok: false, status: friendly ? 409 : 500, error: friendly ?? 'Failed to create user' };
   }
 
   const created = inserted as unknown as { id: string; auth_user_id: string; email: string; full_name: string };

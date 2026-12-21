@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { loadPortalMilkRows } from '../lib/portalMilkRows';
 import { bmcFilter } from '../middleware/scope';
+import { dateRange } from '../lib/common';
 
 const router = Router();
 router.use(authMiddleware);
@@ -9,7 +10,9 @@ router.use(authMiddleware);
 // GET /milk?from=YYYY-MM-DD&to=YYYY-MM-DD&bmc_id=...&shift=AM|PM
 // Read-only: milk collection comes from the portal sync (see /portal-sync). There is no manual entry.
 router.get('/', async (req, res) => {
-  const { from, to, bmc_id, shift } = req.query as Record<string, string>;
+  const { bmc_id, shift } = req.query as Record<string, string>;
+  // Bad dates throw DateRangeError (400 through the central error handler); no dates = the default window
+  const { from, to } = dateRange(req.query.from, req.query.to);
   const dairyUnitId = req.profile.dairy_unit_id;
   const bmcId = bmcFilter(req, bmc_id);
   if (req.profile.role === 'bmc' && !bmcId) { res.json([]); return; }

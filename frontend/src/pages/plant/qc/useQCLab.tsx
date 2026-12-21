@@ -3,7 +3,7 @@ import { useEditDeepLink, useEmbeddedDone } from '../../../lib/useEditDeepLink';
 import { stageMoment } from '../../../lib/stageMoment';
 import type { EmbeddedEdit } from '../../../lib/useEditDeepLink';
 import api from '../../../lib/api';
-import { getLocalTodayIso } from '../../../lib/format';
+import { escapeHtml, getLocalTodayIso } from '../../../lib/format';
 import { useTranslation } from '../../../context/LanguageContext';
 import { useAuth } from '../../../context/AuthContext';
 import { parseDispatchTime } from '../GateOperations';
@@ -638,27 +638,13 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     const vNo = t.tanker_number || '';
     setGatePassVehicleNo(existing.vehicle_no || vNo);
 
-    // Auto-generate or reuse serial number
+    // Reuse the existing serial number; a new pass gets its number from the server when it is issued.
+    // The preview below is only shown in the form (the server sequence is the authority).
     const existingNo = existing.gate_pass_no || t.gate_pass_no;
     if (existingNo) {
       setGatePassNo(existingNo);
     } else {
-      const issuedNumbers = tankers
-        .map((tanker) => {
-          const gp = tanker.gate_pass || tanker.stage_data?.gate_pass || (tanker.stage_data?.cip_completed as any)?.gate_pass;
-          const numStr = gp?.gate_pass_no || gp?.gate_pass_number || tanker.gate_pass_no;
-          if (!numStr) return null;
-          const n = parseInt(String(numStr).replace(/\D/g, ''), 10);
-          return isNaN(n) ? null : n;
-        })
-        .filter((n): n is number => n !== null && n < 900000);
-
-      const normalizedNumbers = issuedNumbers.map((n) => (n === 5616 ? 1 : n));
-      const maxIssued = normalizedNumbers.length > 0 ? Math.max(...normalizedNumbers) : 0;
-      const nextNum = maxIssued + 1;
-      setGatePassNo(String(nextNum).padStart(6, '0'));
-
-      // Also query server for next sequential number to stay strictly in sync
+      setGatePassNo('');
       api.get<{ next_gate_pass_no: string }>('/tanker/next-gate-pass-no')
         .then((res) => {
           if (res.data?.next_gate_pass_no) {
@@ -703,8 +689,8 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     setError('');
     setSuccessMsg('');
     try {
+      // No gate_pass_no: the server keeps an existing number or takes the next one from its sequence
       const payload = {
-        gate_pass_no: gatePassNo,
         date: gatePassDate,
         time: gatePassTime,
         sl_no: gatePassSlNo,
@@ -721,13 +707,15 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
       };
 
       const res = await api.post(`/tanker/${targetTanker.id}/gate-pass`, payload);
+      const issuedNo = String(res.data?.gate_pass?.gate_pass_no || gatePassNo);
+      setGatePassNo(issuedNo);
       setSuccessMsg(
         lang === 'ta'
-          ? `வாயில் அனுமதிச் சீட்டு (Gate Pass № ${gatePassNo}) வெற்றிகரமாக வழங்கப்பட்டது!`
-          : `Gate Pass № ${gatePassNo} issued successfully for Tanker ${gatePassVehicleNo}!`
+          ? `வாயில் அனுமதிச் சீட்டு (Gate Pass № ${issuedNo}) வெற்றிகரமாக வழங்கப்பட்டது!`
+          : `Gate Pass № ${issuedNo} issued successfully for Tanker ${gatePassVehicleNo}!`
       );
       if (res.data?.gate_pass) {
-        setGatePassTanker((prev: any) => ({ ...prev, gate_pass: res.data.gate_pass, gate_pass_no: gatePassNo }));
+        setGatePassTanker((prev: any) => ({ ...prev, gate_pass: res.data.gate_pass, gate_pass_no: issuedNo }));
       }
       setShowGatePassModal(false);
       await fetchTankers();
@@ -758,14 +746,14 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     const depts = GATE_PASS_DEPTS;
     const selectedDept = passData.issued_by || 'Lab';
     const deptsHtml = depts
-      .map((d) => (d.toLowerCase() === selectedDept.toLowerCase() ? `<u style="font-weight:900;border-bottom:2px solid #000;padding-bottom:1px;">${d}</u>` : d))
+      .map((d) => (d.toLowerCase() === selectedDept.toLowerCase() ? `<u style="font-weight:900;border-bottom:2px solid #000;padding-bottom:1px;">${escapeHtml(d)}</u>` : escapeHtml(d)))
       .join(' / ');
 
     doc.open();
     doc.write(`<!DOCTYPE html>
 <html>
 <head>
-  <title>Gate Pass № ${passData.gate_pass_no || '000001'}</title>
+  <title>Gate Pass № ${escapeHtml(passData.gate_pass_no || '000001')}</title>
   <style>
     @page {
       size: A5 landscape;
@@ -961,11 +949,11 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 <body>
   <div class="voucher">
     <div class="voucher-watermark">
-      <img src="${gatePassWatermark}" alt="" />
+      <img src="${escapeHtml(gatePassWatermark)}" alt="" />
     </div>
     <div class="voucher-body">
     <div class="header">
-      <img src="${aavinLogo}" class="logo" alt="Aavin" />
+      <img src="${escapeHtml(aavinLogo)}" class="logo" alt="Aavin" />
       <div class="title-block">
         <div class="title-main">Namakkal District Co-operative Milk Producers' Union Limited,</div>
         <div class="title-sub">NAMAKKAL MILK UNION</div>
@@ -973,13 +961,13 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
       </div>
       <div class="serial-container">
         <span class="serial-no">№</span>
-        ${serialDigits.map((d) => `<span class="digit-box">${d}</span>`).join('')}
+        ${serialDigits.map((d) => `<span class="digit-box">${escapeHtml(d)}</span>`).join('')}
       </div>
     </div>
 
     <div class="meta-row">
-      <div>Time: <span class="meta-val">${passData.time || '—'}</span></div>
-      <div>Date: <span class="meta-val">${passData.date || '—'}</span></div>
+      <div>Time: <span class="meta-val">${escapeHtml(passData.time || '—')}</span></div>
+      <div>Date: <span class="meta-val">${escapeHtml(passData.date || '—')}</span></div>
     </div>
 
     <table class="voucher-table">
@@ -994,11 +982,11 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
       </thead>
       <tbody>
         <tr>
-          <td style="text-align: center;">${passData.sl_no || '1)'}</td>
-          <td>${passData.item || 'EMPTY TANKER'}</td>
-          <td style="text-align: center;">${passData.quantity || '1'}</td>
-          <td>${passData.purpose || 'BMC ROUTE'}</td>
-          <td style="text-align: center;">${passData.whether_returnable || 'Returnable'}</td>
+          <td style="text-align: center;">${escapeHtml(passData.sl_no || '1)')}</td>
+          <td>${escapeHtml(passData.item || 'EMPTY TANKER')}</td>
+          <td style="text-align: center;">${escapeHtml(passData.quantity || '1')}</td>
+          <td>${escapeHtml(passData.purpose || 'BMC ROUTE')}</td>
+          <td style="text-align: center;">${escapeHtml(passData.whether_returnable || 'Returnable')}</td>
         </tr>
       </tbody>
     </table>
@@ -1006,7 +994,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     <div class="fields-list">
       <div>
         <span class="label">To whom issued :</span>
-        <span class="val-blue">${passData.to_whom_issued || '—'}</span>
+        <span class="val-blue">${escapeHtml(passData.to_whom_issued || '—')}</span>
       </div>
       <div>
         <span class="label">Issued by :</span>
@@ -1014,22 +1002,22 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
       </div>
       <div>
         <span class="label">Vehicle No. if any :</span>
-        <span class="val-amber">${passData.vehicle_no || '—'}</span>
+        <span class="val-amber">${escapeHtml(passData.vehicle_no || '—')}</span>
       </div>
     </div>
 
     <div class="signatures">
       <div>
         <div class="sig-title">Issuing Officer.</div>
-        <div class="sig-name">${passData.issuing_officer || 'P. Nathiya (Lab Incharge)'}</div>
+        <div class="sig-name">${escapeHtml(passData.issuing_officer || 'P. Nathiya (Lab Incharge)')}</div>
       </div>
       <div>
         <div class="sig-title">Received.</div>
-        <div class="sig-name">${passData.received_by || passData.to_whom_issued || 'Driver'}</div>
+        <div class="sig-name">${escapeHtml(passData.received_by || passData.to_whom_issued || 'Driver')}</div>
       </div>
       <div>
         <div class="sig-title">Security.</div>
-        <div class="sig-name">${passData.security_officer || 'Security Staff'}</div>
+        <div class="sig-name">${escapeHtml(passData.security_officer || 'Security Staff')}</div>
       </div>
     </div>
     </div>

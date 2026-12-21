@@ -28,6 +28,7 @@ import { buildReconPdf } from '../lib/reconPdf';
 import { buildGatePassPdf } from '../lib/gatePassPdf';
 import { bmcFilter } from '../middleware/scope';
 import { at } from '../lib/json';
+import { dateRange } from '../lib/common';
 
 const router = Router();
 router.use(authMiddleware);
@@ -69,7 +70,8 @@ interface ExportMilkRow {
 
 // GET /export/milk/pdf?from=&to=&bmc_id=&shift=&quality=
 router.get('/milk/pdf', async (req, res) => {
-  const { from, to, bmc_id, shift, quality } = req.query as Record<string, string>;
+  const { bmc_id, shift, quality } = req.query as Record<string, string>;
+  const { from, to } = dateRange(req.query.from, req.query.to);
   const dairyUnitId = req.profile.dairy_unit_id;
   const effectiveUnitId = bmcFilter(req, bmc_id);
 
@@ -148,7 +150,8 @@ router.get('/milk/pdf', async (req, res) => {
 
 // GET /export/milk?from=&to=&format=csv|xlsx&bmc_id=&shift=&quality=&search=
 router.get('/milk', async (req, res) => {
-  const { from, to, format = 'xlsx', bmc_id, shift, quality, search } = req.query as Record<string, string>;
+  const { format = 'xlsx', bmc_id, shift, quality, search } = req.query as Record<string, string>;
+  const { from, to } = dateRange(req.query.from, req.query.to);
   const dairyUnitId = req.profile.dairy_unit_id;
   const effectiveUnitId = bmcFilter(req, bmc_id);
 
@@ -473,7 +476,8 @@ router.get('/recon-report', requireRole('admin'), async (req, res) => {
 });
 
 router.get('/tanker', async (req, res) => {
-  const { from, to, format = 'xlsx', bmc_id, status, stage, waiting_team, delayed_only, search } = req.query as Record<string, string>;
+  const { format = 'xlsx', bmc_id, status, stage, waiting_team, delayed_only, search } = req.query as Record<string, string>;
+  const { from, to } = dateRange(req.query.from, req.query.to);
   const dairyUnitId = req.profile.dairy_unit_id;
   const effectiveUnitId = bmcFilter(req, bmc_id);
   const settings = await getZoneSettings(dairyUnitId);

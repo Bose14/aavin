@@ -17,6 +17,7 @@ import { STAGE_COLORS } from '../lib/tankerJourney';
 import type { DerivedTimelineStep, StageRecordItem } from '../lib/tankerJourney';
 import { bmcFilter } from '../middleware/scope';
 import { at } from '../lib/json';
+import { DateRangeError, dateRange } from '../lib/common';
 
 const router = Router();
 router.use(authMiddleware);
@@ -40,8 +41,8 @@ function resolveDateRange(period: string, fromParam?: string, toParam?: string) 
   let prevToDate: string;
 
   if (period === 'custom' && fromParam && toParam) {
-    fromDate = fromParam <= toParam ? fromParam : toParam;
-    toDate = fromParam <= toParam ? toParam : fromParam;
+    // Checked before use: malformed dates or a span over MAX_RANGE_DAYS throw DateRangeError (400)
+    ({ from: fromDate, to: toDate } = dateRange(fromParam <= toParam ? fromParam : toParam, fromParam <= toParam ? toParam : fromParam));
     const startMs = Date.parse(`${fromDate}T00:00:00Z`);
     const endMs = Date.parse(`${toDate}T00:00:00Z`);
     const spanDays = Math.max(1, Math.round((endMs - startMs) / 86400000) + 1);
@@ -1103,6 +1104,7 @@ router.get('/process', async (req, res) => {
       daily_trend: dailyTrend,
     });
   } catch (err) {
+    if (err instanceof DateRangeError) { res.status(400).json({ error: err.message }); return; }
     console.error('[analytics/process] Error:', err);
     console.error('[api]', req.method, req.originalUrl, err); res.status(500).json({ error: 'Failed to compute process analytics' });
   }

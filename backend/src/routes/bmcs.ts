@@ -9,6 +9,7 @@ import { idLookup } from '../lib/ids';
 import { one } from '../lib/common';
 import type { BmcOpeningRow, Joined } from '../lib/rows';
 import { createUserAccount } from '../lib/userAccounts';
+import { fail } from '../lib/http';
 
 const router = Router();
 router.use(authMiddleware);
@@ -139,7 +140,13 @@ router.post('/', requireRole('admin'), validateBody(bmcSchema), async (req, res)
   if (createOpening !== null && createOpening >= 0) {
     const day = typeof rawBody.opening_balance_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawBody.opening_balance_date)
       ? rawBody.opening_balance_date : getTodayIso();
-    await supabase.from('bmc_opening_balances').upsert({ bmc_id: data.id, balance_date: day, quantity_litres: createOpening }, { onConflict: 'bmc_id' });
+    const { error: openErr } = await supabase.from('bmc_opening_balances').upsert({ bmc_id: data.id, balance_date: day, quantity_litres: createOpening }, { onConflict: 'bmc_id' });
+    if (openErr) {
+      // Same rule as the first login below: a BMC that could not be set up completely is removed again
+      await supabase.from('bmcs').delete().eq('id', data.id).eq('dairy_unit_id', req.profile.dairy_unit_id);
+      fail(res, req, openErr);
+      return;
+    }
   }
 
   // Optional first login for this BMC, created together with it: if it fails, the BMC is removed again
