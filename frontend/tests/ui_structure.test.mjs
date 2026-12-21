@@ -57,3 +57,7 @@ test('every page starts from <Page> and <PageHeader>', () => {
   const missing = pages.filter((f) => /export default function/.test(f.text) && !/<PageHeader|<SheetReportPage/.test(f.text)).map((f) => f.rel);
   assert.deepEqual(missing, []);
 });
+
+test('confirmations are asked inside the application (ConfirmDialog), never with the browser alert box', () => {
+  assert.deepEqual(offenders(/window\.confirm\(|\balert\(|window\.prompt\(/), []);
+});

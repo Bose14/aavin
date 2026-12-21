@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { formatDateDDMMYYYY, formatNumber as n } from '../../lib/format';
-import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
+import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import type { BadgeTone } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
@@ -42,20 +42,22 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: view !== 'records' || open ? 1 : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
   }, [open, view]);
   useEffect(() => { void load(); }, [load]);
-  const call = async (path: string, msg: string, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+  // asks inside the application (never the browser's own alert box) before a step that cannot be taken back
+  const [ask, setAsk] = useState<{ path: string; msg: string; title: string; text: string; label: string; danger: boolean } | null>(null);
+  const call = async (path: string, msg: string) => {
     try { await api.post(path); await load(); } catch (err) { setError(getApiErrorMessage(err, msg)); }
   };
+  const run = async () => { const a = ask; setAsk(null); if (a) await call(a.path, a.msg); };
 
   const action = (t: Trip) => {
     const nx = t.next;
     const btns: React.ReactNode[] = [];
     if (view !== 'entry' && view !== 'loading' && nx && nx.team === 'gate' && canGateSteps) {
-      if (nx.step === 'out') btns.push(<button key="o" className="btn btn-primary btn-sm" onClick={() => void call(`/vehicle-trips/${t.id}/out`, 'Could not take the vehicle out.', `Take ${t.vehicle_no} out?`)}>Vehicle out</button>);
+      if (nx.step === 'out') btns.push(<button key="o" className="btn btn-primary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/out`, msg: 'Could not take the vehicle out.', title: 'Vehicle out', text: `Take ${t.vehicle_no} out of the plant? This closes the trip.`, label: 'Yes, vehicle out', danger: false })}>Vehicle out</button>);
       else btns.push(<button key="w" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'weight', trip: t })}>{(nx.step === 'first_weight' ? t.first_weight : t.first_weight === 'tare' ? 'gross' : 'tare') === 'tare' ? 'Tare weight' : 'Gross weight'}</button>);
     }
     if (view !== 'entry' && view !== 'weighment' && view !== 'out' && nx && nx.team === 'production' && role === 'production') btns.push(<button key="p" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'production', trip: t })}>{t.direction === 'dispatch' ? 'Load' : 'Receive'}</button>);
-    if ((t.stage === 'at_gate' || t.stage === 'first_weighed') && canGateSteps && (view === 'records' || view === 'entry')) btns.push(<button key="c" className="btn btn-secondary btn-sm" onClick={() => void call(`/vehicle-trips/${t.id}/cancel`, 'Could not cancel.', `Cancel the trip of ${t.vehicle_no}?`)}>Cancel</button>);
+    if ((t.stage === 'at_gate' || t.stage === 'first_weighed') && canGateSteps && (view === 'records' || view === 'entry')) btns.push(<button key="c" className="btn btn-secondary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/cancel`, msg: 'Could not cancel.', title: 'Cancel trip', text: `Cancel the trip of ${t.vehicle_no}?`, label: 'Yes, cancel trip', danger: true })}>Cancel</button>);
     return <div style={{ display: 'flex', gap: 6 }}>{btns}</div>;
   };
 
@@ -82,6 +84,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
       </PageHeader>
       {error && <ErrorBanner message={error} />}
       <DataTable loading={loading} rows={v.stages ? rows.filter((r) => v.stages!.includes(r.stage)) : rows} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage={view === 'records' ? 'No vehicles.' : 'No vehicle is waiting here.'} />
+      <ConfirmDialog open={ask != null} title={ask?.title ?? ''} message={ask?.text ?? ''} confirmLabel={ask?.label} danger={ask?.danger} onConfirm={() => void run()} onCancel={() => setAsk(null)} />
       {dialog && <VehicleStepDialog mode={dialog} onClose={() => setDialog(null)} onDone={() => void load()} />}
     </Page>
   );
