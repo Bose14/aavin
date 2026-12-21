@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, ddmmyyyy } from '../../lib/format';
-import { ErrorBanner } from '../../components/UiPrimitives';
+import { ConfirmDialog, ErrorBanner } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Field, FormBar } from '../../components/FormKit';
@@ -53,8 +53,9 @@ export default function AdminNorms() {
     }
   };
 
+  const [removing, setRemoving] = useState<Norm | null>(null);
   const remove = async (n: Norm) => {
-    if (!window.confirm(`Remove the norms effective from ${ddmmyyyy(n.effective_from)}?`)) return;
+    setRemoving(null);
     setError('');
     try {
       const res = await api.delete<{ norms: Norm[] }>(`/receipts/norms/${n.id}`);
@@ -68,7 +69,7 @@ export default function AdminNorms() {
     { key: 'from', header: ta ? 'நடைமுறைத் தேதி' : 'Effective from', sortValue: (n) => n.effective_from, render: (n) => (n.effective_from <= '2000-01-01' ? (ta ? 'தொடக்கம் (இயல்புநிலை)' : 'Start (default)') : ddmmyyyy(n.effective_from)) },
     { key: 'kg', header: ta ? 'டேங்கருக்கு கி.கி' : 'Kg per tanker', align: 'right', render: (n) => n.kg_per_tanker },
     { key: 'pct', header: ta ? 'சதவீதம் (%)' : 'Percentage (%)', align: 'right', render: (n) => n.pct },
-    { key: 'actions', header: '', render: (n) => (norms.length > 1 ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => void remove(n)}>{ta ? 'நீக்கு' : 'Remove'}</button> : null) },
+    { key: 'actions', header: '', render: (n) => (norms.length > 1 ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRemoving(n)}>{ta ? 'நீக்கு' : 'Remove'}</button> : null) },
   ];
   const valid = Boolean(from) && kg !== '' && pct !== '' && Number(kg) >= 0 && Number(pct) >= 0;
 
@@ -106,6 +107,15 @@ export default function AdminNorms() {
         columns={columns}
         getRowKey={(n) => String(n.id)}
         searchable={false}
+      />
+      <ConfirmDialog
+        open={removing != null}
+        title="Remove norms"
+        message={removing ? `Remove the norms effective from ${ddmmyyyy(removing.effective_from)}?` : ''}
+        confirmLabel="Yes, remove"
+        danger
+        onConfirm={() => { if (removing) void remove(removing); }}
+        onCancel={() => setRemoving(null)}
       />
     </Page>
   );
