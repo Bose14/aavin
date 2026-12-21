@@ -30,15 +30,19 @@ export interface PrepChartEditorProps {
   onClose?: () => void;
   onSaved?: () => void;
   onBatchStarted?: (batchId: number) => void;
+  /** Rendered inside another dialog (the production flow): no overlay of its own and no close buttons. */
+  embedded?: boolean;
+  /** Told whenever the chart being edited is created or changes status. */
+  onChartChange?: (chart: { id: number; status: string } | null) => void;
 }
 
 /** Step 3: the preparation chart. The planner types the form fields; every other number is calculated by the server. */
 export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
-  const { chartId, requestIdParam, onClose, onSaved, onBatchStarted } = props;
+  const { chartId, requestIdParam, onClose, onSaved, onBatchStarted, embedded = false, onChartChange } = props;
   const params = useParams();
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const isModal = onClose != null;
+  const isModal = onClose != null || embedded;
   const [modalId, setModalId] = useState<string>(chartId != null ? String(chartId) : (params.id ?? 'new'));
   useEffect(() => {
     if (chartId != null) setModalId(String(chartId));
@@ -62,8 +66,11 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
   const [error, setError] = useState('');
   const [suggestion, setSuggestion] = useState<{ milk_kg: number; skim_kg: number; smp_kg: number; milk_litres: number; skim_litres: number } | null>(null);
 
+  useEffect(() => { onChartChange?.(loaded ? { id: loaded.id, status: loaded.status } : null); }, [loaded, onChartChange]);
   const template = useMemo(() => templates.find((t) => t.product_id === productId) ?? null, [templates, productId]);
   const readOnly = loaded != null && loaded.status !== 'draft';
+  // the product is the one that was asked for: a chart made from a request, or a saved chart, never switches to another product
+  const productLocked = !isNew || requestId != null;
 
   // initial load: templates, then the chart (or a fresh one from the template / a request)
   useEffect(() => {
@@ -164,6 +171,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
   };
 
   if (loading) {
+    if (embedded) return <PageLoader />;
     if (isModal) {
       return (
         <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>
@@ -181,7 +189,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
       <PageHeader title={loaded ? `Preparation Chart ${loaded.chart_no}` : 'New Preparation Chart'} subtitle={template ? `${template.product_name} · target ${tFat}% fat / ${tSnf}% SNF` : undefined}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {loaded && <StatusBadge tone={CHART_TONE[loaded.status] ?? 'grey'}>{loaded.status.replace('_', ' ')}</StatusBadge>}
-          {isModal && (
+          {isModal && !embedded && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} aria-label="Close">✕</button>
           )}
         </div>
@@ -189,7 +197,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
       {error && <ErrorBanner message={error} />}
 
       <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: 16, marginBottom: 12 }}>
-        <label>Product<br /><select className="cell-input l" style={{ width: 150 }} disabled={dis || !isNew} value={productId ?? ''} onChange={(e) => { const t = templates.find((x) => x.product_id === Number(e.target.value)); if (t) { setProductId(t.product_id); setSg(String(t.batch_sg)); setTFat(String(t.target_fat_pct)); setTSnf(String(t.target_snf_pct)); setTyped({}); } }}>{templates.map((t) => <option key={t.product_id} value={t.product_id}>{t.product_name}</option>)}</select></label>
+        <label>Product<br /><select className="cell-input l" style={{ width: 190 }} disabled={dis || productLocked} title={productLocked ? 'The product is fixed by the request' : undefined} value={productId ?? ''} onChange={(e) => { const t = templates.find((x) => x.product_id === Number(e.target.value)); if (t) { setProductId(t.product_id); setSg(String(t.batch_sg)); setTFat(String(t.target_fat_pct)); setTSnf(String(t.target_snf_pct)); setTyped({}); } }}>{(productLocked ? templates.filter((t) => t.product_id === productId) : templates).map((t) => <option key={t.product_id} value={t.product_id}>{t.product_name}</option>)}</select></label>
         <label>Date<br /><input type="date" className="cell-input" style={{ width: 140 }} disabled={dis} value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label>Batch (Lit)<br /><input type="number" className="cell-input" disabled={dis} value={litres} onChange={(e) => setLitres(e.target.value)} /></label>
         <label>Batch SG<br /><input type="number" step="0.00001" className="cell-input" disabled={dis} value={sg} onChange={(e) => setSg(e.target.value)} /></label>
@@ -264,11 +272,12 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
         {loaded?.status === 'issued' && <button className="btn btn-primary" disabled={busy} onClick={() => void startBatch()}>Start production batch</button>}
         {loaded && ['draft', 'submitted', 'approved'].includes(loaded.status) && <button className="btn btn-secondary" disabled={busy} onClick={() => void move('cancel')}>Cancel chart</button>}
         <button className="btn btn-secondary" onClick={() => window.print()}>Print</button>
-        {isModal && <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>}
+        {isModal && !embedded && <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>}
       </div>
     </>
   );
 
+  if (embedded) return <div>{content}</div>;
   if (isModal) {
     return (
       <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>

@@ -36,7 +36,7 @@ import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
 import ProductionRequests from './pages/production/ProductionRequests';
 import PrepCharts from './pages/production/PrepCharts';
 import PrepChartEditor from './pages/production/PrepChartEditor';
-import DeliteOperations from './pages/production/DeliteOperations';
+import ProductionOperations from './pages/production/ProductionOperations';
 import MfgPacking from './pages/production/MfgPacking';
 import MfgSeparation from './pages/production/MfgSeparation';
 import MfgDispatch from './pages/production/MfgDispatch';
@@ -95,7 +95,7 @@ export default function App() {
             <Route path="/production/bmc-loss" element={<ProtectedRoute role="production"><Layout><ProductionBmcLoss /></Layout></ProtectedRoute>} />
             <Route path="/production/requests" element={<ProtectedRoute role="production"><Layout><ProductionRequests /></Layout></ProtectedRoute>} />
             <Route path="/production/charts" element={<ProtectedRoute role="production"><Layout><PrepCharts /></Layout></ProtectedRoute>} />
-            <Route path="/production/delite" element={<ProtectedRoute role="production"><Layout><DeliteOperations /></Layout></ProtectedRoute>} />
+            <Route path="/production/delite" element={<ProtectedRoute role="production"><Layout><ProductionOperations /></Layout></ProtectedRoute>} />
             <Route path="/production/packing" element={<ProtectedRoute role="production"><Layout><MfgPacking /></Layout></ProtectedRoute>} />
             <Route path="/production/separation" element={<ProtectedRoute role="production"><Layout><MfgSeparation /></Layout></ProtectedRoute>} />
             <Route path="/production/dispatch" element={<ProtectedRoute role="production"><Layout><MfgDispatch /></Layout></ProtectedRoute>} />

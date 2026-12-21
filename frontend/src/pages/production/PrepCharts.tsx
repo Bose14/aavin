@@ -6,8 +6,7 @@ import type { BadgeTone } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
-import PrepChartEditor from './PrepChartEditor';
-import ProductionBatch from './ProductionBatch';
+import ProductionFlowDialog from '../../components/ProductionFlowDialog';
 
 interface Chart {
   id: number; chart_no: string; chart_date: string; product_name: string; batch_litres: number; whole_milk_litres: number | null;
@@ -32,7 +31,6 @@ export default function PrepCharts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeChartId, setActiveChartId] = useState<string | number | null>(null);
-  const [activeBatchId, setActiveBatchId] = useState<number | null>(null);
   const load = useCallback(async () => {
     try { setRows((await api.get<Chart[]>('/mfg/charts')).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the charts.')); } finally { setLoading(false); }
   }, []);
@@ -53,18 +51,10 @@ export default function PrepCharts() {
         emptyMessage="No charts yet."
       />
       {activeChartId != null && (
-        <PrepChartEditor
-          chartId={activeChartId}
+        <ProductionFlowDialog
+          chartId={activeChartId === 'new' ? 'new' : Number(activeChartId)}
           onClose={() => { setActiveChartId(null); void load(); }}
-          onSaved={() => void load()}
-          onBatchStarted={(bid) => { setActiveChartId(null); setActiveBatchId(bid); void load(); }}
-        />
-      )}
-      {activeBatchId != null && (
-        <ProductionBatch
-          batchId={activeBatchId}
-          onClose={() => { setActiveBatchId(null); void load(); }}
-          onSaved={() => void load()}
+          onChanged={() => void load()}
         />
       )}
     </Page>

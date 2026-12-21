@@ -1,4 +1,6 @@
-# Delite end-to-end flow (Production login)
+# Production flow (Production login) - any product
+
+The flow is the same for every product that has a preparation template (Delite is only the first one). A request, its preparation chart (approval, issue to production, production's acknowledgement) and its production batch (actuals, lab test, posting) are carried out in **one dialog** opened from Production Requests (or from a chart or batch row). The product on a chart made from a request cannot be switched. On the Stock page the unit of an entry follows the product: counted items (Crates, Cup Boards, pouches) in Nos, weighed consumables (film) in KG only, Kg products (SMP) default to KG, milk products in Lit or KG with fat and SNF.
 
 Skim milk and cream are made on the **Separation** screen (any time before the batches that use them): whole milk used + its fat/SNF, and the cream lots (litres, fat, SNF). Skim litres = whole milk − cream; skim kg, fat and SNF are what is left after the cream, so fat % / SNF % come from totals and nothing is lost on paper. The fat left in the skim is shown as the fat loss. Posting is one atomic `mfg_post_doc` (`separation`): whole milk out, skim and cream in. See `backend/src/lib/mfgSeparation.ts`.
 
