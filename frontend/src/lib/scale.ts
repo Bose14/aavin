@@ -33,6 +33,7 @@ let lastRx = 0;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let frames: number[] = [];   // arrival times of the last readings: tells a steady stream from an indicator that sends only on change
 let autoBusy = false;
+let probed = false;          // the several-ports search runs once per page load, never in a loop
 
 /** Which of this PC's ports is the weighbridge: kept per PC as its USB id and its place among ports with that id. */
 const PORT_KEY = 'scale.port';
@@ -115,10 +116,12 @@ export const scale = {
   onRaw: (f: (b: Uint8Array) => void) => { rawSubs.add(f); return () => { rawSubs.delete(f); }; },
   /** The unit's saved settings. */
   getSettings: () => saved,
+  /** USB id of the weighbridge adapter (saved for the unit, or of the port connected now). */
+  usbId: () => ((state.usbVendorId ?? usb.vendor) != null ? { vendor: (state.usbVendorId ?? usb.vendor) as number, product: (state.usbProductId ?? usb.product ?? 0) } : undefined),
   /** Try other framing / reading values on the live connection without saving them (the settings page). */
   preview: (p: Partial<Pick<ScaleSettings, 'pick' | 'reverse' | 'startChar' | 'endChar' | 'consistency' | 'timeoutS'>>) => { settings = { ...settings, ...p }; },
   /** Open a port (chosen by the user, or already allowed) with these settings. */
-  async connect(p: SerialPortLike, s: ScaleSettings) {
+  async connect(p: SerialPortLike, s: ScaleSettings, remember = true) {
     if (state.busy) return;
     set({ busy: true, error: '' });
     try {
@@ -128,7 +131,7 @@ export const scale = {
       try { await p.setSignals?.({ dataTerminalReady: s.dtr, requestToSend: s.rts }); } catch { /* the driver does not support it */ }
       settings = s; port = p; buf = ''; since = Date.now(); same = 0; lastRx = 0; frames = [];
       const info = p.getInfo(); set({ connected: true, bytes: 0, weight: null, stable: false, silent: 0, frame: '', label: portLabel(p), usbVendorId: info.usbVendorId ?? null, usbProductId: info.usbProductId ?? null, needsPick: false });
-      void rememberPort(p);
+      if (remember) void rememberPort(p);
       ticker = setInterval(tick, 300);
       void loop(p);
     } catch (err) {
@@ -136,8 +139,8 @@ export const scale = {
       if (name !== 'NotFoundError') set({ error: name === 'NetworkError' ? 'The port could not be opened. Close any other program using it (weighbridge software, PuTTY, another browser) and check the settings and cable.' : name === 'InvalidStateError' ? 'That port is still open in this browser. Close other tabs using it and try again.' : `Could not open the port: ${err instanceof Error ? err.message : String(err)}` });
     } finally { set({ busy: false }); }
   },
-  /** Ask the user to pick the port (must be called from a click), then connect with the saved settings. */
-  async pickAndConnect() { const api = serialApi(); if (!api) return; try { await scale.connect(await api.requestPort(), saved); } catch (err) { if (!(err instanceof Error && err.name === 'NotFoundError')) set({ error: `Could not open the port: ${err instanceof Error ? err.message : String(err)}` }); } },
+  /** Ask the user to pick the port (must be called from a click), then connect with these settings (the saved ones by default). */
+  async pickAndConnect(use: ScaleSettings = saved) { const api = serialApi(); if (!api) return; try { await scale.connect(await api.requestPort(), use); } catch (err) { if (!(err instanceof Error && err.name === 'NotFoundError')) set({ error: `Could not open the port: ${err instanceof Error ? err.message : String(err)}` }); } },
   /**
    * Connect without asking. Uses the port remembered on this PC; with a single allowed port, that one. With several ports and none chosen yet
    * it does not guess (a wrong port would connect and show nothing): it asks for the port to be picked once.
@@ -154,6 +157,17 @@ export const scale = {
       const mine = mark ? match.filter((p) => sameIds(p, mark))[mark.index] : undefined;
       if (mine) { await scale.connect(mine, saved); return; }
       if (match.length === 1) { await scale.connect(match[0], saved); return; }
+      // Several ports and none chosen on this PC yet: once, listen on each and keep the one that sends data.
+      if (!probed) {
+        probed = true;
+        for (const p of match) {
+          await scale.connect(p, saved, false);
+          if (!state.connected) continue;
+          await new Promise((r) => setTimeout(r, 1500));
+          if (state.bytes > 0) { await rememberPort(p); return; }
+          await scale.disconnect();
+        }
+      }
       set({ needsPick: true });
     } finally { autoBusy = false; }
   },
@@ -180,9 +194,10 @@ export const scale = {
   apply(r: RemoteScale) { saved = fromRemote(r); settings = saved; usb = { vendor: r.usb_vendor_id, product: r.usb_product_id }; set({ enabled: r.enabled, loaded: true }); },
   /** Save these settings for the unit (admin) and use them: a connected scale reconnects with the new serial settings. */
   async saveForUnit(next: ScaleSettings, enabled: boolean) {
+    const serialChanged = JSON.stringify([settings.o, settings.dtr, settings.rts]) !== JSON.stringify([next.o, next.dtr, next.rts]);
     const res = (await api.put<RemoteScale>('/scale-settings', toRemote(next, enabled, { vendor: state.usbVendorId ?? usb.vendor, product: state.usbProductId ?? usb.product }))).data;
     scale.apply(res);
-    if (state.connected) { await scale.disconnect(); await scale.autoConnect(); }
+    if (state.connected && serialChanged) { await scale.disconnect(); await scale.autoConnect(); }
     return res;
   },
   async disconnect() { if (reader) { try { await reader.cancel(); } catch { /* ignore */ } } await new Promise<void>((res) => { const t = setInterval(() => { if (!port) { clearInterval(t); res(); } }, 20); setTimeout(() => { clearInterval(t); res(); }, 1500); }); },
