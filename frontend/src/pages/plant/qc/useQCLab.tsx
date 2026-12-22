@@ -400,12 +400,8 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 
 
 
-  // Pre-fill form when active tanker changes (guarded to avoid wiping active edits or polling reset)
-  useEffect(() => {
-    if (!activeTanker) return;
-    const isAnyModalOpen = showQcModal || showCipModal || showRejectModal || showGatePassModal;
-    if (isAnyModalOpen) return;
-    if (activeTanker.id === lastLoadedTankerIdRef.current) return;
+  // Fills the forms from one tanker
+  const prefillForm = (activeTanker: any) => {
     lastLoadedTankerIdRef.current = activeTanker.id;
 
     const vNo = activeTanker.tanker_number || '';
@@ -534,8 +530,9 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
         cell: cLabel,
         purpose: 'Purchase',
         cps: 'Chilled',
-        fat: matchDisp?.fat || (activeTanker.dispatch_fat_pct != null ? String(activeTanker.dispatch_fat_pct) : ''),
-        snf: matchDisp?.snf || (activeTanker.dispatch_snf_pct != null ? String(activeTanker.dispatch_snf_pct) : ''),
+        // the lab types what it measures: never pre-filled from the dispatch values
+        fat: '',
+        snf: '',
         clr: '',
         acidity: '',
         temp: '4.0',
@@ -565,6 +562,15 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     if (uniqueCells.length > 0 && !uniqueCells.includes(selectedTestCellTab)) {
       setSelectedTestCellTab(uniqueCells[0]);
     }
+  };
+
+  // Pre-fill form when active tanker changes (guarded to avoid wiping active edits or polling reset)
+  useEffect(() => {
+    if (!activeTanker) return;
+    const isAnyModalOpen = showQcModal || showCipModal || showRejectModal || showGatePassModal;
+    if (isAnyModalOpen) return;
+    if (activeTanker.id === lastLoadedTankerIdRef.current) return;
+    prefillForm(activeTanker);
   }, [
     activeTanker?.id,
     showQcModal,
@@ -576,7 +582,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 
   const openQcModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
-    lastLoadedTankerIdRef.current = t.id;
+    if (lastLoadedTankerIdRef.current !== t.id) prefillForm(t);
     setIsEditingStage(isEdit);
     if (isEdit) {
       setEditReason('Correction of QC inspection parameters');
@@ -611,7 +617,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 
   const openCipModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
-    lastLoadedTankerIdRef.current = t.id;
+    if (lastLoadedTankerIdRef.current !== t.id) prefillForm(t);
     setIsEditingStage(isEdit);
     if (isEdit) {
       setEditReason('Correction of CIP sanitization parameters');
@@ -636,7 +642,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
   const openGatePassModal = (t: any) => {
     setGatePassTanker(t);
     setSelectedTankerId(t.id);
-    lastLoadedTankerIdRef.current = t.id;
+    if (lastLoadedTankerIdRef.current !== t.id) prefillForm(t);
     const existing = t.gate_pass || t.stage_data?.gate_pass || {};
     const vNo = t.tanker_number || '';
     setGatePassVehicleNo(existing.vehicle_no || vNo);
