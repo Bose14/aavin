@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
-import { getLocalTodayIso, mobile10 } from '../lib/format';
+import { clock12Now, clock24, getLocalTodayIso, mobile10 } from '../lib/format';
 import { ErrorBanner } from './UiPrimitives';
-import { Field } from './FormKit';
+import { Field, FormRow } from './FormKit';
 import { ScaleTake } from './ScaleTake';
 
 export interface TripItem { product_id: number; product: string; qty: number; uom: string }
@@ -23,6 +23,8 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
   const [kg, setKg] = useState('');
   const [reason, setReason] = useState('');
   const [ticket, setTicket] = useState('');
+  const [wDate, setWDate] = useState(getLocalTodayIso());
+  const [wClock, setWClock] = useState(() => clock12Now());
   const [crates, setCrates] = useState('');
   const [prods, setProds] = useState<Prod[]>([]);
   const [lines, setLines] = useState<Array<{ product_id: string; qty: string }>>([{ product_id: '', qty: '' }]);
@@ -35,14 +37,18 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
   const trip = mode.kind === 'entry' ? null : mode.trip;
   const second = trip != null && trip.stage === 'production_done';
   const weightName = trip == null ? '' : second ? (trip.first_weight === 'tare' ? 'gross' : 'tare') : trip.first_weight;
-  const title = mode.kind === 'entry' ? 'Vehicle entry' : mode.kind === 'weight' ? `${weightName === 'tare' ? 'Tare' : 'Gross'} weight - ${trip!.vehicle_no}` : `${trip!.direction === 'dispatch' ? 'Loading' : 'Receiving'} - ${trip!.vehicle_no}`;
+  const title = mode.kind === 'entry' ? 'Marketing Vehicle Entry' : mode.kind === 'weight' ? `${weightName === 'tare' ? 'Tare' : 'Gross'} weight - ${trip!.vehicle_no}` : `${trip!.direction === 'dispatch' ? 'Loading' : 'Receiving'} - ${trip!.vehicle_no}`;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError('');
     try {
       if (mode.kind === 'entry') await api.post('/vehicle-trips', f);
-      else if (mode.kind === 'weight') await api.post(`/vehicle-trips/${mode.trip.id}/weight`, { kg: Number(kg), reason, ticket_no: ticket });
+      else if (mode.kind === 'weight') {
+        const time = clock24(wClock.time, wClock.ampm);
+        if (!time) { setError('Enter the time as HH:MM (12 hour) and choose AM or PM.'); setBusy(false); return; }
+        await api.post(`/vehicle-trips/${mode.trip.id}/weight`, { kg: Number(kg), reason, ticket_no: ticket, date: wDate, time });
+      }
       else await api.post(`/vehicle-trips/${mode.trip.id}/production`, { date, crates: crates === '' ? null : Number(crates), items: lines.filter((l) => l.product_id).map((l) => ({ product_id: Number(l.product_id), qty: Number(l.qty) })) });
       onDone(); onClose();
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save.')); } finally { setBusy(false); }
@@ -51,37 +57,53 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
 
   return (
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>
-      <form onSubmit={submit} style={{ width: '100%', maxWidth: 640, margin: 'auto', background: '#f8fafc', borderRadius: 10, padding: '1.25rem' }} onClick={(e) => e.stopPropagation()}>
+      <form onSubmit={submit} style={{ width: '100%', maxWidth: 720, margin: 'auto', background: '#f8fafc', borderRadius: 10, padding: '1.25rem' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{title}</h2>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {error && <ErrorBanner message={error} />}
         {mode.kind === 'entry' && (
-          <div className="card" style={{ padding: 16, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <Field label="Vehicle goes">
+          <div className="card" style={{ padding: 16 }}>
+            <FormRow label="Vehicle goes">
               <select className="field-input" value={f.direction} onChange={(e) => setF({ ...f, direction: e.target.value })}>
                 <option value="dispatch">Out with our products (tare first)</option>
                 <option value="purchase">In with bought products (gross first)</option>
               </select>
-            </Field>
-            <Field label="Date" size="sm"><input type="date" className="field-input" value={f.entry_date} onChange={(e) => setF({ ...f, entry_date: e.target.value })} required /></Field>
-            <Field label="Vehicle no"><input className="field-input" value={f.vehicle_no} onChange={(e) => setF({ ...f, vehicle_no: e.target.value })} required maxLength={20} /></Field>
-            <Field label="Driver"><input className="field-input" value={f.driver} onChange={(e) => setF({ ...f, driver: e.target.value })} maxLength={60} /></Field>
-            <Field label="Driver mobile" size="sm"><input className="field-input" inputMode="numeric" value={f.driver_phone} onChange={(e) => setF({ ...f, driver_phone: mobile10(e.target.value) })} maxLength={10} /></Field>
-            <Field label={f.direction === 'dispatch' ? 'Going to (party / route)' : 'Coming from (supplier)'} size="grow"><input className="field-input" value={f.party} onChange={(e) => setF({ ...f, party: e.target.value })} maxLength={100} /></Field>
-            <Field label="Purpose / remarks" size="grow"><input className="field-input" value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} maxLength={200} /></Field>
+            </FormRow>
+            <FormRow label="Date"><input type="date" className="field-input" style={{ width: 170 }} value={f.entry_date} onChange={(e) => setF({ ...f, entry_date: e.target.value })} required /></FormRow>
+            <FormRow label="Vehicle No" required><input className="field-input" style={{ width: 170 }} value={f.vehicle_no} onChange={(e) => setF({ ...f, vehicle_no: e.target.value.toUpperCase() })} required maxLength={20} /></FormRow>
+            <FormRow label="Driver"><input className="field-input" style={{ width: 260 }} value={f.driver} onChange={(e) => setF({ ...f, driver: e.target.value })} maxLength={60} /></FormRow>
+            <FormRow label="Driver Mobile"><input className="field-input" style={{ width: 170 }} inputMode="numeric" value={f.driver_phone} onChange={(e) => setF({ ...f, driver_phone: mobile10(e.target.value) })} maxLength={10} /></FormRow>
+            <FormRow label={f.direction === 'dispatch' ? 'Going to (party / route) :' : 'Received From (supplier) :'}><input className="field-input" style={{ width: 320 }} value={f.party} onChange={(e) => setF({ ...f, party: e.target.value })} maxLength={100} /></FormRow>
+            <FormRow label="Purpose / Remarks"><input className="field-input" style={{ width: 320 }} value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} maxLength={200} /></FormRow>
           </div>
         )}
-        {mode.kind === 'weight' && (
-          <div className="card" style={{ padding: 16, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <ScaleTake onTake={(w) => setKg(String(w))} />
-            <Field label={`${weightName === 'tare' ? 'Tare' : 'Gross'} weight (KG)`}><input className="field-input" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} required autoFocus /></Field>
-            <Field label="Ticket no (weighbridge slip)" size="sm"><input className="field-input" value={ticket} onChange={(e) => setTicket(e.target.value)} maxLength={20} /></Field>
-            {second && <Field label="Reason (only if the net differs from the loaded weight)" size="grow"><input className="field-input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></Field>}
-            {second && trip!.items.length > 0 && <div style={{ fontSize: '0.82rem', color: '#64748b' }}>{trip!.direction === 'dispatch' ? 'Loaded' : 'Received'}: {trip!.items.map((i) => `${i.product} ${i.qty} ${i.uom === 'nos' ? 'Nos' : 'KG'}`).join(', ')}</div>}
-          </div>
-        )}
+        {mode.kind === 'weight' && (() => {
+          const t = trip!;
+          const label = weightName === 'tare' ? 'Tare' : 'Gross';
+          const firstKg = second ? (t.first_weight === 'tare' ? t.tare_kg : t.gross_kg) : null;
+          const net = second && firstKg != null && Number(kg) > 0 ? Math.abs((weightName === 'gross' ? Number(kg) : firstKg) - (weightName === 'gross' ? firstKg : Number(kg))) : null;
+          const loaded = t.items.filter((i) => i.uom === 'kg').reduce((a, i) => a + i.qty, 0);
+          return (
+            <div className="card" style={{ padding: 16 }}>
+              <FormRow label="Vehicle No"><input className="field-input" value={t.vehicle_no} readOnly style={{ width: 170 }} /></FormRow>
+              <FormRow label={t.direction === 'dispatch' ? 'Going to :' : 'Received From :'}><input className="field-input" value={t.party ?? ''} readOnly style={{ width: 260 }} /></FormRow>
+              <FormRow label="Ticket No (weighbridge slip)"><input className="field-input" style={{ width: 170 }} value={ticket} onChange={(e) => setTicket(e.target.value)} maxLength={20} /></FormRow>
+              {second && loaded > 0 && <FormRow label={t.direction === 'dispatch' ? 'Loaded Weight(Kgs)' : 'Received Weight(Kgs)'}><input className="field-input" value={loaded} readOnly style={{ width: 170 }} /></FormRow>}
+              {second && firstKg != null && <FormRow label={`${t.first_weight === 'tare' ? 'Tare' : 'Gross'} Weight(Kgs)`}><input className="field-input" value={firstKg} readOnly style={{ width: 170 }} /></FormRow>}
+              <FormRow label={`${label} Weight Date`}><input type="date" className="field-input" style={{ width: 170 }} value={wDate} max={getLocalTodayIso()} onChange={(e) => setWDate(e.target.value)} required /></FormRow>
+              <FormRow label={`${label} Time(HHMM)[12 hour format]`}>
+                <input className="field-input" style={{ width: 90 }} value={wClock.time} onChange={(e) => setWClock({ ...wClock, time: e.target.value })} placeholder="02:35" maxLength={5} required />
+                <select className="field-input" style={{ width: 80 }} value={wClock.ampm} onChange={(e) => setWClock({ ...wClock, ampm: e.target.value as 'AM' | 'PM' })}><option>AM</option><option>PM</option></select>
+              </FormRow>
+              <ScaleTake onTake={(w) => setKg(String(w))} />
+              <FormRow label={`${label} Weight(Kgs)`} required><input className="field-input" style={{ width: 170 }} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} required autoFocus /></FormRow>
+              {second && <FormRow label="Net Weight(Kgs)"><input className="field-input" style={{ width: 170 }} value={net == null ? '' : net.toFixed(1)} readOnly /></FormRow>}
+              {second && <FormRow label="Reason (only if net differs from loaded)"><input className="field-input" style={{ width: 320 }} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></FormRow>}
+            </div>
+          );
+        })()}
         {mode.kind === 'production' && (
           <div className="card" style={{ padding: 16 }}>
             <Field label="Date" size="sm"><input type="date" className="field-input" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>

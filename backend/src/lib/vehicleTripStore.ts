@@ -76,6 +76,17 @@ export async function enterVehicle(unit: string, userId: string, userName: strin
   return { id: Number(data.id) };
 }
 
+/** The time on the weighbridge slip: `date` (YYYY-MM-DD) and `time` (HH:MM, 24 hour) are Indian time; both left out means now. Never in the future. */
+export function weighedAt(body: Record<string, unknown>, now = new Date()): string {
+  const date = String(body.date ?? '').trim(); const time = String(body.time ?? '').trim();
+  if (!date && !time) return now.toISOString();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new MfgError('Enter the weighment date and time.');
+  const at = new Date(`${date}T${time}:00+05:30`);
+  if (Number.isNaN(at.getTime())) throw new MfgError('Enter a valid weighment date and time.');
+  if (at.getTime() > now.getTime() + 5 * 60_000) throw new MfgError('The weighment time cannot be in the future.');
+  return at.toISOString();
+}
+
 /** Gate weighment. Which weight it is (tare or gross) follows the direction and the stage: dispatch = tare then gross, purchase = gross then tare. */
 export async function recordWeight(unit: string, userId: string, userName: string, id: number, body: Record<string, unknown>) {
   const t = await own(unit, id);
@@ -86,7 +97,10 @@ export async function recordWeight(unit: string, userId: string, userName: strin
   const kind = step === 'first_weight' ? firstWeight(direction) : secondWeight(direction);
   const kg = num(body.kg);
   if (!(kg > 0)) throw new MfgError(`Enter the ${kind} weight from the weighbridge.`);
-  const patch: Record<string, unknown> = { [`${kind}_kg`]: kg, [`${kind}_at`]: new Date().toISOString(), stage: stageAfter(step), signed_by: userName };
+  const at = weighedAt(body);
+  const first = step === 'second_weight' ? String(kind === 'tare' ? t.gross_at : t.tare_at ?? '') : '';
+  if (first && new Date(at).getTime() < new Date(first).getTime()) throw new MfgError('The second weighment cannot be earlier than the first.');
+  const patch: Record<string, unknown> = { [`${kind}_kg`]: kg, [`${kind}_at`]: at, stage: stageAfter(step), signed_by: userName };
   const ticket = text(body.ticket_no, 20);
   if (ticket) patch.ticket_no = ticket;
   if (step === 'second_weight') {

@@ -18,7 +18,7 @@ const STAGE: Record<string, { label: string; tone: BadgeTone }> = {
 export type VehicleView = 'records' | 'entry' | 'weighment' | 'loading' | 'out';
 const VIEW: Record<VehicleView, { title: string; subtitle: string; stages: string[] | null }> = {
   records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is. Dispatch: entry, tare, loading, gross, out. Purchase: entry, gross, receiving, tare, out.', stages: null },
-  entry: { title: 'Vehicle Entry', subtitle: 'A vehicle arrives at the gate. Enter it here; its first weighment is next.', stages: ['at_gate'] },
+  entry: { title: 'Marketing Vehicle Entry', subtitle: 'A vehicle arrives at the gate. Enter it here; its first weighment is next.', stages: ['at_gate'] },
   weighment: { title: 'Weighment', subtitle: 'Vehicles waiting for the weighbridge. A vehicle taking products out is weighed empty first (tare); one bringing bought products is weighed full first (gross).', stages: ['at_gate', 'production_done'] },
   loading: { title: 'Loading / Receiving', subtitle: 'Vehicles that have had their first weighment. Enter what is loaded (stock goes out) or received (stock comes in).', stages: ['first_weighed'] },
   out: { title: 'Vehicle Out', subtitle: 'Vehicles with both weighments done, waiting to leave.', stages: ['second_weighed'] },
@@ -84,7 +84,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
   return (
     <Page>
       <PageHeader title={v.title} subtitle={v.subtitle}>
-        {(view === 'entry' || view === 'records') && canGateSteps && <button className="btn btn-primary" onClick={() => setDialog({ kind: 'entry' })}>+ Vehicle entry</button>}
+        {(view === 'entry' || view === 'records') && canGateSteps && <button className="btn btn-primary" onClick={() => setDialog({ kind: 'entry' })}>+ Marketing vehicle entry</button>}
       </PageHeader>
       {error && <ErrorBanner message={error} />}
       <DataTable
