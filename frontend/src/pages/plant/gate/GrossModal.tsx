@@ -1,4 +1,5 @@
 import { Locked } from '../../../components/Locked';
+import { GetWeight } from '../../../components/GetWeight';
 import type { GateOperationsState } from './useGateOperations';
 
 /** One step of the GateOperations screen — markup moved as it was; all state and handlers come from useGateOperations. */
@@ -312,6 +313,7 @@ export function GrossModal({ s }: { s: GateOperationsState }) {
                       }}
                     />
                     <span style={{ fontSize: '0.85rem', color: '#64748b' }}>kg</span>
+                    <GetWeight onTake={(w) => setGrossWeightKg(String(w))} />
                   </div>
                 </div>
 

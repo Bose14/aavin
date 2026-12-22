@@ -1,5 +1,6 @@
 import { Locked } from '../../../components/Locked';
 import { getSourceBmcList } from './useGateOperations';
+import { GetWeight } from '../../../components/GetWeight';
 import type { GateOperationsState } from './useGateOperations';
 
 /** One step of the GateOperations screen — markup moved as it was; all state and handlers come from useGateOperations. */
@@ -292,6 +293,7 @@ export function TareModal({ s }: { s: GateOperationsState }) {
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>
                     Tare Weight(Kgs)
                   </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <input
                     type="number"
                     step="any"
@@ -307,6 +309,8 @@ export function TareModal({ s }: { s: GateOperationsState }) {
                       fontWeight: 700,
                     }}
                   />
+                  <GetWeight onTake={(w) => setTareWeightKg(String(w))} />
+                  </div>
                 </div>
 
                 {/* 9. Net Weight(Kgs) */}

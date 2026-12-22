@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { scale } from '../lib/scale';
 import { useTranslation } from '../context/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
 import aavinLogo from '../assets/aavin-logo.png';
@@ -145,6 +146,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  // The weighing indicator connects by itself (saved unit settings, port already allowed on this PC).
+  const profileId = profile?.id;
+  useEffect(() => { if (profileId) void scale.start(); }, [profileId]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
