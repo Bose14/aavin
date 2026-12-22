@@ -19,7 +19,7 @@ export function GetWeight({ onTake }: { onTake: (kg: number) => void }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
       <button type="button" className="btn btn-primary" style={{ padding: '4px 12px' }} disabled={!ready} onClick={() => { const w = scale.take(); if (w != null) onTake(w); }}>Get weight</button>
-      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: ready ? '#166534' : '#64748b' }}>{s.weight == null ? 'No reading' : `${s.weight} kg ${s.stable ? '· stable' : '· settling...'}`}</span>
+      <span title={s.frame ? `Last line from the indicator: ${s.frame}` : ''} style={{ fontSize: '0.85rem', fontWeight: 600, color: ready ? '#166534' : '#64748b' }}>{s.weight == null ? 'No reading' : `${s.weight} kg ${s.stable ? '· stable' : '· settling...'}`}</span>
     </span>
   );
 }

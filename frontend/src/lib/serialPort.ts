@@ -78,3 +78,10 @@ export function readWeight(buf: string, pick = 1, reverse = false): { weight: nu
   const m = framed ? found[pick - 1] : found[found.length - 1];
   return { weight: m ? Number(m[0]) : null, frame };
 }
+
+/** Windows registry file that lets this site use the PC's serial ports without the browser asking (Chrome and Edge policy). Applied once per PC, as administrator. */
+export const serialPolicyReg = (origin: string) => [
+  'Windows Registry Editor Version 5.00', '',
+  '[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome\\SerialAllowAllPortsForUrls]', `"1"="${origin}"`, '',
+  '[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge\\SerialAllowAllPortsForUrls]', `"1"="${origin}"`, '',
+].join('\r\n');
