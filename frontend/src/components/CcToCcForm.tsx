@@ -129,7 +129,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
     <form onSubmit={submit}>
       {error && <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: 4, marginBottom: '0.75rem', fontSize: '0.85rem' }}>{error}</div>}
 
-      <div style={{ ...section, marginTop: 0 }}>Despatch note</div>
+      <div style={{ ...section, marginTop: 0 }}>Dispatch note</div>
       <div style={grid}>
         <div><label style={label}>Serial no (DC no) *</label><input style={input} value={f.dc_number} onChange={(e) => set('dc_number', e.target.value)} required placeholder="e.g. 190" /></div>
         <div><label style={label}>Destination CC / dairy *</label>
@@ -140,8 +140,8 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
           <SearchSelect value={f.product_id} onChange={(v) => set('product_id', v)} required placeholder="Select product…"
             options={toOptions(products, (p) => String(p.id), (p) => `${p.name} (${p.unit})`)} />
         </div>
-        <div><label style={label}>Date of despatch *</label><input style={input} type="date" value={f.transfer_date} onChange={(e) => set('transfer_date', e.target.value)} required /></div>
-        <div><label style={label}>Time of despatch *</label><input style={input} type="datetime-local" value={f.sent_at} onChange={(e) => set('sent_at', e.target.value)} required /></div>
+        <div><label style={label}>Date of dispatch *</label><input style={input} type="date" value={f.transfer_date} onChange={(e) => set('transfer_date', e.target.value)} required /></div>
+        <div><label style={label}>Time of dispatch *</label><input style={input} type="datetime-local" value={f.sent_at} onChange={(e) => set('sent_at', e.target.value)} required /></div>
         <div><label style={label}>Empty tanker arrival (date and time)</label><input style={input} type="datetime-local" value={f.empty_arrival_at} onChange={(e) => set('empty_arrival_at', e.target.value)} /></div>
         <div><label style={label}>Anticipated delivery (date and time)</label><input style={input} type="datetime-local" value={f.expected_delivery_at} onChange={(e) => set('expected_delivery_at', e.target.value)} /></div>
       </div>
@@ -161,7 +161,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
         <div><label style={label}>Driver mobile *</label><input style={input} value={f.driver_phone} onChange={(e) => set('driver_phone', mobile10(e.target.value))} inputMode="numeric" maxLength={10} pattern="[0-9]{10}" title="10-digit mobile number" required /></div>
       </div>
 
-      <div style={section}>Milk despatch details (compartments)</div>
+      <div style={section}>Milk dispatch details (compartments)</div>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
           <thead><tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left' }}>

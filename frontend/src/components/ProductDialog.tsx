@@ -95,7 +95,7 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
         {error && <ErrorBanner message={error} />}
         <div className="card" style={{ padding: 16, marginBottom: 12, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <Field label="Product name" size="grow"><input className="field-input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} /></Field>
-          {isNew && <Field label="Code (optional)"><input className="field-input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="made from the name" maxLength={30} /></Field>}
+          {isNew && <Field label="Code (optional)"><input className="field-input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Made from the name" maxLength={30} /></Field>}
           <Field label="Kind">
             <select className="field-input" value={kind} disabled={locked} onChange={(e) => { const k = e.target.value; setKind(k); if (!(UNITS_FOR[k] ?? []).includes(unit)) setUnit((UNITS_FOR[k] ?? ['L'])[0]); }}>
               {Object.entries(KIND_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}

@@ -192,7 +192,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     if (isBmc && !lines[0]?.bmc_id) { setError('Your login is not linked to a BMC.'); return; }
     if (isBmc && !dispatchTime) { setError('Enter the dispatch time.'); return; }
     if (destinations.length > 0 && !destinationId) { setError('Select the destination of this milk.'); return; }
-    if (sentByBmc) { setError('The BMC has already sent the despatch note for this tanker. Use Vehicle Entry to confirm its arrival.'); return; }
+    if (sentByBmc) { setError('The BMC has already sent the dispatch note for this tanker. Use Vehicle Entry to confirm its arrival.'); return; }
     if (overCapacity) { setError(`The note carries ${totals.litres.toLocaleString('en-IN')} L, more than the tanker capacity of ${tanker.total_capacity.toLocaleString('en-IN')} L.`); return; }
     const body = {
       dc_number: dcNumber,
@@ -245,9 +245,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
   return (
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }}>
       <div style={{ width: '100%', maxWidth: 980, margin: 'auto', background: '#fff', borderRadius: 8, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', overflow: 'hidden' }}>
-        <div style={{ backgroundColor: '#52525b', color: '#fff', padding: '0.5rem 1rem', fontSize: '0.88rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between' }}>
-          <span>{isCc ? 'Dairy to Metro / Union Dispatch Form' : isBmc ? 'BMCs to Metro / Union Dispatch Form — from your BMC' : 'BMCs to Metro / Union Dispatch Form (Despatch Note)'}</span>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.1rem', cursor: 'pointer' }}>✕</button>
+        <div style={{ backgroundColor: '#52525b', color: '#fff', padding: '0.5rem 1rem', fontSize: '0.88rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <span style={{ minWidth: 0 }}>{isCc ? 'Dairy to Metro / Union Dispatch Form' : isBmc ? 'BMCs to Metro / Union Dispatch Form — from your BMC' : 'BMCs to Metro / Union Dispatch Form (Dispatch Note)'}</span>
+          <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.1rem', cursor: 'pointer', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>✕</button>
         </div>
 
         {isCc ? (
@@ -260,7 +260,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
           {error && <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: 4, marginBottom: '0.75rem', fontSize: '0.85rem' }}>{error}</div>}
           {loading ? <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading…</div> : (
             <>
-              <div style={section}>Despatch note</div>
+              <div style={section}>Dispatch note</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div><label style={label}>DC No (serial no) *</label><input style={input} value={dcNumber} onChange={(e) => setDcNumber(e.target.value)} required placeholder="e.g. 008081" /></div>
                 <div><label style={label}>Dispatch date *</label><input style={input} type="date" value={dispatchDate} onChange={(e) => setDispatchDate(e.target.value)} required /></div>
@@ -290,7 +290,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                   <SearchSelect value={tanker?.vehicle_number ?? ''} onChange={chooseVehicle} required placeholder="Select a registered tanker"
                     options={toOptions(tankers, (t) => t.vehicle_number, (t) => `${t.vehicle_number}${t.is_at_plant ? ' (at plant)' : ''}`)} />
                   {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found. Register the tanker first.</div>}
-                  {sentByBmc && <div style={{ color: '#92400e', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 4, padding: '4px 8px', fontSize: '0.78rem', marginTop: 4 }}>The BMC has already sent the despatch note{tanker?.active_dc_number ? ` (DC ${tanker.active_dc_number})` : ''} for this tanker. No need to enter it again: confirm its arrival with Vehicle Entry.</div>}
+                  {sentByBmc && <div style={{ color: '#92400e', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 4, padding: '4px 8px', fontSize: '0.78rem', marginTop: 4 }}>The BMC has already sent the dispatch note{tanker?.active_dc_number ? ` (DC ${tanker.active_dc_number})` : ''} for this tanker. No need to enter it again: confirm its arrival with Vehicle Entry.</div>}
                   {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>Capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
                 </div>
                 <div><label style={label}>Driver name *</label><input style={input} value={driverName} onChange={(e) => setDriverName(e.target.value)} required /></div>
@@ -301,7 +301,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                 </div>
               </div>
 
-              <div style={section}>Milk despatch details of BMCs</div>
+              <div style={section}>Milk dispatch details of BMCs</div>
               {lines.map((line, i) => (
                 <div key={i} style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: '0.6rem 0.75rem', marginBottom: 10 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 2fr) minmax(140px, 1fr) auto', gap: 12, alignItems: 'end' }}>

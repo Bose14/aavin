@@ -166,10 +166,10 @@ export function MainSection({ s }: { s: GateOperationsState }) {
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
                 
                 <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
-                  No tankers waiting. Use “+ BMCs to Metro / Union Dispatch Form” when a tanker arrives with its despatch note
+                  No tankers waiting. Use “+ BMCs to Metro / Union Dispatch Form” when a tanker arrives with its dispatch note.
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
-                  The despatch note is typed in once, and the tanker then moves straight on to Gross Weight.
+                  The dispatch note is typed in once, and the tanker then moves straight on to Gross Weight.
                 </p>
               </div>
             ) : (

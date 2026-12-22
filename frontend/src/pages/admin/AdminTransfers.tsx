@@ -236,7 +236,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
               <Field label="Fat %"><input inputMode="decimal" value={form.sent_fat_pct} disabled={lockedTotals} onChange={(e) => set('sent_fat_pct', e.target.value)} style={input} /></Field>
               <Field label="SNF %"><input inputMode="decimal" value={form.sent_snf_pct} disabled={lockedTotals} onChange={(e) => set('sent_snf_pct', e.target.value)} style={input} /></Field>
             </div>
-            {lockedTotals && <p style={{ margin: '8px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>The quantity, fat and SNF come from the compartments typed on the despatch note, so they cannot be changed here.</p>}
+            {lockedTotals && <p style={{ margin: '8px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>The quantity, fat and SNF come from the compartments typed on the dispatch note, so they cannot be changed here.</p>}
             <div style={{ marginTop: 10 }}><Field label="Remarks"><input value={form.remarks} onChange={(e) => set('remarks', e.target.value)} style={input} /></Field></div>
             {formError && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{formError}</p>}
             <div className="modal-actions">
