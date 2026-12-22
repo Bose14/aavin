@@ -21,6 +21,8 @@ export default function AdminRs232() {
   const [lines, setLines] = useState<Line[]>([]);
   const [hex, setHex] = useState(false);
   const [onlyChanges, setOnlyChanges] = useState(true);
+  const [raw, setRaw] = useState(true);
+  const [bytesIn, setBytesIn] = useState(0);
   const [pick, setPick] = useState(1);
   const [reverse, setReverse] = useState(false);
   const [send, setSend] = useState('');
@@ -34,8 +36,8 @@ export default function AdminRs232() {
   const pending = useRef('');
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const last = useRef({ frame: '', weight: null as number | null, same: 0 });
-  const opts = useRef({ onlyChanges, pick, reverse });
-  opts.current = { onlyChanges, pick, reverse };
+  const opts = useRef({ onlyChanges, pick, reverse, raw });
+  opts.current = { onlyChanges, pick, reverse, raw };
   const log = useCallback((dir: Line['dir'], text: string) => {
     setLines((cur) => [...cur, { at: stamp(), dir, text: toText(bytesOf(text)), hex: toHex(bytesOf(text)) }].slice(-MAX_LINES));
   }, []);
@@ -52,12 +54,16 @@ export default function AdminRs232() {
     last.current = { frame, weight, same };
     setFrameCount((c) => c + 1);
     setLive({ frame, weight, same });
-    if (changed || !opts.current.onlyChanges) log('rx', frame);
+    if (opts.current.raw || changed || !opts.current.onlyChanges) log('rx', frame);
   }, [log]);
   const onChunk = useCallback((value: Uint8Array) => {
-    pending.current += Array.from(value, (b) => String.fromCharCode(b)).join('');
+    setBytesIn((n) => n + value.length);
+    const text = Array.from(value, (b) => String.fromCharCode(b)).join('');
+    if (opts.current.raw) { onFrame(text); return; } // every chunk exactly as it arrived
+    pending.current += text;
     const { frames, rest } = splitFrames(pending.current);
     pending.current = rest;
+    if (rest.length > 80) { frames.push(rest); pending.current = ''; } // no line ending in a long stretch: do not wait forever
     frames.forEach(onFrame);
     if (idle.current) clearTimeout(idle.current);
     // Some indicators send no line ending: treat a pause as the end of a frame.
@@ -88,9 +94,9 @@ export default function AdminRs232() {
       const p = await api.requestPort();
       if (p.readable) { try { await p.close(); } catch { /* ignore */ } }
       await p.open(o);
-      pending.current = ''; last.current = { frame: '', weight: null, same: 0 }; setLive(null); setFrameCount(0);
+      pending.current = ''; last.current = { frame: '', weight: null, same: 0 }; setLive(null); setFrameCount(0); setBytesIn(0);
       setPort(p); setLabel(portLabel(p));
-      info(`Connected ${portLabel(p)} at ${o.baudRate} baud, ${o.dataBits}${o.parity[0].toUpperCase()}${o.stopBits}, flow ${o.flowControl}. Waiting for data...`);
+      info(`Connected ${portLabel(p)} at ${o.baudRate} baud, ${o.dataBits}${o.parity[0].toUpperCase()}${o.stopBits}, flow ${o.flowControl}. Waiting for data... (the byte counter below shows whether anything arrives)`);
       void readLoop(p);
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
@@ -138,7 +144,7 @@ export default function AdminRs232() {
           </div>
           <div>
             {live && <StatusBadge tone={live.weight == null ? 'amber' : live.same >= STABLE_AFTER ? 'green' : 'indigo'}>{live.weight == null ? 'No number in frame' : live.same >= STABLE_AFTER ? 'Stable' : 'Changing'}</StatusBadge>}
-            <div style={{ fontSize: '0.8rem', opacity: 0.7, marginTop: 4 }}>Last frame: <code>{live ? toText(bytesOf(live.frame)) : '-'}</code> · {frameCount} frames</div>
+            <div style={{ fontSize: '0.8rem', opacity: 0.7, marginTop: 4 }}>Last frame: <code>{live ? toText(bytesOf(live.frame)) : '-'}</code> · {frameCount} frames · {bytesIn} bytes received</div>
           </div>
           <Field label="Weight is number no." size="sm"><select className="field-input" value={pick} onChange={(e) => setPick(Number(e.target.value))}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field>
           <label><input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} /> Digits are reversed</label>
@@ -149,7 +155,8 @@ export default function AdminRs232() {
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 8 }}>
           <strong>Response</strong>
           <StatusBadge tone={port ? 'green' : 'grey'}>{port ? 'Connected' : 'Not connected'}</StatusBadge>
-          <label style={{ marginLeft: 'auto' }}><input type="checkbox" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} /> Log only changes</label>
+          <label style={{ marginLeft: 'auto' }}><input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> Raw (every chunk)</label>
+          <label><input type="checkbox" checked={onlyChanges} disabled={raw} onChange={(e) => setOnlyChanges(e.target.checked)} /> Log only changes</label>
           <label><input type="checkbox" checked={hex} onChange={(e) => setHex(e.target.checked)} /> Show hex</label>
           <button type="button" className="btn btn-secondary" onClick={() => setLines([])}>Clear</button>
         </div>
