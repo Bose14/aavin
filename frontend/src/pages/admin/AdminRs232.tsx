@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { BAUD_RATES, LINE_ENDINGS, numbersIn, portLabel, serialApi, splitFrames, toHex, toText, unescapeSend } from '../../lib/serialPort';
+import { BAUD_RATES, LINE_ENDINGS, SCAN_BAUDS, SCAN_FORMATS, numbersIn, portLabel, probePort, serialApi, splitFrames, textShare, toHex, toText, unescapeSend } from '../../lib/serialPort';
 import type { LineEnding, SerialOptions, SerialPortLike } from '../../lib/serialPort';
 
 interface Line { at: string; dir: 'rx' | 'tx' | 'info'; text: string; hex: string }
@@ -108,6 +108,31 @@ export default function AdminRs232() {
           : `Could not open the port: ${err instanceof Error ? err.message : String(err)}`);
     } finally { setBusy(false); }
   };
+  // Tries the common baud rates and formats and reports which of them gets readable data from the device.
+  const scan = async () => {
+    if (!api || busy || port) return;
+    setBusy(true); setError('');
+    try {
+      const p = await api.requestPort();
+      if (p.readable) { try { await p.close(); } catch { /* ignore */ } }
+      info('Finding settings: listening 1.2 s on each combination. Keep the indicator showing a weight. This takes about a minute...');
+      let best: { o: SerialOptions; n: number; share: number; sample: Uint8Array } | null = null;
+      for (const baudRate of SCAN_BAUDS) for (const fmt of SCAN_FORMATS) {
+        const trial: SerialOptions = { baudRate, ...fmt, flowControl: 'none' };
+        const name = `${baudRate} ${fmt.dataBits}${fmt.parity[0].toUpperCase()}${fmt.stopBits}`;
+        try {
+          const got = await probePort(p, trial, 1200);
+          const share = textShare(got);
+          if (got.length) info(`${name}: ${got.length} bytes, ${Math.round(share * 100)}% readable`);
+          if (got.length && (!best || share > best.share || (share === best.share && got.length > best.n))) best = { o: trial, n: got.length, share, sample: got };
+        } catch (err) { info(`${name}: could not open (${err instanceof Error ? err.message : String(err)})`); if (err instanceof Error && err.name === 'NetworkError') return; }
+      }
+      if (best) { setO(best.o); info(`Best match: ${best.o.baudRate} baud, ${best.o.dataBits}${best.o.parity[0].toUpperCase()}${best.o.stopBits} (${Math.round(best.share * 100)}% readable). Sample: ${toText(best.sample.slice(0, 60))}. Settings are filled in - click Connect.`); }
+      else info('No data on any setting. Check the cable (a crossed / null-modem cable may be needed), that the indicator is set to send (continuous / print output) and that no other program holds the port.');
+    } catch (err) {
+      if (!(err instanceof Error && err.name === 'NotFoundError')) setError(`Scan failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally { setBusy(false); }
+  };
   const disconnect = async () => { try { await reader.current?.cancel(); } catch (err) { setError(`Could not close the port: ${err instanceof Error ? err.message : String(err)}`); } };
 
   const transmit = async (e: FormEvent) => {
@@ -133,7 +158,10 @@ export default function AdminRs232() {
         <Field label="Flow control" size="sm"><select className="field-input" value={o.flowControl} onChange={(e) => setO({ ...o, flowControl: e.target.value as SerialOptions['flowControl'] })} disabled={!!port}><option value="none">None</option><option value="hardware">RTS/CTS</option></select></Field>
         {port
           ? <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void disconnect()}>Disconnect</button>
-          : <button type="submit" className="btn btn-primary" disabled={busy || !api}>{busy ? 'Connecting...' : 'Connect'}</button>}
+          : <>
+            <button type="button" className="btn btn-secondary" disabled={busy || !api} onClick={() => void scan()}>Find settings</button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !api}>{busy ? 'Working...' : 'Connect'}</button>
+          </>}
       </FormBar>
 
       <div className="card" style={{ padding: 12 }}>

@@ -37,3 +37,22 @@ export const numbersIn = (frame: string, reverse = false): number[] => {
   const t = reverse ? Array.from(frame).reverse().join('') : frame;
   return (t.match(/[-+]?\d+(?:\.\d+)?/g) ?? []).map(Number).filter((n) => Number.isFinite(n));
 };
+
+/** Common settings of weighbridge indicators, most likely first. */
+export const SCAN_BAUDS = [9600, 4800, 2400, 1200, 19200, 38400, 57600, 115200] as const;
+export const SCAN_FORMATS: Array<Pick<SerialOptions, 'dataBits' | 'parity' | 'stopBits'>> = [
+  { dataBits: 8, parity: 'none', stopBits: 1 }, { dataBits: 7, parity: 'even', stopBits: 1 }, { dataBits: 8, parity: 'even', stopBits: 1 }, { dataBits: 7, parity: 'odd', stopBits: 1 }, { dataBits: 8, parity: 'none', stopBits: 2 },
+];
+/** Opens the port with these settings, listens for `ms`, closes it again and returns the bytes heard. */
+export async function probePort(p: SerialPortLike, o: SerialOptions, ms: number): Promise<Uint8Array> {
+  await p.open(o);
+  const got: number[] = [];
+  try {
+    const r = p.readable!.getReader();
+    const timer = setTimeout(() => { void r.cancel(); }, ms);
+    try { for (;;) { const { value, done } = await r.read(); if (done) break; if (value) got.push(...value); } } finally { clearTimeout(timer); r.releaseLock(); }
+  } finally { await p.close().catch(() => undefined); }
+  return Uint8Array.from(got);
+}
+/** 0..1: share of bytes that look like text (digits, letters, signs, spaces, CR/LF). Wrong settings give mostly other bytes. */
+export const textShare = (b: Uint8Array) => (b.length ? Array.from(b).filter((x) => x === 10 || x === 13 || x === 2 || x === 3 || (x >= 32 && x < 127)).length / b.length : 0);
