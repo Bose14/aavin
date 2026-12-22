@@ -437,7 +437,7 @@ test('vehicle weighment report: a Production page with an Excel download; crates
 
 test('RS232 Connect: an admin page using the browser Web Serial API (no backend), with port settings and a response log', () => {
   const page = fs.readFileSync(new URL('../src/pages/admin/AdminRs232.tsx', import.meta.url), 'utf8');
-  assert.match(page, /requestPort/); assert.match(page, /Find settings/); assert.match(page, /splitFrames/); assert.match(page, /Weight read from the device/); assert.match(page, /Baud rate/); assert.match(page, /Response/);
+  assert.match(page, /requestPort/); assert.match(page, /Find settings/); assert.match(page, /scale\.connect/); assert.match(page, /Weight read from the device/); assert.match(page, /Baud rate/); assert.match(page, /Response/);
   assert.ok(!/api\.(get|post)|from '..\/..\/lib\/api'/.test(page));
   const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /path="\/admin\/rs232" element=\{<ProtectedRoute role="admin">/);
@@ -450,4 +450,13 @@ test('stock is shown in the product\'s own unit: the chart stock check and the d
   const led = fs.readFileSync(new URL('../src/pages/production/MfgDailyLedger.tsx', import.meta.url), 'utf8');
   assert.match(led, /own\(p, p\.opening\)/);
   assert.doesNotMatch(led, /'Opening KG'|'In KG'|'Out KG'/);
+});
+
+test('Take weight: the vehicle weighment step reads the shared scale connection and fills the weight once it is stable', () => {
+  const dlg = fs.readFileSync(new URL('../src/components/VehicleStepDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dlg, /<ScaleTake onTake=/);
+  const take = fs.readFileSync(new URL('../src/components/ScaleTake.tsx', import.meta.url), 'utf8');
+  assert.match(take, /Take weight/); assert.match(take, /disabled=\{!s\.stable/);
+  const lib = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
+  assert.match(lib, /STABLE_MS/); assert.match(lib, /readWeight/);
 });

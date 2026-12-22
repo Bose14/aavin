@@ -56,3 +56,23 @@ export async function probePort(p: SerialPortLike, o: SerialOptions, ms: number)
 }
 /** 0..1: share of bytes that look like text (digits, letters, signs, spaces, CR/LF). Wrong settings give mostly other bytes. */
 export const textShare = (b: Uint8Array) => (b.length ? Array.from(b).filter((x) => x === 10 || x === 13 || x === 2 || x === 3 || (x >= 32 && x < 127)).length / b.length : 0);
+
+const NUM = /[-+]?\d+(?:\.\d+)?/g;
+/**
+ * The weight in the stream received so far (`buf`, the last ~120 characters). Only whole numbers count: a number
+ * touching the end of the buffer may be cut in half by the chunk boundary, so it is skipped until more arrives.
+ * With line endings, the last complete line is used and `pick` chooses the number in it (1 = first).
+ * Without line endings, the last complete number is used.
+ */
+export function readWeight(buf: string, pick = 1, reverse = false): { weight: number | null; frame: string } {
+  const clean = buf.replace(/\x02/g, '');
+  const parts = clean.split(/[\r\n\x03]+/);
+  const framed = parts.length > 1;
+  let frame = clean;
+  if (framed) { frame = ''; for (let i = parts.length - 2; i >= 0; i--) if (parts[i].trim()) { frame = parts[i]; break; } }
+  const text = reverse ? Array.from(frame).reverse().join('') : frame;
+  const found = Array.from(text.matchAll(NUM)).filter((m) => framed || (m.index ?? 0) + m[0].length < text.length);
+  if (!found.length) return { weight: null, frame };
+  const m = framed ? found[pick - 1] : found[found.length - 1];
+  return { weight: m ? Number(m[0]) : null, frame };
+}

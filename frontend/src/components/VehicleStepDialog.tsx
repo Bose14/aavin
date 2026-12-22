@@ -3,6 +3,7 @@ import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso, mobile10 } from '../lib/format';
 import { ErrorBanner } from './UiPrimitives';
 import { Field } from './FormKit';
+import { ScaleTake } from './ScaleTake';
 
 export interface TripItem { product_id: number; product: string; qty: number; uom: string }
 export interface Trip {
@@ -74,6 +75,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
         )}
         {mode.kind === 'weight' && (
           <div className="card" style={{ padding: 16, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <ScaleTake onTake={(w) => setKg(String(w))} />
             <Field label={`${weightName === 'tare' ? 'Tare' : 'Gross'} weight (KG)`}><input className="field-input" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} required autoFocus /></Field>
             <Field label="Ticket no (weighbridge slip)" size="sm"><input className="field-input" value={ticket} onChange={(e) => setTicket(e.target.value)} maxLength={20} /></Field>
             {second && <Field label="Reason (only if the net differs from the loaded weight)" size="grow"><input className="field-input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></Field>}
