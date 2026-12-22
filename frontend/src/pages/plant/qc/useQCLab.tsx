@@ -328,11 +328,13 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     );
   }, [tankers]);
 
-  // Condition 5: CIP queue displays only vehicles for which Tare Weight has been completed (and keeps unsatisfied ones for re-cleaning)
+  // Condition 5: CIP queue: unloaded tankers (a QC-rejected one after Tare Weight), keeping unsatisfied ones for re-cleaning
   const cipEligibleTankers = useMemo(() => {
     return tankers.filter(
       (t) =>
-        (t.stage_data?.tare_weight != null || t.journey?.completedStageKeys?.includes('tare_weight')) &&
+        (t.journey?.isQcRejected
+          ? t.stage_data?.tare_weight != null || t.journey?.completedStageKeys?.includes('tare_weight')
+          : t.stage_data?.unloaded != null || t.journey?.completedStageKeys?.includes('unloaded')) &&
         (!t.stage_data?.cip_completed || t.stage_data?.cip_completed?.cip_status === 'unsatisfied' || t.stage_data?.cip_completed?.status === 'rejected' || t.cip_status === 'unsatisfied') &&
         t.journey?.tripStatus !== 'exited',
     );
@@ -353,7 +355,8 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
         t.journey?.completedStageKeys?.includes('gate_pass')
       );
       const exited = t.journey?.tripStatus === 'exited' || t.stage_data?.vehicle_exit != null;
-      return cipPassed && !hasGatePass && !exited;
+      const tareDone = t.stage_data?.tare_weight != null || t.journey?.completedStageKeys?.includes('tare_weight');
+      return cipPassed && tareDone && !hasGatePass && !exited;
     });
   }, [tankers]);
 

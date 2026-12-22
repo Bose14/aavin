@@ -331,11 +331,14 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
         t.journey?.isQcRejected ||
         t.qc_status === 'rejected' ||
         t.stage_data?.qc_completed?.qc_status === 'rejected';
-      const unloadedDone =
-        t.stage_data?.unloaded != null || t.journey?.completedStageKeys?.includes('unloaded');
+      const cipPassed =
+        (t.stage_data?.cip_completed != null || t.journey?.completedStageKeys?.includes('cip_completed')) &&
+        t.cip_status !== 'unsatisfied' &&
+        t.stage_data?.cip_completed?.cip_status !== 'unsatisfied' &&
+        t.stage_data?.cip_completed?.status !== 'rejected';
       const tareDone =
         t.stage_data?.tare_weight != null || t.journey?.completedStageKeys?.includes('tare_weight');
-      return (unloadedDone || isQcRej) && !tareDone && t.journey?.tripStatus !== 'exited';
+      return (cipPassed || isQcRej) && !tareDone && t.journey?.tripStatus !== 'exited';
     });
   }, [tankers]);
 

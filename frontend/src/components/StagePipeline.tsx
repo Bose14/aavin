@@ -32,8 +32,8 @@ const PIPELINE_STEPS: PipelineStepDef[] = [
   { key: 'gross_done', title: 'Gross Done', team: 'gate', teamLabel: 'Gate', iconBg: '#fef9c3', iconColor: '#ca8a04' },
   { key: 'qc_done', title: 'QC Done', team: 'qc', teamLabel: 'QC', iconBg: '#ffedd5', iconColor: '#ea580c' },
   { key: 'unloaded', title: 'Unloaded', team: 'unloading', teamLabel: 'Unloading', iconBg: 'var(--primary-light)', iconColor: 'var(--primary)' },
-  { key: 'tare_done', title: 'Tare Done', team: 'gate', teamLabel: 'Gate', iconBg: '#f3e8ff', iconColor: '#9333ea' },
   { key: 'cip_done', title: 'CIP Done', team: 'qc', teamLabel: 'QC', iconBg: '#ccfbf1', iconColor: '#0d9488' },
+  { key: 'tare_done', title: 'Tare Done', team: 'gate', teamLabel: 'Gate', iconBg: '#f3e8ff', iconColor: '#9333ea' },
   { key: 'exited', title: 'Vehicle Exit', team: 'gate', teamLabel: 'Gate', iconBg: '#dcfce7', iconColor: '#16a34a' },
 ];
 

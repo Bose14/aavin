@@ -74,26 +74,26 @@ const STAGES: readonly StageSpec[] = [
     stepsTa: ['✓ குழாய் இணைக்கப்பட்டது', '● சிலோவுக்கு பால் இறக்குதல்', '○ டேங்கர் காலியாகிறது'],
   },
   {
-    key: 'tare_done',
-    en: 'Tare Weighment & Net Weight',
-    ta: 'காலி எடை & நிகர எடை கணக்கீடு',
-    team: 'GATE',
-    teamLabel: 'Gate',
-    tankY: 222,
-    siloFloor: 82,
-    stepsEn: ['✓ Empty Tanker on Deck', '● Tare Weight Recorded', '✓ Net Milk Calculated'],
-    stepsTa: ['✓ காலி டேங்கர் எடை மேடையில்', '● காலி எடை பதிவு', '✓ நிகர பால் கணக்கிடப்பட்டது'],
-  },
-  {
     key: 'cip_done',
     en: 'CIP - Cleaning In Place',
     ta: 'டேங்கர் சுத்தம் செய்தல்',
     team: 'QC',
     teamLabel: 'QC',
     tankY: 222,
+    siloFloor: 82,
+    stepsEn: ['✓ Spray Balls Active (FC/MC/BC)', '● Hot Water & Acid Rinse', '○ Forward to Tare Weighment'],
+    stepsTa: ['✓ ஸ்ப்ரே ஜெட் செயல்பாடு', '● சுடுநீர் & அமில சுத்தம்', '○ காலி எடைக்கு அனுப்பவும்'],
+  },
+  {
+    key: 'tare_done',
+    en: 'Tare Weighment & Net Weight',
+    ta: 'காலி எடை & நிகர எடை கணக்கீடு',
+    team: 'GATE',
+    teamLabel: 'Gate',
+    tankY: 222,
     siloFloor: 86,
-    stepsEn: ['✓ Spray Balls Active (FC/MC/BC)', '● Hot Water & Acid Rinse', '○ Ready for GATE PASS'],
-    stepsTa: ['✓ ஸ்ப்ரே ஜெட் செயல்பாடு', '● சுடுநீர் & அமில சுத்தம்', '○ வாயில் அனுமதிக்கு தயார்'],
+    stepsEn: ['✓ Empty Tanker on Deck', '● Tare Weight Recorded', '✓ Net Milk Calculated'],
+    stepsTa: ['✓ காலி டேங்கர் எடை மேடையில்', '● காலி எடை பதிவு', '✓ நிகர பால் கணக்கிடப்பட்டது'],
   },
   {
     key: 'exited',
@@ -166,8 +166,8 @@ export function TankerFlowAnimation({
 
   const metrics = useMemo(() => {
     if (demoOn) {
-      const demoGross = activeStageKey === 'tare_done' || activeStageKey === 'cip_done' || activeStageKey === 'exited' ? 6120 : 14820;
-      const demoNet = ['unloaded', 'tare_done', 'cip_done', 'exited'].includes(activeStageKey) ? 8700 : 0;
+      const demoGross = activeStageKey === 'tare_done' || activeStageKey === 'exited' ? 6120 : 14820;
+      const demoNet = ['unloaded', 'cip_done', 'tare_done', 'exited'].includes(activeStageKey) ? 8700 : 0;
       return {
         gross: demoGross,
         net: demoNet,
@@ -215,8 +215,8 @@ export function TankerFlowAnimation({
 
     const unloadedOrLater =
       (chips.unloaded?.count ?? 0) +
-      (chips.tare_done?.count ?? 0) +
       (chips.cip_done?.count ?? 0) +
+      (chips.tare_done?.count ?? 0) +
       (chips.exited?.count ?? 0);
     const totalCount = Math.max(1, totalTankersCount || records.length);
     const computedSilo = activeSpec ? activeSpec.siloFloor : Math.min(95, Math.max(18, Math.round((unloadedOrLater / totalCount) * 100)));

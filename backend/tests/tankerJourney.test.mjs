@@ -410,3 +410,18 @@ test('10. Tanker Dossier & Daily Reconciliation Export structure', async () => {
   const bufDaily = await XLSX.writeXlsx(wbDaily);
   assert.ok(Buffer.isBuffer(bufDaily) && bufDaily.length > 100, 'Daily report workbook generates binary XLSX buffer');
 });
+
+test('CIP comes before tare weighment, and a failed CIP holds the tare', () => {
+  const st = (stage_name, status = 'done') => ({ stage_name, status, done_at: '2026-12-20T10:00:00Z', data: {} });
+  const upToUnload = ['vehicle_entered', 'gross_weight', 'qc_completed', 'unloaded'].map((k) => st(k));
+  const at = (extra) => deriveTankerJourneyState({ id: 1, stages: [...upToUnload, ...extra] });
+
+  assert.equal(at([]).currentStageKey, 'cip_completed');
+  assert.equal(at([st('cip_completed')]).currentStageKey, 'tare_weight');
+  const failed = at([st('cip_completed', 'rejected')]);
+  assert.equal(failed.tripStatus, 'cip_unsatisfied');
+  assert.equal(failed.timelineSteps.find((s) => s.key === 'tare_weight').keyDataSummary, 'Blocked (CIP Unsatisfied)');
+  // weighed empty under the old order: only CIP is left, then exit
+  assert.equal(at([st('tare_weight')]).currentStageKey, 'cip_completed');
+  assert.equal(at([st('tare_weight'), st('cip_completed')]).currentStageKey, 'vehicle_exit');
+});

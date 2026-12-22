@@ -236,7 +236,7 @@ export function planCorrection(input: {
       plan.stageData.cip_status = nowUnsatisfied ? 'unsatisfied' : 'pass';
       plan.stageData.qc_inspection = nowUnsatisfied ? 'UNSATISFIED' : 'SATISFIED';
       plan.tripPatch.cip_status = nowUnsatisfied ? 'unsatisfied' : 'pass';
-      if (!recorded('vehicle_exit')) plan.tripPatch.status = nowUnsatisfied ? 'cip_unsatisfied' : 'cip_done';
+      if (!recorded('vehicle_exit')) plan.tripPatch.status = nowUnsatisfied ? 'cip_unsatisfied' : recorded('tare_weight') ? 'tare_done' : 'cip_done';
       return plan;
     }
     case 'vehicle_exit': {

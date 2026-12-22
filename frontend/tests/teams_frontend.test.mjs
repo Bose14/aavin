@@ -191,7 +191,7 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   assert.ok(layoutSrc.includes("to: '/qc/gate-pass'"), 'Must include Gate Pass');
   assert.ok(layoutSrc.includes("to: '/gate/tanker-out'"), 'Must include Tanker Out');
 
-  // Verify order in working flow: Receipt -> Gross -> QC -> Unload -> Tare -> CIP -> Gate Pass -> Exit
+  // Verify order in working flow: Receipt -> Gross -> QC -> Unload -> CIP -> Tare -> Gate Pass -> Exit
   const receiptIdx = layoutSrc.indexOf("to: '/gate'");
   const grossIdx = layoutSrc.indexOf("to: '/gate/gross-weight'");
   const qcIdx = layoutSrc.indexOf("to: '/qc'");
@@ -204,9 +204,9 @@ test('6. Admin Plant Operations: Gross weight entry, tare weight entry, QC inspe
   assert.ok(receiptIdx < grossIdx, 'Milk Receipt Entry must precede Gross Weight Entry');
   assert.ok(grossIdx < qcIdx, 'Gross Weight Entry must precede QC Inspection');
   assert.ok(qcIdx < unloadIdx, 'QC Inspection must precede Unloading Queue');
-  assert.ok(unloadIdx < tareIdx, 'Unloading Queue must precede Tare Weight Entry');
-  assert.ok(tareIdx < cipIdx, 'Tare Weight Entry must precede CIP Sanitization');
-  assert.ok(cipIdx < gatePassIdx, 'CIP Sanitization must precede Gate Pass');
+  assert.ok(unloadIdx < cipIdx, 'Unloading Queue must precede CIP Sanitization');
+  assert.ok(cipIdx < tareIdx, 'CIP Sanitization must precede Tare Weight Entry');
+  assert.ok(tareIdx < gatePassIdx, 'Tare Weight Entry must precede Gate Pass');
   assert.ok(gatePassIdx < tankerOutIdx, 'Gate Pass must precede Tanker Out');
 
   // Verify routes in App.tsx
