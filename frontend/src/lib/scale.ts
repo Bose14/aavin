@@ -17,7 +17,8 @@ const fromRemote = (r: RemoteScale): ScaleSettings => ({ o: { baudRate: r.baud_r
 export const toRemote = (s: ScaleSettings, enabled: boolean, usb: { vendor: number | null; product: number | null }): RemoteScale => ({ enabled, baud_rate: s.o.baudRate, data_bits: s.o.dataBits, stop_bits: s.o.stopBits, parity: s.o.parity, flow_control: s.o.flowControl, weight_pick: s.pick, reverse_digits: s.reverse, usb_vendor_id: usb.vendor, usb_product_id: usb.product, start_char: s.startChar, end_char: s.endChar, consistency_count: s.consistency, receive_timeout_s: s.timeoutS, dtr: s.dtr, rts: s.rts });
 
 let state: ScaleState = { connected: false, busy: false, weight: null, stable: false, silent: 0, frame: '', bytes: 0, error: '', label: '', usbVendorId: null, usbProductId: null, enabled: false, loaded: false };
-let settings: ScaleSettings = DEFAULT_SETTINGS;
+let settings: ScaleSettings = DEFAULT_SETTINGS; // in use now (the settings page can preview changes)
+let saved: ScaleSettings = DEFAULT_SETTINGS;    // saved for the unit
 let usb: { vendor: number | null; product: number | null } = { vendor: null, product: null };
 let started = false;
 let retry: ReturnType<typeof setInterval> | null = null;
@@ -92,7 +93,10 @@ export const scale = {
   subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
   getState: () => state,
   onRaw: (f: (b: Uint8Array) => void) => { rawSubs.add(f); return () => { rawSubs.delete(f); }; },
-  getSettings: () => settings,
+  /** The unit's saved settings. */
+  getSettings: () => saved,
+  /** Try other framing / reading values on the live connection without saving them (the settings page). */
+  preview: (p: Partial<Pick<ScaleSettings, 'pick' | 'reverse' | 'startChar' | 'endChar' | 'consistency' | 'timeoutS'>>) => { settings = { ...settings, ...p }; },
   /** Open a port (chosen by the user, or already allowed) with these settings. */
   async connect(p: SerialPortLike, s: ScaleSettings) {
     if (state.busy) return;
@@ -112,14 +116,24 @@ export const scale = {
     } finally { set({ busy: false }); }
   },
   /** Ask the user to pick the port (must be called from a click), then connect with the saved settings. */
-  async pickAndConnect() { const api = serialApi(); if (!api) return; try { await scale.connect(await api.requestPort(), settings); } catch (err) { if (!(err instanceof Error && err.name === 'NotFoundError')) set({ error: `Could not open the port: ${err instanceof Error ? err.message : String(err)}` }); } },
+  async pickAndConnect() { const api = serialApi(); if (!api) return; try { await scale.connect(await api.requestPort(), saved); } catch (err) { if (!(err instanceof Error && err.name === 'NotFoundError')) set({ error: `Could not open the port: ${err instanceof Error ? err.message : String(err)}` }); } },
   /** Connect without asking when this PC has already allowed the port (the unit's USB id picks it when several are allowed). */
   async autoConnect() {
     const api = serialApi();
     if (!api || state.connected || state.busy || !state.enabled) return;
     const ports = await api.getPorts();
     const match = ports.filter((p) => { const i = p.getInfo(); return usb.vendor == null || (i.usbVendorId === usb.vendor && i.usbProductId === usb.product); });
-    if (match.length >= 1) await scale.connect(match[0], settings);
+    // Several allowed ports and no USB id saved: try each and keep the one that sends data.
+    if (match.length > 1) {
+      for (const p of match) {
+        await scale.connect(p, saved);
+        if (!state.connected) continue;
+        await new Promise((r) => setTimeout(r, 1500));
+        if (state.bytes > 0) return;
+        await scale.disconnect();
+      }
+    }
+    if (match.length >= 1) await scale.connect(match[0], saved);
   },
   /** Load the unit's saved settings and keep trying to connect (page load, plug-in of the cable, every 10 s while not connected). Call once after sign-in. */
   async start() {
@@ -132,7 +146,7 @@ export const scale = {
   },
   stop() { started = false; if (retry) { clearInterval(retry); retry = null; } },
   /** Use these saved settings (after loading them, or after admin saved them). */
-  apply(r: RemoteScale) { settings = fromRemote(r); usb = { vendor: r.usb_vendor_id, product: r.usb_product_id }; set({ enabled: r.enabled, loaded: true }); },
+  apply(r: RemoteScale) { saved = fromRemote(r); settings = saved; usb = { vendor: r.usb_vendor_id, product: r.usb_product_id }; set({ enabled: r.enabled, loaded: true }); },
   /** Save these settings for the unit (admin) and use them: a connected scale reconnects with the new serial settings. */
   async saveForUnit(next: ScaleSettings, enabled: boolean) {
     const res = (await api.put<RemoteScale>('/scale-settings', toRemote(next, enabled, { vendor: state.usbVendorId ?? usb.vendor, product: state.usbProductId ?? usb.product }))).data;

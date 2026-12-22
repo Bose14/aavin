@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { Field } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { BAUD_RATES, LINE_ENDINGS, SCAN_BAUDS, SCAN_FORMATS, probePort, serialApi, textShare, toHex, toText, unescapeSend } from '../../lib/serialPort';
+import { BAUD_RATES, LINE_ENDINGS, SCAN_BAUDS, SCAN_FORMATS, numbersIn, probePort, serialApi, serialPolicyReg, textShare, toHex, toText, unescapeSend } from '../../lib/serialPort';
 import type { LineEnding, SerialOptions } from '../../lib/serialPort';
 import { DEFAULT_SETTINGS, scale, useScale } from '../../lib/scale';
 import type { ScaleSettings } from '../../lib/scale';
@@ -42,6 +42,14 @@ export default function AdminRs232() {
   const reload = useCallback(() => { setF(scale.getSettings()); setEnabled(scale.getState().enabled); setNote(''); setError(''); }, []);
   useEffect(() => { if (s.loaded && !scale.getState().connected) reload(); }, [s.loaded, reload]);
 
+  // What is typed in the form applies to the live reading at once (not saved until Apply).
+  useEffect(() => { scale.preview({ pick: f.pick, reverse: f.reverse, startChar: f.startChar, endChar: f.endChar, consistency: f.consistency, timeoutS: f.timeoutS }); }, [f.pick, f.reverse, f.startChar, f.endChar, f.consistency, f.timeoutS]);
+  const [allowed, setAllowed] = useState<number | null>(null);
+  useEffect(() => { void api?.getPorts().then((p) => setAllowed(p.length)); }, [api, s.connected]);
+  const downloadReg = () => {
+    const url = URL.createObjectURL(new Blob([serialPolicyReg(window.location.origin)], { type: 'text/plain' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'allow-serial-port.reg'; a.click(); URL.revokeObjectURL(url);
+  };
   const setO = (p: Partial<SerialOptions>) => setF((c) => ({ ...c, o: { ...c.o, ...p } }));
   const num = (v: string, min: number, max: number, dflt: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt; };
 
@@ -128,6 +136,19 @@ export default function AdminRs232() {
         </div>
       </div>
 
+      <div className="card" style={{ padding: 12 }}>
+        <strong>Connect automatically on this PC</strong>
+        <p style={{ margin: '6px 0', fontSize: '0.9rem' }}>
+          A browser never connects to a serial port by its COM number: the first time it must be told which port to use, and it remembers that. {allowed === null ? '' : allowed > 0 ? `This PC has ${allowed} port(s) allowed for this site, so Enable WeighBridge 1 connects by itself.` : 'No port is allowed for this site on this PC yet.'}
+        </p>
+        <ol style={{ margin: '6px 0 8px 18px', fontSize: '0.9rem' }}>
+          <li><strong>Simple:</strong> once on each weighbridge PC, click Select port &amp; Connect below and choose the port. After that it connects by itself on every login.</li>
+          <li><strong>No clicks at all:</strong> download the file below and run it on that PC as administrator (right-click, Run as administrator, Yes), then close and reopen Chrome / Edge. The browser then allows this site to use the PC's serial ports automatically, including after browser updates or cleaning browsing data.</li>
+        </ol>
+        <button type="button" className="btn btn-secondary" onClick={downloadReg}>Download allow-serial-port.reg</button>
+        <span style={{ fontSize: '0.8rem', opacity: 0.75, marginLeft: 10 }}>For {window.location.origin}. In Chrome you can check it at chrome://policy.</span>
+      </div>
+
       <div className="card" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <strong>Test</strong>
         {s.connected
@@ -151,6 +172,14 @@ export default function AdminRs232() {
             <div style={{ fontSize: '0.85rem', opacity: 0.75, marginTop: 4 }}>Last line: <code>{s.frame ? toText(bytesOf(s.frame)) : '-'}</code> · {s.bytes} bytes received{s.silent > 0 ? ` · nothing new for ${s.silent} s (the indicator may send only when the weight changes)` : ''}</div>
           </div>
         </div>
+        {s.frame && (
+          <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.85rem' }}>Numbers in the last line - click the one that is the weight:</span>
+            {numbersIn(s.frame, f.reverse).slice(0, 6).map((n, i) => (
+              <button key={i} type="button" className={`btn ${f.pick === i + 1 ? 'btn-primary' : 'btn-secondary'}`} style={{ padding: '2px 10px' }} onClick={() => setF({ ...f, pick: i + 1 })}>{i + 1}: {n}</button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="card" style={{ padding: 12 }}>

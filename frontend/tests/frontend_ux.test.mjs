@@ -481,3 +481,12 @@ test('the scale keeps the last reading when the indicator is quiet (it may send 
   assert.match(lib, /timeoutS > 0/); assert.ok(!/NO_DATA_MS/.test(lib));
   assert.match(lib, /setSignals/); assert.match(lib, /endChar/);
 });
+
+test('RS232 page: form changes apply to the live reading, the numbers in the last line can be picked, and automatic connection is explained with a policy file', () => {
+  const page = fs.readFileSync(new URL('../src/pages/admin/AdminRs232.tsx', import.meta.url), 'utf8');
+  assert.match(page, /scale\.preview\(/); assert.match(page, /click the one that is the weight/); assert.match(page, /allow-serial-port\.reg/);
+  const lib = fs.readFileSync(new URL('../src/lib/serialPort.ts', import.meta.url), 'utf8');
+  assert.match(lib, /SerialAllowAllPortsForUrls/);
+  const sc = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
+  assert.match(sc, /let saved/); assert.match(sc, /match\.length > 1/);
+});
