@@ -7,7 +7,7 @@ import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Tpl { id: number; name: string; pack_ml: number; pouches_per_crate: number; film_std_kg_per_1000: number | null }
 interface Run { id: number; run_no: string; entry_date: string; template_id: number; milk_l: number; pouches_packed: number; burst_pouches: number; spilled_l: number; film_kg: number; crates_used: number; film_std_kg: number | null; crates_std: number | null; unaccounted_l: number; reason: string | null; status: string }
-const blank = { entry_date: getLocalTodayIso(), milk_l: '', pouches_packed: '', burst_pouches: '0', spilled_l: '0', film_kg: '', crates_used: '', reason: '' };
+const blank = { entry_date: getLocalTodayIso(), milk_l: '', pouches_packed: '', burst_pouches: '', spilled_l: '', film_kg: '', crates_used: '', reason: '' };
 
 /** Step 8: packing. Milk taken from stock becomes pouches; film and crates are the consumables. */
 export default function MfgPacking() {
