@@ -6,6 +6,7 @@ import { Page, PageHeader } from '../../components/PageLayout';
 import { BAUD_RATES, LINE_ENDINGS, SCAN_BAUDS, SCAN_FORMATS, probePort, serialApi, textShare, toHex, toText, unescapeSend } from '../../lib/serialPort';
 import type { LineEnding, SerialOptions } from '../../lib/serialPort';
 import { scale, useScale } from '../../lib/scale';
+import { getApiErrorMessage } from '../../lib/api';
 
 interface Line { at: string; dir: 'rx' | 'tx' | 'info'; text: string; hex: string }
 const MAX_LINES = 300;
@@ -27,10 +28,19 @@ export default function AdminRs232() {
   const [ending, setEnding] = useState<LineEnding>('crlf');
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [savedNote, setSavedNote] = useState('');
   const logEnd = useRef<HTMLDivElement>(null);
   const add = useCallback((dir: Line['dir'], text: string) => setLines((cur) => [...cur, { at: stamp(), dir, text: dir === 'info' ? text : toText(bytesOf(text)), hex: dir === 'info' ? '' : toHex(bytesOf(text)) }].slice(-MAX_LINES)), []);
   useEffect(() => { logEnd.current?.scrollIntoView({ block: 'nearest' }); }, [lines]);
   useEffect(() => scale.onRaw((b) => add('rx', Array.from(b, (x) => String.fromCharCode(x)).join(''))), [add]);
+  // Show the unit's saved settings once they have loaded (unless a connection is being tested).
+  useEffect(() => { if (s.loaded && !scale.getState().connected) { const c = scale.getSettings(); setO(c.o); setPick(c.pick); setReverse(c.reverse); setAuto(s.enabled); } }, [s.loaded, s.enabled]);
+  const save = async () => {
+    setSaving(true); setError(''); setSavedNote('');
+    try { const r = await scale.saveForUnit(auto); setSavedNote(`Saved for this unit: ${r.baud_rate} baud, ${r.data_bits}${r.parity[0].toUpperCase()}${r.stop_bits}, ${r.enabled ? 'connects automatically' : 'automatic connection off'}.`); } catch (err) { setError(getApiErrorMessage(err, 'Could not save the settings.')); } finally { setSaving(false); }
+  };
   const wasConnected = useRef(s.connected);
   useEffect(() => { if (wasConnected.current && !s.connected) add('info', 'Disconnected.'); wasConnected.current = s.connected; }, [s.connected, add]);
 
@@ -40,7 +50,7 @@ export default function AdminRs232() {
     try {
       const p = await api.requestPort();
       await scale.connect(p, { o, pick, reverse });
-      if (scale.getState().connected) add('info', `Connected ${scale.getState().label} at ${fmtName(o)}, flow ${o.flowControl}. The weight is saved for the weighment steps on this PC.`);
+      if (scale.getState().connected) add('info', `Connected ${scale.getState().label} at ${fmtName(o)}, flow ${o.flowControl}. Check the weight below, then Save for this unit.`);
     } catch (err) { if (!(err instanceof Error && err.name === 'NotFoundError')) setError(`Could not open the port: ${err instanceof Error ? err.message : String(err)}`); }
   };
 
@@ -80,7 +90,7 @@ export default function AdminRs232() {
 
   return (
     <Page>
-      <PageHeader title="RS232 Connect" subtitle="Test a serial device (weighbridge, indicator, scale): set the port settings, connect, and watch what it sends. Runs in this browser, so the device must be plugged into the PC you are using. Once connected here, the weighment steps on this PC get a Take weight button." />
+      <PageHeader title="RS232 Connect" subtitle="Test a serial device (weighbridge, indicator, scale): set the port settings, connect, and watch what it sends. Runs in this browser, so the device must be plugged into the PC you are using. Save the settings once: the weighment forms then get a Get weight button and connect by themselves." />
       {!api && <ErrorBanner message="This browser cannot open serial ports. Use Google Chrome or Microsoft Edge on a PC (HTTPS page)." />}
       {(error || s.error) && <ErrorBanner message={error || s.error} />}
       <FormBar onSubmit={(e) => void connect(e)}>
@@ -97,6 +107,13 @@ export default function AdminRs232() {
             <button type="submit" className="btn btn-primary" disabled={busy || !api}>{s.busy ? 'Working...' : 'Connect'}</button>
           </>}
       </FormBar>
+
+      <div className="card" style={{ padding: 12, display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+        <strong>Unit setting</strong>
+        <label><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Connect automatically on every PC that has allowed the port</label>
+        <button type="button" className="btn btn-primary" disabled={!s.connected || saving} onClick={() => void save()} title={s.connected ? '' : 'Connect first and check the weight shown below, then save'}>{saving ? 'Saving...' : 'Save for this unit'}</button>
+        <span style={{ fontSize: '0.85rem', opacity: 0.8 }}>{savedNote || (s.loaded && s.enabled ? 'Saved settings are in use.' : 'Not saved yet. Connect, check the weight below, then Save.')}</span>
+      </div>
 
       <div className="card" style={{ padding: 12 }}>
         <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>

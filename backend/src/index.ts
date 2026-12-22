@@ -18,6 +18,7 @@ import portalSyncRouter from './routes/portalSync';
 import cronRouter from './routes/cron';
 import transfersRouter from './routes/transfers';
 import vehicleTripsRouter from './routes/vehicleTrips';
+import scaleSettingsRouter from './routes/scaleSettings';
 import teamsRouter from './routes/teams';
 import { clearAuthCache } from './middleware/auth';
 import { rateLimit } from './middleware/rateLimit';
@@ -138,6 +139,7 @@ app.use('/portal-sync', portalSyncRouter);
 app.use('/cron', rateLimit({ max: 20 }), cronRouter);
 app.use('/transfers', transfersRouter);
 app.use('/vehicle-trips', vehicleTripsRouter);
+app.use('/scale-settings', scaleSettingsRouter);
 
 // Unknown routes
 app.use((_req, res) => { res.status(404).json({ error: 'Not found' }); });
