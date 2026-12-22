@@ -18,7 +18,7 @@ type Stage = 'request' | 'draft' | 'submitted' | 'approved' | 'issued' | 'in_pro
 
 /** Where each job is in the chain, what the next button says, and whether it is still open. */
 const STAGE: Record<Stage, { label: string; next: string; tone: BadgeTone; open: boolean }> = {
-  request: { label: 'Requested', next: 'Prepare chart', tone: 'amber', open: true },
+  request: { label: 'Old request (no chart)', next: 'Prepare chart', tone: 'amber', open: true },
   draft: { label: 'Chart in draft', next: 'Continue chart', tone: 'grey', open: true },
   submitted: { label: 'Chart waiting approval', next: 'Approve and start', tone: 'amber', open: true },
   approved: { label: 'Chart approved', next: 'Issue and start', tone: 'green', open: true },
@@ -30,7 +30,7 @@ const STAGE: Record<Stage, { label: string; next: string; tone: BadgeTone; open:
 const stageOfChart = (status: string): Stage => (status === 'produced' || status === 'closed' ? 'done' : status === 'cancelled' ? 'cancelled' : (status as Stage));
 
 /**
- * The Production Chain: request, preparation chart, production batch and adding to stock for any milk product, as one list.
+ * The Production Chain: preparation chart, production batch and adding to stock for any milk product, as one list.
  * Every job shows where it is; its one button opens the single window that carries it to the next step.
  */
 export default function ProductionChain() {
@@ -75,7 +75,7 @@ export default function ProductionChain() {
 
   return (
     <Page>
-      <PageHeader title="Production Chain" subtitle="Request, preparation chart, production batch and adding to stock, in one window. Each job shows where it is and its button takes it to the next step. No acknowledgement is needed for a request.">
+      <PageHeader title="Production Chain" subtitle="Preparation chart, then production batch and adding to stock, in one window. Each job shows where it is and its button takes it to the next step.">
         <button className="btn btn-primary" onClick={() => setFlow('new')}>+ New production</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}

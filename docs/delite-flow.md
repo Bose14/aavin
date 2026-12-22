@@ -1,10 +1,10 @@
 # Production flow (Production login) - any product
 
-The flow is the same for every product that has a preparation template (Delite is only the first one). A request, its preparation chart (approval, issue to production, production's acknowledgement) and its production batch (actuals, lab test, posting) are carried out in **one dialog** opened from Production Requests (or from a chart or batch row). The product on a chart made from a request cannot be switched. On the Stock page the unit of an entry follows the product: counted items (Crates, Cup Boards, pouches) in Nos, weighed consumables (film) in KG only, Kg products (SMP) default to KG, milk products in Lit or KG with fat and SNF.
+The flow is the same for every product that has a preparation template (Delite is only the first one). The **preparation chart** (product, litres, target fat/SNF, approval, issue to production, production's acknowledgement) and its **production batch** (actuals, lab test, posting) are carried out in **one dialog** with two steps, opened from Production Chain. There is no separate request step any more; requests made earlier stay in the list ("Old request (no chart)") and can still be turned into a chart. The product on a chart made from a request cannot be switched. On the Stock page the unit of an entry follows the product: counted items (Crates, Cup Boards, pouches) in Nos, weighed consumables (film) in KG only, Kg products (SMP) default to KG, milk products in Lit or KG with fat and SNF.
 
 Skim milk and cream are made on the **Separation** screen (any time before the batches that use them): whole milk used + its fat/SNF, and the cream lots (litres, fat, SNF). Skim litres = whole milk − cream; skim kg, fat and SNF are what is left after the cream, so fat % / SNF % come from totals and nothing is lost on paper. The fat left in the skim is shown as the fat loss. Posting is one atomic `mfg_post_doc` (`separation`): whole milk out, skim and cream in. See `backend/src/lib/mfgSeparation.ts`.
 
-Order of work: Production Requests → Preparation Charts → (Stock check) → Issue to production → Production Batch (actuals, lab test, post) → Packing → Dispatch → Day Close → Delite Daily Ledger.
+Order of work: Preparation Charts → (Stock check) → Issue to production → Production Batch (actuals, lab test, post) → Packing → Dispatch → Day Close → Delite Daily Ledger.
 
 Every stock movement carries quantity, total fat and total SNF. Fat % and SNF % are always calculated from those totals; they are never typed.
 
@@ -31,7 +31,7 @@ Screen: **Vehicle Trips**, in the Production and Gate dashboards only (`/product
 - A vehicle that is already inside cannot be entered again. A trip can be cancelled only before production has posted stock. Not built yet: delivery acknowledgement at the destination and returns (sachet / marketing return).
 
 ## Menu and flows (Production dashboard)
-- **Production Chain** (`/production/chain`): request, preparation chart, production batch and adding to stock, one list and one window. A request needs no acknowledgement (it is created ready). On the chart, *Submit, approve and start batch* does the steps in one click and stops with a message at the first one that is not allowed (only the nominated approver can approve). The batch step ends with *Confirm and add to stock*. The old addresses `/production/requests`, `/charts` and `/batches` redirect here.
+- **Production Chain** (`/production/chain`): preparation chart, then production batch and adding to stock, one list and one window. On the chart, *Submit, approve and start batch* does the steps in one click and stops with a message at the first one that is not allowed (only the nominated approver can approve). The batch step ends with *Confirm and add to stock*. The old addresses `/production/requests`, `/charts` and `/batches` redirect here.
 - **Packing**: its own flow (packs and adds the packed product to stock). **Separation**: its own flow. **Vehicle Trips** replaces Dispatch (`/production/dispatch` redirects there); pouches are sent by loading the packed product on a vehicle trip. Past Delite dispatch records stay in the database (`mfg_dispatches`) but have no screen.
 
 ### Vehicle Trips section
