@@ -601,6 +601,7 @@ input[type="checkbox"], input[type="radio"] {
   .page-header h1 { font-size: 1.35rem; }
   .header-actions { width: 100%; gap: 0.45rem; }
   .header-actions > * { flex: 1 1 calc(50% - 0.25rem); min-width: 0; }
+  .header-actions > .btn, .header-actions > a.btn, .header-actions > button { min-height: 44px; }
   .header-actions > *:only-child { flex: 1 1 100%; }
   .header-actions .period-tabs {
     flex: 1 1 100%;
@@ -748,7 +749,8 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 /* Reports page tabs */
-.rp-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; overflow-x: auto; overflow-y: hidden; }
+.rp-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.rp-tabs::-webkit-scrollbar { display: none; }
 .rp-tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.75rem 1.25rem; font-size: 0.92rem; font-weight: 600; color: var(--text-muted); cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
 .rp-tab:hover { color: var(--text); }
 .rp-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
@@ -882,7 +884,25 @@ input[type="date"], input[type="time"], input[type="datetime-local"], input[type
   /* a table inside its own scroll box traps the finger: let the page scroll, the table still scrolls sideways */
   .table-scroll-container { max-height: none; }
   input, select, textarea { font-size: 16px; } /* stops the phone zooming in when a field is tapped */
-  [aria-modal="true"]:not(.tanker-detail-drawer) { padding: 0.5rem !important; }
+  [aria-modal="true"]:not(.tanker-detail-drawer) { padding: 0 !important; }
+  body:has([aria-modal="true"]:not(.tanker-detail-drawer)) .mobile-topbar { z-index: 0; }
+  [aria-modal="true"]:not(.tanker-detail-drawer) > div:not([style*="max-height"]),
+  [aria-modal="true"]:not(.tanker-detail-drawer) > form:not([style*="max-height"]) { overflow: visible !important; }
+  [aria-modal="true"]:not(.tanker-detail-drawer) > div:not([style*="max-height"]) > div:first-child,
+  [aria-modal="true"]:not(.tanker-detail-drawer) > form:not([style*="max-height"]) > div:first-child {
+    position: sticky; top: 0; z-index: 30;
+  }
+  [aria-modal="true"]:not(.tanker-detail-drawer) > div[style*="max-height"]:not([style*="flex-direction: column"]) > div:first-child,
+  [aria-modal="true"]:not(.tanker-detail-drawer) > form[style*="max-height"] > div:first-child {
+    position: sticky; top: -1.25rem; z-index: 30;
+  }
+  [aria-modal="true"]:not(.tanker-detail-drawer) > div > div:first-child:not([style*="rgb(82, 82, 91)"]):not([style*="background"]),
+  [aria-modal="true"]:not(.tanker-detail-drawer) > form > div:first-child:not([style*="rgb(82, 82, 91)"]):not([style*="background"]) {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
   .tanker-detail-drawer { width: 100vw !important; max-width: 100vw !important; }
 }
 
@@ -931,7 +951,7 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 /* ── Shared page building blocks (see docs/ui-structure.md) ───────────────────────────── */
 
 /* Entry / statement grid: numbers right-aligned by default, add .l for text, .c to centre */
-.table-scroll { overflow-x: auto; }
+.table-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 .data-grid { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .data-grid th, .data-grid td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
 .data-grid th { background: #f8fafc; font-weight: 700; }
@@ -950,7 +970,8 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 
 /* One-line form bar: fields side by side, wrapping on small screens */
 .form-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 16px; margin-bottom: 16px; }
-.form-bar .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; font-weight: 500; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; font-weight: 500; min-width: 0; }
+.field > .field-input { width: 100%; }
 .form-bar .field--grow { flex: 1; min-width: 180px; }
 .form-bar .field--grow .field-input { width: 100%; }
 .form-bar .field--sm .field-input { width: 120px; }
@@ -1049,7 +1070,10 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
   }
   [aria-modal="true"] form div:has(> label[style*="width: 220px"]) > :not(label) { min-width: 0; max-width: 100%; flex: 1 1 100%; }
   [aria-modal="true"] form input:not([type="checkbox"]):not([type="radio"]),
-  [aria-modal="true"] form select { max-width: 100%; min-height: 40px; }
+  [aria-modal="true"] form select,
+  [aria-modal="true"] .field .field-input { max-width: 100%; min-height: 44px; }
+  [aria-modal="true"] .field { flex: 1 1 100% !important; width: 100%; min-width: 0; }
+  [aria-modal="true"] .field--sm .field-input { width: 100% !important; }
   [aria-modal="true"] form textarea { max-width: 100%; }
   /* Create / Edit Tanker */
   .tanker-form-grid { grid-template-columns: 1fr !important; row-gap: 0.35rem !important; }
@@ -1058,12 +1082,20 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
   [aria-modal="true"] form .tanker-form-grid > div[style*="display: flex"] { flex-wrap: nowrap !important; min-width: 0; }
   /* popup header bars and action rows wrap instead of overflowing */
   [aria-modal="true"] [style*="justify-content: flex-end"] { flex-wrap: wrap; }
-  [aria-modal="true"] button { min-height: 40px; }
+  [aria-modal="true"] button { min-height: 44px; }
+  [aria-modal="true"] button.btn-sm { min-height: 40px; min-width: 40px; }
   /* A long popup scrolls inside the screen: keep its title bar (and the close button) in view while scrolling */
   [aria-modal="true"] > div:not([style*="max-height"]) { overflow: visible !important; }
   [aria-modal="true"] > div:not([style*="max-height"]) > div[style*="rgb(82, 82, 91)"] {
     position: sticky; top: 0; z-index: 20; border-radius: 8px 8px 0 0;
   }
+  .serial-log { font-size: 0.78rem; max-height: 240px !important; }
+}
+@media (max-width: 480px) {
+  [aria-modal="true"] > div[style*="padding: 1.25rem"],
+  [aria-modal="true"] > form[style*="padding: 1.25rem"] { padding: 0.85rem !important; }
+  [aria-modal="true"]:not(.tanker-detail-drawer) > div[style*="max-height"]:not([style*="flex-direction: column"]) > div:first-child,
+  [aria-modal="true"]:not(.tanker-detail-drawer) > form[style*="max-height"] > div:first-child { top: -0.85rem; }
 }
 
 .serial-log { background: #0f172a; color: #e2e8f0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; padding: 10px; border-radius: 6px; }

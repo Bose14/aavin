@@ -15,7 +15,7 @@ const stamp = () => new Date().toLocaleTimeString('en-GB', { hour12: false });
 const bytesOf = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
 const fmtName = (o: SerialOptions) => `${o.baudRate} ${o.dataBits}${o.parity[0].toUpperCase()}${o.stopBits}`;
 const hexId = (n: number) => n.toString(16).padStart(4, '0');
-const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px 24px', alignItems: 'end' } as const;
+const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px 24px', alignItems: 'end' } as const;
 
 /** WeighBridge settings (RS232 indicator), set once for the dairy unit and used by every PC that does weighments: Apply saves them, and the
  *  gross / tare / vehicle weighment forms then connect by themselves and get a Get weight button. The Test section below tries a port with the form's values. */
@@ -123,9 +123,9 @@ export default function AdminRs232() {
         </div>
         <div style={grid}>
           <Field label="COM port">
-            <span style={{ display: 'flex', gap: 8 }}>
-              <input className="field-input" style={{ flex: 1 }} value={s.connected ? s.label : s.usbVendorId != null ? `USB ${hexId(s.usbVendorId)}:${hexId(s.usbProductId ?? 0)} (saved)` : 'Choose when you click Apply'} readOnly />
-              <button type="button" className="btn btn-secondary" disabled={busy || !api} onClick={(e) => void connect(e)}>Choose port</button>
+            <span style={{ display: 'flex', gap: 8, minWidth: 0 }}>
+              <input className="field-input" style={{ flex: 1, minWidth: 0 }} value={s.connected ? s.label : s.usbVendorId != null ? `USB ${hexId(s.usbVendorId)}:${hexId(s.usbProductId ?? 0)} (saved)` : 'Choose when you click Apply'} readOnly />
+              <button type="button" className="btn btn-secondary" style={{ flexShrink: 0, whiteSpace: 'nowrap' }} disabled={busy || !api} onClick={(e) => void connect(e)}>Choose port</button>
             </span>
           </Field>
           <Field label="Baud rate"><select className="field-input" value={f.o.baudRate} onChange={(e) => setO({ baudRate: Number(e.target.value) })}>{BAUD_RATES.map((b) => <option key={b} value={b}>{b}</option>)}</select></Field>
@@ -136,9 +136,9 @@ export default function AdminRs232() {
           <Field label="Start character"><input className="field-input" value={f.startChar} onChange={(e) => setF({ ...f, startChar: e.target.value })} placeholder="none" maxLength={12} /></Field>
           <Field label="End character"><input className="field-input" value={f.endChar} onChange={(e) => setF({ ...f, endChar: e.target.value })} placeholder="\r" maxLength={12} /></Field>
           <Field label="Consistency count"><input className="field-input" inputMode="numeric" value={f.consistency} onChange={(e) => setF({ ...f, consistency: num(e.target.value, 1, 1000, 5) })} /></Field>
-          <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', paddingBottom: 6 }}>
-            <label><input type="checkbox" checked={f.dtr} onChange={(e) => setF({ ...f, dtr: e.target.checked })} /> DTR enable</label>
-            <label><input type="checkbox" checked={f.rts} onChange={(e) => setF({ ...f, rts: e.target.checked })} /> RTS enable</label>
+          <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', minHeight: 34 }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}><input type="checkbox" checked={f.dtr} onChange={(e) => setF({ ...f, dtr: e.target.checked })} /> DTR enable</label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}><input type="checkbox" checked={f.rts} onChange={(e) => setF({ ...f, rts: e.target.checked })} /> RTS enable</label>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
@@ -207,8 +207,8 @@ export default function AdminRs232() {
           {lines.length === 0 ? 'Nothing received yet.' : lines.map((l, i) => <div key={i}>{`${l.at} ${l.dir === 'rx' ? '<-' : l.dir === 'tx' ? '->' : '**'} ${l.dir === 'info' || !hex ? l.text : l.hex}`}</div>)}
           <div ref={logEnd} />
         </pre>
-        <form onSubmit={(e) => void transmit(e)} style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-          <input className="field-input" style={{ flex: 1 }} placeholder="Command to send (use \r \n \x02 for control characters)" value={send} onChange={(e) => setSend(e.target.value)} disabled={!s.connected} />
+        <form onSubmit={(e) => void transmit(e)} style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <input className="field-input" style={{ flex: '1 1 200px', minWidth: 0 }} placeholder="Command to send (use \r \n \x02 for control characters)" value={send} onChange={(e) => setSend(e.target.value)} disabled={!s.connected} />
           <select className="field-input" value={ending} onChange={(e) => setEnding(e.target.value as LineEnding)} disabled={!s.connected}><option value="none">No ending</option><option value="cr">CR</option><option value="lf">LF</option><option value="crlf">CR+LF</option></select>
           <button type="submit" className="btn btn-primary" disabled={!s.connected || !send}>Send</button>
         </form>
