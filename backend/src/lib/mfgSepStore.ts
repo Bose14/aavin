@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { postingError } from './stockMessage';
 import { MfgError, assertDayOpen, audit, getSettings } from './mfgStore';
 import { DATE_RE, num } from './common';
 import { sepCalc, sepRows, type CreamLot, type SepInput } from './mfgSeparation';
@@ -77,6 +78,6 @@ export async function confirmSeparation(unit: string, userId: string, userName: 
   if (c.errors.length > 0) throw new MfgError(c.errors[0]);
   const rows = sepRows(String(r.sep_no), c, await productIds(unit));
   const { error } = await supabase.rpc('mfg_post_doc', { p: { dairy_unit_id: Number(unit), doc_type: 'separation', doc_id: id, user_id: Number(userId), user_name: userName, date: String(r.entry_date), ledger: rows } });
-  if (error) { if (error.code === 'P0001') throw new MfgError(error.message); throw new Error(error.message); }
+  if (error) throw await postingError(unit, error, rows);
   return { id };
 }

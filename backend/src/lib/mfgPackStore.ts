@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { postingError } from './stockMessage';
 import { MfgError, assertDayOpen, audit } from './mfgStore';
 import { stockBalances } from './mfgBatchStore';
 import { dispatchCalc, dispatchRows, num, packCalc, packingRows, type PackInput, type StockAvg } from './mfgPack';
@@ -159,5 +160,5 @@ export async function confirmDispatch(unit: string, userId: string, userName: st
 
 async function postDoc(unit: string, userId: string, userName: string, type: 'packing' | 'dispatch', id: number, date: string, ledger: unknown[]) {
   const { error } = await supabase.rpc('mfg_post_doc', { p: { dairy_unit_id: Number(unit), doc_type: type, doc_id: id, user_id: Number(userId), user_name: userName, date, ledger } });
-  if (error) { if (error.code === 'P0001') throw new MfgError(error.message); throw new Error(error.message); }
+  if (error) throw await postingError(unit, error, ledger as Array<{ product_id: number; qty_l?: number | null }>);
 }

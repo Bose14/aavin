@@ -7,7 +7,12 @@ import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Q { kg: number; fat: number; snf: number; l: number; nos: number }
-interface P { id: number; name: string; unit: string; opening: Q; moves: Record<string, Q>; in_kg: number; out_kg: number; closing: Q }
+interface P { id: number; name: string; unit: string; opening: Q; moves: Record<string, Q>; in_kg: number; out_kg: number; in_l: number; out_l: number; in_nos: number; out_nos: number; closing: Q }
+/** A product is counted in its own unit: Lit, Nos or KG. Opening, In, Out and Closing are all shown in that unit (KG, fat and SNF follow). */
+const isL = (p: { unit: string }) => p.unit.toLowerCase() === 'l';
+const isNos = (p: { unit: string }) => p.unit.toLowerCase() === 'nos';
+const UNIT = (p: { unit: string }) => (isL(p) ? 'Lit' : isNos(p) ? 'Nos' : 'KG');
+const own = (p: P, q: Q) => (isL(p) ? q.l : isNos(p) ? q.nos : q.kg);
 const pct = (a: number, kg: number) => (kg > 0 ? (a / kg) * 100 : 0);
 
 /** Step 10: the daily ledger, opening + movements = closing, with quantity, fat and SNF. */
@@ -25,24 +30,24 @@ export default function MfgDailyLedger() {
   });
   const columns: DataColumn<P>[] = [
     { key: 'name', header: 'Product', render: (p) => p.name, sortValue: (p) => p.name, searchValue: (p) => p.name },
-    num('opening', 'Opening KG', (p) => p.opening.kg),
-    num('in', 'In KG', (p) => p.in_kg),
-    num('out', 'Out KG', (p) => p.out_kg),
-    num('closing', 'Closing KG', (p) => p.closing.kg, 0, true),
-    num('lit', 'Closing Lit', (p) => p.closing.l),
-    num('nos', 'Closing Nos', (p) => p.closing.nos),
+    { key: 'unit', header: 'Unit', render: (p) => UNIT(p), sortValue: (p) => UNIT(p) },
+    num('opening', 'Opening', (p) => own(p, p.opening)),
+    num('in', 'In', (p) => (isL(p) ? p.in_l : isNos(p) ? p.in_nos : p.in_kg)),
+    num('out', 'Out', (p) => (isL(p) ? p.out_l : isNos(p) ? p.out_nos : p.out_kg)),
+    num('closing', 'Closing', (p) => own(p, p.closing), 0, true),
+    num('kg', 'Closing KG', (p) => p.closing.kg),
     num('fat', 'Fat KG', (p) => p.closing.fat, 1),
     num('snf', 'SNF KG', (p) => p.closing.snf, 1),
     num('fatpct', 'Fat %', (p) => pct(p.closing.fat, p.closing.kg), 2),
     num('snfpct', 'SNF %', (p) => pct(p.closing.snf, p.closing.kg), 2),
   ];
   type Move = { type: string; q: Q };
+  const openProduct = (data?.products ?? []).find((p) => p.id === open);
   const moveColumns: DataColumn<Move>[] = [
     { key: 'type', header: 'Movement', render: (m) => m.type.replace(/_/g, ' ').toLowerCase() },
-    { key: 'in', header: 'In KG', align: 'right', render: (m) => (m.q.kg > 0 ? n(m.q.kg) : '') },
-    { key: 'out', header: 'Out KG', align: 'right', render: (m) => (m.q.kg < 0 ? n(-m.q.kg) : '') },
-    { key: 'lit', header: 'Litres', align: 'right', render: (m) => (m.q.l ? n(m.q.l) : '') },
-    { key: 'nos', header: 'Nos', align: 'right', render: (m) => (m.q.nos ? n(m.q.nos) : '') },
+    { key: 'in', header: `In (${openProduct ? UNIT(openProduct) : 'KG'})`, align: 'right', render: (m) => { const v = openProduct ? own(openProduct, m.q) : m.q.kg; return v > 0 ? n(v) : ''; } },
+    { key: 'out', header: `Out (${openProduct ? UNIT(openProduct) : 'KG'})`, align: 'right', render: (m) => { const v = openProduct ? own(openProduct, m.q) : m.q.kg; return v < 0 ? n(-v) : ''; } },
+    { key: 'kg', header: 'KG', align: 'right', render: (m) => (m.q.kg ? n(m.q.kg) : '') },
     { key: 'fat', header: 'Fat KG', align: 'right', render: (m) => n(m.q.fat, 1) },
     { key: 'snf', header: 'SNF KG', align: 'right', render: (m) => n(m.q.snf, 1) },
   ];

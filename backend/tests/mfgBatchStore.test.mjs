@@ -151,6 +151,19 @@ test('availability warns when the stock (less what other charts hold) is short',
   db.v_mfg_stock.push({ dairy_unit_id: '6', product_id: '173', qty_kg: '50', kg_fat: '0', kg_snf: '0', qty_l: '0' });
   const [a] = await store.availability('6', [{ product_id: 173, qty_kg: 78 }], 1);
   assert.equal(a.short, true);
-  assert.equal(a.available_kg, 50);
+  assert.equal(a.available, 50);
+  assert.equal(a.unit, 'KG');
   void base;
+});
+
+test('a litre product is checked and shown in Lit, a KG product in KG', async () => {
+  db.v_mfg_stock.push({ dairy_unit_id: '6', product_id: '161', qty_kg: '1030', kg_fat: '0', kg_snf: '0', qty_l: '1000' });
+  const out = await store.availability('6', [{ product_id: 161, qty_kg: 2060, qty_l: 2000 }, { product_id: 173, qty_kg: 10, qty_l: 7 }], 1);
+  const milk = out.find((x) => x.product_id === 161);
+  assert.equal(milk.unit, 'Lit'); assert.equal(milk.required, 2000); assert.equal(milk.available, 1000); assert.equal(milk.short, true);
+  const smp = out.find((x) => x.product_id === 173);
+  assert.equal(smp.unit, 'KG'); assert.equal(smp.required, 10);
+  const msg = await req('../dist/lib/stockMessage.js').inProductUnit('6', 'Not enough Whole Milk in stock (1030.0 KG available, 2060.0 KG needed)', [{ product_id: 161, qty_l: -2000 }]);
+  assert.match(msg, /1,000 Lit available, 2,000 Lit needed/);
+  assert.equal(await req('../dist/lib/stockMessage.js').inProductUnit('6', 'Not enough SMP in stock (50.0 KG available)', []), 'Not enough SMP in stock (50.0 KG available)');
 });

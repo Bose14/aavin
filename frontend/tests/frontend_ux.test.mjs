@@ -442,3 +442,12 @@ test('RS232 Connect: an admin page using the browser Web Serial API (no backend)
   const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /path="\/admin\/rs232" element=\{<ProtectedRoute role="admin">/);
 });
+
+test('stock is shown in the product\'s own unit: the chart stock check and the daily ledger use Lit for litre products', () => {
+  const ed = fs.readFileSync(new URL('../src/pages/production/PrepChartEditor.tsx', import.meta.url), 'utf8');
+  assert.match(ed, /\$\{a\.unit\}/);
+  assert.doesNotMatch(ed, /required_kg|available_kg/);
+  const led = fs.readFileSync(new URL('../src/pages/production/MfgDailyLedger.tsx', import.meta.url), 'utf8');
+  assert.match(led, /own\(p, p\.opening\)/);
+  assert.doesNotMatch(led, /'Opening KG'|'In KG'|'Out KG'/);
+});

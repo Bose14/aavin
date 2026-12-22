@@ -20,7 +20,7 @@ interface Result {
   balancing_litres: number; total_kg: number; total_kg_fat: number; total_kg_snf: number; result_fat_pct: number; result_snf_pct: number;
   diff_fat: number; diff_snf: number; status: 'OK' | 'ADJUST'; errors: string[]; availability?: Avail[];
 }
-interface Avail { product_id: number; name: string; required_kg: number; available_kg: number; short: boolean }
+interface Avail { product_id: number; name: string; unit: 'Lit' | 'KG'; required: number; available: number; short: boolean }
 interface Typed { qty: string; fat: string; snf: string }
 interface Loaded { id: number; chart_no: string; status: string; version: number; request_id: number | null; product_id: number; chart_date: string; batch_litres: number; batch_sg: number; target_fat_pct: number; target_snf_pct: number; remarks: string | null; issue?: { slip_no: string; acknowledged_at: string | null } | null; lines: Array<{ product_id: number; qty_entered: number | null; fat_pct: number; snf_pct: number }> }
 
@@ -283,7 +283,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
       {result?.availability?.some((a) => a.short) && (
         <div className="card" style={{ padding: 10, marginBottom: 12, background: '#fffbeb', border: '1px solid #f59e0b', fontSize: '0.86rem' }}>
           <strong>Stock check:</strong>{' '}
-          {result.availability.filter((a) => a.short).map((a) => `${a.name} needs ${Math.round(a.required_kg).toLocaleString('en-IN')} KG, ${Math.max(0, Math.round(a.available_kg)).toLocaleString('en-IN')} KG available`).join('; ')}. You can still save the chart.
+          {result.availability.filter((a) => a.short).map((a) => `${a.name} needs ${Math.round(a.required).toLocaleString('en-IN')} ${a.unit}, ${Math.max(0, Math.round(a.available)).toLocaleString('en-IN')} ${a.unit} available`).join('; ')}. You can still save the chart.
         </div>
       )}
       {loaded?.issue && <div style={{ marginBottom: 8, fontSize: '0.86rem' }}>Issue slip {loaded.issue.slip_no}{loaded.issue.acknowledged_at ? ' · acknowledged by production' : ' · waiting for production to acknowledge'}</div>}

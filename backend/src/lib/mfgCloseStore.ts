@@ -1,3 +1,4 @@
+import { postingError } from './stockMessage';
 import { supabase } from '../supabase';
 import { MfgError, audit } from './mfgStore';
 import { adjustmentRow, countedQty, dailyLedger, type LedgerRaw, type Qty } from './mfgClose';
@@ -93,6 +94,6 @@ export async function confirmClose(unit: string, userId: string, userName: strin
     return adjustmentRow(l.product_id, l.unit, l.diff_qty ?? 0, stock, `Day close ${date}: ${l.reason}`);
   });
   const { error } = await supabase.rpc('mfg_post_doc', { p: { dairy_unit_id: Number(unit), doc_type: 'dayclose', doc_id: cur.id, user_id: Number(userId), user_name: userName, date, ledger } });
-  if (error) { if (error.code === 'P0001') throw new MfgError(error.message); throw new Error(error.message); }
+  if (error) throw await postingError(unit, error, ledger);
   return { id: cur.id, adjustments: ledger.length };
 }
