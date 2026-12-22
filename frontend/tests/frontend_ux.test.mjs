@@ -456,7 +456,7 @@ test('Take weight: the vehicle weighment step reads the shared scale connection 
   const dlg = fs.readFileSync(new URL('../src/components/VehicleStepDialog.tsx', import.meta.url), 'utf8');
   assert.match(dlg, /<ScaleTake onTake=/);
   const take = fs.readFileSync(new URL('../src/components/ScaleTake.tsx', import.meta.url), 'utf8');
-  assert.match(take, /Take weight/); assert.match(take, /disabled=\{!s\.stable/);
+  assert.match(take, /Take weight/); assert.match(take, /scale\.capture\(\)/);
   const lib = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
   assert.match(lib, /STABLE_HOLD_MS/); assert.match(lib, /consistency/);
 });
@@ -467,11 +467,11 @@ test('Get weight: the gross and tare forms and the vehicle step read the indicat
     assert.match(m, /<GetWeight onTake=/);
   }
   const get = fs.readFileSync(new URL('../src/components/GetWeight.tsx', import.meta.url), 'utf8');
-  assert.match(get, /Get weight/); assert.match(get, /disabled=\{!ready\}/);
+  assert.match(get, /Get weight/); assert.match(get, /scale\.capture\(\)/);
   const lay = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
   assert.match(lay, /scale\.start\(\)/);
   const lib = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
-  assert.match(lib, /\/scale-settings/); assert.match(lib, /getPorts/); assert.ok(!/localStorage/.test(lib));
+  assert.match(lib, /\/scale-settings/); assert.match(lib, /getPorts/); assert.ok(!/scale\.settings/.test(lib)); // settings live on the server; only the port choice of this PC is kept in the browser
   const page = fs.readFileSync(new URL('../src/pages/admin/AdminRs232.tsx', import.meta.url), 'utf8');
   assert.match(page, /Enable WeighBridge 1/); assert.match(page, /Consistency count/); assert.match(page, /End character/);
 });
@@ -488,5 +488,12 @@ test('RS232 page: form changes apply to the live reading, the numbers in the las
   const lib = fs.readFileSync(new URL('../src/lib/serialPort.ts', import.meta.url), 'utf8');
   assert.match(lib, /SerialAllowAllPortsForUrls/);
   const sc = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
-  assert.match(sc, /let saved/); assert.match(sc, /match\.length > 1/);
+  assert.match(sc, /let saved/); assert.match(sc, /needsPick/);
+});
+
+test('scale: the weighbridge port is remembered per PC (no guessing among several ports, no connect/disconnect loop), and Get weight reads the weight at the click', () => {
+  const lib = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
+  assert.match(lib, /scale\.port/); assert.match(lib, /needsPick/); assert.match(lib, /autoBusy/); assert.match(lib, /async capture\(\)/);
+  assert.ok(!/for \(const p of match\)/.test(lib));
+  assert.match(lib, /steady && silent > 2500/);
 });
