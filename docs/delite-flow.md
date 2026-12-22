@@ -35,7 +35,7 @@ Screen: **Vehicle Trips**, in the Production and Gate dashboards only (`/product
 - **Packing**: its own flow (packs and adds the packed product to stock). **Separation**: its own flow. **Vehicle Trips** replaces Dispatch (`/production/dispatch` redirects there); pouches are sent by loading the packed product on a vehicle trip. Past Delite dispatch records stay in the database (`mfg_dispatches`) but have no screen.
 
 ### Vehicle Trips section
-Own menu group in Production (and in Gate), like Plant Operations: **Marketing Vehicle Entry**, **Weighment** (tare or gross, whichever the vehicle is waiting for), **Loading / Receiving** (production only), **Vehicle Out**, **All Vehicle Trips**. Each page lists only the vehicles waiting at that step. The Production login can do the gate steps too; the Gate login has the same section without Loading / Receiving.
+Own menu group "Marketing Vehicle Entry" in Production (and in Gate), like Plant Operations: **Vehicle Entry**, **Weighment** (tare or gross, whichever the vehicle is waiting for), **Loading / Receiving** (production only), **Vehicle Out**, **All Vehicle Trips**. Each page lists only the vehicles waiting at that step. The Production login can do the gate steps too; the Gate login has the same section without Loading / Receiving.
 
 ### Vehicle Weighment Report (Production → Vehicle Trips)
 Same two sheets as the plant's `MKT_TANKER_VEHICLE` workbook, for one date, on screen and as Excel (`GET /vehicle-trips/report` and `/report/xlsx`, Production only; `lib/vehicleReport.ts`).

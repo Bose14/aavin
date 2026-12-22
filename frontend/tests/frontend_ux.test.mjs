@@ -523,5 +523,5 @@ test('vehicle trips: Marketing Vehicle Entry and the weighment form follow the t
   const d = rd('../src/components/VehicleStepDialog.tsx');
   assert.match(d, /Marketing Vehicle Entry/); assert.match(d, /Weight Date/); assert.match(d, /Time\(HHMM\)\[12 hour format\]/); assert.match(d, /Net Weight\(Kgs\)/);
   assert.match(d, /clock24\(/); assert.match(d, /date: wDate, time/);
-  assert.match(rd('../src/components/Layout.tsx'), /Marketing Vehicle Entry/);
+  assert.match(rd('../src/components/Layout.tsx'), /fallbackLabel: 'Marketing Vehicle Entry',\n    children/);
 });
