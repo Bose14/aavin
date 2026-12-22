@@ -458,7 +458,7 @@ test('Take weight: the vehicle weighment step reads the shared scale connection 
   const take = fs.readFileSync(new URL('../src/components/ScaleTake.tsx', import.meta.url), 'utf8');
   assert.match(take, /Take weight/); assert.match(take, /disabled=\{!s\.stable/);
   const lib = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
-  assert.match(lib, /STABLE_MS/); assert.match(lib, /readWeight/);
+  assert.match(lib, /STABLE_HOLD_MS/); assert.match(lib, /consistency/);
 });
 
 test('Get weight: the gross and tare forms and the vehicle step read the indicator; settings are saved once per unit and connect automatically', () => {
@@ -473,5 +473,11 @@ test('Get weight: the gross and tare forms and the vehicle step read the indicat
   const lib = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
   assert.match(lib, /\/scale-settings/); assert.match(lib, /getPorts/); assert.ok(!/localStorage/.test(lib));
   const page = fs.readFileSync(new URL('../src/pages/admin/AdminRs232.tsx', import.meta.url), 'utf8');
-  assert.match(page, /Save for this unit/);
+  assert.match(page, /Enable WeighBridge 1/); assert.match(page, /Consistency count/); assert.match(page, /End character/);
+});
+
+test('the scale keeps the last reading when the indicator is quiet (it may send only when the weight changes); a receive timeout is optional', () => {
+  const lib = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
+  assert.match(lib, /timeoutS > 0/); assert.ok(!/NO_DATA_MS/.test(lib));
+  assert.match(lib, /setSignals/); assert.match(lib, /endChar/);
 });

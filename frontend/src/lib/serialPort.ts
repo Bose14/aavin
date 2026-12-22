@@ -6,6 +6,7 @@ export interface SerialPortLike {
   readable: ReadableStream<Uint8Array> | null;
   writable: WritableStream<Uint8Array> | null;
   getInfo(): { usbVendorId?: number; usbProductId?: number };
+  setSignals?(o: { dataTerminalReady?: boolean; requestToSend?: boolean }): Promise<void>;
 }
 export interface SerialApi { requestPort(): Promise<SerialPortLike>; getPorts(): Promise<SerialPortLike[]> }
 
@@ -46,6 +47,7 @@ export const SCAN_FORMATS: Array<Pick<SerialOptions, 'dataBits' | 'parity' | 'st
 /** Opens the port with these settings, listens for `ms`, closes it again and returns the bytes heard. */
 export async function probePort(p: SerialPortLike, o: SerialOptions, ms: number): Promise<Uint8Array> {
   await p.open(o);
+  try { await p.setSignals?.({ dataTerminalReady: true, requestToSend: false }); } catch { /* not supported */ }
   const got: number[] = [];
   try {
     const r = p.readable!.getReader();
