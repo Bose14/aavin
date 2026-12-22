@@ -23,3 +23,38 @@ export function addDays(iso: string, n: number): string {
 
 /** A joined table comes back as one object or a one-item list: the object either way. */
 export const one = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
+
+/** True for a real calendar date written as YYYY-MM-DD (2026-02-30 is refused). */
+export function isIsoDate(v: unknown): v is string {
+  if (typeof v !== 'string' || !DATE_RE.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+/** Longest date range a list or report may ask for, and the window used when no dates are given (same as MAX_DOWNLOAD_DAYS). */
+export const MAX_RANGE_DAYS = 366;
+export const DEFAULT_RANGE_DAYS = 366;
+
+/** A date range the caller got wrong: answered with 400 and this message. */
+export class DateRangeError extends Error {
+  status = 400;
+}
+
+/**
+ * Checked date range for list and report queries. Missing dates default to a window ending today (or on `from`
+ * when that is later); malformed dates, a reversed range or a span over `maxDays` throw DateRangeError.
+ */
+export function dateRange(from: unknown, to: unknown, opts: { today?: string; defaultDays?: number; maxDays?: number } = {}): { from: string; to: string } {
+  const given = (v: unknown) => v !== undefined && v !== null && v !== '';
+  if ((given(from) && !isIsoDate(from)) || (given(to) && !isIsoDate(to))) throw new DateRangeError('Dates must be real dates in YYYY-MM-DD format.');
+  const maxDays = opts.maxDays ?? MAX_RANGE_DAYS;
+  const today = opts.today ?? todayIst();
+  const f = given(from) ? (from as string) : null;
+  let t = given(to) ? (to as string) : today;
+  if (f && !given(to) && f > t) t = f;
+  const start = f ?? addDays(t, -((opts.defaultDays ?? DEFAULT_RANGE_DAYS) - 1));
+  if (start > t) throw new DateRangeError('From date must be on or before To date.');
+  const days = Math.round((Date.parse(`${t}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;
+  if (days > maxDays) throw new DateRangeError(`Choose at most ${maxDays} days at a time.`);
+  return { from: start, to: t };
+}

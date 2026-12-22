@@ -58,7 +58,7 @@ export async function saveSeparation(unit: string, userId: string, userName: str
     const { data: cur } = await supabase.from('mfg_separations').select('status').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
     if (!cur) throw new MfgError('Separation not found', 404);
     if (cur.status !== 'open') throw new MfgError('A confirmed separation cannot be changed.');
-    const { error } = await supabase.from('mfg_separations').update(row).eq('id', id);
+    const { error } = await supabase.from('mfg_separations').update(row).eq('id', id).eq('dairy_unit_id', unit);
     if (error) throw new Error(error.message);
     await audit(unit, 'separation', id, 'edit', 'open', 'open', userId, userName);
     return { id, ...c };

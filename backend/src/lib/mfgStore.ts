@@ -236,8 +236,10 @@ export async function saveChart(dairyUnitId: string, userId: string, userName: s
     if (cur.status !== 'draft') throw new MfgError('Only a draft chart can be changed.');
     if (body.version != null && Number(body.version) !== cur.version) throw new MfgError('Someone else changed this chart. Reload it and try again.', 409);
     from = cur.status;
-    const { error } = await supabase.from('prep_charts').update({ ...head, version: cur.version + 1, updated_at: new Date().toISOString() }).eq('id', id).eq('version', cur.version);
+    const { data: saved, error } = await supabase.from('prep_charts').update({ ...head, version: cur.version + 1, updated_at: new Date().toISOString() })
+      .eq('id', id).eq('dairy_unit_id', dairyUnitId).eq('version', cur.version).select('id');
     if (error) throw new Error(error.message);
+    if (!saved?.length) throw new MfgError('Someone else changed this chart. Reload it and try again.', 409);
     await supabase.from('prep_chart_lines').delete().eq('chart_id', id);
   }
   const rows = result.lines.map((l, i) => {
@@ -275,8 +277,9 @@ export async function moveChart(dairyUnitId: string, userId: string, userName: s
   const patch: Record<string, unknown> = { status: move.to, version: c.version + 1, updated_at: new Date().toISOString() };
   if (action === 'approve') { patch.approved_by = Number(userId); patch.approved_at = new Date().toISOString(); }
   if (action === 'reopen') { patch.approved_by = null; patch.approved_at = null; }
-  const { error } = await supabase.from('prep_charts').update(patch).eq('id', id).eq('version', c.version);
+  const { data: moved, error } = await supabase.from('prep_charts').update(patch).eq('id', id).eq('dairy_unit_id', dairyUnitId).eq('version', c.version).select('id');
   if (error) throw new Error(error.message);
+  if (!moved?.length) throw new MfgError('Someone else changed this chart. Reload it and try again.', 409);
   await audit(dairyUnitId, 'chart', id, action, c.status, move.to, userId, userName);
   return move.to;
 }

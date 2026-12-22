@@ -13,6 +13,7 @@ import { supabase } from '../supabase';
 import { idLookup } from './ids';
 import type { PlantTeam, StageRecordItem, TankerStageKey } from './tankerJourney';
 import { at } from './json';
+import { DateRangeError, isIsoDate } from './common';
 import type { Row } from './json';
 
 // ---------------------------------------------------------------------------
@@ -785,6 +786,8 @@ export async function fetchTrips(q: TripQuery): Promise<TripsResult> {
 
   const tripKey = q.tripKey ? idLookup(q.tripKey) : null;
   if (q.tripKey && !tripKey) return { rows: [], stages: {} };
+  // Only checked dates may go into the PostgREST filter text below
+  if ((q.from && !isIsoDate(q.from)) || (q.to && !isIsoDate(q.to))) throw new DateRangeError('Dates must be real dates in YYYY-MM-DD format.');
 
   const buildTripQuery = (idChunk: string[] | null) => {
   let query = supabase.from('tanker_trips').select(TRIP_SELECT).eq('dairy_unit_id', q.dairyUnitId).neq('status', 'cancelled');
@@ -1150,7 +1153,8 @@ export async function updateTrip(tripId: string, fields: Record<string, unknown>
       delete safePatch.gate_pass;
       delete safePatch.gate_pass_no;
       if (Object.keys(safePatch).length > 0) {
-        await supabase.from('tanker_trips').update(safePatch).eq('id', tripId).eq('dairy_unit_id', dairyUnitId);
+        const { error: retryErr } = await supabase.from('tanker_trips').update(safePatch).eq('id', tripId).eq('dairy_unit_id', dairyUnitId);
+        if (retryErr) throw new Error(retryErr.message);
       }
       return;
     }
@@ -1167,10 +1171,12 @@ export class CorrectionError extends Error {}
  */
 export async function correctTripLoadings(
   tripId: string,
+  dairyUnitId: string,
   tripDate: string,
   patch: { outlet_seal_no?: string; dispatch_time_text?: string; dcNumber?: string },
 ): Promise<void> {
   if (patch.outlet_seal_no == null && patch.dispatch_time_text == null && patch.dcNumber == null) return;
+  if (!(await tripInUnit(tripId, dairyUnitId))) throw new CorrectionError('Tanker trip not found');
   const { data, error } = await supabase.from('trip_loadings').select('id, dc_number, dispatch_at').eq('trip_id', tripId).order('dispatch_at').order('id');
   if (error) throw new Error(error.message);
   const rows = data ?? [];
@@ -1217,6 +1223,7 @@ export interface DispatchEdit {
  */
 export async function correctDispatchQuality(tripId: string, dairyUnitId: string, edits: DispatchEdit[]): Promise<void> {
   if (edits.length === 0) return;
+  if (!(await tripInUnit(tripId, dairyUnitId))) throw new CorrectionError('Tanker trip not found');
   const { data, error } = await supabase.from('trip_loadings').select('id, bmc_id, dc_number, cell_key, quantity_litres').eq('trip_id', tripId).order('id');
   if (error) throw new Error(error.message);
   const rows = data ?? [];
@@ -1396,12 +1403,15 @@ export async function deleteTrip(
   if (delErr) throw new Error(delErr.message);
   if (!count) return 'not_found';
 
-  const { data: left } = await supabase.from('trip_loadings').select('quantity_litres').eq('trip_id', trip.id);
+  const { data: left, error: leftErr } = await supabase.from('trip_loadings').select('quantity_litres').eq('trip_id', trip.id);
+  if (leftErr) throw new Error(leftErr.message);
   if (!left || left.length === 0) {
-    await supabase.from('tanker_trips').delete().eq('id', trip.id).eq('dairy_unit_id', dairyUnitId);
+    const { error: tripDelErr } = await supabase.from('tanker_trips').delete().eq('id', trip.id).eq('dairy_unit_id', dairyUnitId);
+    if (tripDelErr) throw new Error(tripDelErr.message);
   } else {
     const total = round2(left.reduce((s, r) => s + Number(r.quantity_litres), 0));
-    await supabase.from('tanker_trips').update({ loaded_litres: total }).eq('id', trip.id).eq('dairy_unit_id', dairyUnitId);
+    const { error: totalErr } = await supabase.from('tanker_trips').update({ loaded_litres: total }).eq('id', trip.id).eq('dairy_unit_id', dairyUnitId);
+    if (totalErr) throw new Error(totalErr.message);
   }
   return 'deleted';
 }

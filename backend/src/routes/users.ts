@@ -8,6 +8,7 @@ import { requireRole } from '../middleware/requireRole';
 import { normalizeIndianPhone } from '../lib/calculations';
 import { writeAuditLog } from '../lib/settingsStore';
 import { idLookup } from '../lib/ids';
+import { fail } from '../lib/http';
 import {
   SHIFTS, USER_SELECT, resolveTeam, resolveBmcInDairyUnit, generateTempPassword, createUserAccount,
 } from '../lib/userAccounts';
@@ -295,7 +296,8 @@ router.patch('/:id', requireRole('admin'), validateBody(updateUserSchema), async
 
   if (error || !updated) {
     const friendly = error ? uniqueViolationMessage(error) : null;
-    res.status(friendly ? 409 : 500).json({ error: friendly ?? error?.message ?? 'Failed to update user' });
+    if (friendly) res.status(409).json({ error: friendly });
+    else fail(res, req, error ?? new Error('user update returned no row'));
     return;
   }
 
@@ -350,7 +352,8 @@ router.post('/:id/reset-password', requireRole('admin'), async (req, res) => {
     return;
   }
 
-  await supabase.from('users').update({ must_change_password: true }).eq('id', target.id).eq('dairy_unit_id', req.profile.dairy_unit_id);
+  const { error: flagErr } = await supabase.from('users').update({ must_change_password: true }).eq('id', target.id).eq('dairy_unit_id', req.profile.dairy_unit_id);
+  if (flagErr) { fail(res, req, flagErr); return; }
 
   let resetLink: string | null = null;
   if (target.email) {

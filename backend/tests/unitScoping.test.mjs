@@ -135,3 +135,65 @@ test('fetchTrips returns every trip when more than 1,000 match', async () => {
   assert.ok(tripCalls.every((c) => c.filters.dairy_unit_id === 'unit-A'));
   assert.equal(out.rows.length, 1500);
 });
+
+const mfgStore = () => import('../dist/lib/mfgStore.js');
+const mfgBatchStore = () => import('../dist/lib/mfgBatchStore.js');
+
+test('moveChart answers 409 and writes no audit entry when the version-checked update matched no row', async () => {
+  const { moveChart, MfgError } = await mfgStore();
+  const fake = await installFake((c) => {
+    if (c.table === 'prep_charts' && c.op === 'select') return { data: { id: 5, status: 'draft', prepared_by: 1, version: 3 }, error: null };
+    if (c.table === 'prep_charts' && c.op === 'update') return { data: [], error: null };
+    return { data: null, error: null };
+  });
+  let err;
+  try {
+    await moveChart('unit-A', '1', 'Planner', 5, 'submit');
+  } catch (e) { err = e; } finally { fake.restore(); }
+  assert.ok(err instanceof MfgError);
+  assert.equal(err.status, 409);
+  const upd = fake.log.find((c) => c.table === 'prep_charts' && c.op === 'update');
+  assert.equal(upd.filters.version, 3);
+  assert.equal(upd.filters.dairy_unit_id, 'unit-A', 'the write itself is scoped to the unit');
+  assert.equal(fake.log.filter((c) => c.table === 'mfg_audit_log').length, 0);
+});
+
+test('moveChart still moves the chart when the update hits its row', async () => {
+  const { moveChart } = await mfgStore();
+  const fake = await installFake((c) => {
+    if (c.table === 'prep_charts' && c.op === 'select') return { data: { id: 5, status: 'draft', prepared_by: 1, version: 3 }, error: null };
+    if (c.table === 'prep_charts' && c.op === 'update') return { data: [{ id: 5 }], error: null };
+    return { data: null, error: null };
+  });
+  let out;
+  try { out = await moveChart('unit-A', '1', 'Planner', 5, 'submit'); } finally { fake.restore(); }
+  assert.equal(out, 'submitted');
+  assert.equal(fake.log.filter((c) => c.table === 'mfg_audit_log').length, 1);
+});
+
+test('issueChart answers 409 and takes back its issue slip when the chart changed in the meantime', async () => {
+  const { issueChart } = await mfgBatchStore();
+  const fake = await installFake((c) => {
+    if (c.table === 'prep_charts' && c.op === 'select') return { data: { id: 5, status: 'approved', version: 4 }, error: null };
+    if (c.table === 'mfg_chart_issues' && c.op === 'insert') return { data: { id: 77 }, error: null };
+    if (c.table === 'prep_charts' && c.op === 'update') return { data: [], error: null };
+    return { data: null, error: null };
+  });
+  let err;
+  try { await issueChart('unit-A', '1', 'Planner', 5, ''); } catch (e) { err = e; } finally { fake.restore(); }
+  assert.equal(err?.status, 409);
+  const del = fake.log.find((c) => c.table === 'mfg_chart_issues' && c.op === 'delete');
+  assert.equal(del.filters.id, 77);
+  assert.equal(fake.log.filter((c) => c.table === 'mfg_audit_log').length, 0);
+});
+
+test('trip loading corrections re-check the trip\'s dairy unit themselves', async () => {
+  const { correctTripLoadings, correctDispatchQuality, CorrectionError } = await tripStore();
+  const fake = await installFake((c) => (c.table === 'tanker_trips' ? { data: null, error: null } : { data: [{ id: 1, dc_number: 'D1', quantity_litres: 10 }], error: null }));
+  try {
+    await assert.rejects(correctTripLoadings('trip-of-unit-A', 'unit-B', '2026-12-20', { outlet_seal_no: 'S1' }), CorrectionError);
+    await assert.rejects(correctDispatchQuality('trip-of-unit-A', 'unit-B', [{ key: 'c1|1|D1', qty: 1, fat: 4, snf: 8, temp: null }]), CorrectionError);
+  } finally { fake.restore(); }
+  assert.equal(fake.log.filter((c) => c.table === 'trip_loadings' || c.table === 'trip_acknowledgements').length, 0);
+  assert.ok(fake.log.filter((c) => c.table === 'tanker_trips').every((c) => c.filters.dairy_unit_id === 'unit-B'));
+});

@@ -43,7 +43,7 @@ function table(name) {
     then: (resolve) => {
       let data;
       if (op === 'insert') { const arr = (Array.isArray(payload) ? payload : [payload]).map((p) => ({ id: String(++seq), ...(name === 'production_batches' ? { status: 'open' } : {}), ...p })); rows.push(...arr); data = arr; }
-      else if (op === 'update') { rows.filter((r) => filters.every((f) => f(r))).forEach((r) => Object.assign(r, payload)); data = []; }
+      else if (op === 'update') { data = rows.filter((r) => filters.every((f) => f(r))); data.forEach((r) => Object.assign(r, payload)); } // like PostgREST .update().select(): the updated rows
       else { data = rows.filter((r) => filters.every((f) => f(r))); }
       if (name === 'prep_charts' || name === 'production_batches') for (const r of data) { r.chart_no = `PC-${r.id}`; r.batch_no = `PB-${r.id}`; }
       if (one) data = data[0] ?? null;

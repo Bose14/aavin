@@ -104,6 +104,13 @@ test('frontend formatters enforce dd-mm-yyyy, 2-dec fat/snf, Indian ₹ grouping
   assert.equal(fmt.calcRateFromChart(4.2, 8.5), 30);
 });
 
+test('escapeHtml turns markup in stored values into plain text for print windows', () => {
+  const fmt = loadTsModule('lib/format.ts');
+  assert.equal(fmt.escapeHtml('<b>EMPTY</b> & "tanker" \'1\''), '&lt;b&gt;EMPTY&lt;/b&gt; &amp; &quot;tanker&quot; &#39;1&#39;');
+  assert.equal(fmt.escapeHtml(null), '');
+  assert.equal(fmt.escapeHtml(12), '12');
+});
+
 test('English and Tamil translation dictionaries share identical keys and non-empty strings', () => {
   const tr = loadTsModule('i18n/translations.ts');
   const enKeys = Object.keys(tr.TRANSLATIONS.en);
