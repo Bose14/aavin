@@ -508,3 +508,15 @@ test('WeighBridge page: one simple settings form (Apply saves it for the unit, t
   const sc = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
   assert.match(sc, /probed/);
 });
+
+test('Plant Agent page: keys, install command, received files, and the agent scripts are served', () => {
+  const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const page = rd('../src/pages/admin/AdminPlantAgent.tsx');
+  assert.match(page, /\/plant-agent\/agents/); assert.match(page, /\/plant-agent\/files/); assert.match(page, /install-aavin-agent\.ps1/);
+  assert.match(page, /ConfirmDialog/);
+  const agent = rd('../public/agent/aavin-agent.ps1');
+  assert.match(agent, /\/agent\/files/); assert.match(agent, /Move-Safe \$f\.FullName \$Cfg\.archive/);
+  assert.match(agent, /will retry/, 'a failed upload keeps the file for the next round');
+  const inst = rd('../public/agent/install-aavin-agent.ps1');
+  assert.match(inst, /Register-ScheduledTask/); assert.match(inst, /AtStartup/);
+});
