@@ -1065,3 +1065,5 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
     position: sticky; top: 0; z-index: 20; border-radius: 8px 8px 0 0;
   }
 }
+
+.serial-log { background: #0f172a; color: #e2e8f0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; padding: 10px; border-radius: 6px; }
