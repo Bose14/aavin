@@ -79,9 +79,17 @@ export function readWeight(buf: string, pick = 1, reverse = false): { weight: nu
   return { weight: m ? Number(m[0]) : null, frame };
 }
 
-/** Windows registry file that lets this site use the PC's serial ports without the browser asking (Chrome and Edge policy). Applied once per PC, as administrator. */
-export const serialPolicyReg = (origin: string) => [
-  'Windows Registry Editor Version 5.00', '',
-  '[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome\\SerialAllowAllPortsForUrls]', `"1"="${origin}"`, '',
-  '[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge\\SerialAllowAllPortsForUrls]', `"1"="${origin}"`, '',
-].join('\r\n');
+/**
+ * Windows registry file that lets this site use the PC's serial port without the browser asking (Chrome and Edge policy), run once per PC as administrator.
+ * With the adapter's USB id only that adapter is allowed (so there is exactly one port to connect to); without it, all ports. It also removes the older all-ports rule.
+ */
+export const serialPolicyReg = (origin: string, usb?: { vendor: number; product: number }) => {
+  const keys = ['Google\\Chrome', 'Microsoft\\Edge'];
+  const out = ['Windows Registry Editor Version 5.00', ''];
+  for (const k of keys) out.push(`[-HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\${k}\\SerialAllowAllPortsForUrls]`, '');
+  for (const k of keys) {
+    if (usb) out.push(`[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\${k}]`, `"SerialAllowUsbDevicesForUrls"="[{\\"devices\\":[{\\"vendor_id\\":${usb.vendor},\\"product_id\\":${usb.product}}],\\"urls\\":[\\"${origin}\\"]}]"`, '');
+    else out.push(`[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\${k}\\SerialAllowAllPortsForUrls]`, `"1"="${origin}"`, '');
+  }
+  return out.join('\r\n');
+};

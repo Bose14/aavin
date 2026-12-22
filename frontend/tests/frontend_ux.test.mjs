@@ -494,6 +494,17 @@ test('RS232 page: form changes apply to the live reading, the numbers in the las
 test('scale: the weighbridge port is remembered per PC (no guessing among several ports, no connect/disconnect loop), and Get weight reads the weight at the click', () => {
   const lib = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
   assert.match(lib, /scale\.port/); assert.match(lib, /needsPick/); assert.match(lib, /autoBusy/); assert.match(lib, /async capture\(\)/);
-  assert.ok(!/for \(const p of match\)/.test(lib));
+  assert.match(lib, /if \(!probed\)/); // the several-ports search runs once, never in a loop
   assert.match(lib, /steady && silent > 2500/);
+});
+
+test('WeighBridge page: one simple settings form (Apply saves it for the unit, the port is chosen once from Apply); everything else is folded away', () => {
+  const page = fs.readFileSync(new URL('../src/pages/admin/AdminRs232.tsx', import.meta.url), 'utf8');
+  assert.match(page, /<details/); assert.match(page, /Test and troubleshooting/);
+  assert.ok(page.indexOf('Enable WeighBridge 1') < page.indexOf('<details'));  // the form comes first, the tools are inside the folded part
+  assert.match(page, /api\.requestPort\(\)[\s\S]*saveForUnit/);
+  const lib = fs.readFileSync(new URL('../src/lib/serialPort.ts', import.meta.url), 'utf8');
+  assert.match(lib, /SerialAllowUsbDevicesForUrls/);
+  const sc = fs.readFileSync(new URL('../src/lib/scale.ts', import.meta.url), 'utf8');
+  assert.match(sc, /probed/);
 });

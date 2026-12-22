@@ -47,15 +47,22 @@ export default function AdminRs232() {
   const [allowed, setAllowed] = useState<number | null>(null);
   useEffect(() => { void api?.getPorts().then((p) => setAllowed(p.length)); }, [api, s.connected]);
   const downloadReg = () => {
-    const url = URL.createObjectURL(new Blob([serialPolicyReg(window.location.origin)], { type: 'text/plain' }));
+    const url = URL.createObjectURL(new Blob([serialPolicyReg(window.location.origin, scale.usbId())], { type: 'text/plain' }));
     const a = document.createElement('a'); a.href = url; a.download = 'allow-serial-port.reg'; a.click(); URL.revokeObjectURL(url);
   };
   const setO = (p: Partial<SerialOptions>) => setF((c) => ({ ...c, o: { ...c.o, ...p } }));
   const num = (v: string, min: number, max: number, dflt: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt; };
 
+  // Apply saves the form for the unit. If the scale is not connected yet, the browser's port list opens once so the port can be chosen; after that it connects by itself.
   const apply = async () => {
     setSaving(true); setError(''); setNote('');
-    try { const r = await scale.saveForUnit(f, enabled); setNote(`Applied for this unit: ${r.baud_rate} baud, ${r.data_bits}${r.parity[0].toUpperCase()}${r.stop_bits}, ${r.enabled ? 'connects automatically' : 'automatic connection off'}.`); } catch (err) { setError(getApiErrorMessage(err, 'Could not save the settings.')); } finally { setSaving(false); }
+    try {
+      if (!scale.getState().connected && api) {
+        try { const p = await api.requestPort(); await scale.connect(p, f); } catch (err) { if (!(err instanceof Error && err.name === 'NotFoundError')) throw err; }
+      }
+      const r = await scale.saveForUnit(f, enabled);
+      setNote(`Saved: ${r.baud_rate} baud, ${r.data_bits}${r.parity[0].toUpperCase()}${r.stop_bits}${r.enabled ? ', connects automatically' : ', automatic connection is off'}.`);
+    } catch (err) { setError(getApiErrorMessage(err, 'Could not save the settings.')); } finally { setSaving(false); }
   };
   const connect = async (e: FormEvent) => {
     e.preventDefault(); if (!api || s.busy) return;
@@ -99,77 +106,87 @@ export default function AdminRs232() {
     try { await scale.write(bytesOf(text)); add('tx', text); setSend(''); } catch (err) { setError(`Could not send: ${err instanceof Error ? err.message : String(err)}`); }
   };
   const busy = s.busy || scanning;
-  const portText = s.connected ? s.label : s.usbVendorId != null ? `USB ${hexId(s.usbVendorId)}:${hexId(s.usbProductId ?? 0)} (saved)` : 'Not selected yet - use Select port & Connect below';
+
+  const statusText = s.connected ? `Connected (${s.label})` : s.needsPick ? 'Several serial ports on this PC: click Apply (or Choose port) and select the weighbridge port once.' : enabled ? 'Not connected.' : 'Automatic connection is off.';
 
   return (
     <Page>
-      <PageHeader title="WeighBridge (RS232)" subtitle="Set the weighing indicator's connection once for this unit. Every PC that has allowed the port then connects by itself, and the gross, tare and vehicle weighment forms get a Get weight button. Runs in this browser (Chrome or Edge), so the indicator must be plugged into the PC you use." />
+      <PageHeader title="WeighBridge (RS232)" subtitle="Enter the indicator's settings once and click Apply. It is saved for this unit and connects by itself from then on. Works in Chrome or Edge on the PC the indicator is plugged into." />
       {!api && <ErrorBanner message="This browser cannot open serial ports. Use Google Chrome or Microsoft Edge on a PC (HTTPS page)." />}
       {(error || s.error) && <ErrorBanner message={error || s.error} />}
 
       <div className="card" style={{ padding: 16 }}>
-        <h2 style={{ fontSize: '1rem', margin: '0 0 12px' }}>WeighBridge 1</h2>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12 }}>
+          <h2 style={{ fontSize: '1rem', margin: 0 }}>WeighBridge 1</h2>
+          <StatusBadge tone={s.connected ? 'green' : 'grey'}>{s.connected ? 'Connected' : 'Not connected'}</StatusBadge>
+          {s.connected && <strong>{s.weight ?? '-'} kg</strong>}
+        </div>
         <div style={grid}>
-          <Field label="COM port"><input className="field-input" value={portText} readOnly /></Field>
+          <Field label="COM port">
+            <span style={{ display: 'flex', gap: 8 }}>
+              <input className="field-input" style={{ flex: 1 }} value={s.connected ? s.label : s.usbVendorId != null ? `USB ${hexId(s.usbVendorId)}:${hexId(s.usbProductId ?? 0)} (saved)` : 'Choose when you click Apply'} readOnly />
+              <button type="button" className="btn btn-secondary" disabled={busy || !api} onClick={(e) => void connect(e)}>Choose port</button>
+            </span>
+          </Field>
           <Field label="Baud rate"><select className="field-input" value={f.o.baudRate} onChange={(e) => setO({ baudRate: Number(e.target.value) })}>{BAUD_RATES.map((b) => <option key={b} value={b}>{b}</option>)}</select></Field>
-          <Field label="Data bits"><select className="field-input" value={f.o.dataBits} onChange={(e) => setO({ dataBits: Number(e.target.value) as 7 | 8 })}><option value={7}>7</option><option value={8}>8</option></select></Field>
-          <Field label="Stop bits"><select className="field-input" value={f.o.stopBits} onChange={(e) => setO({ stopBits: Number(e.target.value) as 1 | 2 })}><option value={1}>1</option><option value={2}>2</option></select></Field>
           <Field label="Parity"><select className="field-input" value={f.o.parity} onChange={(e) => setO({ parity: e.target.value as SerialOptions['parity'] })}><option value="none">None</option><option value="even">Even</option><option value="odd">Odd</option></select></Field>
           <Field label="Flow control mode / Handshaking"><select className="field-input" value={f.o.flowControl} onChange={(e) => setO({ flowControl: e.target.value as SerialOptions['flowControl'] })}><option value="none">None</option><option value="hardware">RTS/CTS</option></select></Field>
-          <Field label="Start character"><input className="field-input" value={f.startChar} onChange={(e) => setF({ ...f, startChar: e.target.value })} placeholder="none, e.g. \x02" maxLength={12} /></Field>
+          <Field label="Data bits"><select className="field-input" value={f.o.dataBits} onChange={(e) => setO({ dataBits: Number(e.target.value) as 7 | 8 })}><option value={7}>7</option><option value={8}>8</option></select></Field>
+          <Field label="Stop bits"><select className="field-input" value={f.o.stopBits} onChange={(e) => setO({ stopBits: Number(e.target.value) as 1 | 2 })}><option value={1}>1</option><option value={2}>2</option></select></Field>
+          <Field label="Start character"><input className="field-input" value={f.startChar} onChange={(e) => setF({ ...f, startChar: e.target.value })} placeholder="none" maxLength={12} /></Field>
           <Field label="End character"><input className="field-input" value={f.endChar} onChange={(e) => setF({ ...f, endChar: e.target.value })} placeholder="\r" maxLength={12} /></Field>
-          <Field label="Consistency count (same readings = stable)"><input className="field-input" inputMode="numeric" value={f.consistency} onChange={(e) => setF({ ...f, consistency: num(e.target.value, 1, 1000, 5) })} /></Field>
-          <Field label="Receive timeout (seconds, 0 = keep last reading)"><input className="field-input" inputMode="numeric" value={f.timeoutS} onChange={(e) => setF({ ...f, timeoutS: num(e.target.value, 0, 3600, 0) })} /></Field>
-          <Field label="Weight is number no. in the line"><select className="field-input" value={f.pick} onChange={(e) => setF({ ...f, pick: Number(e.target.value) })}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field>
+          <Field label="Consistency count"><input className="field-input" inputMode="numeric" value={f.consistency} onChange={(e) => setF({ ...f, consistency: num(e.target.value, 1, 1000, 5) })} /></Field>
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', paddingBottom: 6 }}>
             <label><input type="checkbox" checked={f.dtr} onChange={(e) => setF({ ...f, dtr: e.target.checked })} /> DTR enable</label>
             <label><input type="checkbox" checked={f.rts} onChange={(e) => setF({ ...f, rts: e.target.checked })} /> RTS enable</label>
-            <label><input type="checkbox" checked={f.reverse} onChange={(e) => setF({ ...f, reverse: e.target.checked })} /> Digits are reversed</label>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
-          <label><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> <strong>Enable WeighBridge 1</strong> (connect automatically)</label>
-          <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void apply()}>{saving ? 'Applying...' : 'Apply'}</button>
+          <label><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> <strong>Enable WeighBridge 1</strong></label>
+          <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void apply()}>{saving ? 'Saving...' : 'Apply'}</button>
           <button type="button" className="btn btn-secondary" disabled={saving} onClick={reload}>Cancel</button>
           <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setF({ ...DEFAULT_SETTINGS })}>Defaults</button>
-          <span style={{ fontSize: '0.85rem', opacity: 0.8 }}>{note || (s.loaded && s.enabled ? 'Saved settings are in use.' : 'Not applied yet.')}</span>
         </div>
+        <div style={{ marginTop: 8, fontSize: '0.85rem', opacity: 0.85 }}>{note || statusText}</div>
       </div>
 
-      <div className="card" style={{ padding: 12 }}>
-        <strong>Connect automatically on this PC</strong>
-        <p style={{ margin: '6px 0', fontSize: '0.9rem' }}>
-          A browser never connects to a serial port by its COM number: the first time it must be told which port to use, and it remembers that. {allowed === null ? '' : allowed > 0 ? `This PC has ${allowed} port(s) allowed for this site, so Enable WeighBridge 1 connects by itself.` : 'No port is allowed for this site on this PC yet.'}
-        </p>
-        <ol style={{ margin: '6px 0 8px 18px', fontSize: '0.9rem' }}>
-          <li><strong>Simple:</strong> once on each weighbridge PC, click Select port &amp; Connect below and choose the port. After that it connects by itself on every login.</li>
-          <li><strong>No clicks at all:</strong> download the file below and run it on that PC as administrator (right-click, Run as administrator, Yes), then close and reopen Chrome / Edge. The browser then allows this site to use the PC's serial ports automatically, including after browser updates or cleaning browsing data.</li>
-        </ol>
-        <button type="button" className="btn btn-secondary" onClick={downloadReg}>Download allow-serial-port.reg</button>
-        <span style={{ fontSize: '0.8rem', opacity: 0.75, marginLeft: 10 }}>For {window.location.origin}. In Chrome you can check it at chrome://policy.</span>
-      </div>
+      <details className="card" style={{ padding: 12 }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Test and troubleshooting (not needed for daily use)</summary>
 
-      <div className="card" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <strong>Test</strong>
-        {s.connected
-          ? <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void scale.disconnect()}>Disconnect</button>
-          : <>
-            <button type="button" className="btn btn-primary" disabled={busy || !api} onClick={(e) => void connect(e)}>{s.busy ? 'Working...' : 'Select port & Connect'}</button>
-            <button type="button" className="btn btn-secondary" disabled={busy || !api} onClick={() => void scan()}>{scanning ? 'Scanning...' : 'Find settings'}</button>
-          </>}
-        <StatusBadge tone={s.connected ? 'green' : 'grey'}>{s.connected ? 'Connected' : 'Not connected'}</StatusBadge>
-        <span style={{ fontSize: '0.85rem', opacity: 0.8 }}>Connects with the values above (not saved until Apply).</span>
-      </div>
+        <div style={{ marginTop: 12, ...grid }}>
+          <Field label="Weight is number no. in the line"><select className="field-input" value={f.pick} onChange={(e) => setF({ ...f, pick: Number(e.target.value) })}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field>
+          <Field label="Receive timeout (seconds, 0 = keep last reading)"><input className="field-input" inputMode="numeric" value={f.timeoutS} onChange={(e) => setF({ ...f, timeoutS: num(e.target.value, 0, 3600, 0) })} /></Field>
+          <label style={{ paddingBottom: 6 }}><input type="checkbox" checked={f.reverse} onChange={(e) => setF({ ...f, reverse: e.target.checked })} /> Digits are reversed</label>
+        </div>
+        <p style={{ fontSize: '0.8rem', opacity: 0.75, margin: '4px 0 0' }}>These apply to the live reading below at once; click Apply above to keep them.</p>
 
-      <div className="card" style={{ padding: 12 }}>
-        <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ marginTop: 14 }}>
+          <strong>Connect without any click on this PC</strong>
+          <p style={{ margin: '6px 0', fontSize: '0.9rem' }}>
+            {allowed === null ? '' : allowed > 0 ? `This PC has ${allowed} port(s) allowed for this site.` : 'No port is allowed for this site on this PC yet.'} Run the downloaded file once as administrator (right-click, Run as administrator, Yes), then close and reopen Chrome / Edge. It lets this site use only the indicator's adapter{scale.usbId() ? ` (USB ${hexId(scale.usbId()!.vendor)}:${hexId(scale.usbId()!.product)})` : ''}, so there is one port and it connects every time.
+          </p>
+          <button type="button" className="btn btn-secondary" onClick={downloadReg}>Download allow-serial-port.reg</button>
+          <span style={{ fontSize: '0.8rem', opacity: 0.75, marginLeft: 10 }}>For {window.location.origin}. Check at chrome://policy.</span>
+        </div>
+
+        <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <strong>Test</strong>
+          {s.connected
+            ? <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void scale.disconnect()}>Disconnect</button>
+            : <>
+              <button type="button" className="btn btn-primary" disabled={busy || !api} onClick={(e) => void connect(e)}>{s.busy ? 'Working...' : 'Select port & Connect'}</button>
+              <button type="button" className="btn btn-secondary" disabled={busy || !api} onClick={() => void scan()}>{scanning ? 'Scanning...' : 'Find settings'}</button>
+            </>}
+        </div>
+
+        <div style={{ marginTop: 12, display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
           <div>
             <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>Weight read from the device</div>
-            <div style={{ fontSize: '2.2rem', fontWeight: 700, lineHeight: 1.2 }}>{s.weight ?? '-'}</div>
+            <div style={{ fontSize: '2rem', fontWeight: 700, lineHeight: 1.2 }}>{s.weight ?? '-'}</div>
           </div>
           <div>
             {s.connected && <StatusBadge tone={s.weight == null ? 'amber' : s.stable ? 'green' : 'indigo'}>{s.weight == null ? 'No reading' : s.stable ? 'Stable' : 'Settling...'}</StatusBadge>}
-            <div style={{ fontSize: '0.85rem', opacity: 0.75, marginTop: 4 }}>Last line: <code>{s.frame ? toText(bytesOf(s.frame)) : '-'}</code> · {s.bytes} bytes received{s.silent > 0 ? ` · nothing new for ${s.silent} s (the indicator may send only when the weight changes)` : ''}</div>
+            <div style={{ fontSize: '0.85rem', opacity: 0.75, marginTop: 4 }}>Last line: <code>{s.frame ? toText(bytesOf(s.frame)) : '-'}</code> · {s.bytes} bytes received{s.silent > 0 ? ` · nothing new for ${s.silent} s` : ''}</div>
           </div>
         </div>
         {s.frame && (
@@ -180,15 +197,13 @@ export default function AdminRs232() {
             ))}
           </div>
         )}
-      </div>
 
-      <div className="card" style={{ padding: 12 }}>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 8 }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', margin: '14px 0 8px' }}>
           <strong>Response</strong>
           <label style={{ marginLeft: 'auto' }}><input type="checkbox" checked={hex} onChange={(e) => setHex(e.target.checked)} /> Show hex</label>
           <button type="button" className="btn btn-secondary" onClick={() => setLines([])}>Clear</button>
         </div>
-        <pre className="serial-log" style={{ minHeight: 220, maxHeight: 380, overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' }}>
+        <pre className="serial-log" style={{ minHeight: 200, maxHeight: 340, overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' }}>
           {lines.length === 0 ? 'Nothing received yet.' : lines.map((l, i) => <div key={i}>{`${l.at} ${l.dir === 'rx' ? '<-' : l.dir === 'tx' ? '->' : '**'} ${l.dir === 'info' || !hex ? l.text : l.hex}`}</div>)}
           <div ref={logEnd} />
         </pre>
@@ -197,7 +212,7 @@ export default function AdminRs232() {
           <select className="field-input" value={ending} onChange={(e) => setEnding(e.target.value as LineEnding)} disabled={!s.connected}><option value="none">No ending</option><option value="cr">CR</option><option value="lf">LF</option><option value="crlf">CR+LF</option></select>
           <button type="submit" className="btn btn-primary" disabled={!s.connected || !send}>Send</button>
         </form>
-      </div>
+      </details>
     </Page>
   );
 }
