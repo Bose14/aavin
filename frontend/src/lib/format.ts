@@ -285,3 +285,17 @@ export async function viewPdfInTab(endpoint: string, params: Record<string, stri
     throw err;
   }
 }
+
+/** The clock as the weighbridge forms show it: hour and minute (HH:MM, 12 hour) with AM / PM. */
+export function clock12Now(d: Date = new Date()): { time: string; ampm: 'AM' | 'PM' } {
+  const h = d.getHours();
+  return { time: `${String(h % 12 || 12).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, ampm: h >= 12 ? 'PM' : 'AM' };
+}
+/** "02:35" + "PM" -> "14:35" (24 hour, for the server); '' when the time is not a valid 12-hour time. */
+export function clock24(time: string, ampm: string): string {
+  const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(time.trim());
+  if (!m) return '';
+  const h = Number(m[1]); const min = Number(m[2]);
+  if (h < 1 || h > 12 || min > 59) return '';
+  return `${String((h % 12) + (ampm === 'PM' ? 12 : 0)).padStart(2, '0')}:${m[2]}`;
+}

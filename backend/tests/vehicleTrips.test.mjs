@@ -149,3 +149,12 @@ test('the report lines follow the marketing sheet: crate weight, nett, milk quan
   const mk = wb.worksheets[0]; assert.equal(mk.getCell('C4').value, 'TN19AQ9160'); assert.equal(mk.getCell('J4').value.formula, 'E4*13.872');
   const tk = wb.worksheets[1]; assert.equal(tk.getCell('G5').value, 'THIMMANAIKENPATTY'); assert.equal(tk.getCell('L5').value.formula, 'J5-K5');
 });
+
+test('weighment time: the slip date and time (Indian time) are used, never a future time', () => {
+  const now = new Date('2026-12-23T10:00:00Z'); // 15:30 IST
+  assert.equal(store.weighedAt({}, now), now.toISOString());
+  assert.equal(store.weighedAt({ date: '2026-12-23', time: '14:35' }, now), '2026-12-23T09:05:00.000Z');
+  assert.throws(() => store.weighedAt({ date: '2026-12-23', time: '16:00' }, now), /future/);
+  assert.throws(() => store.weighedAt({ date: '2026-12-23' }, now), /date and time/);
+  assert.throws(() => store.weighedAt({ date: '23-12-2026', time: '10:00' }, now), /date and time/);
+});

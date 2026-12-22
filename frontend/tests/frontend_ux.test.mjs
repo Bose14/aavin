@@ -440,7 +440,7 @@ test('vehicle weighment report: a Production page with an Excel download; crates
   assert.match(app, /path="\/production\/vehicles\/report" element=\{<ProtectedRoute role="production">/);
   assert.ok(!/\/gate\/vehicles\/report|\/admin\/vehicles\/report/.test(app));
   const dlg = fs.readFileSync(new URL('../src/components/VehicleStepDialog.tsx', import.meta.url), 'utf8');
-  assert.match(dlg, /Ticket no/); assert.match(dlg, /No\. of crates/);
+  assert.match(dlg, /Ticket No/); assert.match(dlg, /No\. of crates/);
 });
 
 test('RS232 Connect: an admin page using the browser Web Serial API (no backend), with port settings and a response log', () => {
@@ -527,4 +527,12 @@ test('Plant Agent page: keys, install command, received files, and the agent scr
   assert.match(agent, /will retry/, 'a failed upload keeps the file for the next round');
   const inst = rd('../public/agent/install-aavin-agent.ps1');
   assert.match(inst, /Register-ScheduledTask/); assert.match(inst, /AtStartup/);
+});
+
+test('vehicle trips: Marketing Vehicle Entry and the weighment form follow the tanker gross / tare layout', () => {
+  const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const d = rd('../src/components/VehicleStepDialog.tsx');
+  assert.match(d, /Marketing Vehicle Entry/); assert.match(d, /Weight Date/); assert.match(d, /Time\(HHMM\)\[12 hour format\]/); assert.match(d, /Net Weight\(Kgs\)/);
+  assert.match(d, /clock24\(/); assert.match(d, /date: wDate, time/);
+  assert.match(rd('../src/components/Layout.tsx'), /Marketing Vehicle Entry/);
 });
