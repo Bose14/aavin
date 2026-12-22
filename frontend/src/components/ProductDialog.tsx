@@ -34,7 +34,7 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
   const [kind, setKind] = useState(product?.kind ?? 'milk_variant');
   const [unit, setUnit] = useState(product?.unit ?? 'L');
   const [active, setActive] = useState(product?.is_active ?? true);
-  const [tpl, setTpl] = useState({ batch_sg: '1.0298', target_fat_pct: '', target_snf_pct: '', allowance_factor: '100.2' });
+  const [tpl, setTpl] = useState({ batch_sg: '', target_fat_pct: '', target_snf_pct: '', allowance_factor: '' });
   const [ings, setIngs] = useState<IngredientForm[]>([]);
   const [loading, setLoading] = useState(!isNew && product?.kind === 'milk_variant');
   const [busy, setBusy] = useState(false);
@@ -117,8 +117,8 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
               <Field label="Target fat %" size="sm"><input type="number" step="0.01" className="field-input" value={tpl.target_fat_pct} onChange={(e) => setTpl({ ...tpl, target_fat_pct: e.target.value })} required={ings.length > 0} /></Field>
               <Field label="Target SNF %" size="sm"><input type="number" step="0.01" className="field-input" value={tpl.target_snf_pct} onChange={(e) => setTpl({ ...tpl, target_snf_pct: e.target.value })} required={ings.length > 0} /></Field>
-              <Field label="Batch SG" size="sm"><input type="number" step="0.0001" className="field-input" value={tpl.batch_sg} onChange={(e) => setTpl({ ...tpl, batch_sg: e.target.value })} /></Field>
-              <Field label="Allowance %" size="sm"><input type="number" step="0.1" className="field-input" value={tpl.allowance_factor} onChange={(e) => setTpl({ ...tpl, allowance_factor: e.target.value })} /></Field>
+              <Field label="Batch SG" size="sm"><input type="number" step="0.0001" className="field-input" value={tpl.batch_sg} onChange={(e) => setTpl({ ...tpl, batch_sg: e.target.value })} required={ings.length > 0} /></Field>
+              <Field label="Allowance %" size="sm"><input type="number" step="0.1" className="field-input" value={tpl.allowance_factor} onChange={(e) => setTpl({ ...tpl, allowance_factor: e.target.value })} required={ings.length > 0} /></Field>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table className="data-grid data-grid--tight">

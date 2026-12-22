@@ -55,7 +55,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [productId, setProductId] = useState<number | null>(null);
   const [date, setDate] = useState(getLocalTodayIso());
-  const [litres, setLitres] = useState('20000');
+  const [litres, setLitres] = useState('');
   const [sg, setSg] = useState('');
   const [tFat, setTFat] = useState('');
   const [tSnf, setTSnf] = useState('');
@@ -86,7 +86,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
           setTFat(String(c.target_fat_pct)); setTSnf(String(c.target_snf_pct)); setRemarks(c.remarks ?? ''); setRequestId(c.request_id);
           setTyped(Object.fromEntries(c.lines.map((l) => [l.product_id, { qty: l.qty_entered != null ? String(l.qty_entered) : '', fat: String(l.fat_pct), snf: String(l.snf_pct) }])));
         } else if (t[0]) {
-          let pid = t[0].product_id; let qty = '20000';
+          let pid = t[0].product_id; let qty = '';
           const rq = requestIdParam ?? Number(search.get('request'));
           if (rq) {
             const rows = (await api.get<Array<{ id: number; product_id: number; qty_requested: number }>>('/mfg/requests')).data;

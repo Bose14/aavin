@@ -154,7 +154,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
   });
   const [gatePassSlNo, setGatePassSlNo] = useState('1)');
   const [gatePassItem, setGatePassItem] = useState('EMPTY TANKER');
-  const [gatePassQty, setGatePassQty] = useState('1');
+  const [gatePassQty, setGatePassQty] = useState('');
   const [gatePassPurpose, setGatePassPurpose] = useState('BMC ROUTE');
   const [gatePassReturnable, setGatePassReturnable] = useState('Returnable');
   const [gatePassToWhom, setGatePassToWhom] = useState('');
@@ -667,16 +667,16 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 
     setGatePassSlNo(existing.sl_no || '1)');
     setGatePassItem(existing.item || 'EMPTY TANKER');
-    setGatePassQty(existing.quantity || '1');
+    setGatePassQty(existing.quantity || '');
     // Never the village or route name: the purpose is the general term
     setGatePassPurpose(existing.purpose || 'BMC ROUTE');
     setGatePassReturnable(existing.whether_returnable || 'Returnable');
 
-    const driver = t.driver_name || t.stage_data?.vehicle_entered?.driver_name || 'S. PERIYASAMY';
+    const driver = t.driver_name || t.stage_data?.vehicle_entered?.driver_name || '';
     setGatePassToWhom(existing.to_whom_issued || driver);
     setGatePassReceivedBy(existing.received_by || driver);
     setGatePassIssuedBy(existing.issued_by || 'Lab');
-    setGatePassIssuingOfficer(existing.issuing_officer || userChemist || 'P. Sathiya');
+    setGatePassIssuingOfficer(existing.issuing_officer || userChemist || '');
     setGatePassSecurity(existing.security_officer || 'Security Incharge');
 
     setShowGatePassModal(true);

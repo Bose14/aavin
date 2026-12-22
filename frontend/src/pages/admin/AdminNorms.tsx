@@ -20,8 +20,8 @@ export default function AdminNorms() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [from, setFrom] = useState(today);
-  const [kg, setKg] = useState('30');
-  const [pct, setPct] = useState('0.032');
+  const [kg, setKg] = useState('');
+  const [pct, setPct] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -29,8 +29,6 @@ export default function AdminNorms() {
     try {
       const res = await api.get<{ norms: Norm[] }>('/receipts/norms');
       setNorms(res.data.norms);
-      const latest = res.data.norms[0];
-      if (latest) { setKg(String(latest.kg_per_tanker)); setPct(String(latest.pct)); }
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not load the norms.'));
     } finally {
