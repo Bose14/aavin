@@ -25,3 +25,15 @@ export const toText = (b: Uint8Array) => {
 /** Turns "\\r\\n", "\\x02" typed in the send box into real characters. */
 export const unescapeSend = (s: string) => s.replace(/\\(r|n|t|\\|x[0-9a-fA-F]{2})/g, (_m, c: string) => (c === 'r' ? '\r' : c === 'n' ? '\n' : c === 't' ? '\t' : c === '\\' ? '\\' : String.fromCharCode(parseInt(c.slice(1), 16))));
 export const portLabel = (p: SerialPortLike) => { const i = p.getInfo(); return i.usbVendorId != null ? `USB ${i.usbVendorId.toString(16).padStart(4, '0')}:${(i.usbProductId ?? 0).toString(16).padStart(4, '0')}` : 'Serial port (COM / tty)'; };
+
+/** Splits the received text into complete frames (ended by CR, LF or ETX); `rest` is the unfinished part. STX is dropped. */
+export const splitFrames = (buf: string): { frames: string[]; rest: string } => {
+  const parts = buf.replace(/\x02/g, '').split(/[\r\n\x03]+/);
+  const rest = parts.pop() ?? '';
+  return { frames: parts.filter((p) => p.trim() !== ''), rest };
+};
+/** Numbers in a frame, in order: "ST,GS,  12.50kg" gives [12.5]. `reverse` first reverses the text, for indicators that send digits backwards ("005.21" = 12.500). */
+export const numbersIn = (frame: string, reverse = false): number[] => {
+  const t = reverse ? Array.from(frame).reverse().join('') : frame;
+  return (t.match(/[-+]?\d+(?:\.\d+)?/g) ?? []).map(Number).filter((n) => Number.isFinite(n));
+};
