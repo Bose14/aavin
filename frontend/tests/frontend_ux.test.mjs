@@ -292,14 +292,15 @@ test('production login has Production Requests and Preparation Charts, calculate
   assert.doesNotMatch(ed, /\/ 250|0\.36/);
 });
 
-test('production: one dialog carries a product from request to lab test; the chart keeps the requested product', () => {
+test('production: one dialog carries a product from preparation chart to lab test (no request step); the chart keeps the requested product', () => {
   const read = (f) => fs.readFileSync(new URL(`../src/pages/production/${f}`, import.meta.url), 'utf8');
   const flow = fs.readFileSync(new URL('../src/components/ProductionFlowDialog.tsx', import.meta.url), 'utf8');
   assert.match(flow, /PrepChartEditor[\s\S]*embedded/);
   assert.match(flow, /<ProductionBatch embedded/);
   assert.match(read('ProductionChain.tsx'), /<ProductionFlowDialog/);
   assert.doesNotMatch(read('ProductionChain.tsx'), /<PrepChartEditor|<ProductionBatch\b/);
-  // a request needs no acknowledgement; one button takes a chart to a running batch; the batch adds to stock
+  assert.doesNotMatch(flow, /createRequest|1\. Request/); assert.match(flow, /1\. Preparation chart/); assert.match(flow, /2\. Production batch and stock/);
+  // one button takes a chart to a running batch; the batch adds to stock
   assert.doesNotMatch(flow, /Acknowledge and prepare|act\('acknowledge'\)/);
   assert.match(read('PrepChartEditor.tsx'), /Submit, approve and start batch/);
   assert.match(read('ProductionBatch.tsx'), /Confirm and add to stock/);

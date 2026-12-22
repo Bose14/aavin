@@ -17,18 +17,18 @@ export default function ProductionOperations() {
   useEffect(() => {
     (async () => {
       const get = async <T,>(url: string): Promise<T[]> => { try { return (await api.get<T[]>(url)).data; } catch { return []; } };
-      const [req, charts, batches, packing, trips] = await Promise.all([
-        get<{ status: string }>('/mfg/requests'), get<{ status: string }>('/mfg/charts'), get<{ status: string }>('/mfg/batches'), get<{ status: string }>('/mfg/packing'), get<{ stage: string; status?: string }>('/vehicle-trips?open=1'),
+      const [charts, batches, packing, trips] = await Promise.all([
+        get<{ status: string }>('/mfg/charts'), get<{ status: string }>('/mfg/batches'), get<{ status: string }>('/mfg/packing'), get<{ stage: string; status?: string }>('/vehicle-trips?open=1'),
       ]);
       setCounts({
-        chain: `${open(req, 'requested', 'acknowledged')} requests, ${open(charts, 'draft', 'submitted', 'approved', 'issued')} charts, ${open(batches, 'open')} batches open`,
+        chain: `${open(charts, 'draft', 'submitted', 'approved', 'issued')} charts, ${open(batches, 'open')} batches open`,
         packing: `${open(packing, 'open')} not posted`,
         vehicles: `${trips.length} inside`,
       });
     })();
   }, []);
   const tiles: Tile[] = [
-    { to: '/production/chain', title: ta ? 'உற்பத்தி வரிசை' : 'Production Chain', hint: ta ? 'கோரிக்கை, அட்டவணை, தொகுப்பு, இருப்பில் சேர்த்தல்' : 'Request, chart, batch and add to stock', count: counts.chain },
+    { to: '/production/chain', title: ta ? 'உற்பத்தி வரிசை' : 'Production Chain', hint: ta ? 'அட்டவணை, தொகுப்பு, இருப்பில் சேர்த்தல்' : 'Chart, batch and add to stock', count: counts.chain },
     { to: '/production/packing', title: ta ? 'பேக்கிங்' : 'Packing', hint: ta ? 'பைகள், வெடிப்பு, ஃபிலிம் மற்றும் கிரேட்கள்' : 'Pouches, burst, film and crates', count: counts.packing },
     { to: '/production/separation', title: ta ? 'பிரித்தல்' : 'Separation', hint: ta ? 'முழு பால் → ஸ்கிம் பால் மற்றும் கிரீம்' : 'Whole milk to skim milk and cream' },
     { to: '/production/vehicles', title: ta ? 'வாகனப் பயணங்கள்' : 'Vehicle Trips', hint: ta ? 'அனுப்புதல் மற்றும் கொள்முதல், எடை அளவீடு' : 'Dispatch and purchase vehicles with weighment', count: counts.vehicles },
