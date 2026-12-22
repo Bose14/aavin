@@ -89,6 +89,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
   const [entryDate, setEntryDate] = useState(() => getLocalTodayIso());
   const [entryTime, setEntryTime] = useState(nowTime);
   const [outletSeal, setOutletSeal] = useState('');
+  const [chosenRoute, setChosenRoute] = useState('');
   const [milkType, setMilkType] = useState(MILK_TYPES[0]);
   const [vehicleStatus, setVehicleStatus] = useState('');
   const [delayReason, setDelayReason] = useState('');
@@ -176,6 +177,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     return { litres, fat: fb ? fat / fb : null, snf: sb ? snf / sb : null };
   }, [lines]);
 
+  // routes are named after BMCs; until one is picked it is the first BMC on the note
+  const routeName = chosenRoute || bmcs.find((b) => b.id === lines[0]?.bmc_id)?.name || '';
+
   // a BMC has already sent this tanker's note: the gate only confirms the arrival (Vehicle Entry), it does not type the note again
   const sentByBmc = !isBmc && !!tanker?.has_active_trip && !tanker.is_at_plant;
   const overCapacity = !!tanker && tanker.total_capacity > 0 && totals.litres > tanker.total_capacity;
@@ -208,7 +212,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
         cell_key: c.cell, quantity_litres: c.qty, fat_pct: c.fat, snf_pct: c.snf, temperature: c.temp,
         cob: c.cob, manhole_seal_no: c.manhole, valve_seal_no: c.valve,
       })),
-      route_name: bmcs.find((b) => b.id === lines[0]?.bmc_id)?.name ?? '',
+      route_name: routeName,
       client_request_id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       lines: lines.map((l) => ({
         bmc_id: l.bmc_id,
@@ -261,6 +265,11 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                 <div><label style={label}>DC No (serial no) *</label><input style={input} value={dcNumber} onChange={(e) => setDcNumber(e.target.value)} required placeholder="e.g. 008081" /></div>
                 <div><label style={label}>Dispatch date *</label><input style={input} type="date" value={dispatchDate} onChange={(e) => setDispatchDate(e.target.value)} required /></div>
                 <div><label style={label}>Dispatch time{isBmc ? ' *' : ''}</label><input style={input} type="time" value={dispatchTime} onChange={(e) => setDispatchTime(e.target.value)} required={isBmc} /></div>
+                <div>
+                  <label style={label}>Tanker route</label>
+                  <SearchSelect value={routeName} onChange={setChosenRoute} placeholder="Select route…"
+                    options={toOptions(bmcs, (b) => b.name, (b) => `${b.name} (${b.bmc_code})`)} />
+                </div>
                 {(destinations.length > 0 || isAdmin) && (
                   <div>
                     <label style={label}>Destination {destinations.length > 0 && '*'} {isAdmin && <InlineAddDestination onCreated={(d) => { setDestinations((l) => [...l, d]); setDestinationId(d.id); }} />}</label>
@@ -304,26 +313,26 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                     {lines.length > 1 && <button type="button" className="btn-secondary btn-sm" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Remove</button>}
                   </div>
                   <div style={{ overflowX: 'auto', marginTop: 8 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
-                      <thead><tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left' }}>
-                        {['Cell', 'Milk (Litres)', 'Fat %', 'SNF %', 'Temp °C', 'COB', 'Manhole seal', 'Valve seal', ''].map((h) => <th key={h} style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>{h}</th>)}
+                    <table className="data-grid data-grid--tight">
+                      <thead><tr>
+                        {['Cell', 'Milk (Litres)', 'Fat %', 'SNF %', 'Temp °C', 'COB', 'Manhole seal', 'Valve seal', ''].map((h) => <th key={h} className="l">{h}</th>)}
                       </tr></thead>
                       <tbody>
                         {line.rows.map((c, r) => (
-                          <tr key={r} style={{ borderTop: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: 3 }}>
+                          <tr key={r}>
+                            <td className="l">
                               <select style={{ ...input, minWidth: 120, fontWeight: 700 }} value={c.cell} onChange={(e) => setRow(i, r, { cell: e.target.value })}>
                                 {cellKeys.map((k) => <option key={k} value={k} disabled={k !== c.cell && line.rows.some((x) => x.cell === k)}>{CELL_LABEL[k]}</option>)}
                               </select>
                             </td>
-                            <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} type="number" min="0" step="0.01" value={c.qty} onChange={(e) => setRow(i, r, { qty: e.target.value })} placeholder="—" /></td>
-                            <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="15" step="0.01" value={c.fat} onChange={(e) => setRow(i, r, { fat: e.target.value })} /></td>
-                            <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="15" step="0.01" value={c.snf} onChange={(e) => setRow(i, r, { snf: e.target.value })} /></td>
-                            <td style={{ padding: 3 }}><input style={{ ...input, width: 70 }} type="number" min="0" max="100" step="0.1" value={c.temp} onChange={(e) => setRow(i, r, { temp: e.target.value })} /></td>
-                            <td style={{ padding: 3 }}><select style={{ ...input, width: 100 }} value={c.cob} onChange={(e) => setRow(i, r, { cob: e.target.value as CellForm['cob'] })}><option value="">—</option><option>Negative</option><option>Positive</option></select></td>
-                            <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} value={c.manhole} onChange={(e) => setRow(i, r, { manhole: e.target.value })} /></td>
-                            <td style={{ padding: 3 }}><input style={{ ...input, minWidth: 90 }} value={c.valve} onChange={(e) => setRow(i, r, { valve: e.target.value })} /></td>
-                            <td style={{ padding: 3 }}>{line.rows.length > 1 && <button type="button" className="btn-secondary btn-sm" onClick={() => removeRow(i, r)} aria-label="Remove cell">✕</button>}</td>
+                            <td className="l"><input style={{ ...input, minWidth: 90 }} type="number" min="0" step="0.01" value={c.qty} onChange={(e) => setRow(i, r, { qty: e.target.value })} placeholder="—" /></td>
+                            <td className="l"><input style={{ ...input, width: 70 }} type="number" min="0" max="15" step="0.01" value={c.fat} onChange={(e) => setRow(i, r, { fat: e.target.value })} /></td>
+                            <td className="l"><input style={{ ...input, width: 70 }} type="number" min="0" max="15" step="0.01" value={c.snf} onChange={(e) => setRow(i, r, { snf: e.target.value })} /></td>
+                            <td className="l"><input style={{ ...input, width: 70 }} type="number" min="0" max="100" step="0.1" value={c.temp} onChange={(e) => setRow(i, r, { temp: e.target.value })} /></td>
+                            <td className="l"><select style={{ ...input, width: 100 }} value={c.cob} onChange={(e) => setRow(i, r, { cob: e.target.value as CellForm['cob'] })}><option value="">—</option><option>Negative</option><option>Positive</option></select></td>
+                            <td className="l"><input style={{ ...input, minWidth: 90 }} value={c.manhole} onChange={(e) => setRow(i, r, { manhole: e.target.value })} /></td>
+                            <td className="l"><input style={{ ...input, minWidth: 90 }} value={c.valve} onChange={(e) => setRow(i, r, { valve: e.target.value })} /></td>
+                            <td className="l">{line.rows.length > 1 && <button type="button" className="btn-secondary btn-sm" onClick={() => removeRow(i, r)} aria-label="Remove cell">✕</button>}</td>
                           </tr>
                         ))}
                       </tbody>

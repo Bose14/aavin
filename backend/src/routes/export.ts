@@ -5,7 +5,7 @@ import * as XLSX from '../lib/spreadsheet';
 import { supabase } from '../supabase';
 import { fetchTrip, fetchTrips } from '../lib/tripStore';
 import { ensureAcknowledgements } from '../lib/ack';
-import { buildAckWorkbook, loadAckDays } from '../lib/milkAckData';
+import { ackSheetTable, buildAckWorkbook, loadAckDays } from '../lib/milkAckData';
 import { MAX_DOWNLOAD_DAYS } from '../lib/bmcReceiptsData';
 import { periodSheetName } from '../lib/sheetName';
 import { buildMilkAckRows, buildGroupedAckRows, buildAckSummary, ackTitle, ACK_COLUMNS } from '../lib/milkAckReport';
@@ -263,6 +263,9 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
   }
   const dairyUnitId = req.profile.dairy_unit_id;
 
+  // format=json: the same statement as columns and rows, to view before downloading
+  const asTable = (columns: string[], rows: Array<Record<string, unknown>>) => ({ columns, rows: rows.map((r) => columns.map((c) => r[c] ?? '')) });
+
   // The date-wise Excel is the MILK ACK statement layout (same file as the BMC > Milk Ack Report page).
   if (!group && format !== 'csv') {
     const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
@@ -271,6 +274,10 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
       return;
     }
     try {
+      if (format === 'json') {
+        res.json(ackSheetTable(await loadAckDays(dairyUnitId, from, to, 'dispatch')));
+        return;
+      }
       const [ackDays, unit] = await Promise.all([
         loadAckDays(dairyUnitId, from, to, 'dispatch'),
         supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
@@ -319,6 +326,13 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
     } else {
       ws = { rows: buildMilkAckRows(viewRows, formatDateDDMMYYYY), columns: [...ACK_COLUMNS] as string[], title: heading, highlightRow: isTotal };
       XLSX.book_append_sheet(wb, ws, 'Milk ACK');
+    }
+
+    if (format === 'json') {
+      // grouped views: the summary first, then the grouped lines
+      const summary = buildAckSummary(viewRows, group!);
+      res.json({ ...asTable([...ACK_COLUMNS], ws.rows), summary: asTable(summary.columns, summary.rows) });
+      return;
     }
 
     const baseName = `Milk_ACK${group ? `_${group}_wise` : ''}_${buildRangeTag(from, to)}`;

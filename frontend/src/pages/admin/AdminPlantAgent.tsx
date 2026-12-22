@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { formatDateTimeDDMMYYYY, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { formatDateTimeDDMMYYYY, getLocalTodayIso, triggerBlobDownload, viewPdfInTab } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
@@ -50,6 +50,15 @@ export default function AdminPlantAgent() {
     try { await api.post(id ? `/plant-agent/files/${id}/remap` : '/plant-agent/files/remap-all'); void load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not map again.')); }
   };
 
+  // PDFs open in a new tab; CSV and text files are shown here as plain text
+  const [viewing, setViewing] = useState<{ name: string; text: string } | null>(null);
+  const view = async (r: InboxFile) => {
+    const url = `/plant-agent/files/${r.id}/download`;
+    if (/\.pdf$/i.test(r.file_name)) { await viewPdfInTab(url); return; }
+    const res = await api.get<Blob>(url, { responseType: 'blob' });
+    setViewing({ name: r.file_name, text: await res.data.text() });
+  };
+
   const site = window.location.origin;
   const apiUrl = String(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
   const command = made && watch.trim()
@@ -72,6 +81,7 @@ export default function AdminPlantAgent() {
     { key: 'status', header: 'Status', render: (r) => STATUS.find((s) => s.value === r.status)?.label ?? r.status, sortValue: (r) => r.status },
     { key: 'msg', header: 'Note', render: (r) => r.message ?? '' },
     { key: 'act', header: '', render: (r) => (<span style={{ display: 'flex', gap: 6 }}>
+      {/\.(pdf|csv|txt)$/i.test(r.file_name) && <button className="btn btn-secondary btn-sm" onClick={() => void view(r).catch((err) => setError(getApiErrorMessage(err, 'Could not open the file.')))}>View</button>}
       <button className="btn btn-secondary btn-sm" onClick={() => void triggerBlobDownload(`/plant-agent/files/${r.id}/download`, {}, r.file_name).catch((err) => setError(getApiErrorMessage(err, 'Could not download.')))}>Download</button>
       {r.status !== 'mapped' && <button className="btn btn-secondary btn-sm" onClick={() => void remap(r.id)}>Map again</button>}
     </span>) },
@@ -113,6 +123,12 @@ export default function AdminPlantAgent() {
         onClearFilters={() => { setFrom(''); setTo(''); setStatus('all'); }}
         filtersActive={from !== '' || to !== '' || status !== 'all'}
         loading={loading} rows={files} columns={fileCols} getRowKey={(r) => String(r.id)} paginate={false} dense searchPlaceholder="Search file name" emptyMessage="No file received yet." />
+      {viewing && (
+        <div className="card" style={{ padding: 12, margin: '8px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><strong>{viewing.name}</strong><button type="button" className="btn btn-secondary btn-sm" onClick={() => setViewing(null)}>Close</button></div>
+          <pre style={{ maxHeight: 420, overflow: 'auto', fontSize: '0.8rem', marginTop: 8 }}>{viewing.text}</pre>
+        </div>
+      )}
       <button className="btn btn-secondary" style={{ marginTop: 8 }} onClick={() => void remap()}>Map all unmapped files again</button>
       <ConfirmDialog open={revoke != null} title="Switch off agent" message={`Switch off “${revoke?.name ?? ''}”? That PC stops sending files until a new agent is installed.`} confirmLabel="Yes, switch off" danger onConfirm={() => void doRevoke()} onCancel={() => setRevoke(null)} />
     </Page>

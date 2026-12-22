@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import TankerDetailsModal from '../../components/TankerDetailsModal';
 import api from '../../lib/api';
 import { cachedGet, STALE } from '../../lib/cachedGet';
@@ -70,6 +71,7 @@ function ackRange(preset: Exclude<DatePreset, 'custom'>): { from: string; to: st
 }
 
 export default function AdminTankerRecords() {
+  const navigate = useNavigate();
   const [detailTripId, setDetailTripId] = useState<string | null>(null);
   // Records and stats data
   const [records, setRecords] = useState<any[]>([]);
@@ -473,7 +475,16 @@ export default function AdminTankerRecords() {
           { key: 'from', label: ta ? 'தொடக்கம்' : 'From', type: 'date', value: customFrom, onChange: setCustomFrom, max: customTo || undefined, hidden: datePreset !== 'custom' },
           { key: 'to', label: ta ? 'முடிவு' : 'To', type: 'date', value: customTo, onChange: setCustomTo, min: customFrom || undefined, hidden: datePreset !== 'custom' },
         ]}
-        filterActions={(
+        filterActions={(<>
+          <button
+            type="button"
+            onClick={() => navigate(`/admin/milk-ack?from=${fromDate}&to=${toDate}`)}
+            disabled={!fromDate || !toDate || fromDate > toDate}
+            className="btn btn-secondary btn-sm"
+            style={{ width: 'auto' }}
+          >
+            {ta ? 'அறிக்கையைப் பார்' : 'View Milk ACK Report'}
+          </button>
           <button
             type="button"
             onClick={handleExportMilkAck}
@@ -484,7 +495,7 @@ export default function AdminTankerRecords() {
           >
             {ta ? 'பால் ஒப்புகை அறிக்கை (.xlsx)' : 'Milk ACK Report (.xlsx)'}
           </button>
-        )}
+        </>)}
         loading={loading}
         rows={loading ? [] : tableRows}
         columns={columns}

@@ -9,6 +9,7 @@ import { buildAckWorkbook, loadAckDays } from '../lib/milkAckData';
 import { buildDmr, buildDmrWorkbook } from '../lib/bmcDmr';
 import { listNorms } from '../lib/normStore';
 import { validateNorm } from '../lib/norms';
+import { ackFilterOptions, ackFilters, filterAckDays } from '../lib/milkAck';
 import { periodSheetName } from '../lib/sheetName';
 import { fail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
@@ -58,7 +59,8 @@ router.get('/ack', async (req, res) => {
   const bad = validateRange(from, to);
   if (bad) { res.status(400).json({ error: bad }); return; }
   try {
-    res.json({ days: await loadAckDays(req.profile.dairy_unit_id, from!, to!, 'dispatch') });
+    const all = await loadAckDays(req.profile.dairy_unit_id, from!, to!, 'dispatch');
+    res.json({ days: filterAckDays(all, ackFilters(req.query)), options: ackFilterOptions(all) });
   } catch (err) {
     fail(res, req, err);
   }
@@ -77,7 +79,7 @@ router.get('/ack/xlsx', async (req, res) => {
     ]);
     const title = `${String(unit.data?.name ?? '').toUpperCase()} UNION - MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${from} TO ${to}`;
     const sheet = periodSheetName(from!, to!);
-    const file = await buildAckWorkbook(days, title, sheet);
+    const file = await buildAckWorkbook(filterAckDays(days, ackFilters(req.query)), title, sheet);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="Milk_Ack_${from}_to_${to}.xlsx"`);
     res.send(file);

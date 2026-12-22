@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { cachedGet } from '../../lib/cachedGet';
-import { formatDateDDMMYYYY, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { formatDateDDMMYYYY, getLocalTodayIso, triggerBlobDownload, viewPdfInTab } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
+import { DataTable } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { useTranslation } from '../../context/LanguageContext';
@@ -14,18 +15,29 @@ const ACK_GROUPS: { id: AckGroup; label: string; hint: string }[] = [
   { id: 'tanker', label: 'Tanker-wise', hint: 'Grouped by tanker, with a total per tanker' },
 ];
 
+interface SheetTable { columns: string[]; rows: (string | number)[][] }
+type SheetView = SheetTable & { summary?: SheetTable };
 interface AckPdfRow {
-  sno: number | null;
-  tanker: string;
-  dc: string;
-  bmc: string;
-  cell: string;
-  sent_qty: number | null;
-  sent_fat: number | null;
-  sent_snf: number | null;
-  ack_qty: number | null;
-  ack_fat: number | null;
-  ack_snf: number | null;
+  is_total: boolean; tanker: string; inv_no: string; name: string; dest: string; route: string;
+  qty: number; fat: number; snf: number; ack_qty: number | null; ack_fat: number | null; ack_snf: number | null;
+}
+
+const cellText = (v: string | number) => (typeof v === 'number' ? v.toLocaleString('en-IN', { maximumFractionDigits: 4 }) : v);
+
+/** The statement on screen, with the same columns as the Excel file. */
+function SheetTableView({ table }: { table: SheetTable }) {
+  return (
+    <DataTable
+      rows={table.rows.map((cells, i) => ({ cells, i }))}
+      columns={table.columns.map((header, c) => ({ key: `${c}-${header}`, header, render: (r: { cells: (string | number)[] }) => cellText(r.cells[c]) }))}
+      getRowKey={(r) => String(r.i)}
+      getRowClassName={(r) => (r.cells.some((v) => /^(TOTAL|GRAND TOTAL)/.test(String(v))) ? 'dt-row-total' : '')}
+      searchable={false}
+      paginate={false}
+      dense
+      emptyMessage="No entries for these dates."
+    />
+  );
 }
 
 function MilkAckReportPage() {
@@ -35,10 +47,32 @@ function MilkAckReportPage() {
   const [from, setFrom] = useState(() => `${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
   const [group, setGroup] = useState<AckGroup>('date');
-  const [busy, setBusy] = useState<'' | 'xlsx' | 'pdf'>('');
+  const [busy, setBusy] = useState<'' | 'view' | 'xlsx' | 'pdf'>('');
   const [error, setError] = useState('');
 
   const invalid = !from || !to || from > to;
+
+  // the view belongs to the dates and grouping it was loaded for
+  const viewKey = `${from}|${to}|${group}`;
+  const [view, setView] = useState<{ key: string; data: SheetView } | null>(null);
+  const groupParams: Record<string, string> = group === 'date' ? {} : { group };
+
+  const loadView = async () => {
+    const res = await cachedGet<SheetView>('/export/milk-ack', { from, to, format: 'json', ...groupParams });
+    return res.data;
+  };
+
+  const showView = async () => {
+    setBusy('view');
+    setError('');
+    try {
+      setView({ key: viewKey, data: await loadView() });
+    } catch {
+      setError('Could not load the report. Please try again.');
+    } finally {
+      setBusy('');
+    }
+  };
 
   const downloadExcel = async () => {
     setBusy('xlsx');
@@ -61,32 +95,26 @@ function MilkAckReportPage() {
     setBusy('pdf');
     setError('');
     try {
-      const res = await cachedGet<{ days: { date: string; rows: AckPdfRow[] }[] }>('/receipts/ack', { from, to });
-      const flatRows: (string | number | null)[][] = [];
-      for (const day of res.data.days || []) {
-        for (const r of day.rows || []) {
-          flatRows.push([
-            formatDateDDMMYYYY(day.date),
-            r.tanker,
-            r.dc,
-            r.bmc,
-            r.cell,
-            r.sent_qty != null ? r.sent_qty.toFixed(0) : '—',
-            r.sent_fat != null ? r.sent_fat.toFixed(2) : '—',
-            r.sent_snf != null ? r.sent_snf.toFixed(2) : '—',
-            r.ack_qty != null ? r.ack_qty.toFixed(0) : '—',
-            r.ack_fat != null ? r.ack_fat.toFixed(2) : '—',
-            r.ack_snf != null ? r.ack_snf.toFixed(2) : '—',
-          ]);
-        }
+      const file = `Milk_ACK_Analytical_${from}_to_${to}.pdf`;
+      const subtitle = `Period: ${formatDateDDMMYYYY(from)} to ${formatDateDDMMYYYY(to)}`;
+      if (group === 'date') {
+        const res = await cachedGet<{ days: { date: string; rows: AckPdfRow[] }[] }>('/receipts/ack', { from, to });
+        const num = (v: number | null, dp: number) => (v == null ? '' : v.toFixed(dp));
+        downloadTableAsPdf({
+          title: 'Milk ACK (Analytical) Report (DATE-WISE)',
+          subtitle,
+          headers: ['Date', 'Route', 'Dest', 'Tanker', 'Inv no', 'BMC', 'Sent (L)', 'S.Fat%', 'S.SNF%', 'Ack (L)', 'A.Fat%', 'A.SNF%'],
+          rows: (res.data.days || []).flatMap((day) => day.rows.map((r) => [
+            formatDateDDMMYYYY(day.date), r.route, r.dest, r.tanker, r.inv_no, r.name,
+            num(r.qty, 0), num(r.fat, 2), num(r.snf, 2), num(r.ack_qty, 0), num(r.ack_fat, 2), num(r.ack_snf, 2),
+          ])),
+          filename: file,
+        });
+      } else {
+        // the grouped PDF carries the summary (one line per team / BMC / tanker)
+        const summary = (await loadView()).summary ?? { columns: [], rows: [] };
+        downloadTableAsPdf({ title: `Milk ACK (Analytical) Report (${group.toUpperCase()}-WISE)`, subtitle, headers: summary.columns, rows: summary.rows, filename: file });
       }
-      downloadTableAsPdf({
-        title: `Milk ACK (Analytical) Report (${group.toUpperCase()}-WISE)`,
-        subtitle: `Period: ${formatDateDDMMYYYY(from)} to ${formatDateDDMMYYYY(to)}`,
-        headers: ['Date', 'Tanker', 'DC No', 'BMC', 'Cell', 'Sent (L)', 'S.Fat%', 'S.SNF%', 'Ack (L)', 'A.Fat%', 'A.SNF%'],
-        rows: flatRows,
-        filename: `Milk_ACK_Analytical_${from}_to_${to}.pdf`,
-      });
     } catch {
       setError('Could not generate the PDF report. Please try again.');
     } finally {
@@ -119,6 +147,9 @@ function MilkAckReportPage() {
           </select>
         </label>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="rp-pdf" onClick={() => void showView()} disabled={invalid || !!busy}>
+            {busy === 'view' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'பார்' : 'View')}
+          </button>
           <button type="button" className="rp-pdf" onClick={() => void downloadExcel()} disabled={invalid || !!busy}>
             {busy === 'xlsx' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}
           </button>
@@ -134,6 +165,8 @@ function MilkAckReportPage() {
 
       {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
       {error && <ErrorBanner message={error} />}
+      {view?.key === viewKey && view.data.summary && <><h3 style={{ fontSize: '0.95rem', margin: '0 0 6px' }}>Summary</h3><SheetTableView table={view.data.summary} /></>}
+      {view?.key === viewKey && <SheetTableView table={view.data} />}
     </Page>
   );
 }
@@ -185,6 +218,14 @@ function ReconciliationReportPage() {
           type="button"
           className="rp-pdf"
           style={{ marginLeft: 'auto' }}
+          onClick={() => void viewPdfInTab('/export/recon-report', { from, to }).catch(() => setError('Could not open the report. Allow pop-ups for this site and try again.'))}
+          disabled={invalid || busy}
+        >
+          {ta ? 'பார்' : 'View'}
+        </button>
+        <button
+          type="button"
+          className="rp-pdf"
           onClick={() => void downloadPdf()}
           disabled={invalid || busy}
         >

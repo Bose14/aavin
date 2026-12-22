@@ -20,6 +20,8 @@ export interface AckInput {
   dest: string;
   tanker: string;
   inv_no: string;
+  /** DC number (serial no) of the despatch note; shown on the tanker TOTAL line */
+  serial?: string;
   qty: number; // litres sent
   fat: number;
   snf: number;
@@ -44,6 +46,7 @@ export interface AckRow {
   dest: string;
   tanker: string;
   inv_no: string;
+  serial?: string;
   // Sent (Dmr / Inv)
   qty: number; fat: number; snf: number; lit_fat: number; lit_snf: number;
   kg: number; sg: number; kg_fat: number; kg_snf: number;
@@ -100,7 +103,7 @@ export function computeAckRow(i: AckInput, groupQty: number, norms: AckNorms = D
   const kg = i.qty * sg;
   const base = {
     is_total: false, date: i.date, shift: i.shift, kind: i.kind, route: i.route, milk_type: i.milk_type,
-    team: i.team, code: i.code, name: i.name, dest: i.dest, tanker: i.tanker, inv_no: i.inv_no,
+    team: i.team, code: i.code, name: i.name, dest: i.dest, tanker: i.tanker, inv_no: i.inv_no, serial: i.serial ?? '',
     qty: i.qty, fat: i.fat, snf: i.snf,
     lit_fat: (i.qty * i.fat) / 100, lit_snf: (i.qty * i.snf) / 100,
     kg, sg, kg_fat: (kg * i.fat) / 100, kg_snf: (kg * i.snf) / 100,
@@ -167,7 +170,8 @@ export function totalRow(rows: AckRow[], label: { date: string; route: string; m
   const ackOrNull = (v: number) => (anyAck ? v : null);
   return {
     is_total: true, date: label.date, shift: '', kind: '', route: label.route, milk_type: label.milk_type,
-    team: '', code: null, name: 'TOTAL', dest: label.dest, tanker: label.tanker, inv_no: '',
+    team: '', code: null, name: 'TOTAL', dest: label.dest, tanker: label.tanker,
+    inv_no: [...new Set(rows.map((r) => r.serial).filter(Boolean))].join('/'),
     qty: q, fat: q > 0 ? (sums.lit_fat / q) * 100 : 0, snf: q > 0 ? (sums.lit_snf / q) * 100 : 0,
     lit_fat: sums.lit_fat, lit_snf: sums.lit_snf,
     kg: sums.kg, sg: q > 0 ? round(sums.kg / q, 4) : 0, kg_fat: sums.kg_fat, kg_snf: sums.kg_snf,
@@ -254,4 +258,51 @@ export function mergeInvoiceLines(rows: AckInput[]): AckInput[] {
     fat: row.qty > 0 ? Math.round((fatL / row.qty) * 100) / 100 : row.fat,
     snf: row.qty > 0 ? Math.round((snfL / row.qty) * 100) / 100 : row.snf,
   }));
+}
+
+/** Columns of the statement that can be filtered. */
+export const ACK_FILTER_KEYS = ['shift', 'kind', 'route', 'milk_type', 'team', 'code', 'name', 'dest', 'tanker', 'inv_no'] as const;
+export type AckFilterKey = (typeof ACK_FILTER_KEYS)[number];
+export type AckFilters = Partial<Record<AckFilterKey, string>>;
+export type AckFilterOptions = Record<AckFilterKey, string[]>;
+
+/** Picks the filter values out of a query string. */
+export function ackFilters(query: Record<string, unknown>): AckFilters {
+  const out: AckFilters = {};
+  for (const k of ACK_FILTER_KEYS) if (typeof query[k] === 'string' && query[k]) out[k] = query[k] as string;
+  return out;
+}
+
+/** The distinct values of every filterable column, for the dropdowns. */
+export function ackFilterOptions(days: AckDay[]): AckFilterOptions {
+  const rows = days.flatMap((d) => d.rows).filter((r) => !r.is_total);
+  return Object.fromEntries(ACK_FILTER_KEYS.map((k) => [
+    k, [...new Set(rows.map((r) => String(r[k] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+  ])) as AckFilterOptions;
+}
+
+/**
+ * Keeps the lines matching every filter and re-adds each TOTAL line from what is left. A line keeps the figures it had
+ * on the full tanker (the 30 kg allowance stays shared by all the milk on board).
+ */
+export function filterAckDays(days: AckDay[], filters: AckFilters): AckDay[] {
+  const active = Object.entries(filters) as Array<[AckFilterKey, string]>;
+  if (active.length === 0) return days;
+  const match = (r: AckRow) => active.every(([k, v]) => String(r[k] ?? '') === v);
+  return days.map((day) => {
+    const rows: AckRow[] = [];
+    let group: AckRow[] = [];
+    for (const r of day.rows) {
+      if (r.is_total) {
+        if (group.length) rows.push(...group, totalRow(group, r));
+        group = [];
+      } else if (match(r)) {
+        // CC lines without a route never have a TOTAL line
+        if (!r.route && r.kind !== 'BMC') rows.push(r);
+        else group.push(r);
+      }
+    }
+    rows.push(...group);
+    return { date: day.date, rows };
+  }).filter((d) => d.rows.length > 0);
 }

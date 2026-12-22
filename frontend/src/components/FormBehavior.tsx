@@ -5,7 +5,8 @@ import { ConfirmDialog } from './UiPrimitives';
  * Behaviour shared by every form, installed once (App.tsx) so no page has to repeat it:
  *  1. Enter in a field moves to the next field of the same form; Enter in the last field submits.
  *  2. Submitting a form asks for confirmation first (`data-no-confirm` on a <form> opts out; the login form does).
- *  3. Decimal number inputs keep at most 2 decimals (more only where the input's own `step` is finer, e.g. 0.00001).
+ *  3. Left / Right arrow moves to the previous / next field once the cursor is at that end of the text.
+ *  4. Decimal number inputs keep at most 2 decimals (more only where the input's own `step` is finer, e.g. 0.00001).
  */
 
 const FIELD = 'input, select, textarea';
@@ -36,13 +37,33 @@ function usable(el: HTMLElement): boolean {
   return el.offsetParent !== null;
 }
 
-/** The field after `from` inside its form (or entry grid), or null when it is the last one. */
-export function nextField(from: HTMLElement): HTMLElement | null {
-  const scope = from.closest('form') ?? from.closest('.data-grid');
+/** The field after (step 1) or before (step -1) `from` inside its form, entry grid or dialog; null at either end. */
+export function nextField(from: HTMLElement, step: 1 | -1 = 1): HTMLElement | null {
+  const scope = from.closest('form') ?? from.closest('.data-grid') ?? from.closest('[role="dialog"]');
   if (!scope) return null;
   const fields = Array.from(scope.querySelectorAll<HTMLElement>(FIELD)).filter((f) => f === from || usable(f));
   const at = fields.indexOf(from);
-  return at >= 0 && at < fields.length - 1 ? fields[at + 1] : null;
+  return at >= 0 ? fields[at + step] ?? null : null;
+}
+
+/** Date and time boxes use Left / Right to move between their own parts. */
+const PART_TYPES = ['date', 'time', 'datetime-local', 'month', 'week'];
+
+/** Whether an arrow press should leave this field rather than move the cursor inside it. */
+export function arrowLeaves(type: string, value: string, start: number | null, end: number | null, step: 1 | -1): boolean {
+  if (PART_TYPES.includes(type) || SKIP_TYPES.has(type)) return false;
+  // number boxes do not report a cursor position, so the arrow always moves on
+  if (start == null || end == null) return type === 'number' || type === 'select-one' || value === '';
+  if (start === 0 && end === value.length) return true; // empty, or all selected
+  if (start !== end) return false;
+  return step === 1 ? end === value.length : start === 0;
+}
+
+function focusField(next: HTMLElement) {
+  next.focus();
+  if (next instanceof HTMLInputElement && !PART_TYPES.includes(next.type)) {
+    try { next.select(); } catch { /* some input types cannot select */ }
+  }
 }
 
 export default function FormBehavior() {
@@ -52,17 +73,20 @@ export default function FormBehavior() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target;
-      if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) return;
+      if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement)) return;
       if (el instanceof HTMLInputElement && SKIP_TYPES.has(el.type)) return;
-      const next = nextField(el);
-      if (!next) return; // last field: the browser submits the form
+      let step: 1 | -1 = 1;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        step = e.key === 'ArrowRight' ? 1 : -1;
+        const text = el instanceof HTMLSelectElement ? null : el;
+        if (!arrowLeaves(el.type, el.value, text?.selectionStart ?? null, text?.selectionEnd ?? null, step)) return;
+      } else if (e.key !== 'Enter' || el instanceof HTMLTextAreaElement) return;
+      const next = nextField(el, step);
+      if (!next) return; // last field: Enter submits the form
       e.preventDefault();
-      next.focus();
-      if (next instanceof HTMLInputElement && typeof next.select === 'function' && !['date', 'time', 'datetime-local', 'month', 'week'].includes(next.type)) {
-        try { next.select(); } catch { /* some input types cannot select */ }
-      }
+      focusField(next);
     };
 
     const onSubmit = (e: SubmitEvent) => {
