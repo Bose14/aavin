@@ -41,7 +41,7 @@ const ackPath = fileURLToPath(new URL('../dist/lib/milkAckData.js', import.meta.
 req.cache[ackPath] = { id: ackPath, filename: ackPath, loaded: true, exports: { loadAckDays: async () => [{ date: '2026-12-01', rows: ackRows }] } };
 const { syncWholeMilkStock } = req('../dist/lib/mfgAckStock.js');
 
-const ack = (over) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'TN1', ack_qty: 1000, ack_kg: 1028, ack_kg_fat: 44, ack_kg_snf: 85, ...over });
+const ack = (over) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'TN1', qty: 1000, kg: 1028, kg_fat: 44, kg_snf: 85, ack_qty: 1, ack_kg: 1, ack_kg_fat: 1, ack_kg_snf: 1, ...over });
 const balance = () => db.mfg_stock_ledger.reduce((s, r) => s + Number(r.qty_kg), 0);
 
 test('nothing is added until Whole Milk has an opening', async () => {
@@ -68,7 +68,7 @@ test('with an opening of 0, acknowledged milk becomes Whole Milk stock; running 
   assert.equal(await syncWholeMilkStock('6', true), 0); // nothing new
   assert.equal(db.mfg_stock_ledger.length, 2);
 
-  ackRows = [ack({}), ack({ tanker: 'TN2', ack_qty: 500, ack_kg: 514, ack_kg_fat: 22, ack_kg_snf: 42.5 })];
+  ackRows = [ack({}), ack({ tanker: 'TN2', qty: 500, kg: 514, kg_fat: 22, kg_snf: 42.5 })];
   assert.equal(await syncWholeMilkStock('6', true), 1);
   assert.equal(Math.round(balance() * 1000) / 1000, 1542);
   assert.equal(db.mfg_stock_ledger.length, 3); // posted rows are never edited: the difference is a new row
@@ -84,7 +84,7 @@ test('a whole milk transfer to another dairy leaves the stock', async () => {
 
 test('a source day that is already closed is corrected on the first open day', async () => {
   db.mfg_day_close.push({ dairy_unit_id: '6', status: 'confirmed', close_date: '2026-12-01' });
-  ackRows = [ack({ ack_qty: 1100, ack_kg: 1130.8, ack_kg_fat: 48.4, ack_kg_snf: 93.5 }), ack({ tanker: 'TN2', ack_qty: 500, ack_kg: 514, ack_kg_fat: 22, ack_kg_snf: 42.5 })];
+  ackRows = [ack({ qty: 1100, kg: 1130.8, kg_fat: 48.4, kg_snf: 93.5 }), ack({ tanker: 'TN2', qty: 500, kg: 514, kg_fat: 22, kg_snf: 42.5 })];
   assert.equal(await syncWholeMilkStock('6', true), 1);
   const last = db.mfg_stock_ledger[db.mfg_stock_ledger.length - 1];
   assert.equal(last.note, 'ACK 2026-12-01');
