@@ -33,6 +33,9 @@ test('saving the indicator settings validates them and stores them for the unit'
   assert.equal(rows[0].dairy_unit_id, '6'); assert.equal(rows[0].updated_by, 'Admin');
   const back = await getScaleSettings('6');
   assert.equal(back.baud_rate, 4800); assert.equal(back.reverse_digits, true);
+  assert.equal(saved.end_char, ''); assert.equal(saved.consistency_count, 5); assert.equal(saved.dtr, true); assert.equal(saved.rts, false);
+  const more = await saveScaleSettings('6', 'Admin', { baud_rate: 9600, data_bits: 8, stop_bits: 1, parity: 'none', flow_control: 'none', end_char: '\\r', start_char: '\\x02', consistency_count: 100, receive_timeout_s: 30, dtr: true, rts: true });
+  assert.equal(more.end_char, '\\r'); assert.equal(more.consistency_count, 100); assert.equal(more.receive_timeout_s, 30); assert.equal(more.rts, true);
 });
 
 test('bad values are refused with a message, nothing is stored', async () => {
@@ -42,5 +45,7 @@ test('bad values are refused with a message, nothing is stored', async () => {
   await assert.rejects(saveScaleSettings('6', 'A', { ...base, data_bits: 6 }), /Data bits/);
   await assert.rejects(saveScaleSettings('6', 'A', { ...base, parity: 'mark' }), /Parity/);
   await assert.rejects(saveScaleSettings('6', 'A', { ...base, weight_pick: 9 }), /Weight number/);
+  await assert.rejects(saveScaleSettings('6', 'A', { ...base, consistency_count: 0 }), /Consistency count/);
+  await assert.rejects(saveScaleSettings('6', 'A', { ...base, end_char: 'x'.repeat(20) }), /End character/);
   assert.equal(rows.length, 0);
 });
