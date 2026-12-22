@@ -26,7 +26,21 @@ interface BmcOption { id: string; name: string; bmc_code: string; is_active?: bo
 
 interface CellForm { qty: string; fat: string; snf: string; temp: string; cob: '' | 'Negative' | 'Positive'; manhole: string; valve: string }
 interface CellRow extends CellForm { cell: string }
-interface LineForm { bmc_id: string; advice_no: string; rows: CellRow[] }
+interface LineForm { bmc_id: string; advice_no: string; dc_number?: string; rows: CellRow[] }
+
+/** GET /tanker/:id/dispatch — the stored note of a trip, as the edit form shows it. */
+interface StoredCell {
+  cell_key: string; quantity_litres: number; fat_pct: number | string | null; snf_pct: number | string | null;
+  temperature: number | string | null; cob: string | null; manhole_seal_no: string | null; valve_seal_no: string | null;
+}
+interface StoredNote {
+  tanker_number: string; cells: Array<{ cell_key: string }>; capacity_litres: number; route_name: string;
+  driver_name: string; driver_phone: string; dispatch_date: string; dispatch_time: string; has_arrival: boolean;
+  entry_date: string; entry_time: string; outlet_seal_no: string; milk_type: string; vehicle_status: string;
+  delay_reason: string; destination_id: string;
+  lines: Array<{ bmc_id: string; dc_number: string; advice_no: string; cells: StoredCell[] }>;
+}
+const str = (v: unknown) => (v == null ? '' : String(v));
 
 const CELL_LABEL: Record<string, string> = { FC: 'Front (FC)', MC: 'Middle (MC)', BC: 'Rear (RC)' };
 const MILK_TYPES = ['Raw Cow Milk', 'Skim Separated Milk'];
@@ -41,6 +55,16 @@ function to12h(value: string): string {
   const ap = h >= 12 ? 'PM' : 'AM';
   const hh = h % 12 === 0 ? 12 : h % 12;
   return `${String(hh).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ap}`;
+}
+/** "02:05 PM" or "14:05" -> "14:05" ('' when there is no time) */
+function to24h(value: string): string {
+  const m = value.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!m) return '';
+  const ap = (m[3] ?? '').toUpperCase();
+  let h = Number(m[1]);
+  if (ap === 'PM' && h < 12) h += 12;
+  if (ap === 'AM' && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${m[2]}`;
 }
 const nowTime = () => {
   const d = new Date();
@@ -64,14 +88,19 @@ interface Props {
   onSuccess: (message: string) => void;
   /** 'bmc': a BMC types its own note (one line, its own BMC, no arrival); default is the gate/admin copying a paper note. */
   mode?: 'gate' | 'bmc' | 'cc';
+  /** Admin correction of a recorded trip: the whole note is loaded, edited and written back. */
+  editTripId?: string;
 }
 
 /** One form for a BMC despatch note: the gate (or admin) copies it from the paper note when the tanker arrives. */
-export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }: Props) {
+export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', editTripId }: Props) {
   const { profile } = useAuth();
   const isBmc = mode === 'bmc';
   const isAdmin = !isBmc && (profile?.role || '').toLowerCase() === 'admin';
   const isCc = mode === 'cc' && isAdmin;
+  const isEdit = !!editTripId;
+  const [note, setNote] = useState<StoredNote | null>(null);
+  const [reason, setReason] = useState('');
   const [tankers, setTankers] = useState<TankerOption[]>([]);
   const [bmcs, setBmcs] = useState<BmcOption[]>([]);
   const [destinations, setDestinations] = useState<DestinationOption[]>([]);
@@ -99,9 +128,10 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     let alive = true;
     (async () => {
       try {
-        const [t, b, d] = await Promise.all([
+        const [t, b, d, stored] = await Promise.all([
           api.get<TankerOption[]>('/tanker/registered'), api.get('/bmcs'),
           api.get<DestinationOption[]>('/tanker/destinations').catch(() => ({ data: [] as DestinationOption[] })),
+          editTripId ? api.get<StoredNote>(`/tanker/${editTripId}/dispatch`) : null,
         ]);
         if (!alive) return;
         const dests = Array.isArray(d.data) ? d.data : [];
@@ -109,7 +139,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
         setDestinationId((cur) => cur || (dests.find((x) => x.is_default) ?? dests[0])?.id || '');
         setTankers(Array.isArray(t.data) ? t.data : []);
         const list = Array.isArray(b.data) ? b.data : (b.data?.bmcs ?? []);
-        setBmcs((list as BmcOption[]).filter((x) => x.is_active !== false));
+        const used = new Set(stored?.data.lines.map((l) => l.bmc_id) ?? []);
+        setBmcs((list as BmcOption[]).filter((x) => x.is_active !== false || used.has(String(x.id))));
+        if (stored) fill(stored.data);
       } catch (err) {
         if (alive) setError(getApiErrorMessage(err, 'Could not load tankers and BMCs.'));
       } finally {
@@ -117,7 +149,36 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
       }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [editTripId]);
+
+  /** Puts the stored note of a trip into the form. */
+  function fill(n: StoredNote) {
+    setNote(n);
+    const dcs = [...new Set(n.lines.map((l) => l.dc_number))];
+    setDcNumber(dcs.length === 1 ? dcs[0] : '');
+    setVehicle(n.tanker_number);
+    setDriverName(n.driver_name);
+    setDriverPhone(mobile10(n.driver_phone));
+    setDispatchDate(n.dispatch_date);
+    setDispatchTime(to24h(n.dispatch_time));
+    setEntryDate(n.entry_date);
+    setEntryTime(n.entry_time);
+    setOutletSeal(n.outlet_seal_no);
+    setChosenRoute(n.route_name);
+    setMilkType(n.milk_type);
+    setVehicleStatus(n.vehicle_status);
+    setDelayReason(n.delay_reason);
+    setDestinationId(n.destination_id);
+    setLines(n.lines.map((l) => ({
+      bmc_id: l.bmc_id,
+      advice_no: l.advice_no,
+      ...(dcs.length > 1 ? { dc_number: l.dc_number } : {}),
+      rows: l.cells.map((c) => ({
+        cell: c.cell_key, qty: str(c.quantity_litres), fat: str(c.fat_pct), snf: str(c.snf_pct), temp: str(c.temperature),
+        cob: (c.cob ?? '') as CellForm['cob'], manhole: str(c.manhole_seal_no), valve: str(c.valve_seal_no),
+      })),
+    })));
+  }
 
   // a tanker created from inside this form: refresh the list and pick it
   const addedTanker = async (vehicleNumber: string) => {
@@ -133,8 +194,12 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     return key ? tankers.find((t) => t.vehicle_number.toUpperCase().replace(/[^A-Z0-9]/g, '') === key) ?? null : null;
   }, [vehicle, tankers]);
 
-  // the cells offered are the ones this tanker was created with
-  const cellKeys = useMemo(() => tankerCellKeys(tanker), [tanker]);
+  // the cells offered are the ones this tanker was created with; a recorded trip keeps the cells it travelled with
+  const onStoredTanker = !!note && vehicle === note.tanker_number;
+  const cellKeys = useMemo(() => tankerCellKeys(onStoredTanker ? note : tanker), [tanker, note, onStoredTanker]);
+  const capacity = (onStoredTanker ? note.capacity_litres : tanker?.total_capacity) ?? 0;
+  // a trip whose BMCs sent their own notes has one DC number per BMC
+  const perLineDc = lines.some((l) => l.dc_number !== undefined);
   useEffect(() => {
     setLines((ls) => ls.map((l) => (l.rows.every((r) => cellKeys.includes(r.cell)) ? l : { ...l, rows: fitRowsToCells(l.rows, cellKeys) })));
   }, [cellKeys]);
@@ -144,7 +209,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     setVehicle(value);
     const key = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const t = key ? tankers.find((x) => x.vehicle_number.toUpperCase().replace(/[^A-Z0-9]/g, '') === key) : null;
-    if (t) {
+    if (t && !isEdit) {
       if (t.destination_id) setDestinationId(t.destination_id); // the destination this tanker normally takes milk to
       setDriverName((v) => v || t.driver_name || '');
       setDriverPhone((v) => v || mobile10(t.driver_phone || ''));
@@ -181,19 +246,20 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
   const routeName = chosenRoute || bmcs.find((b) => b.id === lines[0]?.bmc_id)?.name || '';
 
   // a BMC has already sent this tanker's note: the gate only confirms the arrival (Vehicle Entry), it does not type the note again
-  const sentByBmc = !isBmc && !!tanker?.has_active_trip && !tanker.is_at_plant;
-  const overCapacity = !!tanker && tanker.total_capacity > 0 && totals.litres > tanker.total_capacity;
+  const sentByBmc = !isEdit && !isBmc && !!tanker?.has_active_trip && !tanker.is_at_plant;
+  const overCapacity = !!tanker && capacity > 0 && totals.litres > capacity;
+  const showArrival = !isBmc && (!isEdit || !!note?.has_arrival);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!tanker) { setError('Choose a registered tanker.'); return; }
-    if (!/^\d{10}$/.test(driverPhone)) { setError('Enter the driver mobile number (10 digits).'); return; }
+    if (!(isEdit && !driverPhone) && !/^\d{10}$/.test(driverPhone)) { setError('Enter the driver mobile number (10 digits).'); return; }
     if (isBmc && !lines[0]?.bmc_id) { setError('Your login is not linked to a BMC.'); return; }
     if (isBmc && !dispatchTime) { setError('Enter the dispatch time.'); return; }
     if (destinations.length > 0 && !destinationId) { setError('Select the destination of this milk.'); return; }
     if (sentByBmc) { setError('The BMC has already sent the dispatch note for this tanker. Use Vehicle Entry to confirm its arrival.'); return; }
-    if (overCapacity) { setError(`The note carries ${totals.litres.toLocaleString('en-IN')} L, more than the tanker capacity of ${tanker.total_capacity.toLocaleString('en-IN')} L.`); return; }
+    if (overCapacity) { setError(`The note carries ${totals.litres.toLocaleString('en-IN')} L, more than the tanker capacity of ${capacity.toLocaleString('en-IN')} L.`); return; }
     const body = {
       dc_number: dcNumber,
       tanker_number: tanker.vehicle_number,
@@ -216,6 +282,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
       client_request_id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       lines: lines.map((l) => ({
         bmc_id: l.bmc_id,
+        ...(perLineDc ? { dc_number: l.dc_number || lines[0]?.dc_number } : {}),
         advice_no: l.advice_no,
         cells: l.rows
           .filter((c) => Number(c.qty) > 0)
@@ -227,7 +294,16 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     };
     setSubmitting(true);
     try {
-      if (isBmc) {
+      if (isEdit && note) {
+        // header values left as they were stay as each BMC recorded them
+        const unchanged = [
+          outletSeal === note.outlet_seal_no && 'outlet_seal_no',
+          milkType === note.milk_type && 'milk_type',
+          dispatchTime === to24h(note.dispatch_time) && 'dispatch_time',
+        ].filter(Boolean);
+        await api.put(`/tanker/${editTripId}/dispatch`, { ...body, reason, unchanged });
+        onSuccess(`✓ Dispatch details of ${tanker.vehicle_number} updated.`);
+      } else if (isBmc) {
         await api.post('/tanker/bmc-dispatch', body);
         onSuccess(`✓ DC ${dcNumber.trim().toUpperCase()} sent: ${tanker.vehicle_number}, ${totals.litres.toLocaleString('en-IN')} L. The gate will confirm it when the tanker arrives.`);
       } else {
@@ -246,7 +322,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }}>
       <div style={{ width: '100%', maxWidth: 980, margin: 'auto', background: '#fff', borderRadius: 8, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', overflow: 'hidden' }}>
         <div style={{ backgroundColor: '#52525b', color: '#fff', padding: '0.5rem 1rem', fontSize: '0.88rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ minWidth: 0 }}>{isCc ? 'Dairy to Metro / Union Dispatch Form' : isBmc ? 'BMCs to Metro / Union Dispatch Form — from your BMC' : 'BMCs to Metro / Union Dispatch Form (Dispatch Note)'}</span>
+          <span style={{ minWidth: 0 }}>{isEdit ? 'Edit / Modify Dispatch Details' : isCc ? 'Dairy to Metro / Union Dispatch Form' : isBmc ? 'BMCs to Metro / Union Dispatch Form — from your BMC' : 'BMCs to Metro / Union Dispatch Form (Dispatch Note)'}</span>
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.1rem', cursor: 'pointer', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>✕</button>
         </div>
 
@@ -258,11 +334,14 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
           style={{ padding: '1rem 1.5rem 1.25rem' }}
         >
           {error && <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: 4, marginBottom: '0.75rem', fontSize: '0.85rem' }}>{error}</div>}
-          {loading ? <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading…</div> : (
+          {loading ? <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading…</div> : isEdit && !note ? null : (
             <>
+              {isEdit && (
+                <div><label style={label}>Reason for this change *</label><input style={input} value={reason} onChange={(e) => setReason(e.target.value)} required placeholder="e.g. Wrong litres typed for the front cell" /></div>
+              )}
               <div style={section}>Dispatch note</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-                <div><label style={label}>DC No (serial no) *</label><input style={input} value={dcNumber} onChange={(e) => setDcNumber(e.target.value)} required placeholder="e.g. 008081" /></div>
+                {!perLineDc && <div><label style={label}>DC No (serial no) *</label><input style={input} value={dcNumber} onChange={(e) => setDcNumber(e.target.value)} required placeholder="e.g. 008081" /></div>}
                 <div><label style={label}>Dispatch date *</label><input style={input} type="date" value={dispatchDate} onChange={(e) => setDispatchDate(e.target.value)} required /></div>
                 <div><label style={label}>Dispatch time{isBmc ? ' *' : ''}</label><input style={input} type="time" value={dispatchTime} onChange={(e) => setDispatchTime(e.target.value)} required={isBmc} /></div>
                 <div>
@@ -279,7 +358,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                   </div>
                 )}
                 <div><label style={label}>Type of milk</label>
-                  <select style={input} value={milkType} onChange={(e) => setMilkType(e.target.value)}>{MILK_TYPES.map((m) => <option key={m}>{m}</option>)}</select>
+                  <select style={input} value={milkType} onChange={(e) => setMilkType(e.target.value)}>{[...new Set([...MILK_TYPES, milkType])].map((m) => <option key={m}>{m}</option>)}</select>
                 </div>
               </div>
 
@@ -291,10 +370,10 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                     options={toOptions(tankers, (t) => t.vehicle_number, (t) => `${t.vehicle_number}${t.is_at_plant ? ' (at plant)' : ''}`)} />
                   {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found. Register the tanker first.</div>}
                   {sentByBmc && <div style={{ color: '#92400e', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 4, padding: '4px 8px', fontSize: '0.78rem', marginTop: 4 }}>The BMC has already sent the dispatch note{tanker?.active_dc_number ? ` (DC ${tanker.active_dc_number})` : ''} for this tanker. No need to enter it again: confirm its arrival with Vehicle Entry.</div>}
-                  {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>Capacity {tanker.total_capacity.toLocaleString('en-IN')}</div>}
+                  {tanker && <div style={{ color: '#475569', fontSize: '0.75rem', marginTop: 2 }}>Capacity {capacity.toLocaleString('en-IN')}</div>}
                 </div>
                 <div><label style={label}>Driver name *</label><input style={input} value={driverName} onChange={(e) => setDriverName(e.target.value)} required /></div>
-                <div><label style={label}>Driver mobile *</label><input style={input} value={driverPhone} onChange={(e) => setDriverPhone(mobile10(e.target.value))} inputMode="numeric" maxLength={10} pattern="[0-9]{10}" title="10-digit mobile number" required /></div>
+                <div><label style={label}>Driver mobile{isEdit ? '' : ' *'}</label><input style={input} value={driverPhone} onChange={(e) => setDriverPhone(mobile10(e.target.value))} inputMode="numeric" maxLength={10} pattern="[0-9]{10}" title="10-digit mobile number" required={!isEdit} /></div>
                 <div><label style={label}>Outlet seal no *</label><input style={input} value={outletSeal} onChange={(e) => setOutletSeal(e.target.value)} required /></div>
                 <div><label style={label}>Approved / Alternate vehicle</label>
                   <select style={input} value={vehicleStatus} onChange={(e) => setVehicleStatus(e.target.value)}><option value="">—</option><option>Approved</option><option>Alternate</option></select>
@@ -304,12 +383,13 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
               <div style={section}>Milk dispatch details of BMCs</div>
               {lines.map((line, i) => (
                 <div key={i} style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: '0.6rem 0.75rem', marginBottom: 10 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 2fr) minmax(140px, 1fr) auto', gap: 12, alignItems: 'end' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: perLineDc ? 'repeat(auto-fit, minmax(150px, 1fr))' : 'minmax(200px, 2fr) minmax(140px, 1fr) auto', gap: 12, alignItems: 'end' }}>
                     <div><label style={label}>{i + 1}. BMC *</label>
                       <SearchSelect value={line.bmc_id} onChange={(v) => setLine(i, { bmc_id: v })} required placeholder="Select BMC…" disabled={isBmc}
-                        options={bmcs.map((b) => ({ value: b.id, label: `${b.name} (${b.bmc_code})`, disabled: lines.some((x, j) => j !== i && x.bmc_id === b.id) }))} />
+                        options={bmcs.map((b) => ({ value: b.id, label: `${b.name} (${b.bmc_code})`, disabled: lines.some((x, j) => j !== i && x.bmc_id === b.id && x.dc_number === line.dc_number) }))} />
                     </div>
                     <div><label style={label}>Advice no</label><input style={input} value={line.advice_no} onChange={(e) => setLine(i, { advice_no: e.target.value })} /></div>
+                    {perLineDc && <div><label style={label}>DC No *</label><input style={input} value={line.dc_number ?? ''} onChange={(e) => setLine(i, { dc_number: e.target.value })} required /></div>}
                     {lines.length > 1 && <button type="button" className="btn-secondary btn-sm" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Remove</button>}
                   </div>
                   <div style={{ overflowX: 'auto', marginTop: 8 }}>
@@ -341,9 +421,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
                   </div>
                 </div>
               ))}
-              {!isBmc && lines.length < 6 && <button type="button" className="btn-secondary btn-sm" onClick={() => setLines((ls) => [...ls, blankLine()])}>+ Add BMC</button>}
+              {!isBmc && lines.length < (isEdit ? 12 : 6) && <button type="button" className="btn-secondary btn-sm" onClick={() => setLines((ls) => [...ls, { ...blankLine(), rows: [blankRow(cellKeys[0] ?? 'FC')], ...(perLineDc ? { dc_number: '' } : {}) }])}>+ Add BMC</button>}
 
-              {!isBmc && (<>
+              {showArrival && (<>
               <div style={section}>Arrival at the dairy</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div><label style={label}>Entry date *</label><input style={input} type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} required /></div>
@@ -354,14 +434,14 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate' }:
               </>)}
 
               <div style={{ marginTop: 14, padding: '8px 12px', background: overCapacity ? '#fee2e2' : '#f0fdf4', border: `1px solid ${overCapacity ? '#fecaca' : '#bbf7d0'}`, borderRadius: 6, fontSize: '0.88rem', display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-                <span><strong>Total:</strong> {totals.litres.toLocaleString('en-IN')} L{tanker ? ` of ${tanker.total_capacity.toLocaleString('en-IN')}` : ''}</span>
+                <span><strong>Total:</strong> {totals.litres.toLocaleString('en-IN')} L{tanker ? ` of ${capacity.toLocaleString('en-IN')}` : ''}</span>
                 <span><strong>Fat:</strong> {totals.fat != null ? totals.fat.toFixed(2) : '—'} %</span>
                 <span><strong>SNF:</strong> {totals.snf != null ? totals.snf.toFixed(2) : '—'} %</span>
                 {overCapacity && <span style={{ color: '#991b1b', fontWeight: 700 }}>More than the tanker can carry</span>}
               </div>
 
               <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-                <button type="submit" className="btn-primary" disabled={submitting || overCapacity || sentByBmc} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isBmc ? 'Send to dairy' : 'Save Milk Receipt'}</button>
+                <button type="submit" className="btn-primary" disabled={submitting || overCapacity || sentByBmc} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isEdit ? 'Save changes' : isBmc ? 'Send to dairy' : 'Save Milk Receipt'}</button>
                 <button type="button" className="btn-secondary" onClick={onClose} style={{ width: 'auto' }}>Cancel</button>
               </div>
             </>

@@ -196,15 +196,6 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
   const [gateViewMode, setGateViewMode] = useState<'waiting' | 'completed'>('waiting');
   const [isEditingStage, setIsEditingStage] = useState(false);
   const [editReason, setEditReason] = useState('Data modification / correction');
-  const [bmcOptions, setBmcOptions] = useState<Array<{ id: string; name: string; bmc_code: string; is_active?: boolean }>>([]);
-  const [showAddBmcs, setShowAddBmcs] = useState(false);
-  const [addingBmcs, setAddingBmcs] = useState(false);
-  const [addBmcError, setAddBmcError] = useState('');
-  const [addBmcLines, setAddBmcLines] = useState<Array<{
-    bmc_id: string;
-    advice_no: string;
-    rows: Array<{ cell: string; qty: string; fat: string; snf: string; temp: string; cob: '' | 'Negative' | 'Positive'; manhole: string; valve: string }>;
-  }>>([{ bmc_id: '', advice_no: '', rows: [{ cell: 'FC', qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' }] }]);
 
   // Dialog Box Modal controls
   const [showEntryModal, setShowEntryModal] = useState(false);
@@ -582,15 +573,6 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
     setSelectedTankerId(t.id);
     lastLoadedTankerIdRef.current = t.id;
     setIsEditingStage(isEdit);
-    setShowAddBmcs(false);
-    setAddBmcError('');
-    setAddBmcLines([{ bmc_id: '', advice_no: '', rows: [{ cell: 'FC', qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' }] }]);
-    if (isEdit && bmcOptions.length === 0) {
-      void api.get('/bmcs').then((res) => {
-        const list = Array.isArray(res.data) ? res.data : (res.data?.bmcs ?? []);
-        setBmcOptions(list.filter((x: any) => x.is_active !== false));
-      }).catch(() => {});
-    }
     if (isEdit) {
       setEditReason('Correction of vehicle entry details');
     }
@@ -829,7 +811,7 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
       : gateSubTab === 'tare'
       ? filteredTareCompleted.length
       : filteredExitCompleted.length;
-  return { lang, profile, isAdmin, tankers, setTankers, setLoading, error, setError, successMsg, setSuccessMsg, selectedTankerId, setSelectedTankerId, lastLoadedTankerIdRef, gateSubTab, setGateSubTab, searchQuery, setSearchQuery, gateViewMode, setGateViewMode, isEditingStage, setIsEditingStage, editReason, setEditReason, bmcOptions, setBmcOptions, showAddBmcs, setShowAddBmcs, addingBmcs, setAddingBmcs, addBmcError, setAddBmcError, addBmcLines, setAddBmcLines, showEntryModal, setShowEntryModal, receiptForm, setReceiptForm, showGrossModal, setShowGrossModal, showTareModal, setShowTareModal, showExitModal, setShowExitModal, showGrossReportModal, setShowGrossReportModal, submitting, setSubmitting, vehicleNo, setVehicleNo, driverName, setDriverName, entryDate, setEntryDate, entryTime, setEntryTime, entryAmPm, setEntryAmPm, dispatchDate, setDispatchDate, dispatchTime, setDispatchTime, dispatchAmPm, setDispatchAmPm, dcNumber, setDcNumber, vehicleStatus, setVehicleStatus, delayReason, setDelayReason, outletSealNo, setOutletSealNo, grossVehicleNo, setGrossVehicleNo, grossReceivedFromList, setGrossReceivedFromList, grossDcNo, setGrossDcNo, numberOfCells, setNumberOfCells, grossDate, setGrossDate, grossEntryTime, setGrossEntryTime, grossEntryAmPm, setGrossEntryAmPm, grossDispatchQty, setGrossDispatchQty, grossWeightKg, setGrossWeightKg, weighbridgeSlip, setWeighbridgeSlip, grossQualityRows, setGrossQualityRows, tareVehicleNo, setTareVehicleNo, tareDcNo, setTareDcNo, tareDispatchWeightKg, setTareDispatchWeightKg, tareDate, setTareDate, tareTime, setTareTime, tareAmPm, setTareAmPm, tareWeightKg, setTareWeightKg, tareSlip, setTareSlip, tareRemarks, showTareReportModal, setShowTareReportModal, exitVehicleNo, setExitVehicleNo, exitDcNo, setExitDcNo, exitDate, setExitDate, exitTime, setExitTime, exitAmPm, setExitAmPm, gatePassNo, setGatePassNo, securityGuardName, setSecurityGuardName, exitRemarks, fetchTankers, receiptWaiters, grossWaiters, tareWaiters, exitWaiters, receiptCompleted, grossCompleted, tareCompleted, exitCompleted, activeTanker, openEntryModal, openGrossModal, openTareModal, openExitModal, calculatedTimeDiff, handleRecordStage, updateQualityRow, matchesSearch, filteredReceiptWaiters, filteredGrossWaiters, filteredTareWaiters, filteredExitWaiters, filteredReceiptCompleted, filteredGrossCompleted, filteredTareCompleted, filteredExitCompleted, currentWaitersCount, currentCompletedCount, activeView, embedded };
+  return { lang, profile, isAdmin, tankers, setTankers, setLoading, error, setError, successMsg, setSuccessMsg, selectedTankerId, setSelectedTankerId, lastLoadedTankerIdRef, gateSubTab, setGateSubTab, searchQuery, setSearchQuery, gateViewMode, setGateViewMode, isEditingStage, setIsEditingStage, editReason, setEditReason, showEntryModal, setShowEntryModal, receiptForm, setReceiptForm, showGrossModal, setShowGrossModal, showTareModal, setShowTareModal, showExitModal, setShowExitModal, showGrossReportModal, setShowGrossReportModal, submitting, setSubmitting, vehicleNo, setVehicleNo, driverName, setDriverName, entryDate, setEntryDate, entryTime, setEntryTime, entryAmPm, setEntryAmPm, dispatchDate, setDispatchDate, dispatchTime, setDispatchTime, dispatchAmPm, setDispatchAmPm, dcNumber, setDcNumber, vehicleStatus, setVehicleStatus, delayReason, setDelayReason, outletSealNo, setOutletSealNo, grossVehicleNo, setGrossVehicleNo, grossReceivedFromList, setGrossReceivedFromList, grossDcNo, setGrossDcNo, numberOfCells, setNumberOfCells, grossDate, setGrossDate, grossEntryTime, setGrossEntryTime, grossEntryAmPm, setGrossEntryAmPm, grossDispatchQty, setGrossDispatchQty, grossWeightKg, setGrossWeightKg, weighbridgeSlip, setWeighbridgeSlip, grossQualityRows, setGrossQualityRows, tareVehicleNo, setTareVehicleNo, tareDcNo, setTareDcNo, tareDispatchWeightKg, setTareDispatchWeightKg, tareDate, setTareDate, tareTime, setTareTime, tareAmPm, setTareAmPm, tareWeightKg, setTareWeightKg, tareSlip, setTareSlip, tareRemarks, showTareReportModal, setShowTareReportModal, exitVehicleNo, setExitVehicleNo, exitDcNo, setExitDcNo, exitDate, setExitDate, exitTime, setExitTime, exitAmPm, setExitAmPm, gatePassNo, setGatePassNo, securityGuardName, setSecurityGuardName, exitRemarks, fetchTankers, receiptWaiters, grossWaiters, tareWaiters, exitWaiters, receiptCompleted, grossCompleted, tareCompleted, exitCompleted, activeTanker, openEntryModal, openGrossModal, openTareModal, openExitModal, calculatedTimeDiff, handleRecordStage, updateQualityRow, matchesSearch, filteredReceiptWaiters, filteredGrossWaiters, filteredTareWaiters, filteredExitWaiters, filteredReceiptCompleted, filteredGrossCompleted, filteredTareCompleted, filteredExitCompleted, currentWaitersCount, currentCompletedCount, activeView, embedded };
 }
 
 export type GateOperationsState = ReturnType<typeof useGateOperations>;

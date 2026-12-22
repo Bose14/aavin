@@ -1,5 +1,6 @@
+import { readDispatchForm, saveDispatchEdit, type DispatchEditBody } from '../lib/dispatchEditStore';
 import { planCorrection } from '../lib/stageCorrection';
-import { planReceipt, planReceiptLines, receiptTimeDiff } from '../lib/receiptEntry';
+import { planReceipt, receiptTimeDiff } from '../lib/receiptEntry';
 import type { ReceiptBody } from '../lib/receiptEntry';
 import { Router } from 'express';
 import * as XLSX from '../lib/spreadsheet';
@@ -42,7 +43,6 @@ import {
   CorrectionError,
   correctTripLoadings,
   correctDispatchQuality,
-  addTripLoadings,
   assertCellsOnTanker,
   istTimestamp,
   receiveTankerNote,
@@ -1708,51 +1708,55 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
   }
 });
 
-// POST /tanker/:id/add-bmcs — Admin adds remaining BMC lines to an existing trip
-router.post('/:id/add-bmcs', requireRole('admin'), async (req, res) => {
+// GET /tanker/:id/dispatch — the whole despatch note of a trip, for the admin's Edit / Modify form
+router.get('/:id/dispatch', requireRole('admin'), async (req, res) => {
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
-    const { lines: rawLines, reason } = (req.body ?? {}) as { lines?: unknown; reason?: string };
-    if (!reason || !reason.trim()) {
-      res.status(400).json({ error: 'Adding BMCs requires a mandatory reason' });
+    const found = await fetchTrip(dairyUnitId, String(req.params.id));
+    if (!found) {
+      res.status(404).json({ error: 'Tanker trip not found' });
       return;
     }
+    res.json(await readDispatchForm(dairyUnitId, found.row, found.stages));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
 
-    const linePlan = planReceiptLines(rawLines);
-    if (linePlan.error || !linePlan.lines) {
-      res.status(400).json({ error: linePlan.error || 'Invalid BMC lines' });
+// PUT /tanker/:id/dispatch — Admin edits the whole despatch note (header, BMC lines, compartments)
+router.put('/:id/dispatch', requireRole('admin'), async (req, res) => {
+  try {
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const reason = String(req.body?.reason ?? '').trim();
+    if (!reason) {
+      res.status(400).json({ error: 'Correction requires a mandatory reason' });
       return;
     }
-
     const found = await fetchTrip(dairyUnitId, String(req.params.id));
     if (!found) {
       res.status(404).json({ error: 'Tanker trip not found' });
       return;
     }
     const tripId = String(found.row.id);
-
-    const added = await addTripLoadings(tripId, dairyUnitId, linePlan.lines, req.profile.id);
+    const saved = await saveDispatchEdit({
+      dairyUnitId, row: found.row, stages: found.stages, body: req.body as DispatchEditBody, userId: req.profile.id,
+    });
     await refreshAcknowledgements(tripId);
 
     await writeAuditLog({
       dairy_unit_id: dairyUnitId,
       bmc_id: found.row.bmc_id,
       entity_type: 'tanker_stage_correction',
-      entity_id: `${tripId}_add_bmcs`,
-      action: 'add_bmc_lines',
-      changes: {
-        reason: reason.trim(),
-        added_bmc_ids: added.addedBmcIds,
-        added_litres: added.addedLitres,
-        new_total_litres: added.totalLitres,
-      },
+      entity_id: `${tripId}_dispatch`,
+      action: 'correct_dispatch',
+      changes: { reason, old_value: saved.before, new_value: saved.after, total_litres: saved.total },
       actor_id: req.user.id,
       actor_name: actorName(req, 'Admin'),
     });
 
     const [settings, updated] = await Promise.all([getZoneSettings(dairyUnitId), fetchTrip(dairyUnitId, tripId)]);
     res.json({
-      message: 'BMCs added successfully',
+      message: 'Despatch note updated',
       trip: slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)),
     });
   } catch (err) {
