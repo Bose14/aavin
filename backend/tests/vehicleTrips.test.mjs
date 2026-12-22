@@ -56,7 +56,14 @@ const builder = (table) => {
 };
 const req = createRequire(import.meta.url);
 const sp = fileURLToPath(new URL('../dist/supabase.js', import.meta.url));
-req.cache[sp] = { id: sp, filename: sp, loaded: true, exports: { supabase: { from: builder } } };
+// the slip number function: running number per unit, kept once given
+const rpc = async (name, a) => {
+  if (name !== 'mfg_assign_vehicle_ticket') return { data: null, error: { message: 'unknown function' } };
+  const t = db.mfg_vehicle_trips.find((r) => String(r.id) === String(a.p_trip));
+  if (!t.ticket_no) t.ticket_no = String(Math.max(0, ...db.mfg_vehicle_trips.filter((r) => String(r.dairy_unit_id) === String(a.p_unit)).map((r) => Number(r.ticket_no) || 0)) + 1);
+  return { data: t.ticket_no, error: null };
+};
+req.cache[sp] = { id: sp, filename: sp, loaded: true, exports: { supabase: { from: builder, rpc } } };
 
 const store = req('../dist/lib/vehicleTripStore.js');
 const rules = req('../dist/lib/vehicleTrip.js');
@@ -95,6 +102,7 @@ test('dispatch: entry, tare, loading posts stock out, gross, out; steps cannot b
   await assert.rejects(store.recordWeight(U, '1', 'Gate', id, { kg: 4000 }), /Give the reason/);
   await store.recordWeight(U, '1', 'Gate', id, { kg: 4000, reason: 'crates and packing' });
   assert.equal(trip(id).net_kg, 1000); assert.equal(trip(id).gross_kg, 4000);
+  assert.match(String(trip(id).ticket_no), /^\d+$/, 'the slip number is made by the system at the first weighment and kept');
   await assert.rejects(store.cancelTrip(U, '1', 'Gate', id), /cannot be cancelled/);
   await store.vehicleOut(U, '1', 'Gate', id);
   assert.equal(trip(id).stage, 'out');
@@ -125,16 +133,16 @@ test('a vehicle that has not been loaded yet can be cancelled and a bad mobile n
   assert.equal((await store.listTrips('7', {})).length, 0);
 });
 
-test('crates, the weighbridge ticket number and who weighed are kept; crates alone are enough for a marketing vehicle', async () => {
+test('crates, the generated weighbridge slip number and who weighed are kept; crates alone are enough for a marketing vehicle', async () => {
   const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 19 AQ 9160', party: 'NAMAKKAL DAY' });
-  await store.recordWeight(U, '1', 'Gate', id, { kg: 3895, ticket_no: '6361' });
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 3895 });
   await assert.rejects(store.completeProduction(U, '1', 'P', id, { items: [] }), /crates/);
   await assert.rejects(store.completeProduction(U, '1', 'P', id, { items: [], crates: 2.5 }), /whole number/);
   const before = ledger().length;
   await store.completeProduction(U, '1', 'P', id, { items: [], crates: 211 });
   assert.equal(trip(id).crates, 211); assert.equal(ledger().length, before); // no products, so no stock movement
-  await store.recordWeight(U, '1', 'Gate', id, { kg: 6835, ticket_no: '6361' });
-  assert.equal(trip(id).ticket_no, '6361'); assert.equal(trip(id).signed_by, 'Gate'); assert.equal(trip(id).net_kg, 2940);
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 6835 });
+  assert.match(String(trip(id).ticket_no), /^\d+$/); assert.equal(trip(id).signed_by, 'Gate'); assert.equal(trip(id).net_kg, 2940);
 });
 
 test('the report lines follow the marketing sheet: crate weight, nett, milk quantity and difference; shifts split at noon', async () => {

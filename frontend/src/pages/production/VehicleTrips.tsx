@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { formatDateDDMMYYYY, formatNumber as n } from '../../lib/format';
+import { formatDateDDMMYYYY, formatNumber as n, getLocalTodayIso } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import type { BadgeTone } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
@@ -18,7 +18,7 @@ const STAGE: Record<string, { label: string; tone: BadgeTone }> = {
 export type VehicleView = 'records' | 'entry' | 'weighment' | 'loading' | 'out';
 const VIEW: Record<VehicleView, { title: string; subtitle: string; stages: string[] | null }> = {
   records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is. Dispatch: entry, tare, loading, gross, out. Purchase: entry, gross, receiving, tare, out.', stages: null },
-  entry: { title: 'Marketing Vehicle Entry', subtitle: 'A vehicle arrives at the gate. Enter it here; its first weighment is next.', stages: ['at_gate'] },
+  entry: { title: 'Marketing Vehicle Entry', subtitle: 'Enter a vehicle that arrives at the gate. This list is the day\'s entries; the weighment is done under Weighment.', stages: null },
   weighment: { title: 'Weighment', subtitle: 'Vehicles waiting for the weighbridge. A vehicle taking products out is weighed empty first (tare); one bringing bought products is weighed full first (gross).', stages: ['at_gate', 'production_done'] },
   loading: { title: 'Loading / Receiving', subtitle: 'Vehicles that have had their first weighment. Enter what is loaded (stock goes out) or received (stock comes in).', stages: ['first_weighed'] },
   out: { title: 'Vehicle Out', subtitle: 'Vehicles with both weighments done, waiting to leave.', stages: ['second_weighed'] },
@@ -42,7 +42,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
   const [status, setStatus] = useState('all');
   const [dialog, setDialog] = useState<StepMode | null>(null);
   const load = useCallback(async () => {
-    try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: view !== 'records' || status === 'inside' ? 1 : undefined, from: view === 'records' && from ? from : undefined, to: view === 'records' && to ? to : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
+    try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: (view !== 'records' && view !== 'entry') || status === 'inside' ? 1 : undefined, from: view === 'entry' ? getLocalTodayIso() : view === 'records' && from ? from : undefined, to: view === 'entry' ? getLocalTodayIso() : view === 'records' && to ? to : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
   }, [status, from, to, view]);
   useEffect(() => { void load(); }, [load]);
   // asks inside the application (never the browser's own alert box) before a step that cannot be taken back
@@ -73,7 +73,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     { key: 'party', header: 'Party', render: (r) => r.party ?? '-' },
     { key: 'items', header: 'Products', render: (r) => (r.items.length ? r.items.map((i) => `${i.product} ${n(i.qty, i.uom === 'nos' ? 0 : 1)} ${i.uom === 'nos' ? 'Nos' : 'KG'}`).join(', ') : '-') },
     { key: 'crates', header: 'Crates', align: 'right', render: (r) => (r.crates == null ? '-' : n(r.crates)) },
-    { key: 'tkt', header: 'Tkt no', render: (r) => r.ticket_no ?? '-' },
+    { key: 'tkt', header: 'Slip no', render: (r) => r.ticket_no ?? '-' },
     { key: 'tare', header: 'Tare KG', render: (r) => (r.tare_kg == null ? '-' : n(r.tare_kg, 1)), align: 'right' },
     { key: 'gross', header: 'Gross KG', render: (r) => (r.gross_kg == null ? '-' : n(r.gross_kg, 1)), align: 'right' },
     { key: 'net', header: 'Net KG', render: (r) => (r.net_kg == null ? '-' : n(r.net_kg, 1)), align: 'right' },
