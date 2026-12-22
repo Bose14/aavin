@@ -61,7 +61,6 @@ const adminNav: NavItem[] = [
   },
   { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
   { to: '/admin/rs232', labelKey: 'navRs232', fallbackLabel: 'RS232 Connect' },
-  { to: '/admin/plant-agent', labelKey: 'navPlantAgent', fallbackLabel: 'Plant Agent' },
   { to: '/admin/norms', labelKey: 'navNorms', fallbackLabel: 'Norms' },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
