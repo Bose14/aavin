@@ -391,7 +391,8 @@ test('Dispatch forms offer only the cells of the chosen tanker', () => {
     assert.ok(src.includes('tankerCellKeys') && src.includes('cellKeys.map'), `${f} must list the tanker's own cells`);
     assert.ok(!src.includes('ALL_CELLS'), `${f} must not offer all three cells`);
   }
-  assert.ok(read('pages/plant/gate/EntryModal.tsx').includes('tankerCellKeys({ cells: activeTanker.cells })'), 'Add BMC must use the trip\'s cells');
+  assert.ok(read('components/ReceiptEntryModal.tsx').includes('tankerCellKeys(onStoredTanker ? note : tanker)'), 'editing a trip must use the cells it travelled with');
+  assert.ok(read('pages/plant/gate/EntryModal.tsx').includes('editTripId='), 'Edit / Modify must open the full despatch note');
 });
 
 test('Popup title bars stay in view on phones and the dispatch form lets Enter move to the next field', () => {

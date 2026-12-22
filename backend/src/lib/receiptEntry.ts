@@ -22,6 +22,8 @@ export interface ReceiptLineInput {
   bmc_id?: unknown;
   advice_no?: unknown;
   cells?: unknown;
+  /** Only when correcting a trip that carries several DC numbers: the DC of this BMC's note. */
+  dc_number?: unknown;
 }
 
 export interface ReceiptBody {
@@ -56,6 +58,7 @@ export interface ReceiptLoading {
 export interface ReceiptLine {
   bmc_id: string;
   advice_no: string | null;
+  dc_number?: string;
   loadings: ReceiptLoading[];
 }
 
@@ -91,7 +94,7 @@ function optionalNumber(v: unknown, label: string, max: number): { value: number
 }
 
 /** Validates and normalizes BMC loading lines (shared by initial receipt and adding remaining BMCs). */
-export function planReceiptLines(rawLines: unknown): {
+export function planReceiptLines(rawLines: unknown, opts: { maxLines?: number } = {}): {
   error?: string;
   lines?: ReceiptLine[];
   total_litres?: number;
@@ -99,7 +102,8 @@ export function planReceiptLines(rawLines: unknown): {
   weighted_snf?: number | null;
 } {
   if (!Array.isArray(rawLines) || rawLines.length === 0) return { error: 'Add at least one BMC line' };
-  if (rawLines.length > 6) return { error: 'A note can carry at most 6 BMCs' };
+  const maxLines = opts.maxLines ?? 6;
+  if (rawLines.length > maxLines) return { error: `A note can carry at most ${maxLines} BMCs` };
 
   const lines: ReceiptLine[] = [];
   const seen = new Set<string>();
@@ -143,10 +147,11 @@ export function planReceiptLines(rawLines: unknown): {
       if (fat.value != null) { fatLitres += litres * fat.value; fatBase += litres; }
       if (snf.value != null) { snfLitres += litres * snf.value; snfBase += litres; }
     }
-    // one BMC can appear only once: its cells are all on its line
-    if (seen.has(bmcId)) return { error: `Line ${n}: this BMC is already on the note` };
-    seen.add(bmcId);
-    lines.push({ bmc_id: bmcId, advice_no: text(raw.advice_no).toUpperCase() || null, loadings });
+    // one BMC can appear only once per DC: its cells are all on its line
+    const dc = text(raw.dc_number).toUpperCase();
+    if (seen.has(`${bmcId}|${dc}`)) return { error: `Line ${n}: this BMC is already on the note` };
+    seen.add(`${bmcId}|${dc}`);
+    lines.push({ bmc_id: bmcId, advice_no: text(raw.advice_no).toUpperCase() || null, ...(dc ? { dc_number: dc } : {}), loadings });
   }
   return {
     lines,
