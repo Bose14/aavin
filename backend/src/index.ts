@@ -19,7 +19,6 @@ import cronRouter from './routes/cron';
 import transfersRouter from './routes/transfers';
 import vehicleTripsRouter from './routes/vehicleTrips';
 import scaleSettingsRouter from './routes/scaleSettings';
-import { agentAdminRouter, agentRouter } from './routes/plantAgent';
 import teamsRouter from './routes/teams';
 import { clearAuthCache } from './middleware/auth';
 import { rateLimit } from './middleware/rateLimit';
@@ -141,8 +140,6 @@ app.use('/cron', rateLimit({ max: 20 }), cronRouter);
 app.use('/transfers', transfersRouter);
 app.use('/vehicle-trips', vehicleTripsRouter);
 app.use('/scale-settings', scaleSettingsRouter);
-app.use('/agent', agentRouter);          // the plant agent program, with its own key
-app.use('/plant-agent', agentAdminRouter); // admin: agents and received files
 
 // Unknown routes
 app.use((_req, res) => { res.status(404).json({ error: 'Not found' }); });
