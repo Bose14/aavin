@@ -4,7 +4,7 @@ import { chunk, fetchAllPages } from './paging';
 import { num, r3 } from './common';
 import type { Row } from './json';
 
-/** Sachet crate: the empty crate weighs 1.5 kg and a full crate holds 13.872 kg of milk (as in the marketing sheet). */
+/** Sachet tray (crate): 1.5 kg empty; 13.872 kg when full, that is 12 L of milk plus the tray (as in the marketing sheet). */
 export const CRATE_KG = 1.5;
 export const MILK_KG_PER_CRATE = 13.872;
 

@@ -1,6 +1,7 @@
 import { postingError } from './stockMessage';
 import { supabase } from '../supabase';
-import { MfgError, audit } from './mfgStore';
+import { MfgError, audit, getSettings } from './mfgStore';
+import { solidBalance } from './solidBalance';
 import { adjustmentRow, countedQty, dailyLedger, type LedgerRaw, type Qty } from './mfgClose';
 import { DATE_RE, num } from './common';
 import { syncWholeMilkStock } from './mfgAckStock';
@@ -29,6 +30,13 @@ async function ledgerUpTo(unit: string, date: string): Promise<LedgerRaw[]> {
     if (!data || data.length < 1000) break;
   }
   return out;
+}
+
+export async function getSolidBalance(unit: string, date: string) {
+  const [daily, settings] = await Promise.all([getDaily(unit, date), getSettings(unit)]);
+  const { data: u, error } = await supabase.from('dairy_units').select('name').eq('id', unit).maybeSingle();
+  if (error) throw new Error(error.message);
+  return { date, closed: daily.closed, unit_name: String(u?.name ?? ''), ...solidBalance(daily.products, daily.products, settings.cmpdd_loss_norm_pct) };
 }
 
 export async function getDaily(unit: string, date: string) {

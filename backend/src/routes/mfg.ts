@@ -6,7 +6,9 @@ import {
   saveChart, setRequestStatus, buildInputs, type ChartBody,
 } from '../lib/mfgStore';
 import { suggestMix, specificGravity } from '../lib/prepChart';
-import { getDaily, getClose, saveClose, confirmClose } from '../lib/mfgCloseStore';
+import { getDaily, getClose, saveClose, confirmClose, getSolidBalance } from '../lib/mfgCloseStore';
+import { buildSolidBalanceWorkbook } from '../lib/solidBalance';
+import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
 import { packTemplates, updateTemplate, weighmentTolerance, setTolerance, listPacking, savePacking, confirmPacking, listDispatches, saveDispatch, confirmDispatch } from '../lib/mfgPackStore';
 import {
   acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
@@ -143,6 +145,19 @@ router.get('/daily-ledger', async (req, res) => { try { res.json(await getDaily(
 router.get('/day-close/:date', async (req, res) => { try { res.json(await getClose(who(req).unit, req.params.date)); } catch (err) { fail(res, req, err); } });
 router.put('/day-close/:date', async (req, res) => { try { const w = who(req); res.json(await saveClose(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/day-close/:date/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmClose(w.unit, w.id, w.name, req.params.date)); } catch (err) { fail(res, req, err); } });
+
+// ---- solid balance (the plant's TS sheet) ----
+router.get('/stock-entry-types', (_req, res) => { res.json(Object.entries(STOCK_ENTRY_TYPES).map(([code, t]) => ({ code, ...t }))); });
+router.get('/solid-balance', async (req, res) => { try { res.json(await getSolidBalance(who(req).unit, String(req.query.date ?? ''))); } catch (err) { fail(res, req, err); } });
+router.get('/solid-balance/xlsx', async (req, res) => {
+  try {
+    const r = await getSolidBalance(who(req).unit, String(req.query.date ?? ''));
+    const buf = await buildSolidBalanceWorkbook(r, r.date, r.unit_name);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Solid_Balance_${r.date}.xlsx"`);
+    res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
 
 // ---- separation (whole milk -> skim milk and cream) ----
 router.get('/separation/defaults', async (req, res) => { try { res.json(await separationDefaults(who(req).unit)); } catch (err) { fail(res, req, err); } });

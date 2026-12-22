@@ -1,6 +1,7 @@
 import { supabase } from '../supabase';
 import { postingError } from './stockMessage';
 import { MfgError, assertDayOpen, audit, getSettings, listTemplates, type Template } from './mfgStore';
+import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
 import { actualLine, batchTotals, postingRows, stockEntry } from './mfgBatch';
 import { DATE_RE, num } from './common';
 import { syncWholeMilkStock } from './mfgAckStock';
@@ -54,7 +55,8 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   const { data: p } = await supabase.from('production_products').select('id, name, unit, kind').eq('dairy_unit_id', unit).eq('id', productId).maybeSingle();
   if (!p || !p.kind) throw new MfgError('Choose a product that is tracked in stock.');
   const type = String(body.movement_type ?? '');
-  if (!MANUAL_TYPES.includes(type)) throw new MfgError('Choose Opening, Receipt or Adjustment.');
+  const entryType = STOCK_ENTRY_TYPES[type];
+  if (!entryType && !MANUAL_TYPES.includes(type)) throw new MfgError('Choose Opening, Receipt or Adjustment, or a disposal or return.');
   if (!DATE_RE.test(String(body.entry_date ?? ''))) throw new MfgError('Choose the date.');
   const qty = num(body.qty);
   // An opening of 0 is allowed: it only sets the date the Whole Milk count from Milk ACK starts on
@@ -62,7 +64,8 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   await assertDayOpen(unit, String(body.entry_date));
   const fat = num(body.fat_pct); const snf = num(body.snf_pct);
   if (fat < 0 || fat > 100 || snf < 0 || snf > 100) throw new MfgError('Fat and SNF must be between 0 and 100.');
-  const direction = body.direction === 'out' ? 'out' : 'in';
+  // a disposal or return fixes its own direction
+  const direction = entryType?.direction ?? (body.direction === 'out' ? 'out' : 'in');
   // Counted items (pouches, crates) are in Nos: no litres, kg, fat or SNF. Everything else is Lit or KG.
   const counted = String(p.unit).toLowerCase() === 'nos';
   if (counted && qty !== Math.round(qty)) throw new MfgError('Enter a whole number of Nos.');
