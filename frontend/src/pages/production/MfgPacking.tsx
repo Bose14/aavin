@@ -59,14 +59,14 @@ export default function MfgPacking() {
                 <select className="cell-input l" style={{ width: 170 }} value={tplId ?? ''} onChange={(e) => setTplId(Number(e.target.value))}>{tpls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', fontSize: '0.78rem', gap: 2 }}>Date<input className="cell-input l" type="date" value={f.entry_date} onChange={(e) => setF({ ...f, entry_date: e.target.value })} /></label>
-              {field('milk_l', 'Milk taken (Lit)')}{field('pouches_packed', 'Pouches packed')}{field('burst_pouches', 'Burst pouches')}{field('spilled_l', 'Spilled (Lit)')}{field('film_kg', 'Film used (KG)')}{field('crates_used', 'Crates used')}
+              {field('milk_l', 'Milk taken (Lit)')}{field('pouches_packed', 'Pouches packed')}{field('burst_pouches', 'Burst pouches')}{field('spilled_l', 'Spilled (Lit)')}{field('film_kg', 'Film used (KG)')}{field('crates_used', 'Trays used')}
               <label style={{ display: 'flex', flexDirection: 'column', fontSize: '0.78rem', gap: 2 }}>Reason (if any loss)<input className="cell-input l" style={{ width: 200 }} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
               <button className="btn btn-primary" disabled={busy || !tplId || !f.milk_l} onClick={() => void save()}>{editId ? 'Update' : 'Save'}</button>
               {editId && <button className="btn btn-secondary" onClick={() => { setEditId(null); setF(blank); }}>Cancel</button>}
             </div>
             <div style={{ marginTop: 10, fontSize: '0.85rem', lineHeight: 1.6 }}>
               Milk not accounted for: <strong style={{ color: Math.abs(unacc) > 0.5 ? '#b91c1c' : undefined }}>{n(unacc, 1)} Lit</strong>
-              {' · '}Crates as per standard: <strong>{n(cratesStd)}</strong> (used {n(Number(f.crates_used) || 0)})
+              {' · '}Trays as per standard: <strong>{n(cratesStd)}</strong> (used {n(Number(f.crates_used) || 0)})
               {' · '}Film as per standard: <strong>{filmStd == null ? 'standard not set' : `${n(filmStd, 2)} KG`}</strong> (used {n(Number(f.film_kg) || 0, 2)})
             </div>
             {tpl && (
@@ -74,7 +74,7 @@ export default function MfgPacking() {
                 Film standard (KG per 1000 pouches):
                 <input className="cell-input" style={{ width: 90 }} inputMode="decimal" value={std} onChange={(e) => setStd(e.target.value)} />
                 <button className="btn btn-secondary" disabled={busy} onClick={() => void run(() => api.put(`/mfg/pack-templates/${tpl.id}`, { film_std_kg_per_1000: std }), 'Could not save the standard.')}>Set</button>
-                <span>Pouches per crate: {tpl.pouches_per_crate}</span>
+                <span>Packets per tray: {tpl.pouches_per_crate}</span>
               </div>
             )}
           </div>

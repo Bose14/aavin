@@ -13,7 +13,7 @@ export class MfgError extends Error {
 
 
 export interface MfgSettings extends ChartSettings {
-  ok_band_pct: number; self_approve: boolean; approver_user_id: string | null;
+  ok_band_pct: number; self_approve: boolean; approver_user_id: string | null; cmpdd_loss_norm_pct: number;
 }
 
 export async function getSettings(dairyUnitId: string): Promise<MfgSettings> {
@@ -22,7 +22,7 @@ export async function getSettings(dairyUnitId: string): Promise<MfgSettings> {
   return {
     sg_a: num(data?.sg_a ?? DEFAULT_CHART_SETTINGS.sg_a), sg_b: num(data?.sg_b ?? DEFAULT_CHART_SETTINGS.sg_b),
     sg_div: num(data?.sg_div ?? DEFAULT_CHART_SETTINGS.sg_div), cream_snf_div: num(data?.cream_snf_div ?? DEFAULT_CHART_SETTINGS.cream_snf_div),
-    ok_band_pct: num(data?.ok_band_pct ?? 0.1), self_approve: data?.self_approve ?? true,
+    ok_band_pct: num(data?.ok_band_pct ?? 0.1), cmpdd_loss_norm_pct: num(data?.cmpdd_loss_norm_pct ?? 0.5), self_approve: data?.self_approve ?? true,
     approver_user_id: data?.approver_user_id != null ? String(data.approver_user_id) : null,
   };
 }

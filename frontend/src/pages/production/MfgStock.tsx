@@ -10,6 +10,9 @@ import type { StockUom } from '../../lib/stockUnits';
 interface Row { product_id: number; name: string; unit: string; kind: string | null; qty_nos: number; qty_kg: number; qty_l: number; kg_fat: number; kg_snf: number; fat_pct: number; snf_pct: number }
 interface Led { id: number; entry_date: string; qty_kg: number; kg_fat: number; kg_snf: number; qty_l: number; qty_nos: number; movement_type: string; note: string | null }
 
+interface EntryType { code: string; label: string; direction: 'in' | 'out'; group: 'despatch' | 'other' | 'return' }
+const GROUPS = [['despatch', 'Despatch to other dairies'], ['other', 'Other disposal'], ['return', 'Returns']] as const;
+
 /** Step 2: stock with quantity, total fat and total SNF for every product, with a ledger per product. */
 export default function MfgStock() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -19,6 +22,9 @@ export default function MfgStock() {
   const [ledger, setLedger] = useState<Led[]>([]);
   const [form, setForm] = useState({ product_id: '', movement_type: 'OPENING', direction: 'in', entry_date: getLocalTodayIso(), qty: '', uom: 'L', fat_pct: '', snf_pct: '', note: '' });
   const [busy, setBusy] = useState(false);
+  const [types, setTypes] = useState<EntryType[]>([]);
+  useEffect(() => { api.get<EntryType[]>('/mfg/stock-entry-types').then((r) => setTypes(r.data)).catch((err) => setError(getApiErrorMessage(err, 'Could not load the entry types.'))); }, []);
+  const fixed = types.find((t) => t.code === form.movement_type);
   const load = useCallback(async () => {
     try { setRows((await api.get<Row[]>('/mfg/stock')).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the stock.')); } finally { setLoading(false); }
   }, []);
@@ -63,8 +69,9 @@ export default function MfgStock() {
           </select>
           <select className="cell-input" value={form.movement_type} onChange={(e) => setForm({ ...form, movement_type: e.target.value })}>
             <option value="OPENING">Opening</option><option value="RECEIPT">Receipt</option><option value="PHYSICAL_ADJUSTMENT">Adjustment</option>
+            {GROUPS.map(([g, label]) => <optgroup key={g} label={label}>{types.filter((t) => t.group === g).map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</optgroup>)}
           </select>
-          <select className="cell-input" value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value })}><option value="in">In</option><option value="out">Out</option></select>
+          <select className="cell-input" value={fixed?.direction ?? form.direction} disabled={!!fixed} onChange={(e) => setForm({ ...form, direction: e.target.value })}><option value="in">In</option><option value="out">Out</option></select>
           <input className="cell-input" type="date" value={form.entry_date} onChange={(e) => setForm({ ...form, entry_date: e.target.value })} />
           <input className="cell-input" style={{ width: 100 }} inputMode="decimal" placeholder={`Qty (${UOM_LABEL[uom]})`} value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} />
           {mode.uoms.length === 1
