@@ -3,12 +3,14 @@ import type { FormEvent } from 'react';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { BAUD_RATES, LINE_ENDINGS, portLabel, serialApi, toHex, toText, unescapeSend } from '../../lib/serialPort';
+import { BAUD_RATES, LINE_ENDINGS, numbersIn, portLabel, serialApi, splitFrames, toHex, toText, unescapeSend } from '../../lib/serialPort';
 import type { LineEnding, SerialOptions, SerialPortLike } from '../../lib/serialPort';
 
 interface Line { at: string; dir: 'rx' | 'tx' | 'info'; text: string; hex: string }
-const MAX_LINES = 500;
+const MAX_LINES = 300;
+const STABLE_AFTER = 5;
 const stamp = () => new Date().toLocaleTimeString('en-GB', { hour12: false });
+const bytesOf = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
 
 /** RS232 / serial test console (weighbridge, indicators, scales). Runs in the browser through the Web Serial API: the port is on the PC the browser is on. */
 export default function AdminRs232() {
@@ -18,56 +20,96 @@ export default function AdminRs232() {
   const [label, setLabel] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [hex, setHex] = useState(false);
+  const [onlyChanges, setOnlyChanges] = useState(true);
+  const [pick, setPick] = useState(1);
+  const [reverse, setReverse] = useState(false);
   const [send, setSend] = useState('');
   const [ending, setEnding] = useState<LineEnding>('crlf');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [frameCount, setFrameCount] = useState(0);
+  const [live, setLive] = useState<{ frame: string; weight: number | null; same: number } | null>(null);
   const reader = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
   const logEnd = useRef<HTMLDivElement>(null);
-  const log = useCallback((dir: Line['dir'], bytes: Uint8Array | string) => {
-    const b = typeof bytes === 'string' ? null : bytes;
-    setLines((cur) => [...cur, { at: stamp(), dir, text: b ? toText(b) : String(bytes), hex: b ? toHex(b) : '' }].slice(-MAX_LINES));
+  const pending = useRef('');
+  const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const last = useRef({ frame: '', weight: null as number | null, same: 0 });
+  const opts = useRef({ onlyChanges, pick, reverse });
+  opts.current = { onlyChanges, pick, reverse };
+  const log = useCallback((dir: Line['dir'], text: string) => {
+    setLines((cur) => [...cur, { at: stamp(), dir, text: toText(bytesOf(text)), hex: toHex(bytesOf(text)) }].slice(-MAX_LINES));
   }, []);
+  const info = useCallback((text: string) => setLines((cur) => [...cur, { at: stamp(), dir: 'info' as const, text, hex: '' }].slice(-MAX_LINES)), []);
   useEffect(() => { logEnd.current?.scrollIntoView({ block: 'nearest' }); }, [lines]);
+
+  // One complete frame from the device: read the weight from it, and log it (only when it changed, if asked).
+  const onFrame = useCallback((frame: string) => {
+    const nums = numbersIn(frame, opts.current.reverse);
+    const weight = nums[opts.current.pick - 1] ?? null;
+    const l = last.current;
+    const same = frame === l.frame || (weight !== null && weight === l.weight) ? l.same + 1 : 1;
+    const changed = same === 1;
+    last.current = { frame, weight, same };
+    setFrameCount((c) => c + 1);
+    setLive({ frame, weight, same });
+    if (changed || !opts.current.onlyChanges) log('rx', frame);
+  }, [log]);
+  const onChunk = useCallback((value: Uint8Array) => {
+    pending.current += Array.from(value, (b) => String.fromCharCode(b)).join('');
+    const { frames, rest } = splitFrames(pending.current);
+    pending.current = rest;
+    frames.forEach(onFrame);
+    if (idle.current) clearTimeout(idle.current);
+    // Some indicators send no line ending: treat a pause as the end of a frame.
+    if (rest.trim()) idle.current = setTimeout(() => { const f = pending.current; pending.current = ''; if (f.trim()) onFrame(f); }, 250);
+  }, [onFrame]);
 
   const readLoop = useCallback(async (p: SerialPortLike) => {
     try {
-      while (p.readable) {
-        const r = p.readable.getReader(); reader.current = r;
-        try { for (;;) { const { value, done } = await r.read(); if (done) break; if (value?.length) log('rx', value); } } finally { r.releaseLock(); }
-        break;
-      }
+      if (!p.readable) return;
+      const r = p.readable.getReader(); reader.current = r;
+      try { for (;;) { const { value, done } = await r.read(); if (done) break; if (value?.length) onChunk(value); } } finally { r.releaseLock(); }
     } catch (err) { setError(`Connection lost: ${err instanceof Error ? err.message : String(err)}`); }
-    reader.current = null; setPort(null); log('info', 'Disconnected.');
-  }, [log]);
+    reader.current = null;
+    try { await p.close(); } catch { /* already closed or device removed */ }
+    setPort(null); info('Disconnected.');
+  }, [onChunk, info]);
+
+  // A port left open by an earlier visit to this page would give "port already open": close any such port.
+  useEffect(() => {
+    void (async () => { for (const p of (await api?.getPorts()) ?? []) { if (p.readable) { try { await p.close(); } catch { /* locked by a running reader */ } } } })();
+    return () => { void reader.current?.cancel(); if (idle.current) clearTimeout(idle.current); };
+  }, [api]);
 
   const connect = async (e: FormEvent) => {
     e.preventDefault(); if (!api || busy) return;
     setBusy(true); setError('');
     try {
       const p = await api.requestPort();
+      if (p.readable) { try { await p.close(); } catch { /* ignore */ } }
       await p.open(o);
+      pending.current = ''; last.current = { frame: '', weight: null, same: 0 }; setLive(null); setFrameCount(0);
       setPort(p); setLabel(portLabel(p));
-      log('info', `Connected ${portLabel(p)} at ${o.baudRate} baud, ${o.dataBits}${o.parity[0].toUpperCase()}${o.stopBits}, flow ${o.flowControl}. Waiting for data...`);
+      info(`Connected ${portLabel(p)} at ${o.baudRate} baud, ${o.dataBits}${o.parity[0].toUpperCase()}${o.stopBits}, flow ${o.flowControl}. Waiting for data...`);
       void readLoop(p);
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
-      if (name !== 'NotFoundError') setError(name === 'InvalidStateError' ? 'That port is already open (another tab or program is using it).' : `Could not open the port: ${err instanceof Error ? err.message : String(err)}`);
+      if (name === 'NotFoundError') return; // the picker was closed without choosing
+      setError(name === 'InvalidStateError'
+        ? 'That port is still open in this browser. Close other tabs showing this page, then try again.'
+        : name === 'NetworkError'
+          ? 'The port could not be opened. Close any other program using it (weighbridge software, PuTTY, another browser) and check the baud rate and cable.'
+          : `Could not open the port: ${err instanceof Error ? err.message : String(err)}`);
     } finally { setBusy(false); }
   };
-  const disconnect = async () => {
-    if (!port) return;
-    setBusy(true);
-    try { await reader.current?.cancel(); await port.close(); } catch (err) { setError(`Could not close the port: ${err instanceof Error ? err.message : String(err)}`); } finally { setBusy(false); }
-  };
-  useEffect(() => () => { void reader.current?.cancel(); }, []);
+  const disconnect = async () => { try { await reader.current?.cancel(); } catch (err) { setError(`Could not close the port: ${err instanceof Error ? err.message : String(err)}`); } };
 
   const transmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!port?.writable || !send) return;
-    const bytes = Uint8Array.from(unescapeSend(send) + LINE_ENDINGS[ending], (c) => c.charCodeAt(0) & 0xff);
+    const bytes = bytesOf(unescapeSend(send) + LINE_ENDINGS[ending]);
     const w = port.writable.getWriter();
-    try { await w.write(bytes); log('tx', bytes); setSend(''); } catch (err) { setError(`Could not send: ${err instanceof Error ? err.message : String(err)}`); } finally { w.releaseLock(); }
+    try { await w.write(bytes); log('tx', unescapeSend(send) + LINE_ENDINGS[ending]); setSend(''); } catch (err) { setError(`Could not send: ${err instanceof Error ? err.message : String(err)}`); } finally { w.releaseLock(); }
   };
   const num = <K extends 'baudRate' | 'dataBits' | 'stopBits'>(k: K) => (e: { target: { value: string } }) => setO({ ...o, [k]: Number(e.target.value) } as SerialOptions);
 
@@ -89,10 +131,26 @@ export default function AdminRs232() {
       </FormBar>
 
       <div className="card" style={{ padding: 12 }}>
+        <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>Weight read from the device</div>
+            <div style={{ fontSize: '2.2rem', fontWeight: 700, lineHeight: 1.2 }}>{live?.weight != null ? live.weight : '-'}</div>
+          </div>
+          <div>
+            {live && <StatusBadge tone={live.weight == null ? 'amber' : live.same >= STABLE_AFTER ? 'green' : 'indigo'}>{live.weight == null ? 'No number in frame' : live.same >= STABLE_AFTER ? 'Stable' : 'Changing'}</StatusBadge>}
+            <div style={{ fontSize: '0.8rem', opacity: 0.7, marginTop: 4 }}>Last frame: <code>{live ? toText(bytesOf(live.frame)) : '-'}</code> · {frameCount} frames</div>
+          </div>
+          <Field label="Weight is number no." size="sm"><select className="field-input" value={pick} onChange={(e) => setPick(Number(e.target.value))}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field>
+          <label><input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} /> Digits are reversed</label>
+        </div>
+      </div>
+
+      <div className="card" style={{ padding: 12 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 8 }}>
           <strong>Response</strong>
           <StatusBadge tone={port ? 'green' : 'grey'}>{port ? 'Connected' : 'Not connected'}</StatusBadge>
-          <label style={{ marginLeft: 'auto' }}><input type="checkbox" checked={hex} onChange={(e) => setHex(e.target.checked)} /> Show hex</label>
+          <label style={{ marginLeft: 'auto' }}><input type="checkbox" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} /> Log only changes</label>
+          <label><input type="checkbox" checked={hex} onChange={(e) => setHex(e.target.checked)} /> Show hex</label>
           <button type="button" className="btn btn-secondary" onClick={() => setLines([])}>Clear</button>
         </div>
         <pre className="serial-log" style={{ minHeight: 260, maxHeight: 420, overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' }}>
