@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
 import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy } from '../../lib/format';
@@ -60,10 +61,20 @@ function presetDateRange(today: string, preset: DateRangePreset): { from: string
   return { from: `${prevYm}-01`, to: lastOfPrevMonth.toISOString().slice(0, 10) };
 }
 
+/** Every descriptive column can be filtered; the keys are the API's query parameters. */
+const FILTERS = [
+  { key: 'shift', label: 'Shift' }, { key: 'kind', label: 'BMC / CC' }, { key: 'route', label: 'Route' }, { key: 'milk_type', label: 'Milk type' },
+  { key: 'team', label: 'Team' }, { key: 'code', label: 'Code' }, { key: 'name', label: 'BMC / CC name' }, { key: 'dest', label: 'Destination' },
+  { key: 'tanker', label: 'Tanker' }, { key: 'inv_no', label: 'Inv no.' },
+] as const;
+type Filters = Record<string, string>;
+interface AckResponse { days: AckDay[]; options?: Record<string, string[]> }
+
 interface AckRow {
   is_total: boolean;
   date: string;
   shift: string;
+  dest: string;
   route: string;
   code: number | null;
   name: string;
@@ -79,7 +90,7 @@ interface AckDay { date: string; rows: AckRow[] }
 
 const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 
-const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Tanker', 'Inv no.', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF'];
+const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Dest', 'Tanker', 'Inv no.', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF'];
 
 const neg = (v: number | null) => ((v ?? 0) < 0 ? 'var(--danger)' : undefined);
 const textCol = (i: number, get: (r: AckRow) => string | number): DataColumn<AckRow> => ({ key: HEAD[i], header: HEAD[i], render: (r) => get(r) });
@@ -87,11 +98,11 @@ const numCol = (i: number, get: (r: AckRow) => number | null, dp: number, red = 
   key: HEAD[i], header: HEAD[i], align: 'right', render: (r) => (red ? <span style={{ color: neg(get(r)) }}>{fmt(get(r), dp)}</span> : fmt(get(r), dp)),
 });
 const ACK_COLUMNS: DataColumn<AckRow>[] = [
-  textCol(0, (r) => r.shift), textCol(1, (r) => r.route), textCol(2, (r) => r.code ?? ''), textCol(3, (r) => r.name), textCol(4, (r) => r.tanker), textCol(5, (r) => r.inv_no),
-  numCol(6, (r) => r.qty, 0), numCol(7, (r) => r.fat, 2), numCol(8, (r) => r.snf, 2), numCol(9, (r) => r.kg, 0),
-  numCol(10, (r) => r.ack_qty, 0), numCol(11, (r) => r.ack_fat, 2), numCol(12, (r) => r.ack_snf, 2), numCol(13, (r) => r.ack_kg, 0),
-  numCol(14, (r) => r.qty_diff, 1, true), numCol(15, (r) => r.diff_fat_kg, 1), numCol(16, (r) => r.diff_snf_kg, 1),
-  numCol(17, (r) => r.loss_fat, 1, true), numCol(18, (r) => r.loss_snf, 1, true),
+  textCol(0, (r) => r.shift), textCol(1, (r) => r.route), textCol(2, (r) => r.code ?? ''), textCol(3, (r) => r.name), textCol(4, (r) => r.dest), textCol(5, (r) => r.tanker), textCol(6, (r) => r.inv_no),
+  numCol(7, (r) => r.qty, 0), numCol(8, (r) => r.fat, 2), numCol(9, (r) => r.snf, 2), numCol(10, (r) => r.kg, 0),
+  numCol(11, (r) => r.ack_qty, 0), numCol(12, (r) => r.ack_fat, 2), numCol(13, (r) => r.ack_snf, 2), numCol(14, (r) => r.ack_kg, 0),
+  numCol(15, (r) => r.qty_diff, 1, true), numCol(16, (r) => r.diff_fat_kg, 1), numCol(17, (r) => r.diff_snf_kg, 1),
+  numCol(18, (r) => r.loss_fat, 1, true), numCol(19, (r) => r.loss_snf, 1, true),
 ];
 
 
@@ -99,10 +110,16 @@ const ACK_COLUMNS: DataColumn<AckRow>[] = [
 export default function AdminMilkAck() {
   const { t, lang } = useTranslation();
   const today = getLocalTodayIso();
+  // ?from=&to= (the View button on Tanker Records) opens that range
+  const [params] = useSearchParams();
+  const linkFrom = params.get('from');
+  const linkTo = params.get('to');
   const [month, setMonth] = useState(() => today.slice(0, 7));
-  const [selection, setSelection] = useState<Selection>({ mode: 'period', period: currentPeriod(today) });
-  const [customFrom, setCustomFrom] = useState(`${today.slice(0, 7)}-01`);
-  const [customTo, setCustomTo] = useState(today);
+  const [selection, setSelection] = useState<Selection>(linkFrom && linkTo ? { mode: 'custom' } : { mode: 'period', period: currentPeriod(today) });
+  const [customFrom, setCustomFrom] = useState(linkFrom || `${today.slice(0, 7)}-01`);
+  const [customTo, setCustomTo] = useState(linkTo || today);
+  const [filters, setFilters] = useState<Filters>({});
+  const [options, setOptions] = useState<Record<string, string[]>>({});
   const [days, setDays] = useState<AckDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
@@ -129,15 +146,16 @@ export default function AdminMilkAck() {
     setLoading(true);
     setError('');
     try {
-      const res = await cachedGet<{ days: AckDay[] }>('/receipts/ack', { from: range.from, to: range.to });
+      const res = await cachedGet<AckResponse>('/receipts/ack', { from: range.from, to: range.to, ...filters });
       setDays(res.data.days ?? []);
+      setOptions(res.data.options ?? {});
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not load the report.'));
       setDays([]);
     } finally {
       setLoading(false);
     }
-  }, [range.from, range.to, invalid, tooLongToView]);
+  }, [range.from, range.to, filters, invalid, tooLongToView]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -145,7 +163,7 @@ export default function AdminMilkAck() {
     setBusy(key);
     setError('');
     try {
-      await triggerBlobDownload('/receipts/ack/xlsx', { from, to }, `Milk_Ack_${from}_to_${to}.xlsx`);
+      await triggerBlobDownload('/receipts/ack/xlsx', { from, to, ...filters }, `Milk_Ack_${from}_to_${to}.xlsx`);
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not download the file.'));
     } finally {
@@ -159,13 +177,14 @@ export default function AdminMilkAck() {
     try {
       const ackDays = !tooLongToView && days.length > 0
         ? days
-        : ((await cachedGet<{ days: AckDay[] }>('/receipts/ack', { from: range.from, to: range.to })).data.days ?? []);
+        : ((await cachedGet<AckResponse>('/receipts/ack', { from: range.from, to: range.to, ...filters })).data.days ?? []);
       const rows = ackDays.flatMap((d) =>
         d.rows.map((r) => [
           r.is_total ? `TOTAL ${ddmmyyyy(d.date)}` : r.shift,
           r.route,
           r.code ?? '',
           r.name,
+          r.dest,
           r.tanker,
           r.inv_no,
           fmt(r.qty),
@@ -285,12 +304,26 @@ export default function AdminMilkAck() {
         {lang === 'ta' ? 'பதிவிறக்கங்கள் 1 ஆண்டு வரை இருக்கலாம். கீழே உள்ள அட்டவணை 31 நாட்கள் வரை காண்பிக்கும்.' : 'Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).'}
       </p>
 
+      <div className="rf-bar">
+        {FILTERS.map((f) => (
+          <label key={f.key} className="rf-field">
+            {f.label}
+            <select className="rf-input" value={filters[f.key] ?? ''} onChange={(e) => setFilters(({ [f.key]: _old, ...rest }) => (e.target.value ? { ...rest, [f.key]: e.target.value } : rest))}>
+              <option value="">All</option>
+              {[...new Set([...(options[f.key] ?? []), ...(filters[f.key] ? [filters[f.key]] : [])])].map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </label>
+        ))}
+        {Object.keys(filters).length > 0 && <button type="button" className="rp-chip" onClick={() => setFilters({})}>Clear filters</button>}
+      </div>
+
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{lang === 'ta' ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
       {tooLongToDownload && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{lang === 'ta' ? 'ஒரு நேரத்தில் அதிகபட்சம் 1 ஆண்டு (366 நாட்கள்) தேர்வு செய்யவும்.' : 'Choose at most a year (366 days) at a time.'}</p>}
       {tooLongToView && !tooLongToDownload && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{lang === 'ta' ? '31 நாட்களுக்கு மேல் உள்ளதால் அட்டவணை காட்டப்படவில்லை. மேலே Excel பதிவிறக்கம் செய்யவும்.' : 'This range is longer than 31 days, so the table is not shown. Use Download Excel above.'}</p>}
       {loading && <PageLoader />}
-      {!loading && !error && !invalid && !tooLongToView && days.length === 0 && <p style={{ color: 'var(--text-muted)' }}>{lang === 'ta' ? `${ddmmyyyy(range.from)} – ${ddmmyyyy(range.to)} காலத்திற்கு டேங்கர் அனுப்புதல் இல்லை.` : `No tanker dispatches for ${ddmmyyyy(range.from)} – ${ddmmyyyy(range.to)}.`}</p>}
+      {!loading && !error && !invalid && !tooLongToView && days.length === 0 && Object.keys(filters).length > 0 && <p style={{ color: 'var(--text-muted)' }}>No lines match these filters.</p>}
+      {!loading && !error && !invalid && !tooLongToView && days.length === 0 && Object.keys(filters).length === 0 && <p style={{ color: 'var(--text-muted)' }}>{lang === 'ta' ? `${ddmmyyyy(range.from)} – ${ddmmyyyy(range.to)} காலத்திற்கு டேங்கர் அனுப்புதல் இல்லை.` : `No tanker dispatches for ${ddmmyyyy(range.from)} – ${ddmmyyyy(range.to)}.`}</p>}
 
       {!loading && days.map((day) => (
         <section key={day.date} style={{ marginBottom: 24 }}>

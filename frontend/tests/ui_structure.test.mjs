@@ -17,7 +17,7 @@ const offenders = (re, allow = []) => files.filter((f) => re.test(f.text) && !al
 
 // Large legacy screens that still hand-build their tables. Move one to DataTable / data-grid, then delete it from this list.
 const LEGACY_RAW_TABLES = [
-  'components/CcToCcForm.tsx', 'components/ReceiptEntryModal.tsx', 'components/TankerDetailsModal.tsx',
+  'components/CcToCcForm.tsx', 'components/TankerDetailsModal.tsx',
   'pages/plant/GateOperations.tsx', 'pages/plant/QCLab.tsx', 'pages/plant/UnloadingBay.tsx',
   'pages/plant/gate/', 'pages/plant/qc/', 'pages/plant/unloading/', // the step components split out of those three pages
 ];

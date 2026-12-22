@@ -102,6 +102,7 @@ export function buildMilkAckRows(rows: AckViewRow[], formatDate: (iso: string) =
 
     out.push(totalRow(group, 'TOTAL', formatDate(group[0].trip_date), {
       route: group[0].route_name ?? '', milk: group[0].milk_type ?? '', dest: group[0].dest, tanker: group[0].vehicle_number,
+      dc: [...new Set(group.map((r) => r.dc_number).filter(Boolean))].join('/'),
     }));
   }
   return out;

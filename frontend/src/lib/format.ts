@@ -267,3 +267,21 @@ const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '
 export function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
+
+/**
+ * Opens a PDF from the API in a new tab, to read before downloading. The tab is opened right away (inside the click),
+ * so the browser's popup blocker lets it through; the content is always treated as a PDF.
+ */
+export async function viewPdfInTab(endpoint: string, params: Record<string, string> = {}): Promise<void> {
+  const tab = window.open('', '_blank');
+  if (!tab) throw new Error('Allow pop-ups for this site to view the report.');
+  try {
+    const res = await api.get(endpoint, { params, responseType: 'blob' });
+    const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+    tab.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 5 * 60_000);
+  } catch (err) {
+    tab.close();
+    throw err;
+  }
+}

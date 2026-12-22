@@ -108,6 +108,7 @@ export default function SearchSelect({ value, onChange, options, placeholder = '
         onFocus={openList}
         onClick={() => { if (!open) openList(); }}
         onKeyDown={onKey}
+        onBlur={close}
         disabled={disabled}
         aria-label={ariaLabel}
         aria-expanded={open}
@@ -122,6 +123,7 @@ export default function SearchSelect({ value, onChange, options, placeholder = '
         <ul
           ref={list}
           role="listbox"
+          onMouseDown={(e) => e.preventDefault()} // scrolling the list must not blur the box
           style={{
             position: 'fixed', left: rect.left, width: rect.width, zIndex: 10000, margin: 0, padding: 2, listStyle: 'none',
             top: rect.up ? undefined : rect.top, bottom: rect.up ? window.innerHeight - rect.top : undefined,

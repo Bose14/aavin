@@ -168,6 +168,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string,
       dest: String(one(trip?.dairy_destinations)?.code ?? one(tanker?.dairy_destinations)?.code ?? defaultDest),
       tanker: String(tanker?.vehicle_number ?? ''),
       inv_no: String(l.dc_number ?? ''),
+      serial: String(l.dc_number ?? ''),
       qty: num(l.quantity_litres),
       fat: num(l.fat_pct),
       snf: num(l.snf_pct),
@@ -280,6 +281,18 @@ const COLS: Col[] = [
 
 const thin = { style: 'thin' as const };
 const box = { top: thin, bottom: thin, left: thin, right: thin };
+
+/** The statement as plain columns and rows (the same cells as the Excel file), for viewing on screen. */
+export function ackSheetTable(days: AckDay[]): { columns: string[]; rows: Array<Array<string | number | null>> } {
+  return {
+    columns: COLS.map((c) => c.header),
+    rows: days.flatMap((d) => d.rows.map((r) => COLS.map((c) => {
+      const v = c.get(r);
+      if (c.header === 'NAME OF THE BMC/CC' && r.is_total) return 'TOTAL';
+      return typeof v === 'number' ? Math.round(v * 10000) / 10000 : v;
+    }))),
+  };
+}
 
 /** One workbook, one sheet, in the layout of the MILK ACK sheet. Pass the sheet name (e.g. "1-10"). */
 export async function buildAckWorkbook(days: AckDay[], title: string, sheetName: string): Promise<Buffer> {
