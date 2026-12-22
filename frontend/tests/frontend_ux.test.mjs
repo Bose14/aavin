@@ -434,3 +434,11 @@ test('vehicle weighment report: a Production page with an Excel download; crates
   const dlg = fs.readFileSync(new URL('../src/components/VehicleStepDialog.tsx', import.meta.url), 'utf8');
   assert.match(dlg, /Ticket no/); assert.match(dlg, /No\. of crates/);
 });
+
+test('RS232 Connect: an admin page using the browser Web Serial API (no backend), with port settings and a response log', () => {
+  const page = fs.readFileSync(new URL('../src/pages/admin/AdminRs232.tsx', import.meta.url), 'utf8');
+  assert.match(page, /requestPort/); assert.match(page, /Baud rate/); assert.match(page, /Response/);
+  assert.ok(!/api\.(get|post)|from '..\/..\/lib\/api'/.test(page));
+  const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /path="\/admin\/rs232" element=\{<ProtectedRoute role="admin">/);
+});

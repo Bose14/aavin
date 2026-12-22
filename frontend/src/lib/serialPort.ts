@@ -1,0 +1,27 @@
+/** Minimal Web Serial API (Chrome / Edge) typing and helpers; the DOM lib does not ship them. */
+export interface SerialOptions { baudRate: number; dataBits: 7 | 8; stopBits: 1 | 2; parity: 'none' | 'even' | 'odd'; flowControl: 'none' | 'hardware' }
+export interface SerialPortLike {
+  open(o: SerialOptions): Promise<void>;
+  close(): Promise<void>;
+  readable: ReadableStream<Uint8Array> | null;
+  writable: WritableStream<Uint8Array> | null;
+  getInfo(): { usbVendorId?: number; usbProductId?: number };
+}
+export interface SerialApi { requestPort(): Promise<SerialPortLike>; getPorts(): Promise<SerialPortLike[]> }
+
+export const BAUD_RATES = [300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 38400, 57600, 115200] as const;
+export const LINE_ENDINGS = { none: '', cr: '\r', lf: '\n', crlf: '\r\n' } as const;
+export type LineEnding = keyof typeof LINE_ENDINGS;
+
+export const serialApi = (): SerialApi | null => (typeof navigator !== 'undefined' && 'serial' in navigator ? (navigator as unknown as { serial: SerialApi }).serial : null);
+
+/** Bytes as "48 65 6C 6C 6F". */
+export const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+/** Bytes as readable text; control characters are shown as <CR>, <LF> ... so nothing is hidden. */
+export const toText = (b: Uint8Array) => {
+  const names: Record<number, string> = { 0: '<NUL>', 2: '<STX>', 3: '<ETX>', 4: '<EOT>', 5: '<ENQ>', 6: '<ACK>', 10: '<LF>\n', 13: '<CR>', 21: '<NAK>' };
+  return Array.from(b, (x) => names[x] ?? (x >= 32 && x < 127 ? String.fromCharCode(x) : `<${x.toString(16).padStart(2, '0').toUpperCase()}>`)).join('');
+};
+/** Turns "\\r\\n", "\\x02" typed in the send box into real characters. */
+export const unescapeSend = (s: string) => s.replace(/\\(r|n|t|\\|x[0-9a-fA-F]{2})/g, (_m, c: string) => (c === 'r' ? '\r' : c === 'n' ? '\n' : c === 't' ? '\t' : c === '\\' ? '\\' : String.fromCharCode(parseInt(c.slice(1), 16))));
+export const portLabel = (p: SerialPortLike) => { const i = p.getInfo(); return i.usbVendorId != null ? `USB ${i.usbVendorId.toString(16).padStart(4, '0')}:${(i.usbProductId ?? 0).toString(16).padStart(4, '0')}` : 'Serial port (COM / tty)'; };
