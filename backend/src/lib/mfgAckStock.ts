@@ -1,5 +1,5 @@
 /**
- * Whole Milk stock of the Delite ledger follows the milk the dairy acknowledged from the BMCs, less the whole milk it
+ * Whole Milk stock of the Delite ledger follows the milk the BMCs sent (DMR / invoice quantity) on the loads the dairy acknowledged, less the whole milk it
  * sent to other dairies. Both come from the same sources as the Product Ledgers' automatic columns (Milk ACK and the
  * dairy transfers), so the two ledgers agree on what was received and sent.
  *
@@ -21,19 +21,18 @@ export const RECEIPT_TYPE = 'BMC_RECEIPT';
 export const TRANSFER_TYPE = 'DAIRY_TRANSFER';
 export const sourceNote = (type: string, date: string) => `${type === RECEIPT_TYPE ? 'ACK' : 'TRANSFER'} ${date}`;
 
-/** Milk Ack rows with the mass, so the stock gets kg as well as litres. */
-export type AckStockRow = AckLike & { ack_kg?: number | null };
+export type AckStockRow = AckLike;
 
-/** Milk received from BMCs per day on the acknowledged quantity (the same rows as the Daily Statement). */
+/** Milk received from BMCs per day on the DMR / invoice quantity of the acknowledged loads (the same rows as the Daily Statement). */
 export function receiptsByDate(rows: AckStockRow[]): Map<string, AutoQty> {
   const out = new Map<string, AutoQty>();
   for (const r of rows) {
-    if (r.is_total || r.kind !== 'BMC' || !r.acked || !((r.ack_qty ?? 0) > 0)) continue;
+    if (r.is_total || r.kind !== 'BMC' || !r.acked || !((r.qty ?? 0) > 0)) continue;
     const d = out.get(r.date) ?? zero();
-    d.l += r.ack_qty ?? 0;
-    d.kg += r.ack_kg ?? 0;
-    d.kg_fat += r.ack_kg_fat ?? 0;
-    d.kg_snf += r.ack_kg_snf ?? 0;
+    d.l += r.qty ?? 0;
+    d.kg += r.kg ?? 0;
+    d.kg_fat += r.kg_fat ?? 0;
+    d.kg_snf += r.kg_snf ?? 0;
     out.set(r.date, d);
   }
   return round(out);

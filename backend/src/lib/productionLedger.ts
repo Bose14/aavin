@@ -127,23 +127,23 @@ export function summariseReceipts(trips: Array<{ date: string; litres: number; f
 /** Just the Milk ACK row fields the production receipt needs. */
 export interface AckLike {
   date: string; kind: string; is_total: boolean; acked: boolean; tanker: string;
-  ack_qty: number | null; ack_kg_fat: number | null; ack_kg_snf: number | null;
-  ack_kg?: number | null;
+  /** Dmr / invoice figures of the load (what the BMC sent) */
+  qty: number | null; kg?: number | null; kg_fat: number | null; kg_snf: number | null;
 }
 
 /**
- * Milk received from BMCs per day, counted on what the dairy ACKNOWLEDGED (not the invoice quantity).
+ * Milk received from BMCs per day, counted on the DMR / INVOICE quantity of the loads the dairy has acknowledged (not the acknowledged quantity).
  * Skips TOTAL lines, loads not yet acknowledged, and CC rows (those are our own dispatches to other dairies).
  */
 export function summariseAckReceipts(rows: AckLike[]): Map<string, BmcReceiptDay> {
   const out = new Map<string, BmcReceiptDay>();
   const seen = new Set<string>();
   for (const r of rows) {
-    if (r.is_total || r.kind !== 'BMC' || !r.acked || !((r.ack_qty ?? 0) > 0)) continue;
+    if (r.is_total || r.kind !== 'BMC' || !r.acked || !((r.qty ?? 0) > 0)) continue;
     const d = out.get(r.date) ?? { litres: 0, kg_fat: 0, kg_snf: 0, trips: 0 };
-    d.litres += r.ack_qty ?? 0;
-    d.kg_fat += r.ack_kg_fat ?? 0;
-    d.kg_snf += r.ack_kg_snf ?? 0;
+    d.litres += r.qty ?? 0;
+    d.kg_fat += r.kg_fat ?? 0;
+    d.kg_snf += r.kg_snf ?? 0;
     const k = `${r.date}|${r.tanker}`;
     if (!seen.has(k)) { seen.add(k); d.trips += 1; }
     out.set(r.date, d);

@@ -86,16 +86,16 @@ test('milk received from BMCs is summed per day with its solids', async () => {
   assert.equal(d.trips, 2);
 });
 
-test('production whole-milk receipt counts acknowledged litres from BMC loads only', async () => {
+test('production whole-milk receipt counts the DMR / invoice litres of acknowledged BMC loads only (not the acknowledged litres)', async () => {
   const { summariseAckReceipts } = await import('../dist/lib/productionLedger.js');
-  const row = (o) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'T1', ack_qty: 1000, ack_kg_fat: 41, ack_kg_snf: 84, ...o });
+  const row = (o) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'T1', qty: 1000, kg_fat: 41, kg_snf: 84, ack_qty: 1, ack_kg_fat: 1, ack_kg_snf: 1, ...o });
   const m = summariseAckReceipts([
     row({}),
-    row({ ack_qty: 500, ack_kg_fat: 20, ack_kg_snf: 41 }),            // same tanker: one trip
-    row({ tanker: 'T2', acked: false, ack_qty: null }),               // not acknowledged yet: not stock
-    row({ kind: 'CC', ack_qty: 9000 }),                               // our dispatch to another dairy
-    row({ is_total: true, ack_qty: 1500 }),                           // a TOTAL line
-    row({ date: '2026-12-02', tanker: 'T3', ack_qty: 700, ack_kg_fat: 28, ack_kg_snf: 58 }),
+    row({ qty: 500, kg_fat: 20, kg_snf: 41 }),            // same tanker: one trip
+    row({ tanker: 'T2', acked: false, qty: null }),               // not acknowledged yet: not stock
+    row({ kind: 'CC', qty: 9000 }),                               // our dispatch to another dairy
+    row({ is_total: true, qty: 1500 }),                           // a TOTAL line
+    row({ date: '2026-12-02', tanker: 'T3', qty: 700, kg_fat: 28, kg_snf: 58 }),
   ]);
   assert.deepEqual(m.get('2026-12-01'), { litres: 1500, kg_fat: 61, kg_snf: 125, trips: 1 });
   assert.equal(m.get('2026-12-02').litres, 700);

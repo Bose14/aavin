@@ -7,12 +7,12 @@ process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
 const { specificGravity } = await import('../dist/lib/prepChart.js');
 const { receiptsByDate, sentByDate, missingRows, postingDate, sourceNote } = await import('../dist/lib/mfgAckStock.js');
 
-const ack = (over) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'TN1', ack_qty: 1000, ack_kg: 1028, ack_kg_fat: 44, ack_kg_snf: 85, ...over });
+const ack = (over) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'TN1', qty: 1000, kg: 1028, kg_fat: 44, kg_snf: 85, ack_qty: 1, ack_kg: 1, ack_kg_fat: 1, ack_kg_snf: 1, ...over });
 
-test('receipts: acknowledged BMC loads per day with kg, fat kg and SNF kg; totals, CC rows and unacknowledged loads are skipped', () => {
+test('receipts: DMR / invoice figures of the acknowledged BMC loads per day with kg, fat kg and SNF kg; totals, CC rows and unacknowledged loads are skipped', () => {
   const m = receiptsByDate([
-    ack({}), ack({ tanker: 'TN2', ack_qty: 500, ack_kg: 514, ack_kg_fat: 22, ack_kg_snf: 42.5 }),
-    ack({ is_total: true }), ack({ kind: 'CC' }), ack({ acked: false }), ack({ date: '2026-12-02', ack_qty: 200, ack_kg: 205.6, ack_kg_fat: 8.8, ack_kg_snf: 17 }),
+    ack({}), ack({ tanker: 'TN2', qty: 500, kg: 514, kg_fat: 22, kg_snf: 42.5 }),
+    ack({ is_total: true }), ack({ kind: 'CC' }), ack({ acked: false }), ack({ date: '2026-12-02', qty: 200, kg: 205.6, kg_fat: 8.8, kg_snf: 17 }),
   ]);
   assert.deepEqual(m.get('2026-12-01'), { l: 1500, kg: 1542, kg_fat: 66, kg_snf: 127.5 });
   assert.deepEqual(m.get('2026-12-02'), { l: 200, kg: 205.6, kg_fat: 8.8, kg_snf: 17 });
