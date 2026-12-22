@@ -41,8 +41,8 @@ export const TANKER_STAGES: readonly StageDefinition[] = [
   { key: 'gross_weight', stepNumber: 2, title: 'Gross Weight', team: 'gate', teamLabel: 'Gate', defaultTimeLimitMin: 15 },
   { key: 'qc_completed', stepNumber: 3, title: 'QC Completed', team: 'qc', teamLabel: 'QC', defaultTimeLimitMin: 30 },
   { key: 'unloaded', stepNumber: 4, title: 'Unloaded', team: 'unloading', teamLabel: 'Unloading', defaultTimeLimitMin: 45 },
-  { key: 'tare_weight', stepNumber: 5, title: 'Tare Weight', team: 'gate', teamLabel: 'Gate', defaultTimeLimitMin: 15 },
-  { key: 'cip_completed', stepNumber: 6, title: 'CIP Completed', team: 'qc', teamLabel: 'QC', defaultTimeLimitMin: 30 },
+  { key: 'cip_completed', stepNumber: 5, title: 'CIP Completed', team: 'qc', teamLabel: 'QC', defaultTimeLimitMin: 30 },
+  { key: 'tare_weight', stepNumber: 6, title: 'Tare Weight', team: 'gate', teamLabel: 'Gate', defaultTimeLimitMin: 15 },
   { key: 'vehicle_exit', stepNumber: 7, title: 'Vehicle Exit', team: 'gate', teamLabel: 'Gate', defaultTimeLimitMin: 15 },
 ] as const;
 
@@ -448,6 +448,25 @@ export function deriveTankerJourneyState(
       continue;
     }
 
+    // A rejected tanker is not unloaded, so it goes straight to Tare Weight; CIP can follow that
+    if (def.key === 'cip_completed' && isQcRejected && !rec && !stageRecordMap.has('tare_weight')) {
+      timelineSteps.push({
+        key: def.key,
+        stepNumber: def.stepNumber,
+        title: def.title,
+        team: def.team,
+        teamLabel: def.teamLabel,
+        status: 'skipped',
+        statusIcon: 'skip',
+        timeLimitMin: limit,
+        isOverLimit: false,
+        ariaLabel: `${def.title}, not needed before tare for a rejected tanker`,
+        keyDataSummary: 'Skipped (QC rejected)',
+        data: {},
+      });
+      continue;
+    }
+
     if (rec && (rec.status === 'done' || (rec.status as string) === 'rejected')) {
       const isRejectStep =
         (def.key === 'qc_completed' && isQcRejected) ||
@@ -535,8 +554,8 @@ export function deriveTankerJourneyState(
       else if (def.key === 'cip_completed') tripStatus = isRejectStep ? 'cip_unsatisfied' : 'cip_done';
       else if (def.key === 'vehicle_exit') tripStatus = 'exited';
     } else if (!foundCurrent) {
-      if (isCipUnsatisfied && def.key === 'vehicle_exit') {
-        // Vehicle exit is blocked when CIP is unsatisfied!
+      if (isCipUnsatisfied && (def.key === 'tare_weight' || def.key === 'vehicle_exit')) {
+        // Tare Weight and Vehicle Exit are blocked when CIP is unsatisfied!
         // The active stage remains CIP re-cleaning & re-inspection
         currentStageKey = 'cip_completed';
         currentStageTitle = 'CIP Re-cleaning & Inspection';
@@ -615,6 +634,9 @@ export function deriveTankerJourneyState(
   }
 
   // Calculate metrics
+  // an unsatisfied CIP stays the trip's status even when a later step is already recorded
+  if (isCipUnsatisfied && !isQcRejected && tripStatus !== 'exited') tripStatus = 'cip_unsatisfied';
+
   const entryStep = timelineSteps.find(s => s.key === 'vehicle_entered' && s.status === 'done');
   const exitStep = timelineSteps.find(s => s.key === 'vehicle_exit' && s.status === 'done');
   const grossStep = timelineSteps.find(s => s.key === 'gross_weight');

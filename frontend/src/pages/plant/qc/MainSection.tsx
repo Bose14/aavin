@@ -245,7 +245,7 @@ export function MainSection({ s }: { s: QCLabState }) {
           </div>
         )}
 
-        {/* SHEET 2: Vehicles Waiting for CIP (Tare Weight Completed) */}
+        {/* SHEET 2: Vehicles Waiting for CIP (Unloading Completed) */}
         {qcSubTab === 'cip' && (
           <div>
             {qcViewMode === 'completed' ? (
@@ -320,7 +320,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                   No vehicles currently waiting for CIP Sanitization
                 </div>
                 <p style={{ fontSize: '0.85rem', margin: '0.4rem 0' }}>
-                  Condition: Only vehicles for which Tare Weight has been completed will appear in this sheet.
+                  Condition: Only vehicles that have finished unloading will appear in this sheet.
                 </p>
               </div>
             ) : (
@@ -331,14 +331,14 @@ export function MainSection({ s }: { s: QCLabState }) {
                       <th style={{ padding: '10px 12px' }}>VEHICLE / TANKER NO</th>
                       <th style={{ padding: '10px 12px' }}>DC # / DC NO</th>
                       <th style={{ padding: '10px 12px' }}>RECEIVED FROM (BMC)</th>
-                      <th style={{ padding: '10px 12px' }}>TARE WEIGHT (KG)</th>
+                      <th style={{ padding: '10px 12px' }}>UNLOADED (L)</th>
                       <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredCipWaiters.map((t) => {
                       const dc = t.dc_number || t.stage_data?.dc_number || '—';
-                      const tareKg = t.stage_data?.tare_weight?.tare_weight_kg || t.tare_weight_kg || '—';
+                      const unloadedL = t.stage_data?.unloaded?.unloaded_litres || t.unloaded_litres || '—';
                       return (
                         <tr
                           key={t.id}
@@ -364,7 +364,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                             {t.bmcs?.name || 'BMC'}
                           </td>
                           <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
-                            {tareKg !== '—' ? `${Number(tareKg).toLocaleString('en-IN')} kg` : '—'}
+                            {unloadedL !== '—' ? `${Number(unloadedL).toLocaleString('en-IN')} L` : '—'}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                             <button

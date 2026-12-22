@@ -393,7 +393,7 @@ export function MainSection({ s }: { s: GateOperationsState }) {
           </div>
         )}
 
-        {/* SHEET 3: Tare Weight Entry (Unloading Done or QC Rejected) */}
+        {/* SHEET 3: Tare Weight Entry (CIP Passed or QC Rejected) */}
         {gateSubTab === 'tare' && (
           <div>
             {gateViewMode === 'completed' ? (

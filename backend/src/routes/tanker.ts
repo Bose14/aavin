@@ -505,8 +505,8 @@ router.get('/stats', async (req, res) => {
       gross_done: { count: 0, delayedCount: 0, label: 'Gross Done', color: STAGE_COLORS.gross_done.dot },
       qc_done: { count: 0, delayedCount: 0, label: 'QC Done', color: STAGE_COLORS.qc_done.dot },
       unloaded: { count: 0, delayedCount: 0, label: 'Unloaded', color: STAGE_COLORS.unloaded.dot },
-      tare_done: { count: 0, delayedCount: 0, label: 'Tare Done', color: STAGE_COLORS.tare_done.dot },
       cip_done: { count: 0, delayedCount: 0, label: 'CIP Done', color: STAGE_COLORS.cip_done.dot },
+      tare_done: { count: 0, delayedCount: 0, label: 'Tare Done', color: STAGE_COLORS.tare_done.dot },
       exited: { count: 0, delayedCount: 0, label: 'Exited', color: STAGE_COLORS.exited.dot },
       qc_rejected: { count: 0, delayedCount: 0, label: 'QC Rejected', color: STAGE_COLORS.qc_rejected.dot },
     };
@@ -1074,6 +1074,10 @@ router.post('/:id/gate-pass', async (req, res) => {
       res.status(400).json({ error: 'Cannot issue Gate Pass: CIP cleaning must be successfully completed first' });
       return;
     }
+    if (!isQcRej && !stages.some((s) => s.stage_name === 'tare_weight')) {
+      res.status(400).json({ error: 'Cannot issue Gate Pass: Tare Weight must be recorded first' });
+      return;
+    }
 
     const payload = req.body || {};
     const existingGp = ((trip.gate_pass as Record<string, any> | null) ?? at(trip.stage_data, 'gate_pass') ?? null) as { gate_pass_no?: string } | null;
@@ -1297,15 +1301,20 @@ async function recordStageHandler(req: import('express').Request, res: import('e
           return;
         }
       } else {
-        if (!existingKeys.has('unloaded')) {
-          res.status(400).json({ error: 'Cannot record Tare Weight before Unloaded' });
+        if (!existingDoneKeys.has('cip_completed')) {
+          res.status(400).json({ error: 'Cannot record Tare Weight before CIP cleaning has passed' });
           return;
         }
       }
       break;
     case 'cip_completed':
-      if (!existingKeys.has('tare_weight')) {
-        res.status(400).json({ error: 'Cannot record CIP Completed before Tare Weight' });
+      if (isQcRejected) {
+        if (!existingKeys.has('tare_weight')) {
+          res.status(400).json({ error: 'Cannot record CIP Completed before Tare Weight for a rejected tanker' });
+          return;
+        }
+      } else if (!existingKeys.has('unloaded')) {
+        res.status(400).json({ error: 'Cannot record CIP Completed before Unloaded' });
         return;
       }
       break;
@@ -1507,7 +1516,8 @@ async function recordStageHandler(req: import('express').Request, res: import('e
       stageData.cip_status = 'pass';
       stageData.qc_inspection = 'SATISFIED';
       updateTripFields.cip_status = 'pass';
-      updateTripFields.trip_status = 'cip_done';
+      // a tanker weighed empty before this order applied keeps 'tare_done'
+      updateTripFields.trip_status = existingKeys.has('tare_weight') ? 'tare_done' : 'cip_done';
     }
     stageData.chemical_used = payload.chemical_used || 'Caustic Soda 1.5%';
     if (payload.vehicle_no) stageData.vehicle_no = payload.vehicle_no;

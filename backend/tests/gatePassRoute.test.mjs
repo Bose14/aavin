@@ -61,6 +61,7 @@ const qcReq = (body) => ({
 
 const tripRow = { id: 42, dairy_unit_id: 6, trip_date: '2026-12-20', status: 'cip_done', tankers: { vehicle_number: 'TN01AA0001' } };
 const cipStage = { id: 7, trip_id: 42, stage_key: 'cip_completed', status: 'done', data: { cip_status: 'pass' }, done_at: '2026-12-20T10:00:00Z' };
+const tareStage = { id: 6, trip_id: 42, stage_key: 'tare_weight', status: 'done', data: { tare_weight_kg: 6000 }, done_at: '2026-12-20T10:30:00Z' };
 
 test('GET /tanker/next-gate-pass-no is registered before GET /tanker/:id, so it is reachable', async () => {
   const router = await tankerRouter();
@@ -73,7 +74,7 @@ test('a new gate pass takes its number from the database sequence, never from th
   const router = await tankerRouter();
   const fake = await installFake((c) => {
     if (c.table === 'tanker_trips' && c.op === 'select') return { data: [tripRow], error: null };
-    if (c.table === 'trip_stages' && c.op === 'select') return { data: [cipStage], error: null };
+    if (c.table === 'trip_stages' && c.op === 'select') return { data: [cipStage, tareStage], error: null };
     if (c.table === 'trip_stages' && c.op === 'insert') return { data: { id: 8, ...c.payload }, error: null };
     return { data: [], error: null };
   }, (fn) => (fn === 'next_gate_pass_no' ? { data: '000123', error: null } : { data: null, error: { message: 'unexpected' } }));
@@ -92,7 +93,7 @@ test('a gate pass that was already issued keeps its number and takes no new one'
   const router = await tankerRouter();
   const fake = await installFake((c) => {
     if (c.table === 'tanker_trips' && c.op === 'select') return { data: [{ ...tripRow, gate_pass_no: '000050', gate_pass: { gate_pass_no: '000050' } }], error: null };
-    if (c.table === 'trip_stages' && c.op === 'select') return { data: [cipStage], error: null };
+    if (c.table === 'trip_stages' && c.op === 'select') return { data: [cipStage, tareStage], error: null };
     if (c.table === 'trip_stages' && c.op === 'insert') return { data: { id: 8 }, error: null };
     return { data: [], error: null };
   }, () => ({ data: '000999', error: null }));
@@ -111,7 +112,7 @@ test('the gate pass answers 500 (not success) when neither the stage nor the tri
   console.warn = () => {}; console.error = () => {};
   const fake = await installFake((c) => {
     if (c.table === 'tanker_trips' && c.op === 'select') return { data: [tripRow], error: null };
-    if (c.table === 'trip_stages' && c.op === 'select') return { data: [cipStage], error: null };
+    if (c.table === 'trip_stages' && c.op === 'select') return { data: [cipStage, tareStage], error: null };
     if (c.op === 'insert' || c.op === 'update') return { data: null, error: { message: 'db down', code: 'XX000' } };
     return { data: [], error: null };
   }, () => ({ data: '000124', error: null }));
@@ -122,4 +123,20 @@ test('the gate pass answers 500 (not success) when neither the stage nor the tri
   assert.equal(res.code, 500);
   assert.ok(!res.body.success);
   assert.ok(!JSON.stringify(res.body).includes('db down'), 'database text is not sent to the browser');
+});
+
+test('no gate pass until the tanker is weighed empty after CIP', async () => {
+  const router = await tankerRouter();
+  const fake = await installFake((c) => {
+    if (c.table === 'tanker_trips' && c.op === 'select') return { data: [tripRow], error: null };
+    if (c.table === 'trip_stages' && c.op === 'select') return { data: [cipStage], error: null };
+    return { data: [], error: null };
+  }, () => ({ data: '000125', error: null }));
+  let res;
+  try {
+    res = await callRoute(router, 'post', '/:id/gate-pass', qcReq({}));
+  } finally { fake.restore(); }
+  assert.equal(res.code, 400);
+  assert.match(res.body.error, /Tare Weight/);
+  assert.ok(!fake.log.some((c) => c.rpc === 'next_gate_pass_no'));
 });

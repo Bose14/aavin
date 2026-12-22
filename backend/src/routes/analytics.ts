@@ -948,16 +948,6 @@ router.get('/process', async (req, res) => {
         desc: 'Pumping into silos completed, waiting for tare weight',
       },
       {
-        key: 'tare_done',
-        title: 'Tare Weight Done',
-        team: 'gate',
-        team_label: 'Gate Team',
-        active_count: stageCounters.tare_done.active,
-        delayed_count: stageCounters.tare_done.delayed,
-        color: STAGE_COLORS.tare_done.dot,
-        desc: 'Empty tanker weighed, waiting for CIP wash & sanitization',
-      },
-      {
         key: 'cip_done',
         title: 'CIP Cleaning Done',
         team: 'qc',
@@ -966,6 +956,16 @@ router.get('/process', async (req, res) => {
         delayed_count: stageCounters.cip_done.delayed,
         color: STAGE_COLORS.cip_done.dot,
         desc: 'Clean-in-place sanitization certified, waiting for gate exit',
+      },
+      {
+        key: 'tare_done',
+        title: 'Tare Weight Done',
+        team: 'gate',
+        team_label: 'Gate Team',
+        active_count: stageCounters.tare_done.active,
+        delayed_count: stageCounters.tare_done.delayed,
+        color: STAGE_COLORS.tare_done.dot,
+        desc: 'Empty tanker weighed, waiting for CIP wash & sanitization',
       },
       {
         key: 'exited',

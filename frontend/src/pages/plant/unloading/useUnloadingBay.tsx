@@ -378,7 +378,7 @@ export function useUnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) 
         setSuccessMsg(
           lang === 'ta'
             ? 'இறக்குதல் விவரங்கள் வெற்றிகரமாக பதிவு செய்யப்பட்டது!'
-            : 'Unloading Details updated successfully! Tanker moved to Weighbridge for Tare Weight.'
+            : 'Unloading Details updated successfully! Tanker moved to CIP Cleaning.'
         );
       }
       setShowUnloadModal(false);
