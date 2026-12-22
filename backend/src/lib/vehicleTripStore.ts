@@ -101,8 +101,6 @@ export async function recordWeight(unit: string, userId: string, userName: strin
   const first = step === 'second_weight' ? String(kind === 'tare' ? t.gross_at : t.tare_at ?? '') : '';
   if (first && new Date(at).getTime() < new Date(first).getTime()) throw new MfgError('The second weighment cannot be earlier than the first.');
   const patch: Record<string, unknown> = { [`${kind}_kg`]: kg, [`${kind}_at`]: at, stage: stageAfter(step), signed_by: userName };
-  const ticket = text(body.ticket_no, 20);
-  if (ticket) patch.ticket_no = ticket;
   if (step === 'second_weight') {
     const tare = kind === 'tare' ? kg : num(t.tare_kg); const gross = kind === 'gross' ? kg : num(t.gross_kg);
     try { patch.net_kg = netWeight(gross, tare); } catch (e) { throw new MfgError((e as Error).message); }
@@ -119,8 +117,15 @@ export async function recordWeight(unit: string, userId: string, userName: strin
   const { data, error } = await supabase.from('mfg_vehicle_trips').update(patch).eq('dairy_unit_id', unit).eq('id', id).eq('stage', stage).select('id');
   if (error) throw new Error(error.message);
   if ((data ?? []).length === 0) throw new MfgError('This trip was just changed by someone else. Refresh and try again.');
-  await audit(unit, 'vehicle_trip', id, kind, stage, String(patch.stage), userId, userName, { kg });
-  return { id, weight: kind, net_kg: patch.net_kg ?? null };
+  // the weighbridge slip number is made by the system at the first weighment and stays with the trip
+  let ticket = t.ticket_no ? String(t.ticket_no) : '';
+  if (!ticket) {
+    const { data: tk, error: te } = await supabase.rpc('mfg_assign_vehicle_ticket', { p_unit: Number(unit), p_trip: id });
+    if (te) throw new Error(te.message);
+    ticket = String(tk ?? '');
+  }
+  await audit(unit, 'vehicle_trip', id, kind, stage, String(patch.stage), userId, userName, { kg, ticket_no: ticket });
+  return { id, weight: kind, net_kg: patch.net_kg ?? null, ticket_no: ticket };
 }
 
 export interface ItemBody { product_id: unknown; qty: unknown }

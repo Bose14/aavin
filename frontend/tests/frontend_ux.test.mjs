@@ -434,14 +434,14 @@ test('vehicle trip records filter with the DataTable filter bar (dates and statu
   assert.doesNotMatch(chain, /type="checkbox"/);
 });
 
-test('vehicle weighment report: a Production page with an Excel download; crates and ticket number are entered on the steps', () => {
+test('vehicle weighment report: a Production page with an Excel download; crates are entered on the steps and the slip number is generated', () => {
   const page = fs.readFileSync(new URL('../src/pages/production/VehicleReport.tsx', import.meta.url), 'utf8');
   assert.match(page, /\/vehicle-trips\/report/); assert.match(page, /Download Excel/);
   const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /path="\/production\/vehicles\/report" element=\{<ProtectedRoute role="production">/);
   assert.ok(!/\/gate\/vehicles\/report|\/admin\/vehicles\/report/.test(app));
   const dlg = fs.readFileSync(new URL('../src/components/VehicleStepDialog.tsx', import.meta.url), 'utf8');
-  assert.match(dlg, /Ticket No/); assert.match(dlg, /No\. of crates/);
+  assert.match(dlg, /Weighbridge Slip No/); assert.match(dlg, /No\. of crates/);
 });
 
 test('RS232 Connect: an admin page using the browser Web Serial API (no backend), with port settings and a response log', () => {
@@ -524,4 +524,11 @@ test('vehicle trips: Marketing Vehicle Entry and the weighment form follow the t
   assert.match(d, /Marketing Vehicle Entry/); assert.match(d, /Weight Date/); assert.match(d, /Time\(HHMM\)\[12 hour format\]/); assert.match(d, /Net Weight\(Kgs\)/);
   assert.match(d, /clock24\(/); assert.match(d, /date: wDate, time/);
   assert.match(rd('../src/components/Layout.tsx'), /fallbackLabel: 'Marketing Vehicle Entry',\n    children/);
+});
+
+test('vehicle weighment: the slip number is generated (not typed) and the Entry page lists the day\'s entries', () => {
+  const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const d = rd('../src/components/VehicleStepDialog.tsx');
+  assert.doesNotMatch(d, /ticket_no: ticket/); assert.match(d, /readOnly/);
+  assert.match(rd('../src/pages/production/VehicleTrips.tsx'), /view === 'entry' \? getLocalTodayIso\(\)/);
 });

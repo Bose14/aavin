@@ -22,7 +22,6 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
   const [f, setF] = useState({ direction: 'dispatch', vehicle_no: '', driver: '', driver_phone: '', party: '', purpose: '', entry_date: getLocalTodayIso() });
   const [kg, setKg] = useState('');
   const [reason, setReason] = useState('');
-  const [ticket, setTicket] = useState('');
   const [wDate, setWDate] = useState(getLocalTodayIso());
   const [wClock, setWClock] = useState(() => clock12Now());
   const [crates, setCrates] = useState('');
@@ -47,7 +46,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
       else if (mode.kind === 'weight') {
         const time = clock24(wClock.time, wClock.ampm);
         if (!time) { setError('Enter the time as HH:MM (12 hour) and choose AM or PM.'); setBusy(false); return; }
-        await api.post(`/vehicle-trips/${mode.trip.id}/weight`, { kg: Number(kg), reason, ticket_no: ticket, date: wDate, time });
+        await api.post(`/vehicle-trips/${mode.trip.id}/weight`, { kg: Number(kg), reason, date: wDate, time });
       }
       else await api.post(`/vehicle-trips/${mode.trip.id}/production`, { date, crates: crates === '' ? null : Number(crates), items: lines.filter((l) => l.product_id).map((l) => ({ product_id: Number(l.product_id), qty: Number(l.qty) })) });
       onDone(); onClose();
@@ -89,7 +88,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
             <div className="card" style={{ padding: 16 }}>
               <FormRow label="Vehicle No"><input className="field-input" value={t.vehicle_no} readOnly style={{ width: 170 }} /></FormRow>
               <FormRow label={t.direction === 'dispatch' ? 'Going to :' : 'Received From :'}><input className="field-input" value={t.party ?? ''} readOnly style={{ width: 260 }} /></FormRow>
-              <FormRow label="Ticket No (weighbridge slip)"><input className="field-input" style={{ width: 170 }} value={ticket} onChange={(e) => setTicket(e.target.value)} maxLength={20} /></FormRow>
+              <FormRow label="Weighbridge Slip No"><input className="field-input" style={{ width: 170 }} value={t.ticket_no ?? ''} placeholder="Made when you save" readOnly /></FormRow>
               {second && loaded > 0 && <FormRow label={t.direction === 'dispatch' ? 'Loaded Weight(Kgs)' : 'Received Weight(Kgs)'}><input className="field-input" value={loaded} readOnly style={{ width: 170 }} /></FormRow>}
               {second && firstKg != null && <FormRow label={`${t.first_weight === 'tare' ? 'Tare' : 'Gross'} Weight(Kgs)`}><input className="field-input" value={firstKg} readOnly style={{ width: 170 }} /></FormRow>}
               <FormRow label={`${label} Weight Date`}><input type="date" className="field-input" style={{ width: 170 }} value={wDate} max={getLocalTodayIso()} onChange={(e) => setWDate(e.target.value)} required /></FormRow>
