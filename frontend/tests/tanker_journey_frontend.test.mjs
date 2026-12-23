@@ -362,19 +362,13 @@ test('QCLab renders authentic Aavin IDMS QUALITY CONTROL DETAILS form matching u
   assert.ok(qcSrc.includes('Dispatch Quality'), 'Must render Dispatch Quality section');
   assert.ok(qcSrc.includes('Received Quality'), 'Must render Received Quality section');
   assert.ok(qcSrc.includes('Qc Manual Entry Reason'), 'Must render Qc Manual Entry Reason field');
-  assert.ok(qcSrc.includes('Select Test'), 'Must render Select Test section');
-  assert.ok(qcSrc.includes('Test Type For FC') || qcSrc.includes('Test Type For'), 'Must render Test Type dropdowns');
+  assert.ok(qcSrc.includes('QcTestsPanel') && qcSrc.includes('Add test'), 'Must render the tests panel (only tests with a value, plus Add test)');
   assert.ok(qcSrc.includes('Tests Completed'), 'Must render Tests Completed indicators');
   assert.ok(qcSrc.includes('Remarks'), 'Must render Remarks multiline textarea');
   assert.ok(qcSrc.includes('Update'), 'Must render Update submit button');
   assert.ok(qcSrc.includes('REJECT'), 'Must render REJECT button');
   assert.ok(qcSrc.includes('Confirm Tanker Milk Rejection'), 'Must render rejection confirmation dialog');
-  assert.ok(qcSrc.includes('handleSaveTest'), 'Must implement test save handler for FC, MC, BC');
-  assert.ok(qcSrc.includes('handleSaveAllTestsForCell'), 'Must implement save all tests handler for active compartment');
-  assert.ok(qcSrc.includes('Save Freshness Test'), 'Must render Save button for Freshness test');
-  assert.ok(qcSrc.includes('Save SNF'), 'Must render Save button for SNF Adulteration test');
-  assert.ok(qcSrc.includes('Save Special'), 'Must render Save button for Special test');
-  assert.ok(qcSrc.includes('Save FAT'), 'Must render Save button for FAT Adulteration test');
+  assert.ok(qcSrc.includes('Chemist Name'), 'Must render the chemist of the cell');
 });
 
 test('QCLab renders authentic Aavin IDMS CIP DETAILS form matching user photo', () => {
@@ -425,7 +419,7 @@ test('2. Vehicle Entry form captures exact 10 details and removes extraneous phy
   assert.ok(!gateSrc.includes('Physical seal is intact and matches outlet seal number'), 'Physical seal checkbox removed per user request');
 });
 
-test('3. QC Lab implements 4 test categories for FC and BC, manual entry, and gross weight queue filter', () => {
+test('3. QC Lab implements the tests for FC and BC, manual entry, and gross weight queue filter', () => {
   const qcSrc = readPlant('QCLab');
   // Condition
   assert.ok(qcSrc.includes('gross_weight != null'), 'QC queue condition checks completed gross weight');
@@ -436,16 +430,9 @@ test('3. QC Lab implements 4 test categories for FC and BC, manual entry, and gr
   assert.ok(qcSrc.includes('Chilled') && qcSrc.includes('Pasteurized') && qcSrc.includes('Skim Separated Milk') && qcSrc.includes('Condensed Skim Milk'), '3.3 C/P/S options');
   // 3.4
   assert.ok(qcSrc.includes('Qc Manual Entry Reason'), '3.4 QC Manual Entry Reason');
-  // 3.5 Four test categories
-  assert.ok(qcSrc.includes('Freshness Test'), '3.5.A Freshness Test');
-  assert.ok(qcSrc.includes('SNF Adulteration Test'), '3.5.B SNF Adulteration Test');
-  assert.ok(qcSrc.includes('Special Test'), '3.5.C Special Test');
-  assert.ok(qcSrc.includes('FAT Adulteration Test'), '3.5.D FAT Adulteration Test');
-  // Specific tests
-  assert.ok(qcSrc.includes('Organoleptic'), 'Organoleptic');
-  assert.ok(qcSrc.includes('Sugar Test'), 'Sugar Test');
-  assert.ok(qcSrc.includes('Antibiotic'), 'Antibiotic');
-  assert.ok(qcSrc.includes('Free Fatty Acid'), 'Free Fatty Acid');
+  // 3.5 Tests: text boxes, only what has a value
+  assert.ok(qcSrc.includes("label: 'Organoleptic'") && qcSrc.includes("label: 'Sugar'") && qcSrc.includes("label: 'Antibiotic'") && qcSrc.includes("label: 'Free Fatty Acid'"), 'every test can be recorded');
+  assert.ok(!qcSrc.includes('Test Type For'), 'no test-type dropdown any more');
   // 3.6
   assert.ok(qcSrc.includes('Tests Completed'), '3.6 Tests Completed');
 });
