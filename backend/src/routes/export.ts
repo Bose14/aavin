@@ -471,6 +471,11 @@ router.get('/recon-report', requireRole('admin'), async (req, res) => {
       received_quality: qc.get(String(t.id)),
     }));
 
+    const tankers = buildReconciliation(inputs, bmcNames);
+    if (req.query.format === 'json') {
+      res.json({ tankers });
+      return;
+    }
     const unit = unitRes.data as { name?: string; report_title?: string | null; report_address?: string | null } | null;
     const title = unit?.report_title?.trim() || `${String(unit?.name ?? '').toUpperCase()} DISTRICT COOPERATIVE MILK PRODUCERS' UNION LTD.`;
     const pdf = await buildReconPdf({
@@ -478,7 +483,7 @@ router.get('/recon-report', requireRole('admin'), async (req, res) => {
       address: unit?.report_address?.trim() || null,
       from: formatDateDDMMYYYY(from!).replace(/-/g, '/'),
       to: formatDateDDMMYYYY(to!).replace(/-/g, '/'),
-      tankers: buildReconciliation(inputs, bmcNames),
+      tankers,
     });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="Quantity_Quality_Reconciliation_${from}_to_${to}.pdf"`);
