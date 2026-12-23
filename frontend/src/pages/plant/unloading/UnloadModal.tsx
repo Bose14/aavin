@@ -3,7 +3,7 @@ import type { UnloadingBayState } from './useUnloadingBay';
 
 /** One step of the UnloadingBay screen — markup moved as it was; all state and handlers come from useUnloadingBay. */
 export function UnloadModal({ s }: { s: UnloadingBayState }) {
-  const { submitting, showUnloadModal, setShowUnloadModal, setShowDcModal, isEditingStage, editReason, setEditReason, vehicleNo, setVehicleNo, receivedFromList, dcNumber, setDcNumber, unloadingDate, setUnloadingDate, unloadingTime, setUnloadingTime, unloadingAmPm, setUnloadingAmPm, outletSealNumber, setOutletSealNumber, unloadedToSilo, setUnloadedToSilo, unloadOperatorName, setUnloadOperatorName, lineNumber, setLineNumber, grossWeightKg, setGrossWeightKg, remarks, setRemarks, cellFcChecked, setCellFcChecked, cellBcChecked, setCellBcChecked, isNpdTransfer, setIsNpdTransfer, receivedQualityList, activeTanker, updateReceivedQuality, handleUpdateUnloading } = s;
+  const { submitting, showUnloadModal, setShowUnloadModal, setShowDcModal, isEditingStage, editReason, setEditReason, vehicleNo, setVehicleNo, receivedFromList, dcNumber, setDcNumber, unloadingDate, setUnloadingDate, unloadingTime, setUnloadingTime, unloadingAmPm, setUnloadingAmPm, outletSealNumber, setOutletSealNumber, unloadedToSilo, setUnloadedToSilo, unloadOperatorName, setUnloadOperatorName, lineNumber, setLineNumber, grossWeightKg, setGrossWeightKg, remarks, setRemarks, unloadCells, uncheckedCells, setUncheckedCells, isNpdTransfer, setIsNpdTransfer, receivedQualityList, activeTanker, updateReceivedQuality, handleUpdateUnloading } = s;
   return (
     <>
       {showUnloadModal && activeTanker && (
@@ -281,22 +281,16 @@ export function UnloadModal({ s }: { s: UnloadingBayState }) {
                       Unloading Cells
                     </label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.88rem', cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={cellFcChecked}
-                          onChange={(e) => setCellFcChecked(e.target.checked)}
-                        />
-                        FC
-                      </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.88rem', cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={cellBcChecked}
-                          onChange={(e) => setCellBcChecked(e.target.checked)}
-                        />
-                        BC
-                      </label>
+                      {unloadCells.map((cell) => (
+                        <label key={cell} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.88rem', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={!uncheckedCells.includes(cell)}
+                            onChange={(e) => setUncheckedCells(e.target.checked ? uncheckedCells.filter((c) => c !== cell) : [...uncheckedCells, cell])}
+                          />
+                          {cell}
+                        </label>
+                      ))}
                       <button
                         type="button"
                         onClick={() => setShowDcModal(true)}
