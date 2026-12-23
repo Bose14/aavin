@@ -24,6 +24,7 @@ import AdminSettings from './pages/admin/AdminSettings';
 
 import AdminBmcReceipts from './pages/admin/AdminBmcReceipts';
 import AdminRs232 from './pages/admin/AdminRs232';
+import AdminQcAnalyzer from './pages/admin/AdminQcAnalyzer';
 import AdminMilkAck from './pages/admin/AdminMilkAck';
 import AdminBmcDmr from './pages/admin/AdminBmcDmr';
 import AdminDmrReport from './pages/admin/AdminDmrReport';
@@ -138,6 +139,7 @@ export default function App() {
             <Route path="/admin/reports/recon" element={<ProtectedRoute role="admin"><Layout><AdminReports defaultTab="recon" /></Layout></ProtectedRoute>} />
             <Route path="/admin/tankers" element={<ProtectedRoute role="admin"><Layout><AdminTankers /></Layout></ProtectedRoute>} />
             <Route path="/admin/rates" element={<ProtectedRoute role="admin"><Layout><AdminRateChart /></Layout></ProtectedRoute>} />
+            <Route path="/admin/qc-analyzer" element={<ProtectedRoute role="admin"><Layout><AdminQcAnalyzer /></Layout></ProtectedRoute>} />
             <Route path="/admin/rs232" element={<ProtectedRoute role="admin"><Layout><AdminRs232 /></Layout></ProtectedRoute>} />
             <Route path="/admin/milk-ack" element={<ProtectedRoute role="admin"><Layout><AdminMilkAck /></Layout></ProtectedRoute>} />
             <Route path="/admin/norms" element={<ProtectedRoute role="admin"><Layout><AdminNorms /></Layout></ProtectedRoute>} />
