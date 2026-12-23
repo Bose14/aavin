@@ -57,30 +57,31 @@ export interface QcCellTests {
   fatChemist: string;
 }
 
+/** A new cell's test fields start empty (the lab picks or types what it tested); only the chemist is filled in. */
 export function getDefaultCellTests(chemist = ''): QcCellTests {
   return {
-    freshnessTemp: '4.0',
-    freshnessOrganoleptic: 'Satisfied',
+    freshnessTemp: '',
+    freshnessOrganoleptic: '' as QcCellTests['freshnessOrganoleptic'],
     freshnessChemist: chemist,
 
-    sugarTest: 'Negative',
-    starchTest: 'Negative',
-    maltoseTest: 'Negative',
-    saltTest: 'Negative',
-    ureaTest: 'Negative',
-    neutralizersTest: 'Negative',
-    waterTest: 'Negative',
-    ammoniumSulphateTest: 'Negative',
-    abnormalTest: 'Negative',
+    sugarTest: '',
+    starchTest: '',
+    maltoseTest: '',
+    saltTest: '',
+    ureaTest: '',
+    neutralizersTest: '',
+    waterTest: '',
+    ammoniumSulphateTest: '',
+    abnormalTest: '',
     snfChemist: chemist,
 
-    antibioticTest: 'Negative',
-    aflatoxinTest: 'Negative',
+    antibioticTest: '',
+    aflatoxinTest: '',
     specialChemist: chemist,
 
     freeFattyAcid: '',
     brReading: '',
-    motTest: 'Negative',
+    motTest: '',
     rmValue: '',
     fatChemist: chemist,
   };
