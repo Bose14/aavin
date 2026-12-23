@@ -400,9 +400,12 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 
 
 
+  // Changes when the tanker's compartments or weighbridge figures change, so an open never shows old ones
+  const formKey = (t: any) => `${t.id}|${JSON.stringify([t.compartments ?? t.stage_data?.compartments, t.stage_data?.gross_weight?.quality_breakdown])}`;
+
   // Fills the forms from one tanker
   const prefillForm = (activeTanker: any) => {
-    lastLoadedTankerIdRef.current = activeTanker.id;
+    lastLoadedTankerIdRef.current = formKey(activeTanker);
 
     const vNo = activeTanker.tanker_number || '';
     setQcVehicleNo(vNo);
@@ -525,7 +528,6 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     const uniqueCells = Array.from(new Set(cellNames.length > 0 ? cellNames : ['FC', 'BC']));
 
     uniqueCells.forEach((cLabel) => {
-      const matchDisp = dispQ.find((d) => d.cell === cLabel);
       recQ.push({
         cell: cLabel,
         purpose: 'Purchase',
@@ -544,7 +546,8 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
         cob: 'Negative',
         milkType: 'MIXED MILK',
         cellRejected: false,
-        qty: matchDisp?.qty || '',
+        // a cell can hold the milk of several BMCs: its litres are all of them
+        qty: String(dispQ.filter((d) => d.cell === cLabel).reduce((sum, d) => sum + (Number(d.qty) || 0), 0) || ''),
       });
     });
     setReceivedQualityList(recQ);
@@ -569,7 +572,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     if (!activeTanker) return;
     const isAnyModalOpen = showQcModal || showCipModal || showRejectModal || showGatePassModal;
     if (isAnyModalOpen) return;
-    if (activeTanker.id === lastLoadedTankerIdRef.current) return;
+    if (formKey(activeTanker) === lastLoadedTankerIdRef.current) return;
     prefillForm(activeTanker);
   }, [
     activeTanker?.id,
@@ -582,7 +585,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 
   const openQcModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
-    if (lastLoadedTankerIdRef.current !== t.id) prefillForm(t);
+    if (isEdit || lastLoadedTankerIdRef.current !== formKey(t)) prefillForm(t);
     setIsEditingStage(isEdit);
     if (isEdit) {
       setEditReason('Correction of QC inspection parameters');
@@ -609,7 +612,12 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
       const qc = t.stage_data.qc_completed;
       if (qc.remarks) setQcRemarks(qc.remarks);
       if (qc.received_quality && Array.isArray(qc.received_quality)) {
-        setReceivedQualityList(qc.received_quality);
+        // one row per cell the tanker carries: saved values where recorded, an empty row where a cell was missed
+        const saved: QcReceivedQuality[] = qc.received_quality;
+        setReceivedQualityList((cells) => cells.map((row) => {
+          const old = saved.find((r) => r.cell === row.cell);
+          return old ? { ...old, qty: row.qty } : row;
+        }));
       }
     }
     setShowQcModal(true);
@@ -617,7 +625,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 
   const openCipModal = (t: any, isEdit = false) => {
     setSelectedTankerId(t.id);
-    if (lastLoadedTankerIdRef.current !== t.id) prefillForm(t);
+    if (lastLoadedTankerIdRef.current !== formKey(t)) prefillForm(t);
     setIsEditingStage(isEdit);
     if (isEdit) {
       setEditReason('Correction of CIP sanitization parameters');
@@ -642,7 +650,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
   const openGatePassModal = (t: any) => {
     setGatePassTanker(t);
     setSelectedTankerId(t.id);
-    if (lastLoadedTankerIdRef.current !== t.id) prefillForm(t);
+    if (lastLoadedTankerIdRef.current !== formKey(t)) prefillForm(t);
     const existing = t.gate_pass || t.stage_data?.gate_pass || {};
     const vNo = t.tanker_number || '';
     setGatePassVehicleNo(existing.vehicle_no || vNo);
