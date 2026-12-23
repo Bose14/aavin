@@ -307,3 +307,26 @@ test('the raw file of a tanker that has left is deleted, only the content; plant
   tables.tanker_trips.find((t) => t.id === 602).status = 'exited';
   assert.equal((await deleteFilesOfDepartedTankers()).files, 1, 'the trip left: its file goes now');
 });
+
+test('a newer test updates a recorded QC (that cell only, decision unchanged); an older or re-read one does not', async () => {
+  const { setQcUpdater, autoCompleteQcForTrip } = req('../dist/lib/autoQc.js');
+  for (const k of ['qc_analyzer_results', 'tanker_trips', 'trip_loadings', 'trip_stages']) tables[k].length = 0;
+  const calls = [];
+  setQcUpdater(async (unit, tripId, changes, reason) => { calls.push({ tripId, changes, reason }); return { ok: true, message: 'corrected' }; });
+  tables.tanker_trips.push({ id: 7, dairy_unit_id: '6', status: 'exited' });
+  tables.trip_loadings.push({ trip_id: 7, dc_number: '900', cell_key: 'FC', quantity_litres: 1000 }, { trip_id: 7, dc_number: '900', cell_key: 'BC', quantity_litres: 3000 });
+  tables.trip_stages.push({ trip_id: 7, stage_key: 'qc_completed', status: 'done', data: { received_quality: [{ cell: 'FC', fat: '4', snf: '8', qty: '1000', temp: '4' }, { cell: 'BC', fat: '4', snf: '8', qty: '3000' }] } });
+  const add = (n, at, fat) => tables.qc_analyzer_results.push({ dairy_unit_id: '6', sample_number: n, dc_number: '900', dc_key: '900', cell: 'BC', analysed_at: at, fat_pct: fat, snf_pct: 8.4, is_ignored: false, is_control: false, is_rejected: false, results: [] });
+  add('900-BC', '2026-12-20T05:00:00.000Z', 5);
+  const sample = { sample_number: '900-BC', analysed_at: '2026-12-20T05:00:00.000Z', cell: 'BC' };
+  assert.equal(await autoCompleteQcForTrip('6', 7), null, 'no new sample: left alone');
+  assert.match(await autoCompleteQcForTrip('6', 7, sample), /QC updated/);
+  const c = calls[0].changes;
+  assert.deepEqual(c.received_quality.map((r) => [r.cell, r.fat, r.temp]), [['FC', '4', '4'], ['BC', '5', undefined]]);
+  assert.equal(c.received_fat_pct, 4.75);
+  assert.equal(c.qc_status, undefined);
+  assert.equal(c.analyzer_readings.BC.sample_number, '900-BC');
+  add('900-BC', '2026-12-20T06:00:00.000Z', 6);
+  assert.equal(await autoCompleteQcForTrip('6', 7, sample), null, 'an older test arriving late changes nothing');
+  assert.equal(calls.length, 1);
+});
