@@ -215,8 +215,9 @@ test('QC completes by itself once the trip is weighed and every cell has a readi
   const t = p.test_categories;
   assert.equal(t.FC.sugarTest, '0 / 0.03', 'Sucrose / Glucose as the file shows them, also the 0');
   assert.equal(t.FC.saltTest, '0.9'); assert.equal(t.FC.freeFattyAcid, '0.4');
-  assert.equal(t.FC.starchTest, 'Negative', 'not in this file: the form default stays');
-  assert.equal(t.FC.freshnessChemist, 'QC Analyzer (automatic)'); assert.equal(t.BC.freshnessOrganoleptic, 'Satisfied');
+  assert.equal(t.FC.starchTest, '', 'not in this file: stays empty');
+  assert.equal(t.FC.freshnessChemist, 'QC Analyzer (automatic)'); assert.equal(t.BC.freshnessOrganoleptic, ''); assert.equal(t.BC.freshnessTemp, ''); assert.equal(t.BC.antibioticTest, ''); assert.equal(t.BC.brReading, '');
+  assert.equal(p.temperature, undefined); assert.equal(p.received_quality[0].temp, '');
   assert.equal(p.snf_adulteration_test, t); assert.deepEqual(p.test_types, { FC: 'ALL', BC: 'ALL' }); assert.equal(p.tests_completed, 'FC: ALL, BC: ALL');
   await receiveFile(agent, 'again.xml', tankerXml('7777-FC', '4.10', 'u4', '2026-12-22T09:10:00+05:30'));
   assert.equal(calls.length, 1, 'QC is already recorded: a new sample does not record it again');

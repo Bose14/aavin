@@ -3,7 +3,7 @@ import type { AnalyzerValue } from './analyzerXml';
 /**
  * The QC form's test fields, filled with what the analyzer measured (the value as the file shows it, also when it is 0),
  * not with Negative/Positive. A field that has two or more parameters shows them in this order, joined with " / ".
- * Tests the analyzer does not measure (temperature, organoleptic, antibiotic, aflatoxin, BR, MOT, RM) keep their defaults.
+ * Tests the analyzer does not measure (temperature, organoleptic, antibiotic, aflatoxin, BR, MOT, RM) stay empty.
  */
 const FIELDS: Array<[field: string, params: string[]]> = [
   ['sugarTest', ['Sucrose adulteration', 'Glucose adulteration']],
@@ -29,12 +29,9 @@ export function testsFromValues(values: Array<Pick<AnalyzerValue, 'name' | 'show
   return out;
 }
 
-/** The form's defaults for one cell (the same as the QC screen starts with). */
-export function defaultCellTests(chemist: string): Record<string, string> {
-  return {
-    freshnessTemp: '4.0', freshnessOrganoleptic: 'Satisfied', freshnessChemist: chemist,
-    sugarTest: 'Negative', starchTest: 'Negative', maltoseTest: 'Negative', saltTest: 'Negative', ureaTest: 'Negative', neutralizersTest: 'Negative', waterTest: 'Negative', ammoniumSulphateTest: 'Negative', abnormalTest: 'Negative', snfChemist: chemist,
-    antibioticTest: 'Negative', aflatoxinTest: 'Negative', specialChemist: chemist,
-    freeFattyAcid: '', brReading: '', motTest: 'Negative', rmValue: '', fatChemist: chemist,
-  };
+/** The test fields of one cell for an automatic QC: empty, except the chemist. The analyzer's numbers are put over them, so what it does not measure stays empty. */
+export function emptyCellTests(chemist: string): Record<string, string> {
+  const blank: Record<string, string> = {};
+  for (const k of ['freshnessTemp', 'freshnessOrganoleptic', 'sugarTest', 'starchTest', 'maltoseTest', 'saltTest', 'ureaTest', 'neutralizersTest', 'waterTest', 'ammoniumSulphateTest', 'abnormalTest', 'antibioticTest', 'aflatoxinTest', 'freeFattyAcid', 'brReading', 'motTest', 'rmValue']) blank[k] = '';
+  return { ...blank, freshnessChemist: chemist, snfChemist: chemist, specialChemist: chemist, fatChemist: chemist };
 }

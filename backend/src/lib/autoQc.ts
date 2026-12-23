@@ -1,7 +1,7 @@
 import { supabase } from '../supabase';
 import { analyzerQualityForTrip } from './analyzerQuality';
 import { dcKey } from './analyzerXml';
-import { defaultCellTests } from './analyzerTests';
+import { emptyCellTests } from './analyzerTests';
 import type { CellQuality } from './analyzerQuality';
 import type { Row } from './json';
 
@@ -43,7 +43,7 @@ export async function autoCompleteQcForTrip(unit: string, tripId: number): Promi
   const used = [...litres.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const newest = new Map<string, CellQuality>(); // the latest sample of each cell, whatever it says
   for (const c of cells) { const old = newest.get(c.cell); if (!old || String(c.analysed_at ?? '') > String(old.analysed_at ?? '')) newest.set(c.cell, c); }
-  const rowOf = (cell: string, m: CellQuality) => ({ cell, purpose: 'Purchase', cps: 'Chilled', fat: m.fat_pct != null ? String(r2(num(m.fat_pct))) : '', snf: m.snf_pct != null ? String(r2(num(m.snf_pct))) : '', clr: '', acidity: m.acidity_pct != null ? String(r2(num(m.acidity_pct))) : '', temp: '4.0', seal, mbrt: '', sampleDate: '', sampleTime: '', spGr: '', cob: 'Negative', milkType: 'MIXED MILK', cellRejected: false, qty: String(litres.get(cell) ?? ''), analyzerSample: m.sample_number });
+  const rowOf = (cell: string, m: CellQuality) => ({ cell, purpose: 'Purchase', cps: 'Chilled', fat: m.fat_pct != null ? String(r2(num(m.fat_pct))) : '', snf: m.snf_pct != null ? String(r2(num(m.snf_pct))) : '', clr: '', acidity: m.acidity_pct != null ? String(r2(num(m.acidity_pct))) : '', temp: '', seal, mbrt: '', sampleDate: '', sampleTime: '', spGr: '', cob: 'Negative', milkType: 'MIXED MILK', cellRejected: false, qty: String(litres.get(cell) ?? ''), analyzerSample: m.sample_number });
 
   // marked rejected in ResultsPlus (<IsRejected>true): the lab's call, recorded as a rejection with the sample as the reason
   const rejected = used.filter((c) => newest.get(c)?.rejected);
@@ -68,11 +68,11 @@ export async function autoCompleteQcForTrip(unit: string, tripId: number): Promi
   const flagged = used.flatMap((c) => (pick.get(c) as CellQuality).flagged.map((f) => `${(pick.get(c) as CellQuality).sample_number} ${f}`));
   const remarks = `Recorded automatically from the QC analyzer (${rows.map((r) => r.analyzerSample).join(', ')}).${flagged.length ? ` Machine flags: ${flagged.join('; ')}.` : ''}`;
   const dcs = [...new Set(used.map((c) => (pick.get(c) as CellQuality).dc_number))];
-  // every test field of each cell: the form's defaults, then what the analyzer measured (the numbers as shown, also 0)
+  // every test field of each cell: empty, then what the analyzer measured (the numbers as shown, also 0)
   const chemist = 'QC Analyzer (automatic)';
-  const testsByCell = Object.fromEntries(used.map((c) => [c, { ...defaultCellTests(chemist), ...(pick.get(c) as CellQuality).tests }]));
+  const testsByCell = Object.fromEntries(used.map((c) => [c, { ...emptyCellTests(chemist), ...(pick.get(c) as CellQuality).tests }]));
   const out = await recorder(unit, tripId, {
-    qc_status: 'accepted', accepted: true, received_fat_pct: r2(avg('fat_pct')), received_snf_pct: r2(avg('snf_pct')), temperature: 4,
+    qc_status: 'accepted', accepted: true, received_fat_pct: r2(avg('fat_pct')), received_snf_pct: r2(avg('snf_pct')),
     received_quality: rows, test_categories: testsByCell, freshness_test: testsByCell, snf_adulteration_test: testsByCell, special_test: testsByCell, fat_adulteration_test: testsByCell,
     test_types: Object.fromEntries(used.map((c) => [c, 'ALL'])), tests_completed: used.map((c) => `${c}: ALL`).join(', '),
     remarks, dc_number: dcs.join(', '), auto_from_analyzer: true,
