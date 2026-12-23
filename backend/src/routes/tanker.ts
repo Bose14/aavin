@@ -1616,7 +1616,9 @@ async function recordStageHandler(req: import('express').Request, res: import('e
 }
 
 // POST /tanker/:id/correct — Admin corrects stage data with mandatory reason
-router.post('/:id/correct', requireRole('admin'), async (req, res) => {
+router.post('/:id/correct', requireRole('admin'), correctStageHandler);
+
+async function correctStageHandler(req: import('express').Request, res: import('express').Response) {
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
     const { stage_name, changes, reason } = req.body as {
@@ -1720,7 +1722,7 @@ router.post('/:id/correct', requireRole('admin'), async (req, res) => {
   } catch (err) {
     sendError(res, err);
   }
-});
+}
 
 // GET /tanker/:id/dispatch — the whole despatch note of a trip, for the admin's Edit / Modify form
 router.get('/:id/dispatch', requireRole('admin'), async (req, res) => {
@@ -1989,11 +1991,20 @@ export default router;
  * checks, trip figures, litres and acknowledgement follow-up run, with no person logged in.
  */
 export async function recordStageAsSystem(unit: string, tripId: number | string, stageKey: TankerStageKey, body: Record<string, unknown>, actor: string): Promise<{ ok: boolean; message: string }> {
+  return runAsSystem(recordStageHandler, unit, { id: String(tripId), stageKey }, body, actor, 'recorded');
+}
+
+/** Correct a recorded stage for the server itself (a newer analyzer test): the same handler as the admin's Edit. */
+export async function correctStageAsSystem(unit: string, tripId: number | string, stageKey: TankerStageKey, changes: Record<string, unknown>, reason: string, actor: string): Promise<{ ok: boolean; message: string }> {
+  return runAsSystem(correctStageHandler, unit, { id: String(tripId) }, { stage_name: stageKey, changes, reason }, actor, 'corrected');
+}
+
+async function runAsSystem(handler: (req: import('express').Request, res: import('express').Response) => Promise<unknown>, unit: string, params: Record<string, string>, body: Record<string, unknown>, actor: string, done: string): Promise<{ ok: boolean; message: string }> {
   let status = 200;
   let answer: unknown = null;
   const res = { status(code: number) { status = code; return this; }, json(b: unknown) { answer = b; return this; } } as unknown as import('express').Response;
-  const req = { params: { id: String(tripId), stageKey }, body, profile: { id: null, role: 'admin', dairy_unit_id: unit, full_name: actor }, user: { id: null, email: actor } } as unknown as import('express').Request;
-  try { await recordStageHandler(req, res); } catch (err) { return { ok: false, message: (err as Error).message }; }
+  const req = { params, body, profile: { id: null, role: 'admin', dairy_unit_id: unit, full_name: actor }, user: { id: null, email: actor } } as unknown as import('express').Request;
+  try { await handler(req, res); } catch (err) { return { ok: false, message: (err as Error).message }; }
   if (status >= 400) return { ok: false, message: String((answer as { error?: string } | null)?.error ?? `status ${status}`) };
-  return { ok: true, message: 'recorded' };
+  return { ok: true, message: done };
 }

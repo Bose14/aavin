@@ -2,7 +2,9 @@ import { supabase } from '../supabase';
 import { analyzerQualityForTrip } from './analyzerQuality';
 import { dcKey } from './analyzerXml';
 import { emptyCellTests } from './analyzerTests';
+import { weightedQuality } from './stageCorrection';
 import type { CellQuality } from './analyzerQuality';
+import { asObject } from './json';
 import type { Row } from './json';
 
 /** Records the QC stage of a trip. The real one is the tanker stage handler; tests put their own. */
@@ -13,23 +15,65 @@ let recorder: QcRecorder = async (unit, tripId, payload) => {
 };
 export const setQcRecorder = (r: QcRecorder) => { recorder = r; };
 
+/** Changes the recorded QC of a trip. The real one is the admin's correction handler; tests put their own. */
+export type QcUpdater = (unit: string, tripId: number, changes: Record<string, unknown>, reason: string) => Promise<{ ok: boolean; message: string }>;
+let updater: QcUpdater = async (unit, tripId, changes, reason) => {
+  const { correctStageAsSystem } = await import('../routes/tanker');
+  return correctStageAsSystem(unit, tripId, 'qc_completed', changes, reason, 'QC Analyzer (automatic)');
+};
+export const setQcUpdater = (u: QcUpdater) => { updater = u; };
+
+/** A sample that has just arrived (or changed), as opposed to one only read again. */
+export interface NewSample { sample_number: string; analysed_at: string | null; cell: string }
+
 const num = (v: unknown) => Number(v) || 0;
 const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * A newer test of a cell after QC is recorded (by the analyzer or by the lab, whatever stage the trip has reached):
+ * that cell's fat, SNF, acidity and tests are replaced and the trip's figures follow. Other cells are not touched and
+ * the accept / reject decision stays as it was.
+ */
+async function updateRecordedQc(unit: string, tripId: number, data: unknown, sample: NewSample): Promise<string | null> {
+  const { cells } = await analyzerQualityForTrip(unit, tripId);
+  const latest = cells.filter((c) => c.cell === sample.cell).sort((a, b) => String(b.analysed_at ?? '').localeCompare(String(a.analysed_at ?? '')))[0];
+  // only when the sample that just arrived is the newest one of its cell (an older file sent late changes nothing)
+  if (!latest || latest.sample_number !== sample.sample_number || Date.parse(latest.analysed_at ?? '') !== Date.parse(sample.analysed_at ?? '')) return null;
+  if (!(num(latest.fat_pct) > 0 && num(latest.snf_pct) > 0)) return null;
+
+  const old = asObject(data);
+  const rows = (Array.isArray(old.received_quality) ? old.received_quality : []).map(asObject);
+  if (!rows.some((r) => r.cell === sample.cell)) return null;
+  const next = rows.map((r) => (r.cell !== sample.cell ? r : { ...r, fat: String(r2(num(latest.fat_pct))), snf: String(r2(num(latest.snf_pct))), acidity: latest.acidity_pct != null ? String(r2(num(latest.acidity_pct))) : r.acidity, analyzerSample: latest.sample_number }));
+  const tests = asObject(old.test_categories);
+  const testsByCell = { ...tests, [sample.cell]: { ...asObject(tests[sample.cell]), ...latest.tests } };
+  const avg = weightedQuality(next);
+  const readings = { ...asObject(old.analyzer_readings), [sample.cell]: { sample_number: latest.sample_number, analysed_at: latest.analysed_at, readings: latest.readings } };
+  const reason = `Newer test in the QC analyzer: sample ${latest.sample_number}`;
+  const out = await updater(unit, tripId, {
+    received_quality: next, analyzer_readings: readings, test_categories: testsByCell, freshness_test: testsByCell, snf_adulteration_test: testsByCell, special_test: testsByCell, fat_adulteration_test: testsByCell,
+    ...(avg ? { received_fat_pct: avg.fat, received_snf_pct: avg.snf } : {}),
+  }, reason);
+  if (!out.ok) return `QC could not be updated for trip ${tripId}: ${out.message}`;
+  return `QC updated for trip ${tripId} (${sample.cell} fat ${r2(num(latest.fat_pct))} SNF ${r2(num(latest.snf_pct))})${latest.rejected ? '. This sample is marked rejected: the QC decision was not changed' : ''}`;
+}
 
 /**
  * Completes QC as accepted, from the analyzer, once the trip is weighed and EVERY cell it carries has a reading
  * (fat and SNF above zero). A machine flag does not stop it. A sample marked rejected in ResultsPlus (IsRejected) rejects the trip
  * instead. A trip whose QC is already
- * recorded (by the lab, or earlier) is left alone. Returns what happened, or null when the trip is not ready yet.
+ * recorded (by the lab, or earlier) is only updated by a newer test (see above). Returns what happened, or null when the trip is not ready yet.
  */
-export async function autoCompleteQcForTrip(unit: string, tripId: number): Promise<string | null> {
+export async function autoCompleteQcForTrip(unit: string, tripId: number, sample?: NewSample): Promise<string | null> {
   const { data: trip, error } = await supabase.from('tanker_trips').select('id, status').eq('id', tripId).eq('dairy_unit_id', unit).maybeSingle();
   if (error) throw error;
-  if (!trip || ['cancelled', 'exited', 'qc_rejected'].includes(String((trip as Row).status))) return null;
+  if (!trip || String((trip as Row).status) === 'cancelled') return null;
   const { data: stages, error: sErr } = await supabase.from('trip_stages').select('stage_key, status, data').eq('trip_id', tripId);
   if (sErr) throw sErr;
   const has = (k: string, only?: string) => ((stages ?? []) as Row[]).some((s) => s.stage_key === k && (!only || s.status === only));
-  if (has('qc_completed') || !has('gross_weight', 'done')) return null;
+  const qc = ((stages ?? []) as Row[]).find((s) => s.stage_key === 'qc_completed');
+  if (qc) return sample ? updateRecordedQc(unit, tripId, qc.data, sample) : null;
+  if (['exited', 'qc_rejected'].includes(String((trip as Row).status)) || !has('gross_weight', 'done')) return null;
   const seal = String(((stages ?? []) as Row[]).map((st) => (st.data as Row | null)?.seal_number ?? (st.data as Row | null)?.outlet_seal_no).find((v) => v) ?? '');
 
   const { data: loads, error: lErr } = await supabase.from('trip_loadings').select('cell_key, quantity_litres').eq('trip_id', tripId);
@@ -83,11 +127,11 @@ export async function autoCompleteQcForTrip(unit: string, tripId: number): Promi
 }
 
 /** A tanker sample arrived: every open trip that carries this DC may now be ready for QC. */
-export async function autoCompleteQcForDc(unit: string, dcNumber: string, key: string): Promise<string[]> {
+export async function autoCompleteQcForDc(unit: string, dcNumber: string, key: string, sample?: NewSample): Promise<string[]> {
   const { data, error } = await supabase.from('trip_loadings').select('trip_id, dc_number').in('dc_number', [...new Set([dcNumber, key])]);
   if (error) throw error;
   const ids = [...new Set(((data ?? []) as Row[]).filter((l) => dcKey(String(l.dc_number)) === key).map((l) => Number(l.trip_id)))];
   const notes: string[] = [];
-  for (const id of ids) { const n = await autoCompleteQcForTrip(unit, id); if (n) notes.push(n); }
+  for (const id of ids) { const n = await autoCompleteQcForTrip(unit, id, sample); if (n) notes.push(n); }
   return notes;
 }

@@ -37,11 +37,17 @@ async function saveAnalyzerSample(unit: string, s: AnalyzerSample, fileId?: numb
   const k = keyValues(s);
   const ref = tankerSampleRef(s);
   const row = { dairy_unit_id: unit, sample_guid: s.guid, sample_number: s.sample_number, analysed_at: s.analysed_at, instrument_model: s.instrument_model, instrument_serial: s.instrument_serial, profile_name: s.profile_name, dc_number: ref?.dc_number ?? null, dc_key: ref?.dc_key ?? null, cell: ref?.cell ?? null, is_ignored: s.is_ignored, is_rejected: s.is_rejected, is_control: s.is_control, ...k, results: s.values, inbox_file_id: fileId ?? null };
+  // read again ("Map again") is not a new test: it must not overwrite a QC that was edited since
+  const before = await supabase.from('qc_analyzer_results').select('fat_pct, snf_pct, acidity_pct, is_rejected, analysed_at').eq('dairy_unit_id', unit).eq('sample_guid', s.guid).maybeSingle();
+  if (before.error) throw before.error;
+  const was = before.data as Row | null;
+  const same = (a: unknown, b: unknown) => (a == null || b == null ? a == b : Number(a) === Number(b));
+  const changed = !was || !same(was.fat_pct, k.fat_pct) || !same(was.snf_pct, k.snf_pct) || !same(was.acidity_pct, k.acidity_pct) || was.is_rejected !== s.is_rejected || Date.parse(String(was.analysed_at)) !== Date.parse(String(s.analysed_at));
   const { data, error } = await supabase.from('qc_analyzer_results').upsert(row, { onConflict: 'dairy_unit_id,sample_guid' }).select('id').single();
   if (error) throw error;
   // a tanker sample may complete the QC of its trip; a failure there never loses the sample that was just saved
   let qcNote = '';
-  if (ref) { try { qcNote = (await autoCompleteQcForDc(unit, ref.dc_number, ref.dc_key)).map((n) => ` ${n}.`).join(''); } catch (err) { console.error('[auto-qc]', (err as Error).message); } }
+  if (ref) { try { qcNote = (await autoCompleteQcForDc(unit, ref.dc_number, ref.dc_key, changed ? { sample_number: s.sample_number, analysed_at: s.analysed_at, cell: ref.cell } : undefined)).map((n) => ` ${n}.`).join(''); } catch (err) { console.error('[auto-qc]', (err as Error).message); } }
   const show = (n: number | null) => (n === null ? '-' : String(n));
   return { status: 'mapped', message: `Sample ${s.sample_number}${ref ? ` (DC ${ref.dc_number}, ${ref.cell})` : ''}: fat ${show(k.fat_pct)}, SNF ${show(k.snf_pct)}, protein ${show(k.protein_pct)}.${qcNote}`, mapped_to: { analyzer_result_id: Number((data as Row).id), sample_number: s.sample_number } };
 }
