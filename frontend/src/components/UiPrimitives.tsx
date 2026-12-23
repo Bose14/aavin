@@ -68,6 +68,7 @@ export function StatusBadge({ tone, children }: { tone: BadgeTone; children: Rea
 
 export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const { t } = useTranslation();
+  if (!message) return null; // no error: no empty red box
   return (
     <div className="error-banner" role="alert">
       <span>{message}</span>
