@@ -1,9 +1,32 @@
+import { useState } from 'react';
+import { ConfirmDialog } from '../../../components/UiPrimitives';
+import api, { getApiErrorMessage } from '../../../lib/api';
 import { formatLitres } from '../../../lib/format';
 import type { GateOperationsState } from './useGateOperations';
 
 /** The GateOperations list — markup moved as it was; all state and handlers come from useGateOperations. */
 export function MainSection({ s }: { s: GateOperationsState }) {
-  const { isAdmin, selectedTankerId, gateSubTab, searchQuery, setSearchQuery, gateViewMode, setGateViewMode, setReceiptForm, openEntryModal, openGrossModal, openTareModal, openExitModal, filteredReceiptWaiters, filteredGrossWaiters, filteredTareWaiters, filteredExitWaiters, filteredReceiptCompleted, filteredGrossCompleted, filteredTareCompleted, filteredExitCompleted, currentWaitersCount, currentCompletedCount, embedded } = s;
+  const { isAdmin, selectedTankerId, gateSubTab, searchQuery, setSearchQuery, gateViewMode, setGateViewMode, setReceiptForm, openEntryModal, openGrossModal, openTareModal, openExitModal, filteredReceiptWaiters, filteredGrossWaiters, filteredTareWaiters, filteredExitWaiters, filteredReceiptCompleted, filteredGrossCompleted, filteredTareCompleted, filteredExitCompleted, currentWaitersCount, currentCompletedCount, embedded, fetchTankers, setError, setSuccessMsg } = s;
+  const [deleting, setDeleting] = useState<any>(null);
+  const [removing, setRemoving] = useState(false);
+  const removeEntry = async () => {
+    setRemoving(true);
+    try {
+      await api.delete(`/tanker/${deleting.id}`);
+      await fetchTankers(true);
+      setSuccessMsg(`Tanker entry ${deleting.tanker_number} deleted.`);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not delete the tanker entry.'));
+    } finally {
+      setRemoving(false);
+      setDeleting(null);
+    }
+  };
+  const deleteButton = (t: any) => (
+    <button type="button" className="btn-secondary btn-sm" style={{ marginLeft: 8, color: '#b91c1c' }} onClick={(e) => { e.stopPropagation(); setDeleting(t); }}>
+      Delete
+    </button>
+  );
   return (
     <>
       <div
@@ -153,6 +176,7 @@ export function MainSection({ s }: { s: GateOperationsState }) {
                                 >
                                   Edit / Modify
                                 </button>
+                                {deleteButton(t)}
                               </td>
                             )}
                           </tr>
@@ -234,6 +258,7 @@ export function MainSection({ s }: { s: GateOperationsState }) {
                             >
                               Tanker Dispatch Form
                             </button>
+                            {isAdmin && deleteButton(t)}
                           </td>
                         </tr>
                       );
@@ -693,6 +718,16 @@ export function MainSection({ s }: { s: GateOperationsState }) {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        title="Delete this tanker entry?"
+        message={deleting ? `Tanker ${deleting.tanker_number}, DC ${deleting.dc_number || '—'}: the dispatch note and everything recorded for this trip (weighment, QC, unloading, CIP, gate pass, acknowledgement) will be permanently deleted. This cannot be undone.` : ''}
+        confirmLabel="Delete"
+        danger
+        loading={removing}
+        onConfirm={() => void removeEntry()}
+        onCancel={() => setDeleting(null)}
+      />
     </>
   );
 }
