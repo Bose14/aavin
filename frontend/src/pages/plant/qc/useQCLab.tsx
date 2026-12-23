@@ -6,6 +6,7 @@ import api from '../../../lib/api';
 import { escapeHtml, getLocalTodayIso } from '../../../lib/format';
 import { useTranslation } from '../../../context/LanguageContext';
 import { useAuth } from '../../../context/AuthContext';
+import { testsDone } from './QcTestsPanel';
 import { parseDispatchTime } from '../GateOperations';
 import aavinLogo from '../../../assets/aavin-logo.png';
 import gatePassWatermark from '../../../assets/gatepass-watermark.jpg';
@@ -202,7 +203,6 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
 
   // Meta & Tests
   const [manualEntryReason, setManualEntryReason] = useState('');
-  const [testTypes, setTestTypes] = useState<Record<string, string>>({});
   const [qcRemarks, setQcRemarks] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -213,63 +213,6 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     BC: getDefaultCellTests(profile?.full_name || ''),
   }));
   const [selectedTestCellTab, setSelectedTestCellTab] = useState<string>('FC');
-  const [savedCellTests, setSavedCellTests] = useState<Record<string, boolean>>({});
-  const [testSavedToast, setTestSavedToast] = useState<{ cell: string; test: string } | null>(null);
-
-  const handleSaveTest = (cell: string, testCategory: string) => {
-    const key = `${cell}_${testCategory}`;
-    setSavedCellTests((prev) => ({
-      ...prev,
-      [key]: true,
-      [cell]: true,
-    }));
-
-    try {
-      const draftKey = `aavin_qc_draft_${activeTanker?.id || 'active'}`;
-      const draft = {
-        cellTests,
-        testTypes,
-        savedCellTests: { ...savedCellTests, [key]: true, [cell]: true },
-        updatedAt: new Date().toISOString(),
-      };
-      localStorage.setItem(draftKey, JSON.stringify(draft));
-    } catch {}
-
-    setTestSavedToast({ cell, test: testCategory });
-    setTimeout(() => {
-      setTestSavedToast(null);
-    }, 3500);
-  };
-
-  const handleSaveAllTestsForCell = (cell: string) => {
-    const currentType = testTypes[cell] || 'ALL';
-    const newSaved = { ...savedCellTests, [cell]: true };
-    if (currentType === 'ALL') {
-      newSaved[`${cell}_Freshness`] = true;
-      newSaved[`${cell}_SNF Adulteration`] = true;
-      newSaved[`${cell}_Special`] = true;
-      newSaved[`${cell}_FAT Adulteration`] = true;
-    } else {
-      newSaved[`${cell}_${currentType}`] = true;
-    }
-    setSavedCellTests(newSaved);
-
-    try {
-      const draftKey = `aavin_qc_draft_${activeTanker?.id || 'active'}`;
-      const draft = {
-        cellTests,
-        testTypes,
-        savedCellTests: newSaved,
-        updatedAt: new Date().toISOString(),
-      };
-      localStorage.setItem(draftKey, JSON.stringify(draft));
-    } catch {}
-
-    setTestSavedToast({ cell, test: currentType === 'ALL' ? 'All Tests' : currentType });
-    setTimeout(() => {
-      setTestSavedToast(null);
-    }, 3500);
-  };
 
   const updateCellTest = <K extends keyof QcCellTests>(cell: string, field: K, val: QcCellTests[K]) => {
     setCellTests((prev) => ({
@@ -561,15 +504,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     setReceivedQualityList(recQ);
 
     // Initialize cellTests for all unique compartments
-    setCellTests((prev) => {
-      const next = { ...prev };
-      uniqueCells.forEach((c) => {
-        if (!next[c]) {
-          next[c] = getDefaultCellTests(userChemist);
-        }
-      });
-      return next;
-    });
+    setCellTests(Object.fromEntries(uniqueCells.map((c) => [c, getDefaultCellTests(userChemist)])));
     if (uniqueCells.length > 0 && !uniqueCells.includes(selectedTestCellTab)) {
       setSelectedTestCellTab(uniqueCells[0]);
     }
@@ -629,16 +564,6 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     setQcVehicleNo(vNo);
     const resolvedDc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.dc_no || t.stage_data?.gross_weight?.dc_number || t.stage_data?.vehicle_entered?.dc_number || '';
     setQcDcNo(resolvedDc);
-    try {
-      const draftKey = `aavin_qc_draft_${t.id}`;
-      const rawDraft = localStorage.getItem(draftKey);
-      if (rawDraft) {
-        const parsed = JSON.parse(rawDraft);
-        if (parsed.savedCellTests) setSavedCellTests(parsed.savedCellTests);
-        if (parsed.testTypes) setTestTypes(parsed.testTypes);
-        if (parsed.cellTests) setCellTests(parsed.cellTests);
-      }
-    } catch {}
     if (isEdit) {
       const m = stageMoment(t, 'qc_completed', 'qc_date', 'qc_time');
       if (m) { setQcDate(m.date); setQcTime(m.time); setQcTimeAmPm(m.ampm); }
@@ -646,6 +571,15 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     if (isEdit && t.stage_data?.qc_completed) {
       const qc = t.stage_data.qc_completed;
       if (qc.remarks) setQcRemarks(qc.remarks);
+      if (qc.test_categories && typeof qc.test_categories === 'object') {
+        // the tests saved with this QC (one block per cell), over the empty ones
+        const savedTests = qc.test_categories as Record<string, Partial<QcCellTests>>;
+        setCellTests((prev) => {
+          const next = { ...prev };
+          for (const c of Object.keys(next)) if (savedTests[c]) next[c] = { ...getDefaultCellTests(userChemist), ...savedTests[c] };
+          return next;
+        });
+      }
       if (qc.received_quality && Array.isArray(qc.received_quality)) {
         // one row per cell the tanker carries: saved values where recorded, an empty row where a cell was missed
         const saved: QcReceivedQuality[] = qc.received_quality;
@@ -1223,6 +1157,8 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
     const avgFat = sumQty > 0 ? Number((sumFat / sumQty).toFixed(2)) : (parseFloat(receivedQualityList[0]?.fat) || 4.25);
     const avgSnf = sumQty > 0 ? Number((sumSnf / sumQty).toFixed(2)) : (parseFloat(receivedQualityList[0]?.snf) || 8.1);
     const avgTemp = parseFloat(receivedQualityList[0]?.temp || '4.0');
+    // a cell counts as tested when it has at least one test value
+    const testTypes: Record<string, string> = Object.fromEntries(Object.entries(cellTests).filter(([c, t]) => receivedQualityList.some((r) => r.cell === c) && testsDone(t).length > 0).map(([c]) => [c, 'ALL']));
 
     await handleRecordStage('qc_completed', {
       qc_status: 'accepted',
@@ -1237,7 +1173,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
       snf_adulteration_test: cellTests,
       special_test: cellTests,
       fat_adulteration_test: cellTests,
-      tests_completed: Object.entries(testTypes).map(([c, t]) => `${c}: ${t}`).join(', ') || 'QC Completed',
+      tests_completed: Object.keys(testTypes).map((c) => `${c}: ALL`).join(', ') || 'QC Completed',
       qc_date: qcDate,
       qc_time: `${qcTime} ${qcTimeAmPm}`,
       manual_entry_reason: manualEntryReason.trim() || undefined,
@@ -1336,7 +1272,6 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
         try {
           if (activeTanker) localStorage.removeItem(`aavin_qc_draft_${activeTanker.id}`);
         } catch {}
-        setSavedCellTests({});
       }
       setShowQcModal(false);
       setShowCipModal(false);
@@ -1393,7 +1328,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
       : qcSubTab === 'cip'
       ? filteredCipCompleted.length
       : filteredQcCompleted.length;
-  return { lang, tankers, setTankers, setLoading, error, setError, successMsg, setSuccessMsg, selectedTankerId, setSelectedTankerId, submitting, setSubmitting, searchQuery, setSearchQuery, qcSubTab, setQcSubTab, qcViewMode, setQcViewMode, isEditingStage, setIsEditingStage, editReason, setEditReason, showQcModal, setShowQcModal, showCipModal, setShowCipModal, showGatePassModal, setShowGatePassModal, gatePassTanker, setGatePassTanker, gatePassNo, setGatePassNo, gatePassDate, setGatePassDate, gatePassTime, setGatePassTime, gatePassSlNo, setGatePassSlNo, gatePassItem, setGatePassItem, gatePassQty, setGatePassQty, gatePassPurpose, setGatePassPurpose, gatePassReturnable, setGatePassReturnable, gatePassToWhom, setGatePassToWhom, gatePassIssuedBy, setGatePassIssuedBy, gatePassVehicleNo, setGatePassVehicleNo, gatePassIssuingOfficer, setGatePassIssuingOfficer, gatePassReceivedBy, setGatePassReceivedBy, gatePassSecurity, setGatePassSecurity, printingPass, setPrintingPass, qcVehicleNo, setQcVehicleNo, qcReceivedFromList, setQcReceivedFromList, qcDcNo, setQcDcNo, qcDispatchDate, setQcDispatchDate, qcDispatchTime, setQcDispatchTime, qcDispatchAmPm, setQcDispatchAmPm, qcDate, setQcDate, qcTime, setQcTime, qcTimeAmPm, setQcTimeAmPm, dispatchQualityList, setDispatchQualityList, receivedQualityList, setReceivedQualityList, profile, isAdmin, userChemist, lastLoadedTankerIdRef, manualEntryReason, setManualEntryReason, testTypes, setTestTypes, qcRemarks, setQcRemarks, showRejectModal, setShowRejectModal, rejectionReason, setRejectionReason, cellTests, setCellTests, selectedTestCellTab, setSelectedTestCellTab, savedCellTests, setSavedCellTests, testSavedToast, setTestSavedToast, handleSaveTest, handleSaveAllTestsForCell, updateCellTest, cipVehicleNo, setCipVehicleNo, cipReceivedFromList, setCipReceivedFromList, cipDcNo, setCipDcNo, cipDispatchDate, setCipDispatchDate, cipDispatchTime, setCipDispatchTime, cipDispatchAmPm, setCipDispatchAmPm, cipDate, setCipDate, cipTime, setCipTime, cipTimeAmPm, setCipTimeAmPm, cipOperator, setCipOperator, qcInspection, setQcInspection, cipAutomaticTest, setCipAutomaticTest, cipManualTest, setCipManualTest, isCipChecked, setIsCipChecked, fetchTankers, qcEligibleTankers, cipEligibleTankers, gatePassWaiters, issuedGatePasses, qcCompleted, cipCompleted, activeTanker, openQcModal, openCipModal, openGatePassModal, handleSaveGatePass, printGatePassVoucher, handlePrintGatePass, updateReceivedQuality, handleUpdateQc, handleConfirmRejection, handleUpdateCip, handleRecordStage, quickRejectionReasons, matchesSearch, filteredQcWaiters, filteredCipWaiters, filteredGatePassWaiters, filteredIssuedGatePasses, filteredQcCompleted, filteredCipCompleted, currentQcWaitersCount, currentQcCompletedCount, activeView, embedded, analyzerNote, fillFromAnalyzer };
+  return { lang, tankers, setTankers, setLoading, error, setError, successMsg, setSuccessMsg, selectedTankerId, setSelectedTankerId, submitting, setSubmitting, searchQuery, setSearchQuery, qcSubTab, setQcSubTab, qcViewMode, setQcViewMode, isEditingStage, setIsEditingStage, editReason, setEditReason, showQcModal, setShowQcModal, showCipModal, setShowCipModal, showGatePassModal, setShowGatePassModal, gatePassTanker, setGatePassTanker, gatePassNo, setGatePassNo, gatePassDate, setGatePassDate, gatePassTime, setGatePassTime, gatePassSlNo, setGatePassSlNo, gatePassItem, setGatePassItem, gatePassQty, setGatePassQty, gatePassPurpose, setGatePassPurpose, gatePassReturnable, setGatePassReturnable, gatePassToWhom, setGatePassToWhom, gatePassIssuedBy, setGatePassIssuedBy, gatePassVehicleNo, setGatePassVehicleNo, gatePassIssuingOfficer, setGatePassIssuingOfficer, gatePassReceivedBy, setGatePassReceivedBy, gatePassSecurity, setGatePassSecurity, printingPass, setPrintingPass, qcVehicleNo, setQcVehicleNo, qcReceivedFromList, setQcReceivedFromList, qcDcNo, setQcDcNo, qcDispatchDate, setQcDispatchDate, qcDispatchTime, setQcDispatchTime, qcDispatchAmPm, setQcDispatchAmPm, qcDate, setQcDate, qcTime, setQcTime, qcTimeAmPm, setQcTimeAmPm, dispatchQualityList, setDispatchQualityList, receivedQualityList, setReceivedQualityList, profile, isAdmin, userChemist, lastLoadedTankerIdRef, manualEntryReason, setManualEntryReason, qcRemarks, setQcRemarks, showRejectModal, setShowRejectModal, rejectionReason, setRejectionReason, cellTests, setCellTests, selectedTestCellTab, setSelectedTestCellTab, updateCellTest, cipVehicleNo, setCipVehicleNo, cipReceivedFromList, setCipReceivedFromList, cipDcNo, setCipDcNo, cipDispatchDate, setCipDispatchDate, cipDispatchTime, setCipDispatchTime, cipDispatchAmPm, setCipDispatchAmPm, cipDate, setCipDate, cipTime, setCipTime, cipTimeAmPm, setCipTimeAmPm, cipOperator, setCipOperator, qcInspection, setQcInspection, cipAutomaticTest, setCipAutomaticTest, cipManualTest, setCipManualTest, isCipChecked, setIsCipChecked, fetchTankers, qcEligibleTankers, cipEligibleTankers, gatePassWaiters, issuedGatePasses, qcCompleted, cipCompleted, activeTanker, openQcModal, openCipModal, openGatePassModal, handleSaveGatePass, printGatePassVoucher, handlePrintGatePass, updateReceivedQuality, handleUpdateQc, handleConfirmRejection, handleUpdateCip, handleRecordStage, quickRejectionReasons, matchesSearch, filteredQcWaiters, filteredCipWaiters, filteredGatePassWaiters, filteredIssuedGatePasses, filteredQcCompleted, filteredCipCompleted, currentQcWaitersCount, currentQcCompletedCount, activeView, embedded, analyzerNote, fillFromAnalyzer };
 }
 
 export type QCLabState = ReturnType<typeof useQCLab>;
