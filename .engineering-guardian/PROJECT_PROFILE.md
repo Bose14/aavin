@@ -53,6 +53,9 @@ Browser (React) ──Bearer JWT──> Express API (Render) ──service-role 
   BMC matches nothing.
 - All 16 business routers call `router.use(authMiddleware)`. `/cron/*` uses `CRON_SECRET` with
   `timingSafeEqual`; `/health` is public.
+- `/agent/*` (plant agent on the QC PC: `routes/plantAgent.ts` `agentRouter`) is the second route group without a person's login: it needs an agent key
+  (`Authorization: Bearer avk_...`, only its SHA-256 stored in `agent_keys`, revocable), reaches only that key's dairy unit and only `/agent/heartbeat` and
+  `/agent/files`. `/plant-agent/*` (admin: keys, received files, analyzer samples) uses `authMiddleware` + `requireRole`. See `docs/plant-agent.md`.
 - Routers without any `requireRole`: `analytics` (in-handler admin check on `/bmcs`, `bmcFilter` elsewhere),
   `milk` (read-only, `bmcFilter`), `dairyUnits` (lists all dairy unit names to any signed-in user).
 - Tests covering this: `backend/tests/security.test.mjs`, `backend/tests/unitScoping.test.mjs`.

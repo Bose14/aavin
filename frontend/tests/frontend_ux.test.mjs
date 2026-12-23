@@ -544,3 +544,17 @@ test('QC Analyzer: an admin page on the shared Web Serial connection keeps each 
   assert.match(rd('../src/components/Layout.tsx'), /analyzer\.start\(\)/);
   assert.match(rd('../src/i18n/translations.ts'), /navQcAnalyzer: 'QC அனலைசர்/);
 });
+
+test('Plant Agent page: keys, a downloadable setup file that installs the scheduled task, analyzer samples, and the agent leaves the machine software\'s files in place', () => {
+  const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const page = rd('../src/pages/admin/AdminPlantAgent.tsx');
+  assert.match(page, /\/plant-agent\/agents/); assert.match(page, /\/plant-agent\/files/); assert.match(page, /\/plant-agent\/results/);
+  assert.match(page, /install-aavin-agent\.ps1/); assert.match(page, /AavinAgent-Setup\.bat/); assert.match(page, /-Verb RunAs/);
+  assert.match(page, /ConfirmDialog/);
+  const agent = rd('../public/agent/aavin-agent.ps1');
+  assert.match(agent, /\/agent\/files/); assert.match(agent, /sent\.json/);
+  assert.doesNotMatch(agent, /Move-Item -LiteralPath/, 'the machine software\'s files are never moved or deleted');
+  assert.match(agent, /will retry/, 'a failed upload is tried again next round');
+  const inst = rd('../public/agent/install-aavin-agent.ps1');
+  assert.match(inst, /Register-ScheduledTask/); assert.match(inst, /AtStartup/);
+});
