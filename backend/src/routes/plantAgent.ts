@@ -7,7 +7,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { MfgError } from '../lib/mfgStore';
 import { createAgentKey, listAgents, revokeAgentKey, touchAgent, verifyAgentKey } from '../lib/agentKeys';
 import type { AgentWho } from '../lib/agentKeys';
-import { MAX_FILE_BYTES, getFile, listAnalyzerResults, listFiles, receiveFile, remapFile, remapUnmapped } from '../lib/inboxStore';
+import { MAX_FILE_BYTES, deleteFileContent, getFile, listAnalyzerResults, listFiles, receiveFile, remapFile, remapUnmapped } from '../lib/inboxStore';
 import { fail as sendFail } from '../lib/http';
 
 const fail = (res: Response, req: Request, err: unknown) => sendFail(res, req, err, MfgError);
@@ -68,5 +68,6 @@ agentAdminRouter.get('/files/:id/download', staff, async (req, res) => {
     res.send(f.bytes);
   } catch (err) { fail(res, req, err); }
 });
+agentAdminRouter.delete('/files/:id', admin, async (req, res) => { try { res.json(await deleteFileContent(unit(req), Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 agentAdminRouter.post('/files/:id/remap', admin, async (req, res) => { try { res.json(await remapFile(unit(req), Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 agentAdminRouter.post('/files/remap-all', admin, async (req, res) => { try { res.json({ files: await remapUnmapped(unit(req)) }); } catch (err) { fail(res, req, err); } });

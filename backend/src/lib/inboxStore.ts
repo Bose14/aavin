@@ -64,6 +64,16 @@ export async function getFile(unit: string, id: number): Promise<{ name: string;
   return { name: String(r.file_name), bytes: Buffer.from(String(r.content_base64), 'base64') };
 }
 
+/** Delete the content of one file by hand (the Files page). The row stays; the values stay in the analyzer samples and the QC entries. */
+export async function deleteFileContent(unit: string, id: number): Promise<{ ok: true }> {
+  const { data, error } = await supabase.from('inbox_files').select('id').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new MfgError('File not found.', 404);
+  const { error: uErr } = await supabase.from('inbox_files').update({ content_base64: null, content_deleted_at: new Date().toISOString() }).eq('dairy_unit_id', unit).eq('id', id);
+  if (uErr) throw uErr;
+  return { ok: true };
+}
+
 /** Run the mapping again over a stored file (after a parser was added or fixed). */
 export async function remapFile(unit: string, id: number): Promise<{ status: Received['status']; message: string }> {
   const f = await getFile(unit, id);
