@@ -8,10 +8,11 @@ import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Agent { id: number; name: string; key_prefix: string; created_at: string; last_seen_at: string | null; agent_version: string | null; agent_host: string | null; pending_files: number | null; revoked_at: string | null; online: boolean }
-interface AnalyzerResult { id: number; sample_number: string; analysed_at: string | null; is_ignored: boolean; is_rejected: boolean; is_control: boolean; fat_pct: number | null; snf_pct: number | null; protein_pct: number | null; lactose_pct: number | null; solids_pct: number | null; acidity_pct: number | null; ph: number | null; density: number | null; freezing_point: number | null }
+interface AnalyzerResult { id: number; sample_number: string; analysed_at: string | null; is_ignored: boolean; is_rejected: boolean; is_control: boolean; results?: Array<{ name: string; warning: string }>; fat_pct: number | null; snf_pct: number | null; protein_pct: number | null; lactose_pct: number | null; solids_pct: number | null; acidity_pct: number | null; ph: number | null; density: number | null; freezing_point: number | null }
 interface InboxFile { id: number; file_name: string; size_bytes: number; status: string; message: string | null; received_at: string; file_modified_at: string | null }
 
 const STATUS = [{ value: 'all', label: 'All' }, { value: 'received', label: 'Received (not mapped yet)' }, { value: 'mapped', label: 'Mapped' }, { value: 'unmatched', label: 'No match' }, { value: 'error', label: 'Error' }];
+const KEY_PARAMS = ['Fat', 'Solid non fat', 'Protein', 'Lactose', 'Solids', 'Acidity', 'pH', 'Density', 'Freezing point depression']; // the machine's flag is shown only for the values in the table
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const bat = (s: string) => s.replace(/%/g, '%%');
 
@@ -99,7 +100,7 @@ export default function AdminPlantAgent() {
     { key: 'ph', header: 'pH', align: 'right', render: (r) => dec(r.ph) },
     { key: 'density', header: 'Density', align: 'right', render: (r) => dec(r.density) },
     { key: 'fpd', header: 'FPD (m°C)', align: 'right', render: (r) => dec(r.freezing_point) },
-    { key: 'note', header: 'Note', render: (r) => [r.is_rejected ? 'Rejected' : '', r.is_ignored ? 'Ignored' : '', r.is_control ? 'Control' : ''].filter(Boolean).join(', ') },
+    { key: 'note', header: 'Note', render: (r) => [r.is_rejected ? 'Rejected' : '', r.is_ignored ? 'Ignored' : '', r.is_control ? 'Control' : '', ...(r.results ?? []).filter((v) => v.warning && KEY_PARAMS.includes(v.name)).map((v) => `${v.name}: ${v.warning}`)].filter(Boolean).join(', ') },
   ];
   const fileCols: DataColumn<InboxFile>[] = [
     { key: 'at', header: 'Received', render: (r) => formatDateTimeDDMMYYYY(r.received_at), sortValue: (r) => r.received_at },

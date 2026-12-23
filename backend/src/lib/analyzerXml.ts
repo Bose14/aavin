@@ -42,8 +42,13 @@ export function parseAnalyzerSample(text: string): AnalyzerSample | null {
   };
 }
 
-const find = (s: AnalyzerSample, name: string) => { const v = s.values.find((x) => x.name.toLowerCase() === name.toLowerCase()); return v && !v.warning && v.value !== null ? v.value : null; };
-/** The values the QC entry uses, by the names ResultsPlus gives them. A value the machine flags (for example "Out of range") is left empty. */
+const find = (s: AnalyzerSample, name: string) => {
+  const v = s.values.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (!v || v.value === null) return null;
+  // "Out of range" on a real reading (for example fat 5.9 above the calibration) is kept and flagged; a flagged 0 is the machine's floor for a negative prediction, not a reading.
+  return v.warning && v.value <= 0 ? null : v.value;
+};
+/** The values the QC entry uses, by the names ResultsPlus gives them. The machine's flags stay in the stored values (`results`). */
 export const keyValues = (s: AnalyzerSample) => ({
   fat_pct: find(s, 'Fat'), snf_pct: find(s, 'Solid non fat'), protein_pct: find(s, 'Protein'), lactose_pct: find(s, 'Lactose'), solids_pct: find(s, 'Solids'),
   acidity_pct: find(s, 'Acidity'), ph: find(s, 'pH'), density: find(s, 'Density'), freezing_point: find(s, 'Freezing point depression'),
