@@ -558,6 +558,10 @@ test('Plant Agent page: keys, a downloadable setup file that installs the schedu
   assert.doesNotMatch(agent, /Move-Item -LiteralPath/, 'the machine software\'s files are never moved or deleted');
   assert.match(agent, /will retry/, 'a failed upload is tried again next round');
   const inst = rd('../public/agent/install-aavin-agent.ps1');
+  // tanker samples ("<DC>-FC") fill the QC Received Quality rows, only into empty fields unless the lab asks again
+  const qcHook = rd('../src/pages/plant/qc/useQCLab.tsx'); const qcModal = rd('../src/pages/plant/qc/QcModal.tsx');
+  assert.match(qcHook, /\/analyzer-quality\/trip\//); assert.match(qcHook, /replace \|\| row\.fat === ''/); assert.match(qcHook, /if \(!isEdit\) void fillFromAnalyzer/);
+  assert.match(qcModal, /Get from analyzer/);
   // a laptop on battery must still run the task (the Windows default is not to start it)
   assert.match(inst, /-AllowStartIfOnBatteries/); assert.match(inst, /-DontStopIfGoingOnBatteries/);
   assert.match(inst, /Register-ScheduledTask/); assert.match(inst, /AtStartup/);

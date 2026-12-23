@@ -8,7 +8,7 @@ import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Agent { id: number; name: string; key_prefix: string; created_at: string; last_seen_at: string | null; agent_version: string | null; agent_host: string | null; pending_files: number | null; revoked_at: string | null; online: boolean }
-interface AnalyzerResult { id: number; sample_number: string; analysed_at: string | null; is_ignored: boolean; is_rejected: boolean; is_control: boolean; results?: Array<{ name: string; warning: string }>; fat_pct: number | null; snf_pct: number | null; protein_pct: number | null; lactose_pct: number | null; solids_pct: number | null; acidity_pct: number | null; ph: number | null; density: number | null; freezing_point: number | null }
+interface AnalyzerResult { id: number; sample_number: string; dc_number: string | null; cell: string | null; trip_id: number | null; vehicle_number: string | null; analysed_at: string | null; is_ignored: boolean; is_rejected: boolean; is_control: boolean; results?: Array<{ name: string; warning: string }>; fat_pct: number | null; snf_pct: number | null; protein_pct: number | null; lactose_pct: number | null; solids_pct: number | null; acidity_pct: number | null; ph: number | null; density: number | null; freezing_point: number | null }
 interface InboxFile { id: number; file_name: string; size_bytes: number; status: string; message: string | null; received_at: string; file_modified_at: string | null }
 
 const STATUS = [{ value: 'all', label: 'All' }, { value: 'received', label: 'Received (not mapped yet)' }, { value: 'mapped', label: 'Mapped' }, { value: 'unmatched', label: 'No match' }, { value: 'error', label: 'Error' }];
@@ -91,6 +91,7 @@ export default function AdminPlantAgent() {
   const resultCols: DataColumn<AnalyzerResult>[] = [
     { key: 'at', header: 'Analysed', render: (r) => (r.analysed_at ? formatDateTimeDDMMYYYY(r.analysed_at) : '-'), sortValue: (r) => r.analysed_at ?? '' },
     { key: 'no', header: 'Sample no', render: (r) => r.sample_number, sortValue: (r) => r.sample_number, searchValue: (r) => r.sample_number },
+    { key: 'tanker', header: 'Tanker', render: (r) => (r.dc_number ? `DC ${r.dc_number} ${r.cell ?? ''} - ${r.trip_id ? (r.vehicle_number || 'trip found') : 'no trip with this DC'}` : ''), sortValue: (r) => r.dc_number ?? '', searchValue: (r) => `${r.dc_number ?? ''} ${r.vehicle_number ?? ''}` },
     { key: 'fat', header: 'Fat %', align: 'right', render: (r) => dec(r.fat_pct), sortValue: (r) => r.fat_pct ?? -1 },
     { key: 'snf', header: 'SNF %', align: 'right', render: (r) => dec(r.snf_pct), sortValue: (r) => r.snf_pct ?? -1 },
     { key: 'protein', header: 'Protein %', align: 'right', render: (r) => dec(r.protein_pct) },

@@ -13,3 +13,18 @@ Files are **never moved or deleted** (the machine software keeps using them); `s
 `lib/inboxParser.ts` `mapFile` → for a ResultsPlus sample file (`lib/analyzerXml.ts`) one row in `qc_analyzer_results` (unique per unit + the sample's Id, so "Map again" is safe): sample number, analysis time, instrument, key values (fat, SNF, protein, lactose, solids, acidity, pH, density, freezing point; a value the machine flags, e.g. "Out of range", is left empty) and all values as JSON.
 
 **Not done yet:** linking a sample to a tanker / compartment. The file has no tanker number, only the sample number the QC operator typed; the rule (and an "unmatched" list) is added once the numbering is agreed. Not tested on a real Windows PC yet.
+
+## Tanker samples → QC form
+
+A tanker sample is named in ResultsPlus as `<DC>-<cell>`, with the **TANKER** product/profile selected: `13251-FC` is DC 13251, front cell. The cell can be `FC`, `MC`, `BC` or `RC` (rear = `BC`); upper/lower case, a space, `_`, `-` or nothing between the DC and the cell all work, and leading zeros do not matter (`0642` = `642`). Samples of other profiles (`PKT1`, `HMST2`, `RMST 1` …) are never read as a DC.
+
+The server keeps the DC and the cell with the sample (`qc_analyzer_results.dc_number/dc_key/cell`). When the QC form of a trip opens, `GET /analyzer-quality/trip/:id` returns the newest reading per cell for the trip's DCs (ignored, rejected and control samples skipped) and the form fills **Fat, SNF and Acidity** of the matching cell rows, only where they are still empty. **Get from analyzer** asks again and replaces those three values (for a re-test). The lab checks and saves as before; a machine flag such as "Out of range" is shown in the note. Admin → Plant Agent → Analyzer samples shows each sample's DC and cell, and the vehicle of the trip that has that DC (or "no trip with this DC").
+
+### QC completes by itself
+
+When a tanker sample arrives (and again when the trip's gross weight is recorded), `lib/autoQc.ts` checks every open trip that carries the sample's DC. If the trip is **weighed**, its QC is **not recorded yet**, and **every cell it carries has a reading** (fat and SNF above zero), the QC stage is recorded as **accepted** through the same stage handler the QC screen uses (`recordStageAsSystem` in `routes/tanker.ts`, user "QC Analyzer (automatic)"), so the trip figures, litres and acknowledgements follow as usual.
+
+- Per cell the newest reading is used; the trip's fat/SNF is the litres-weighted average; temperature 4.0; the seal comes from the trip; remarks say it was automatic and list the samples and any machine flag (a flag such as "Out of range" does **not** stop it — decided with the user).
+- A cell with no reading yet keeps the trip waiting (the lab can still fill the form by hand, with **Get from analyzer**).
+- **Rejection is never automatic**; the lab rejects from the QC screen as before.
+- A trip whose QC is already recorded is never recorded again; a failure to record is written in the file's message (Admin → Plant Agent → Files) and never loses the sample.

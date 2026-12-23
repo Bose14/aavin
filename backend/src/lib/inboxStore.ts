@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { supabase } from '../supabase';
+import { matchTrips } from './analyzerQuality';
 import { MfgError } from './mfgStore';
 import { mapFile } from './inboxParser';
 import type { Row } from './json';
@@ -49,7 +50,9 @@ export async function listFiles(unit: string, f: { status?: string; from?: strin
   if (f.to) q = q.lte('received_at', `${f.to}T23:59:59+05:30`);
   const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []) as Row[];
+  const rows = (data ?? []) as Row[];
+  await matchTrips(unit, rows);
+  return rows;
 }
 
 export async function getFile(unit: string, id: number): Promise<{ name: string; bytes: Buffer }> {
@@ -75,7 +78,7 @@ export async function remapUnmapped(unit: string): Promise<number> {
 
 /** Analyzer samples read from the files (newest first). */
 export async function listAnalyzerResults(unit: string, f: { from?: string; to?: string; q?: string }): Promise<Row[]> {
-  let q = supabase.from('qc_analyzer_results').select('id, sample_number, analysed_at, instrument_model, profile_name, is_ignored, is_rejected, is_control, fat_pct, snf_pct, protein_pct, lactose_pct, solids_pct, acidity_pct, ph, density, freezing_point, results, inbox_file_id').eq('dairy_unit_id', unit).order('analysed_at', { ascending: false }).limit(500);
+  let q = supabase.from('qc_analyzer_results').select('id, sample_number, analysed_at, instrument_model, profile_name, dc_number, dc_key, cell, is_ignored, is_rejected, is_control, fat_pct, snf_pct, protein_pct, lactose_pct, solids_pct, acidity_pct, ph, density, freezing_point, results, inbox_file_id').eq('dairy_unit_id', unit).order('analysed_at', { ascending: false }).limit(500);
   if (f.from) q = q.gte('analysed_at', `${f.from}T00:00:00+05:30`);
   if (f.to) q = q.lte('analysed_at', `${f.to}T23:59:59+05:30`);
   if (f.q) q = q.ilike('sample_number', `%${f.q.replace(/[%_,()]/g, '')}%`);

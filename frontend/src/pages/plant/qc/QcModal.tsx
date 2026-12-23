@@ -5,7 +5,7 @@ import type { QCLabState } from './useQCLab';
 
 /** One step of the QCLab screen — markup moved as it was; all state and handlers come from useQCLab. */
 export function QcModal({ s }: { s: QCLabState }) {
-  const { submitting, isEditingStage, editReason, setEditReason, showQcModal, setShowQcModal, qcVehicleNo, setQcVehicleNo, qcReceivedFromList, qcDcNo, setQcDcNo, qcDispatchDate, setQcDispatchDate, qcDispatchTime, setQcDispatchTime, qcDispatchAmPm, setQcDispatchAmPm, qcDate, setQcDate, qcTime, setQcTime, qcTimeAmPm, setQcTimeAmPm, dispatchQualityList, setDispatchQualityList, receivedQualityList, manualEntryReason, setManualEntryReason, testTypes, setTestTypes, qcRemarks, setQcRemarks, setShowRejectModal, cellTests, selectedTestCellTab, setSelectedTestCellTab, savedCellTests, testSavedToast, handleSaveTest, handleSaveAllTestsForCell, updateCellTest, activeTanker, updateReceivedQuality, handleUpdateQc } = s;
+  const { submitting, isEditingStage, editReason, setEditReason, showQcModal, setShowQcModal, qcVehicleNo, setQcVehicleNo, qcReceivedFromList, qcDcNo, setQcDcNo, qcDispatchDate, setQcDispatchDate, qcDispatchTime, setQcDispatchTime, qcDispatchAmPm, setQcDispatchAmPm, qcDate, setQcDate, qcTime, setQcTime, qcTimeAmPm, setQcTimeAmPm, dispatchQualityList, setDispatchQualityList, receivedQualityList, manualEntryReason, setManualEntryReason, testTypes, setTestTypes, qcRemarks, setQcRemarks, setShowRejectModal, cellTests, selectedTestCellTab, setSelectedTestCellTab, savedCellTests, testSavedToast, handleSaveTest, handleSaveAllTestsForCell, updateCellTest, activeTanker, updateReceivedQuality, handleUpdateQc, analyzerNote, fillFromAnalyzer } = s;
   return (
     <>
       {showQcModal && activeTanker && (
@@ -320,8 +320,10 @@ export function QcModal({ s }: { s: QCLabState }) {
 
                 {/* 3.3 Received Quality */}
                 <div style={{ marginTop: '1.5rem', marginBottom: '1.25rem' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#475569', marginBottom: '0.5rem' }}>
-                    Received Quality
+                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#475569', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span>Received Quality</span>
+                    {!isEditingStage && <button type="button" className="btn btn-secondary btn-sm" onClick={() => void fillFromAnalyzer(activeTanker.id, true)}>Get from analyzer</button>}
+                    {analyzerNote && <span style={{ fontWeight: 500, fontSize: '0.8rem', color: '#0f766e' }}>{analyzerNote}</span>}
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
