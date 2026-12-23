@@ -45,6 +45,7 @@ export default function AdminPlantAgent() {
   const [rFrom, setRFrom] = useState('');
   const [rTo, setRTo] = useState('');
   const [revoke, setRevoke] = useState<Agent | null>(null);
+  const [dropFile, setDropFile] = useState<InboxFile | null>(null);
   const [status, setStatus] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -64,6 +65,10 @@ export default function AdminPlantAgent() {
   const doRevoke = async () => {
     if (!revoke) return;
     try { await api.delete(`/plant-agent/agents/${revoke.id}`); setRevoke(null); void load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not switch it off.')); setRevoke(null); }
+  };
+  const doDropFile = async () => {
+    if (!dropFile) return;
+    try { await api.delete(`/plant-agent/files/${dropFile.id}`); setDropFile(null); void load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not delete the file.')); setDropFile(null); }
   };
   const remap = async (id?: number) => {
     try { await api.post(id ? `/plant-agent/files/${id}/remap` : '/plant-agent/files/remap-all'); void load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not map again.')); }
@@ -111,6 +116,7 @@ export default function AdminPlantAgent() {
     { key: 'msg', header: 'Note', render: (r) => r.message ?? '' },
     { key: 'act', header: '', render: (r) => r.content_deleted_at ? <span title={`Deleted ${formatDateTimeDDMMYYYY(r.content_deleted_at)}: the tanker has left. The values are kept in the QC entry and the analyzer samples.`}>File deleted (tanker left)</span> : (<span style={{ display: 'flex', gap: 6 }}>
       <button className="btn btn-secondary btn-sm" onClick={() => void triggerBlobDownload(`/plant-agent/files/${r.id}/download`, {}, r.file_name).catch((err) => setError(getApiErrorMessage(err, 'Could not download.')))}>Download</button>
+      <button className="btn btn-secondary btn-sm" onClick={() => setDropFile(r)}>Delete</button>
       {r.status !== 'mapped' && <button className="btn btn-secondary btn-sm" onClick={() => void remap(r.id)}>Map again</button>}
     </span>) },
   ];
@@ -165,6 +171,7 @@ export default function AdminPlantAgent() {
         filtersActive={from !== '' || to !== '' || status !== 'all'}
         loading={loading} rows={files} columns={fileCols} getRowKey={(r) => String(r.id)} paginate={false} dense searchPlaceholder="Search file name" emptyMessage="No file received yet." />
       <button className="btn btn-secondary" style={{ marginTop: 8 }} onClick={() => void remap()}>Map all unmapped files again</button>
+      <ConfirmDialog open={dropFile != null} title="Delete file" message={`Delete the file “${dropFile?.file_name ?? ''}”? Only the file is deleted. Its values stay in the analyzer samples and in the QC entry. The file cannot be downloaded or mapped again.`} confirmLabel="Yes, delete the file" danger onConfirm={() => void doDropFile()} onCancel={() => setDropFile(null)} />
       <ConfirmDialog open={revoke != null} title="Switch off agent" message={`Switch off “${revoke?.name ?? ''}”? That PC stops sending files until a new agent is installed.`} confirmLabel="Yes, switch off" danger onConfirm={() => void doRevoke()} onCancel={() => setRevoke(null)} />
     </Page>
   );

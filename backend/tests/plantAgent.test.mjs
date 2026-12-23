@@ -287,7 +287,7 @@ test('a rejected sample that was measured again (newest not rejected) does not r
 });
 
 const { deleteFilesOfDepartedTankers } = req('../dist/lib/inboxCleanup.js');
-const { getFile } = req('../dist/lib/inboxStore.js');
+const { getFile, deleteFileContent } = req('../dist/lib/inboxStore.js');
 test('the raw file of a tanker that has left is deleted, only the content; plant files and trips on the way are kept', async () => {
   const file = (id, name) => tables.inbox_files.push({ id, dairy_unit_id: '6', file_name: name, sha256: `sha-${id}`, size_bytes: 2048, content_base64: 'eA==', status: 'mapped' });
   file(9001, 'gone.xml'); file(9002, 'ontheway.xml'); file(9003, 'PKT.xml'); file(9004, 'nodc.xml'); file(9005, 'two.xml');
@@ -306,4 +306,14 @@ test('the raw file of a tanker that has left is deleted, only the content; plant
   await assert.rejects(getFile('6', 9001), /deleted after the tanker left/);
   tables.tanker_trips.find((t) => t.id === 602).status = 'exited';
   assert.equal((await deleteFilesOfDepartedTankers()).files, 1, 'the trip left: its file goes now');
+});
+
+test('a file can be deleted by hand: only its content, only in its own unit', async () => {
+  tables.inbox_files.push({ id: 9100, dairy_unit_id: '6', file_name: 'hand.xml', sha256: 'sha-9100', size_bytes: 10, content_base64: 'eA==', status: 'mapped' });
+  await assert.rejects(deleteFileContent('9', 9100), /not found/, 'another unit cannot delete it');
+  assert.equal(tables.inbox_files.find((x) => x.id === 9100).content_base64, 'eA==');
+  assert.deepEqual(await deleteFileContent('6', 9100), { ok: true });
+  const r = tables.inbox_files.find((x) => x.id === 9100);
+  assert.equal(r.content_base64, null); assert.ok(r.content_deleted_at); assert.equal(r.sha256, 'sha-9100');
+  await assert.rejects(getFile('6', 9100), /deleted after the tanker left|deleted/);
 });
