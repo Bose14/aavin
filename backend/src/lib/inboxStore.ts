@@ -6,7 +6,7 @@ import { mapFile } from './inboxParser';
 import type { Row } from './json';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const LIST_COLS = 'id, source, file_name, sha256, size_bytes, file_modified_at, status, message, mapped_to, received_at, processed_at, agent_key_id';
+const LIST_COLS = 'id, source, file_name, sha256, size_bytes, file_modified_at, status, message, mapped_to, received_at, processed_at, agent_key_id, content_deleted_at';
 
 /** A file name as the agent sent it, without any folder part. */
 export const cleanFileName = (raw: string) => {
@@ -60,6 +60,7 @@ export async function getFile(unit: string, id: number): Promise<{ name: string;
   if (error) throw error;
   if (!data) throw new MfgError('File not found.', 404);
   const r = data as Row;
+  if (r.content_base64 === null || r.content_base64 === undefined) throw new MfgError('The file was deleted after the tanker left. Its values are kept in the QC entry and in the analyzer samples.', 410);
   return { name: String(r.file_name), bytes: Buffer.from(String(r.content_base64), 'base64') };
 }
 
@@ -69,7 +70,7 @@ export async function remapFile(unit: string, id: number): Promise<{ status: Rec
   return applyMapping(unit, id, f.name, f.bytes);
 }
 export async function remapUnmapped(unit: string): Promise<number> {
-  const { data, error } = await supabase.from('inbox_files').select('id').eq('dairy_unit_id', unit).in('status', ['received', 'unmatched', 'error']).limit(500);
+  const { data, error } = await supabase.from('inbox_files').select('id').eq('dairy_unit_id', unit).is('content_deleted_at', null).in('status', ['received', 'unmatched', 'error']).limit(500);
   if (error) throw error;
   const ids = ((data ?? []) as Row[]).map((r) => Number(r.id));
   for (const id of ids) await remapFile(unit, id);

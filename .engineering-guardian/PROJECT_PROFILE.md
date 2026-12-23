@@ -13,7 +13,7 @@ as true in a review. Update this file when the architecture changes.
 | Backend | Node 22 (CI), Express 5, TypeScript 5 strict (CommonJS), zod 4, helmet, pino, pdfkit, exceljs | `backend/package.json`, `backend/tsconfig.json`, `.github/workflows/ci.yml` |
 | Database | Supabase Postgres + Supabase Auth; 49 migrations in `supabase/migrations`, older SQL in `supabase/legacy` | `supabase/` |
 | Hosting | Backend on Render (`backend/render.yaml`, `aavin.onrender.com`), frontend on Netlify (`frontend/netlify.toml`) | those files |
-| Schedulers | GitHub Actions: `keep-warm.yml` (pings `/health` every 10 min), `portal-sync.yml` (hourly `POST /cron/portal-sync` with `CRON_SECRET`) | `.github/workflows/` |
+| Schedulers | GitHub Actions: `keep-warm.yml` (pings `/health` every 10 min), `portal-sync.yml` (hourly `POST /cron/portal-sync` with `CRON_SECRET`), `cleanup-analyzer-files.yml` (daily `POST /cron/cleanup-analyzer-files`: empties the raw analyzer file of tankers that have exited) | `.github/workflows/` |
 | Tests | `node --test` on `.mjs` files: backend 39 files (222 tests, run against compiled `dist/`), frontend 7 files (72 tests) | `backend/tests`, `frontend/tests` |
 
 No root `package.json`, no monorepo tool, no E2E or browser tests, no coverage tool.

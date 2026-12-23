@@ -75,6 +75,8 @@ export async function autoCompleteQcForTrip(unit: string, tripId: number): Promi
     qc_status: 'accepted', accepted: true, received_fat_pct: r2(avg('fat_pct')), received_snf_pct: r2(avg('snf_pct')),
     received_quality: rows, test_categories: testsByCell, freshness_test: testsByCell, snf_adulteration_test: testsByCell, special_test: testsByCell, fat_adulteration_test: testsByCell,
     test_types: Object.fromEntries(used.map((c) => [c, 'ALL'])), tests_completed: used.map((c) => `${c}: ALL`).join(', '),
+    // everything the file holds, kept with the QC entry (the raw file is deleted once the tanker has left)
+    analyzer_readings: Object.fromEntries(used.map((c) => { const q = pick.get(c) as CellQuality; return [c, { sample_number: q.sample_number, analysed_at: q.analysed_at, readings: q.readings }]; })),
     remarks, dc_number: dcs.join(', '), auto_from_analyzer: true,
   });
   return out.ok ? `QC completed automatically for trip ${tripId} (${rows.map((r) => `${r.cell} fat ${r.fat} SNF ${r.snf}`).join(', ')})` : `QC could not be completed automatically for trip ${tripId}: ${out.message}`;

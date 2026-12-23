@@ -12,7 +12,7 @@ let seq = 0;
 const from = (t) => {
   let op = 'select'; let payload; let keys = []; let sortBy = null; const f = [];
   const run = () => {
-    const match = (r) => f.every(([k, v]) => (Array.isArray(v) ? v.map(String).includes(String(r[k])) : v === null ? r[k] == null : String(r[k]) === String(v)));
+    const match = (r) => f.every(([k, v]) => (typeof v === 'function' ? v(r[k]) : Array.isArray(v) ? v.map(String).includes(String(r[k])) : v === null ? r[k] == null : String(r[k]) === String(v)));
     if (op === 'insert') { const r = { id: ++seq, ...payload }; tables[t].push(r); return [r]; }
     if (op === 'upsert') { const hit = tables[t].find((r) => keys.every((k) => String(r[k]) === String(payload[k]))); if (hit) { Object.assign(hit, payload); return [hit]; } const r = { id: ++seq, ...payload }; tables[t].push(r); return [r]; }
     if (op === 'update') { const hit = tables[t].filter(match); hit.forEach((r) => Object.assign(r, payload)); return hit; }
@@ -23,7 +23,7 @@ const from = (t) => {
   const o = {
     select: () => o, eq: (k, v) => { f.push([k, v]); return o; }, is: (k, v) => { f.push([k, v]); return o; },
     in: (k, v) => { f.push([k, v]); return o; }, order: (k, opt) => { sortBy = [k, opt?.ascending === false]; return o; }, limit: () => o, gte: () => o, lte: () => o,
-    ilike: () => o,
+    ilike: () => o, not: (k) => { f.push([k, (x) => x != null]); return o; },
     upsert: (p, opt) => { op = 'upsert'; payload = p; keys = String(opt?.onConflict ?? '').split(','); return o; },
     insert: (p) => { op = 'insert'; payload = p; return o; }, update: (p) => { op = 'update'; payload = p; return o; },
     maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
@@ -218,6 +218,13 @@ test('QC completes by itself once the trip is weighed and every cell has a readi
   assert.equal(t.FC.starchTest, '', 'not in this file: stays empty');
   assert.equal(t.FC.freshnessChemist, 'QC Analyzer (automatic)'); assert.equal(t.BC.freshnessOrganoleptic, ''); assert.equal(t.BC.freshnessTemp, ''); assert.equal(t.BC.antibioticTest, ''); assert.equal(t.BC.brReading, '');
   assert.equal(p.temperature, undefined); assert.equal(p.received_quality[0].temp, '');
+  // everything the file holds is kept with the QC entry
+  const fcAll = p.analyzer_readings.FC;
+  assert.equal(fcAll.sample_number, '7777-FC'); assert.ok(fcAll.analysed_at);
+  const get = (cell, name) => p.analyzer_readings[cell].readings.find((x) => x.name === name);
+  assert.equal(get('FC', 'Protein').shown, '3.5'); assert.equal(get('FC', 'pH').shown, '6.53'); assert.equal(get('FC', 'Acidity').unit, '% lactic acid');
+  assert.equal(get('FC', 'Salt adulteration').shown, '0.9'); assert.equal(get('FC', 'FFA').warning, 'Out of range', 'a flagged value is kept with its flag'); assert.equal(get('FC', 'Total solids'), undefined, 'a parameter without a value is left out');
+  assert.equal(get('BC', 'Fat').shown, '5.90'); assert.equal(get('BC', 'Fat').warning, 'Out of range', 'the machine flag is kept');
   assert.equal(p.snf_adulteration_test, t); assert.deepEqual(p.test_types, { FC: 'ALL', BC: 'ALL' }); assert.equal(p.tests_completed, 'FC: ALL, BC: ALL');
   await receiveFile(agent, 'again.xml', tankerXml('7777-FC', '4.10', 'u4', '2026-12-22T09:10:00+05:30'));
   assert.equal(calls.length, 1, 'QC is already recorded: a new sample does not record it again');
@@ -277,4 +284,26 @@ test('a rejected sample that was measured again (newest not rejected) does not r
   assert.match(await autoCompleteQcForTrip('6', 506), /QC completed automatically for trip 506/); // what the gross weight stage calls
   assert.equal(calls.length, 1); assert.equal(calls[0].qc_status, 'accepted'); assert.equal(calls[0].received_quality[0].fat, '4.1');
   assert.equal(await autoCompleteQcForTrip('6', 506), null, 'recorded once only');
+});
+
+const { deleteFilesOfDepartedTankers } = req('../dist/lib/inboxCleanup.js');
+const { getFile } = req('../dist/lib/inboxStore.js');
+test('the raw file of a tanker that has left is deleted, only the content; plant files and trips on the way are kept', async () => {
+  const file = (id, name) => tables.inbox_files.push({ id, dairy_unit_id: '6', file_name: name, sha256: `sha-${id}`, size_bytes: 2048, content_base64: 'eA==', status: 'mapped' });
+  file(9001, 'gone.xml'); file(9002, 'ontheway.xml'); file(9003, 'PKT.xml'); file(9004, 'nodc.xml'); file(9005, 'two.xml');
+  tables.tanker_trips.push({ id: 601, dairy_unit_id: '6', status: 'exited' }, { id: 602, dairy_unit_id: '6', status: 'weighed' }, { id: 603, dairy_unit_id: '6', status: 'exited' }, { id: 604, dairy_unit_id: '6', status: 'exited' });
+  tables.trip_loadings.push({ trip_id: 601, dc_number: '0701', cell_key: 'FC', quantity_litres: 1 }, { trip_id: 602, dc_number: '702', cell_key: 'FC', quantity_litres: 1 }, { trip_id: 603, dc_number: '705', cell_key: 'FC', quantity_litres: 1 }, { trip_id: 604, dc_number: '705', cell_key: 'BC', quantity_litres: 1 });
+  const res = (file_id, dc, key) => tables.qc_analyzer_results.push({ dairy_unit_id: '6', sample_number: `s${file_id}`, dc_number: dc, dc_key: key, inbox_file_id: file_id, results: [] });
+  res(9001, '701', '701'); res(9002, '702', '702'); res(9003, null, null); res(9004, '7999', '7999'); res(9005, '705', '705');
+  const out = await deleteFilesOfDepartedTankers();
+  const by = (id) => tables.inbox_files.find((x) => x.id === id);
+  assert.deepEqual(out, { files: 2, kb: 4 }, 'gone.xml (0701 = 701) and two.xml (both trips of DC 705 have left)');
+  assert.equal(by(9001).content_base64, null); assert.ok(by(9001).content_deleted_at);
+  assert.equal(by(9005).content_base64, null);
+  for (const id of [9002, 9003, 9004]) assert.equal(by(id).content_base64, 'eA==', `file ${id} stays`);
+  assert.equal(by(9001).sha256, 'sha-9001', 'the row stays, so the same file again is still a duplicate');
+  assert.deepEqual(await deleteFilesOfDepartedTankers(), { files: 0, kb: 0 }, 'nothing more the second time');
+  await assert.rejects(getFile('6', 9001), /deleted after the tanker left/);
+  tables.tanker_trips.find((t) => t.id === 602).status = 'exited';
+  assert.equal((await deleteFilesOfDepartedTankers()).files, 1, 'the trip left: its file goes now');
 });

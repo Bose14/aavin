@@ -9,7 +9,7 @@ import { Page, PageHeader } from '../../components/PageLayout';
 
 interface Agent { id: number; name: string; key_prefix: string; created_at: string; last_seen_at: string | null; agent_version: string | null; agent_host: string | null; pending_files: number | null; revoked_at: string | null; online: boolean }
 interface AnalyzerResult { id: number; sample_number: string; dc_number: string | null; cell: string | null; trip_id: number | null; vehicle_number: string | null; analysed_at: string | null; is_ignored: boolean; is_rejected: boolean; is_control: boolean; results?: Array<{ name: string; warning: string }>; fat_pct: number | null; snf_pct: number | null; protein_pct: number | null; lactose_pct: number | null; solids_pct: number | null; acidity_pct: number | null; ph: number | null; density: number | null; freezing_point: number | null }
-interface InboxFile { id: number; file_name: string; size_bytes: number; status: string; message: string | null; received_at: string; file_modified_at: string | null }
+interface InboxFile { id: number; file_name: string; size_bytes: number; status: string; message: string | null; received_at: string; file_modified_at: string | null; content_deleted_at?: string | null }
 
 const STATUS = [{ value: 'all', label: 'All' }, { value: 'received', label: 'Received (not mapped yet)' }, { value: 'mapped', label: 'Mapped' }, { value: 'unmatched', label: 'No match' }, { value: 'error', label: 'Error' }];
 const KEY_PARAMS = ['Fat', 'Solid non fat', 'Protein', 'Lactose', 'Solids', 'Acidity', 'pH', 'Density', 'Freezing point depression']; // the machine's flag is shown only for the values in the table
@@ -109,7 +109,7 @@ export default function AdminPlantAgent() {
     { key: 'size', header: 'Size (KB)', align: 'right', render: (r) => (r.size_bytes / 1024).toFixed(1), sortValue: (r) => r.size_bytes },
     { key: 'status', header: 'Status', render: (r) => STATUS.find((s) => s.value === r.status)?.label ?? r.status, sortValue: (r) => r.status },
     { key: 'msg', header: 'Note', render: (r) => r.message ?? '' },
-    { key: 'act', header: '', render: (r) => (<span style={{ display: 'flex', gap: 6 }}>
+    { key: 'act', header: '', render: (r) => r.content_deleted_at ? <span title={`Deleted ${formatDateTimeDDMMYYYY(r.content_deleted_at)}: the tanker has left. The values are kept in the QC entry and the analyzer samples.`}>File deleted (tanker left)</span> : (<span style={{ display: 'flex', gap: 6 }}>
       <button className="btn btn-secondary btn-sm" onClick={() => void triggerBlobDownload(`/plant-agent/files/${r.id}/download`, {}, r.file_name).catch((err) => setError(getApiErrorMessage(err, 'Could not download.')))}>Download</button>
       {r.status !== 'mapped' && <button className="btn btn-secondary btn-sm" onClick={() => void remap(r.id)}>Map again</button>}
     </span>) },

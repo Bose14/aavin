@@ -101,6 +101,7 @@ const SKIP_STAGE_KEYS = new Set([
   'test_types',
   'test_categories',
   'tests_completed',
+  'analyzer_readings',
   'corrected_at',
   'corrected_by',
   'corrected_by_name',

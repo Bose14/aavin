@@ -558,6 +558,8 @@ test('Plant Agent page: keys, a downloadable setup file that installs the schedu
   assert.match(qcHook, /!c\.rejected/); assert.match(qcHook, /\.\.\.c\.tests/); const panel = rd('../src/pages/plant/qc/QcTestsPanel.tsx');
   // tests are text boxes: only those with a value (from the analyzer file or typed) are shown, no dropdown values, no defaults
   assert.match(panel, /type="text"/); assert.doesNotMatch(panel, /<option value="(Negative|Positive|Satisfied)"/); assert.match(panel, /\+ Add test/);
+  assert.match(qcHook, /analyzer_readings: Object\.keys\(analyzerReadings\)/); assert.match(qcHook, /qc\.analyzer_readings/); assert.match(panel, /All analyzer values/); // everything the file holds is kept with the QC entry and shown
+  assert.match(rd('../src/pages/admin/AdminPlantAgent.tsx'), /File deleted \(tanker left\)/);
   assert.doesNotMatch(qcModal, /Test Type For/); assert.match(qcHook, /qc\.test_categories/); // the saved tests come back when the QC is opened for edit
   assert.match(qcHook, /freshnessTemp: ''/); assert.match(qcHook, /sugarTest: ''/); assert.doesNotMatch(qcHook, /sugarTest: 'Negative'/); // the form starts empty
   // a laptop on battery must still run the task (the Windows default is not to start it)

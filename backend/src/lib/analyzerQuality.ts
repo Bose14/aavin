@@ -5,7 +5,13 @@ import type { Row } from './json';
 import { testsFromValues } from './analyzerTests';
 import type { AnalyzerValue } from './analyzerXml';
 
-export interface CellQuality { cell: string; dc_number: string; sample_number: string; analysed_at: string | null; fat_pct: number | null; snf_pct: number | null; acidity_pct: number | null; protein_pct: number | null; density: number | null; flagged: string[]; rejected: boolean; tests: Record<string, string> }
+/** One value of the analyzer file as it is shown (every parameter the file holds, with the machine's flag). */
+export interface Reading { name: string; unit: string; shown: string; warning: string }
+/** All the parameters of a sample that have a value. */
+export const readingsOf = (values: Array<Pick<AnalyzerValue, 'name' | 'unit' | 'shown' | 'warning'>>): Reading[] =>
+  values.filter((v) => String(v.shown ?? '').trim() !== '').map((v) => ({ name: v.name, unit: v.unit ?? '', shown: String(v.shown), warning: v.warning ?? '' }));
+
+export interface CellQuality { cell: string; dc_number: string; sample_number: string; analysed_at: string | null; fat_pct: number | null; snf_pct: number | null; acidity_pct: number | null; protein_pct: number | null; density: number | null; flagged: string[]; rejected: boolean; tests: Record<string, string>; readings: Reading[] }
 
 /** The DC numbers a trip carries (one per BMC loading). */
 async function tripDcs(unit: string, tripId: number): Promise<string[]> {
@@ -39,7 +45,7 @@ export async function analyzerQualityForTrip(unit: string, tripId: number): Prom
     seen.add(id);
     const values = Array.isArray(r.results) ? (r.results as AnalyzerValue[]) : [];
     const flagged = values.filter((v) => v.warning && ['Fat', 'Solid non fat', 'Acidity'].includes(v.name)).map((v) => `${v.name}: ${v.warning}`);
-    cells.push({ cell: String(r.cell), dc_number: String(r.dc_number), sample_number: String(r.sample_number), analysed_at: (r.analysed_at as string | null) ?? null, fat_pct: r.fat_pct as number | null, snf_pct: r.snf_pct as number | null, acidity_pct: r.acidity_pct as number | null, protein_pct: r.protein_pct as number | null, density: r.density as number | null, flagged, rejected: r.is_rejected === true, tests: testsFromValues(values) });
+    cells.push({ cell: String(r.cell), dc_number: String(r.dc_number), sample_number: String(r.sample_number), analysed_at: (r.analysed_at as string | null) ?? null, fat_pct: r.fat_pct as number | null, snf_pct: r.snf_pct as number | null, acidity_pct: r.acidity_pct as number | null, protein_pct: r.protein_pct as number | null, density: r.density as number | null, flagged, rejected: r.is_rejected === true, tests: testsFromValues(values), readings: readingsOf(values) });
   }
   return { dcs, cells };
 }

@@ -4,7 +4,7 @@ import type { QCLabState } from './useQCLab';
 
 /** One step of the QCLab screen — markup moved as it was; all state and handlers come from useQCLab. */
 export function QcModal({ s }: { s: QCLabState }) {
-  const { submitting, isEditingStage, editReason, setEditReason, showQcModal, setShowQcModal, qcVehicleNo, setQcVehicleNo, qcReceivedFromList, qcDcNo, setQcDcNo, qcDispatchDate, setQcDispatchDate, qcDispatchTime, setQcDispatchTime, qcDispatchAmPm, setQcDispatchAmPm, qcDate, setQcDate, qcTime, setQcTime, qcTimeAmPm, setQcTimeAmPm, dispatchQualityList, setDispatchQualityList, receivedQualityList, manualEntryReason, setManualEntryReason, qcRemarks, setQcRemarks, setShowRejectModal, cellTests, selectedTestCellTab, setSelectedTestCellTab, updateCellTest, activeTanker, updateReceivedQuality, handleUpdateQc, analyzerNote, fillFromAnalyzer } = s;
+  const { submitting, isEditingStage, editReason, setEditReason, showQcModal, setShowQcModal, qcVehicleNo, setQcVehicleNo, qcReceivedFromList, qcDcNo, setQcDcNo, qcDispatchDate, setQcDispatchDate, qcDispatchTime, setQcDispatchTime, qcDispatchAmPm, setQcDispatchAmPm, qcDate, setQcDate, qcTime, setQcTime, qcTimeAmPm, setQcTimeAmPm, dispatchQualityList, setDispatchQualityList, receivedQualityList, manualEntryReason, setManualEntryReason, qcRemarks, setQcRemarks, setShowRejectModal, cellTests, selectedTestCellTab, setSelectedTestCellTab, updateCellTest, activeTanker, updateReceivedQuality, handleUpdateQc, analyzerNote, analyzerReadings, fillFromAnalyzer } = s;
   return (
     <>
       {showQcModal && activeTanker && (
@@ -524,6 +524,7 @@ export function QcModal({ s }: { s: QCLabState }) {
                         active={activeCell}
                         onActive={setSelectedTestCellTab}
                         tests={cellTests}
+                        readings={analyzerReadings}
                         onChange={(cell, field, value) => updateCellTest(cell, field, value as never)}
                       />
                     </div>
