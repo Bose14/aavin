@@ -9,6 +9,7 @@
 import { supabase } from '../supabase';
 import { decodeXml, keyValues, parseAnalyzerSample, tankerSampleRef } from './analyzerXml';
 import type { AnalyzerSample } from './analyzerXml';
+import { autoCompleteQcForDc } from './autoQc';
 import type { Row } from './json';
 export interface MapResult { status: 'received' | 'mapped' | 'unmatched' | 'error'; message: string; mapped_to?: Record<string, unknown> }
 
@@ -38,6 +39,9 @@ async function saveAnalyzerSample(unit: string, s: AnalyzerSample, fileId?: numb
   const row = { dairy_unit_id: unit, sample_guid: s.guid, sample_number: s.sample_number, analysed_at: s.analysed_at, instrument_model: s.instrument_model, instrument_serial: s.instrument_serial, profile_name: s.profile_name, dc_number: ref?.dc_number ?? null, dc_key: ref?.dc_key ?? null, cell: ref?.cell ?? null, is_ignored: s.is_ignored, is_rejected: s.is_rejected, is_control: s.is_control, ...k, results: s.values, inbox_file_id: fileId ?? null };
   const { data, error } = await supabase.from('qc_analyzer_results').upsert(row, { onConflict: 'dairy_unit_id,sample_guid' }).select('id').single();
   if (error) throw error;
+  // a tanker sample may complete the QC of its trip; a failure there never loses the sample that was just saved
+  let qcNote = '';
+  if (ref) { try { qcNote = (await autoCompleteQcForDc(unit, ref.dc_number, ref.dc_key)).map((n) => ` ${n}.`).join(''); } catch (err) { console.error('[auto-qc]', (err as Error).message); } }
   const show = (n: number | null) => (n === null ? '-' : String(n));
-  return { status: 'mapped', message: `Sample ${s.sample_number}${ref ? ` (DC ${ref.dc_number}, ${ref.cell})` : ''}: fat ${show(k.fat_pct)}, SNF ${show(k.snf_pct)}, protein ${show(k.protein_pct)}`, mapped_to: { analyzer_result_id: Number((data as Row).id), sample_number: s.sample_number } };
+  return { status: 'mapped', message: `Sample ${s.sample_number}${ref ? ` (DC ${ref.dc_number}, ${ref.cell})` : ''}: fat ${show(k.fat_pct)}, SNF ${show(k.snf_pct)}, protein ${show(k.protein_pct)}.${qcNote}`, mapped_to: { analyzer_result_id: Number((data as Row).id), sample_number: s.sample_number } };
 }

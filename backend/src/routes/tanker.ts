@@ -58,6 +58,7 @@ import { buildDispatchAckRows } from '../lib/tripDetails';
 import { bmcFilter } from '../middleware/scope';
 import { at } from '../lib/json';
 import { fail } from '../lib/http';
+import { autoCompleteQcForTrip } from '../lib/autoQc';
 import { DateRangeError, dateRange } from '../lib/common';
 
 const router = Router();
@@ -1609,6 +1610,8 @@ async function recordStageHandler(req: import('express').Request, res: import('e
 
   const updated = await fetchTrip(dairyUnitId, id);
   res.json(slimTankerForClient(enrichTankerRow(updated!.row, updated!.stages, settings)));
+  // the tanker is weighed: its analyzer samples may already be waiting, so QC can complete now
+  if (stageKey === 'gross_weight') void autoCompleteQcForTrip(String(dairyUnitId), Number(id)).catch((e: Error) => console.error('[auto-qc]', e.message));
 }
 
 // POST /tanker/:id/correct — Admin corrects stage data with mandatory reason
@@ -1979,3 +1982,17 @@ router.delete('/:id', requireRole('admin'), async (req, res) => {
 });
 
 export default router;
+
+/**
+ * Record a stage for the server itself (the QC analyzer completing QC): the same handler the screens call, so the same
+ * checks, trip figures, litres and acknowledgement follow-up run, with no person logged in.
+ */
+export async function recordStageAsSystem(unit: string, tripId: number | string, stageKey: TankerStageKey, body: Record<string, unknown>, actor: string): Promise<{ ok: boolean; message: string }> {
+  let status = 200;
+  let answer: unknown = null;
+  const res = { status(code: number) { status = code; return this; }, json(b: unknown) { answer = b; return this; } } as unknown as import('express').Response;
+  const req = { params: { id: String(tripId), stageKey }, body, profile: { id: null, role: 'admin', dairy_unit_id: unit, full_name: actor }, user: { id: null, email: actor } } as unknown as import('express').Request;
+  try { await recordStageHandler(req, res); } catch (err) { return { ok: false, message: (err as Error).message }; }
+  if (status >= 400) return { ok: false, message: String((answer as { error?: string } | null)?.error ?? `status ${status}`) };
+  return { ok: true, message: 'recorded' };
+}

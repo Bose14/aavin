@@ -7,7 +7,7 @@ process.env.SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
 
 // tiny in-memory supabase: select/eq/is/maybeSingle/single/insert/update
-const tables = { agent_keys: [], inbox_files: [], qc_analyzer_results: [], tanker_trips: [], trip_loadings: [] };
+const tables = { agent_keys: [], inbox_files: [], qc_analyzer_results: [], tanker_trips: [], trip_loadings: [], trip_stages: [] };
 let seq = 0;
 const from = (t) => {
   let op = 'select'; let payload; let keys = []; let sortBy = null; const f = [];
@@ -172,7 +172,7 @@ test('a tanker sample file stores its DC and cell; a plant sample does not', asy
 test('a trip gets the newest reading of each cell from samples named with its DCs, nothing from other trips or units', async () => {
   const agent = { id: 1, unit: '6' };
   tables.tanker_trips.push({ id: 501, dairy_unit_id: '6' }, { id: 502, dairy_unit_id: '9' });
-  tables.trip_loadings.push({ trip_id: 501, dc_number: '13251' }, { trip_id: 501, dc_number: '0642' }, { trip_id: 502, dc_number: '999' });
+  tables.trip_loadings.push({ trip_id: 501, dc_number: '13251', cell_key: 'FC', quantity_litres: 3000 }, { trip_id: 501, dc_number: '0642', cell_key: 'BC', quantity_litres: 2000 }, { trip_id: 502, dc_number: '999', cell_key: 'FC', quantity_litres: 1000 });
   await receiveFile(agent, 'a.xml', tankerXml('13251-RC', '4.10', 't2', '2026-12-22T08:10:00+05:30'));
   await receiveFile(agent, 'b.xml', tankerXml('13251-RC', '4.20', 't3', '2026-12-22T08:20:00+05:30')); // measured again: newer wins
   await receiveFile(agent, 'c.xml', tankerXml('642 fc', '3.90', 't4', '2026-12-22T08:30:00+05:30')); // 0642 and 642 are one DC
@@ -186,4 +186,47 @@ test('a trip gets the newest reading of each cell from samples named with its DC
   assert.equal(byCell['13251-FC'].fat_pct, 4.3);
   assert.ok(!q.cells.some((c) => c.sample_number === '999-FC'));
   await assert.rejects(analyzerQualityForTrip('6', 502), /not found/, 'a trip of another unit is not readable');
+});
+
+const { setQcRecorder } = req('../dist/lib/autoQc.js');
+
+test('QC completes by itself once the trip is weighed and every cell has a reading; flags do not stop it; it never repeats', async () => {
+  const agent = { id: 1, unit: '6' };
+  const calls = [];
+  setQcRecorder(async (unit, tripId, payload) => { calls.push({ unit, tripId, payload }); tables.trip_stages.push({ trip_id: tripId, stage_key: 'qc_completed', status: 'done', data: {} }); return { ok: true, message: 'recorded' }; });
+  tables.tanker_trips.push({ id: 503, dairy_unit_id: '6', status: 'weighed' });
+  tables.trip_loadings.push({ trip_id: 503, dc_number: '7777', cell_key: 'FC', quantity_litres: 1000 }, { trip_id: 503, dc_number: '7777', cell_key: 'BC', quantity_litres: 3000 });
+
+  const a = await receiveFile(agent, 'f.xml', tankerXml('7777-FC', '4.00', 'u1', '2026-12-22T09:00:00+05:30'));
+  assert.equal(calls.length, 0, 'not weighed yet: waits');
+  assert.doesNotMatch(a.message, /automatically/);
+  tables.trip_stages.push({ trip_id: 503, stage_key: 'gross_weight', status: 'done', data: { seal_number: 'S-55' } });
+  await receiveFile(agent, 'f2.xml', tankerXml('7777-FC', '4.04', 'u2', '2026-12-22T09:01:00+05:30'));
+  assert.equal(calls.length, 0, 'weighed, but the back cell has no reading yet: waits');
+  const b = await receiveFile(agent, 'b.xml', utf16(sampleXml({ no: '7777-RC', fat: '5.90', fatWarn: 'Out of range', id: 'u3', end: '2026-12-22T09:02:00+05:30', profile: 'TANKER', product: 'TANKER' })));
+  assert.equal(calls.length, 1);
+  assert.match(b.message, /QC completed automatically for trip 503/);
+  const p = calls[0].payload;
+  assert.equal(calls[0].unit, '6'); assert.equal(calls[0].tripId, 503);
+  assert.equal(p.qc_status, 'accepted'); assert.equal(p.accepted, true);
+  assert.deepEqual(p.received_quality.map((r) => [r.cell, r.fat, r.snf, r.qty, r.seal, r.analyzerSample]), [['FC', '4.04', '8.41', '1000', 'S-55', '7777-FC'], ['BC', '5.9', '8.41', '3000', 'S-55', '7777-RC']]);
+  assert.equal(p.received_fat_pct, 5.44, 'weighted by the litres of each cell: (4.04*1000 + 5.9*3000) / 4000');
+  assert.match(p.remarks, /Fat: Out of range/);
+  await receiveFile(agent, 'again.xml', tankerXml('7777-FC', '4.10', 'u4', '2026-12-22T09:10:00+05:30'));
+  assert.equal(calls.length, 1, 'QC is already recorded: a new sample does not record it again');
+});
+
+test('a plant sample or a DC with no trip completes nothing, and a failed QC record is reported, not lost', async () => {
+  const agent = { id: 1, unit: '6' };
+  let n = 0;
+  setQcRecorder(async () => { n += 1; return { ok: false, message: 'Cannot record QC before Gross Weight' }; });
+  await receiveFile(agent, 'p.xml', utf16(sampleXml({ no: 'PKT9', id: 'p9' })));
+  const none = await receiveFile(agent, 'n.xml', tankerXml('55555-FC', '4.0', 'n1', '2026-12-22T10:00:00+05:30'));
+  assert.equal(n, 0); assert.equal(none.status, 'mapped');
+  tables.tanker_trips.push({ id: 504, dairy_unit_id: '6', status: 'weighed' });
+  tables.trip_loadings.push({ trip_id: 504, dc_number: '8888', cell_key: 'FC', quantity_litres: 500 });
+  tables.trip_stages.push({ trip_id: 504, stage_key: 'gross_weight', status: 'done', data: {} });
+  const r = await receiveFile(agent, 'x.xml', tankerXml('8888-FC', '4.0', 'x1', '2026-12-22T10:05:00+05:30'));
+  assert.equal(n, 1); assert.equal(r.status, 'mapped'); assert.match(r.message, /could not be completed automatically for trip 504: Cannot record QC/);
+  assert.ok(tables.qc_analyzer_results.some((x) => x.sample_number === '8888-FC'), 'the sample itself is kept');
 });
