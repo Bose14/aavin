@@ -175,36 +175,35 @@ export default function AdminMilkAck() {
     setBusy('pdf');
     setError('');
     try {
+      const res = await cachedGet<{ title?: string; columns?: string[]; widths?: number[]; rows?: (string | number | null)[][] }>(
+        '/receipts/ack/xlsx',
+        { from: range.from, to: range.to, format: 'json', ...filters },
+      );
+      if (Array.isArray(res.data?.columns) && Array.isArray(res.data?.rows)) {
+        downloadTableAsPdf({
+          title: res.data.title || `MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${range.from} TO ${range.to}`,
+          headers: res.data.columns,
+          colWidths: res.data.widths,
+          rows: res.data.rows,
+          filename: `Milk_Ack_${range.from}_to_${range.to}.pdf`,
+        });
+        return;
+      }
+      // Fallback if backend has not been restarted yet for /receipts/ack/xlsx?format=json
       const ackDays = !tooLongToView && days.length > 0
         ? days
         : ((await cachedGet<AckResponse>('/receipts/ack', { from: range.from, to: range.to, ...filters })).data.days ?? []);
       const rows = ackDays.flatMap((d) =>
         d.rows.map((r) => [
           r.is_total ? `TOTAL ${ddmmyyyy(d.date)}` : r.shift,
-          r.route,
-          r.code ?? '',
-          r.name,
-          r.dest,
-          r.tanker,
-          r.inv_no,
-          fmt(r.qty),
-          fmt(r.fat, 1),
-          fmt(r.snf, 2),
-          fmt(r.kg, 1),
-          r.acked ? fmt(r.ack_qty) : '',
-          r.acked ? fmt(r.ack_fat, 1) : '',
-          r.acked ? fmt(r.ack_snf, 2) : '',
-          r.acked ? fmt(r.ack_kg, 1) : '',
-          fmt(r.qty_diff),
-          fmt(r.diff_fat_kg, 2),
-          fmt(r.diff_snf_kg, 2),
-          fmt(r.loss_fat, 2),
-          fmt(r.loss_snf, 2),
+          r.route, r.code ?? '', r.name, r.dest, r.tanker, r.inv_no,
+          fmt(r.qty), fmt(r.fat, 1), fmt(r.snf, 2), fmt(r.kg, 1),
+          r.acked ? fmt(r.ack_qty) : '', r.acked ? fmt(r.ack_fat, 1) : '', r.acked ? fmt(r.ack_snf, 2) : '', r.acked ? fmt(r.ack_kg, 1) : '',
+          fmt(r.qty_diff), fmt(r.diff_fat_kg, 2), fmt(r.diff_snf_kg, 2), fmt(r.loss_fat, 2), fmt(r.loss_snf, 2),
         ]),
       );
       downloadTableAsPdf({
-        title: 'Milk Ack Report',
-        subtitle: `Period: ${ddmmyyyy(range.from)} to ${ddmmyyyy(range.to)}`,
+        title: `MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${range.from} TO ${range.to}`,
         headers: HEAD,
         rows,
         filename: `Milk_Ack_${range.from}_to_${range.to}.pdf`,

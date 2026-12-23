@@ -107,6 +107,7 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
         title: cfg.pdf.title,
         subtitle: `Period: ${ddmmyyyy(range.from)} to ${ddmmyyyy(range.to)}`,
         headers: cfg.pdf.headers,
+        headerGroups: [{ label: '', span: cfg.labelColumns.length }, ...cfg.groups.map(([label, span]) => ({ label, span }))],
         rows: [...data.rows.map((r) => cfg.pdf.row(r)), cfg.pdf.row(data.total, 'TOTAL')],
         filename: cfg.pdf.filename(range.from, range.to),
       });
@@ -168,7 +169,7 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
           rows={report.rows}
           columns={[
             { key: 'sno', header: 'S.No', render: (r) => report.rows.indexOf(r) + 1, footerCell: '' },
-            ...cfg.labelColumns.map((c): DataColumn<R> => ({ key: `label-${c.header}`, header: c.header, render: (r) => c.value(r), footerCell: c.value(report.total) })),
+            ...cfg.labelColumns.map((c): DataColumn<R> => ({ key: `label-${c.header}`, header: c.header, render: (r) => c.value(r), searchValue: (r) => String(c.value(r) ?? ''), footerCell: c.value(report.total) })),
             ...cfg.keys.map(([k, dp], i): DataColumn<R> => {
               const red = (r: R) => (cfg.isDiffKey(k) && Number((r as Record<string, unknown>)[k]) < 0 ? 'var(--danger)' : undefined);
               return {
@@ -181,7 +182,7 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
             }),
           ]}
           getRowKey={cfg.rowKey}
-          searchable={false}
+          searchPlaceholder={ta ? 'பி.எம்.சி, குறியீடு அல்லது குழு தேடு…' : 'Search BMC, code or team…'}
           paginate={false}
           dense
           showTotalsRow

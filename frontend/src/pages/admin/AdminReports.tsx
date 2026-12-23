@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import api, { getApiErrorMessage } from '../../lib/api';
 import { cachedGet } from '../../lib/cachedGet';
-import { formatDateDDMMYYYY, getLocalTodayIso, triggerBlobDownload, viewPdfInTab } from '../../lib/format';
+import { formatDateDDMMYYYY, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { DataTable } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -15,23 +17,24 @@ const ACK_GROUPS: { id: AckGroup; label: string; hint: string }[] = [
   { id: 'tanker', label: 'Tanker-wise', hint: 'Grouped by tanker, with a total per tanker' },
 ];
 
-interface SheetTable { columns: string[]; rows: (string | number)[][] }
+interface SheetTable { columns: string[]; widths?: number[]; rows: (string | number)[][] }
 type SheetView = SheetTable & { summary?: SheetTable };
-interface AckPdfRow {
-  is_total: boolean; tanker: string; inv_no: string; name: string; dest: string; route: string;
-  qty: number; fat: number; snf: number; ack_qty: number | null; ack_fat: number | null; ack_snf: number | null;
-}
 
 const cellText = (v: string | number) => (typeof v === 'number' ? v.toLocaleString('en-IN', { maximumFractionDigits: 4 }) : v);
+const isTotalRow = (cells: (string | number)[]) => cells.some((v) => /^(TOTAL|GRAND TOTAL)/.test(String(v)));
 
 /** The statement on screen, with the same columns as the Excel file. */
 function SheetTableView({ table }: { table: SheetTable }) {
   return (
     <DataTable
       rows={table.rows.map((cells, i) => ({ cells, i }))}
-      columns={table.columns.map((header, c) => ({ key: `${c}-${header}`, header, render: (r: { cells: (string | number)[] }) => cellText(r.cells[c]) }))}
+      columns={table.columns.map((header, c) => ({
+        key: `${c}-${header}`,
+        header,
+        render: (r: { cells: (string | number)[] }) => cellText(r.cells[c]),
+      }))}
       getRowKey={(r) => String(r.i)}
-      getRowClassName={(r) => (r.cells.some((v) => /^(TOTAL|GRAND TOTAL)/.test(String(v))) ? 'dt-row-total' : '')}
+      getRowClassName={(r) => (isTotalRow(r.cells) ? 'dt-row-total' : '')}
       searchable={false}
       paginate={false}
       dense
@@ -47,7 +50,8 @@ function MilkAckReportPage() {
   const [from, setFrom] = useState(() => `${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
   const [group, setGroup] = useState<AckGroup>('date');
-  const [busy, setBusy] = useState<'' | 'view' | 'xlsx' | 'pdf'>('');
+  const [busy, setBusy] = useState<'' | 'xlsx' | 'pdf'>('');
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [error, setError] = useState('');
 
   const invalid = !from || !to || from > to;
@@ -62,17 +66,23 @@ function MilkAckReportPage() {
     return res.data;
   };
 
-  const showView = async () => {
-    setBusy('view');
+  useEffect(() => {
+    if (invalid) return;
+    let cancelled = false;
+    setPreviewLoading(true);
     setError('');
-    try {
-      setView({ key: viewKey, data: await loadView() });
-    } catch {
-      setError('Could not load the report. Please try again.');
-    } finally {
-      setBusy('');
-    }
-  };
+    cachedGet<SheetView>('/export/milk-ack', { from, to, format: 'json', ...(group === 'date' ? {} : { group }) })
+      .then((res) => {
+        if (!cancelled) setView({ key: viewKey, data: res.data });
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load the report. Please try again.');
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [from, to, group, invalid, viewKey]);
 
   const downloadExcel = async () => {
     setBusy('xlsx');
@@ -95,25 +105,29 @@ function MilkAckReportPage() {
     setBusy('pdf');
     setError('');
     try {
-      const file = `Milk_ACK_Analytical_${from}_to_${to}.pdf`;
+      const suffix = group === 'date' ? '' : `_${group}_wise`;
+      const file = `Milk_ACK${suffix}_${from}_to_${to}.pdf`;
       const subtitle = `Period: ${formatDateDDMMYYYY(from)} to ${formatDateDDMMYYYY(to)}`;
-      if (group === 'date') {
-        const res = await cachedGet<{ days: { date: string; rows: AckPdfRow[] }[] }>('/receipts/ack', { from, to });
-        const num = (v: number | null, dp: number) => (v == null ? '' : v.toFixed(dp));
+      const data = view?.key === viewKey ? view.data : await loadView();
+      const formatRows = (rows: (string | number)[][]) => rows.map((r) => r.map((c) => (typeof c === 'number' ? cellText(c) : c)));
+      if (group !== 'date' && data.summary) {
         downloadTableAsPdf({
-          title: 'Milk ACK (Analytical) Report (DATE-WISE)',
+          title: `Milk ACK (Analytical) Report (${group.toUpperCase()}-WISE)`,
           subtitle,
-          headers: ['Date', 'Route', 'Dest', 'Tanker', 'Inv no', 'BMC', 'Sent (L)', 'S.Fat%', 'S.SNF%', 'Ack (L)', 'A.Fat%', 'A.SNF%'],
-          rows: (res.data.days || []).flatMap((day) => day.rows.map((r) => [
-            formatDateDDMMYYYY(day.date), r.route, r.dest, r.tanker, r.inv_no, r.name,
-            num(r.qty, 0), num(r.fat, 2), num(r.snf, 2), num(r.ack_qty, 0), num(r.ack_fat, 2), num(r.ack_snf, 2),
-          ])),
+          headers: data.summary.columns,
+          rows: formatRows(data.summary.rows),
+          extraTables: [{ title: 'Milk ACK', headers: data.columns, colWidths: data.widths, rows: formatRows(data.rows) }],
           filename: file,
         });
       } else {
-        // the grouped PDF carries the summary (one line per team / BMC / tanker)
-        const summary = (await loadView()).summary ?? { columns: [], rows: [] };
-        downloadTableAsPdf({ title: `Milk ACK (Analytical) Report (${group.toUpperCase()}-WISE)`, subtitle, headers: summary.columns, rows: summary.rows, filename: file });
+        downloadTableAsPdf({
+          title: `Milk ACK (Analytical) Report (${group.toUpperCase()}-WISE)`,
+          subtitle,
+          headers: data.columns,
+          colWidths: data.widths,
+          rows: formatRows(data.rows),
+          filename: file,
+        });
       }
     } catch {
       setError('Could not generate the PDF report. Please try again.');
@@ -147,9 +161,6 @@ function MilkAckReportPage() {
           </select>
         </label>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="rp-pdf" onClick={() => void showView()} disabled={invalid || !!busy}>
-            {busy === 'view' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'பார்' : 'View')}
-          </button>
           <button type="button" className="rp-pdf" onClick={() => void downloadExcel()} disabled={invalid || !!busy}>
             {busy === 'xlsx' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}
           </button>
@@ -165,10 +176,29 @@ function MilkAckReportPage() {
 
       {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
       {error && <ErrorBanner message={error} />}
+      {previewLoading && <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>{ta ? 'அறிக்கை ஏற்றப்படுகிறது…' : 'Loading report preview…'}</p>}
       {view?.key === viewKey && view.data.summary && <><h3 style={{ fontSize: '0.95rem', margin: '0 0 6px' }}>Summary</h3><SheetTableView table={view.data.summary} /></>}
       {view?.key === viewKey && <SheetTableView table={view.data} />}
     </Page>
   );
+}
+
+interface ReconLineView {
+  cell: string;
+  bmc_name: string;
+  advice_no: string;
+  litres: number;
+  fat: number;
+  snf: number;
+  union: { litres: number; fat: number; snf: number; temp: number | null; mbrt: string } | null;
+  to_bmc: { litres: number; fat: number; snf: number } | null;
+}
+interface ReconTankerView {
+  trip_id: string;
+  trip_date: string;
+  vehicle_number: string;
+  dc_number: string;
+  lines: ReconLineView[];
 }
 
 function ReconciliationReportPage() {
@@ -178,9 +208,61 @@ function ReconciliationReportPage() {
   const [from, setFrom] = useState(() => `${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
   const [busy, setBusy] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [tankers, setTankers] = useState<ReconTankerView[] | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const [error, setError] = useState('');
 
   const invalid = !from || !to || from > to;
+
+  useEffect(() => {
+    if (invalid) {
+      setPreviewUrl('');
+      setTankers(null);
+      return;
+    }
+    let cancelled = false;
+    let objectUrl = '';
+    setPreviewLoading(true);
+    setError('');
+    api.get('/export/recon-report', { params: { from, to, format: 'json' }, responseType: 'blob' })
+      .then(async (res) => {
+        if (cancelled) return;
+        const ct = String(res.headers['content-type'] || '');
+        if (ct.includes('application/json')) {
+          const parsed = JSON.parse(await (res.data as Blob).text()) as { tankers?: ReconTankerView[] };
+          if (!cancelled) {
+            setTankers(parsed.tankers ?? []);
+            setPreviewUrl('');
+          }
+        } else {
+          const blob = new Blob([res.data], { type: 'application/pdf' });
+          objectUrl = URL.createObjectURL(blob);
+          setTankers(null);
+          setPreviewUrl(objectUrl);
+        }
+      })
+      .catch(async (err: unknown) => {
+        if (cancelled) return;
+        let msg = getApiErrorMessage(err, 'Could not load the report preview. Please try again.');
+        const blobData = (err as { response?: { data?: unknown } })?.response?.data;
+        if (blobData instanceof Blob) {
+          try {
+            const parsed = JSON.parse(await blobData.text()) as { error?: string };
+            if (parsed.error) msg = parsed.error;
+          } catch { /* ignore non-JSON blob */ }
+        }
+        setError(msg);
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [from, to, invalid, retryTick]);
 
   const downloadPdf = async () => {
     setBusy(true);
@@ -191,8 +273,9 @@ function ReconciliationReportPage() {
         { from, to },
         `Quantity_Quality_Reconciliation_${from}_to_${to}.pdf`,
       );
-    } catch {
-      setError('Could not download the PDF report. Please try again.');
+    } catch (err) {
+      const intercepted = axios.isAxiosError(err) && err.code === 'ERR_NETWORK' && !err.response && typeof navigator !== 'undefined' && navigator.onLine && tankers !== null;
+      if (!intercepted) setError(getApiErrorMessage(err, 'Could not download the PDF report. Please try again.'));
     } finally {
       setBusy(false);
     }
@@ -218,14 +301,6 @@ function ReconciliationReportPage() {
           type="button"
           className="rp-pdf"
           style={{ marginLeft: 'auto' }}
-          onClick={() => void viewPdfInTab('/export/recon-report', { from, to }).catch(() => setError('Could not open the report. Allow pop-ups for this site and try again.'))}
-          disabled={invalid || busy}
-        >
-          {ta ? 'பார்' : 'View'}
-        </button>
-        <button
-          type="button"
-          className="rp-pdf"
           onClick={() => void downloadPdf()}
           disabled={invalid || busy}
         >
@@ -234,7 +309,54 @@ function ReconciliationReportPage() {
       </div>
 
       {invalid && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{ta ? 'தொடக்க தேதி முடிவு தேதிக்கு முன் இருக்க வேண்டும்.' : 'The From date must be on or before the To date.'}</p>}
-      {error && <ErrorBanner message={error} />}
+      {error && <ErrorBanner message={error} onRetry={() => setRetryTick((n) => n + 1)} />}
+      {previewLoading && <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>{ta ? 'அறிக்கை ஏற்றப்படுகிறது…' : 'Loading report preview…'}</p>}
+      {!previewLoading && !invalid && tankers && tankers.length === 0 && (
+        <p style={{ color: 'var(--text-muted)' }}>No tanker records in this date range.</p>
+      )}
+      {!previewLoading && !invalid && tankers && tankers.length > 0 && (
+        <div style={{ display: 'grid', gap: 16 }}>
+          {tankers.map((t) => (
+            <div key={t.trip_id} className="card" style={{ padding: 12 }}>
+              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontWeight: 700, marginBottom: 8, fontSize: '0.92rem' }}>
+                <span>Vehicle No: {t.vehicle_number}</span>
+                <span>DC No: {t.dc_number}</span>
+                <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>{formatDateDDMMYYYY(t.trip_date)}</span>
+              </div>
+              <DataTable
+                rows={t.lines.map((l, idx) => ({ ...l, idx }))}
+                columns={[
+                  { key: 'cell', header: 'Cell', render: (r) => r.cell },
+                  { key: 'bmc', header: 'BMC', render: (r) => r.bmc_name },
+                  { key: 'adv', header: 'Advice No', render: (r) => r.advice_no },
+                  { key: 'sl', header: 'Sent (L)', align: 'right', render: (r) => r.litres },
+                  { key: 'sf', header: 'S.Fat', align: 'right', render: (r) => r.fat.toFixed(1) },
+                  { key: 'ss', header: 'S.SNF', align: 'right', render: (r) => r.snf.toFixed(1) },
+                  { key: 'ul', header: 'Union (L)', align: 'right', render: (r) => r.union ? r.union.litres : '—' },
+                  { key: 'uf', header: 'U.Fat', align: 'right', render: (r) => r.union ? r.union.fat.toFixed(2) : '—' },
+                  { key: 'us', header: 'U.SNF', align: 'right', render: (r) => r.union ? r.union.snf.toFixed(2) : '—' },
+                  { key: 'ut', header: 'Temp', align: 'right', render: (r) => r.union?.temp ?? '—' },
+                  { key: 'um', header: 'MBRT', align: 'right', render: (r) => r.union?.mbrt || '—' },
+                  { key: 'bl', header: 'Ack BMC (L)', align: 'right', render: (r) => r.to_bmc ? r.to_bmc.litres : '—' },
+                  { key: 'bf', header: 'B.Fat', align: 'right', render: (r) => r.to_bmc ? r.to_bmc.fat.toFixed(2) : '—' },
+                  { key: 'bs', header: 'B.SNF', align: 'right', render: (r) => r.to_bmc ? r.to_bmc.snf.toFixed(2) : '—' },
+                ]}
+                getRowKey={(r) => `${t.trip_id}-${r.idx}`}
+                searchable={false}
+                paginate={false}
+                dense
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      {!previewLoading && !invalid && !tankers && previewUrl && (
+        <iframe
+          src={previewUrl}
+          title={ta ? 'அளவு மற்றும் தர சமரச அறிக்கை' : 'Quantity And Quality Reconciliation Report'}
+          style={{ width: '100%', height: '75vh', minHeight: 520, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}
+        />
+      )}
     </Page>
   );
 }

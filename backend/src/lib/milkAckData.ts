@@ -282,15 +282,29 @@ const COLS: Col[] = [
 const thin = { style: 'thin' as const };
 const box = { top: thin, bottom: thin, left: thin, right: thin };
 
+function formatExcelCell(v: string | number | null, fmt?: string): string | number | null {
+  if (typeof v !== 'number' || !fmt) return v;
+  if (fmt === n0) return Math.round(v).toLocaleString('en-US');
+  if (fmt === n1) return v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (fmt === n2) return v.toFixed(2);
+  if (fmt === n3) return v.toFixed(3);
+  if (fmt === '0.0000') return v.toFixed(4);
+  return v;
+}
+
 /** The statement as plain columns and rows (the same cells as the Excel file), for viewing on screen. */
-export function ackSheetTable(days: AckDay[]): { columns: string[]; rows: Array<Array<string | number | null>> } {
+export function ackSheetTable(days: AckDay[]): { columns: string[]; widths: number[]; rows: Array<Array<string | number | null>> } {
   return {
     columns: COLS.map((c) => c.header),
-    rows: days.flatMap((d) => d.rows.map((r) => COLS.map((c) => {
-      const v = c.get(r);
-      if (c.header === 'NAME OF THE BMC/CC' && r.is_total) return 'TOTAL';
-      return typeof v === 'number' ? Math.round(v * 10000) / 10000 : v;
-    }))),
+    widths: COLS.map((c) => c.width),
+    rows: days.flatMap((d) => [
+      [ddmmyyyy(d.date), ...Array(COLS.length - 1).fill('')],
+      ...d.rows.map((r) => COLS.map((c) => {
+        const v = c.get(r);
+        if (c.header === 'NAME OF THE BMC/CC' && r.is_total) return 'TOTAL';
+        return formatExcelCell(v, c.fmt);
+      })),
+    ]),
   };
 }
 
