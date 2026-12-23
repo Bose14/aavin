@@ -7,20 +7,22 @@ process.env.SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
 
 // tiny in-memory supabase: select/eq/is/maybeSingle/single/insert/update
-const tables = { agent_keys: [], inbox_files: [], qc_analyzer_results: [] };
+const tables = { agent_keys: [], inbox_files: [], qc_analyzer_results: [], tanker_trips: [], trip_loadings: [] };
 let seq = 0;
 const from = (t) => {
-  let op = 'select'; let payload; let keys = []; const f = [];
+  let op = 'select'; let payload; let keys = []; let sortBy = null; const f = [];
   const run = () => {
-    const match = (r) => f.every(([k, v]) => (v === null ? r[k] == null : String(r[k]) === String(v)));
+    const match = (r) => f.every(([k, v]) => (Array.isArray(v) ? v.map(String).includes(String(r[k])) : v === null ? r[k] == null : String(r[k]) === String(v)));
     if (op === 'insert') { const r = { id: ++seq, ...payload }; tables[t].push(r); return [r]; }
     if (op === 'upsert') { const hit = tables[t].find((r) => keys.every((k) => String(r[k]) === String(payload[k]))); if (hit) { Object.assign(hit, payload); return [hit]; } const r = { id: ++seq, ...payload }; tables[t].push(r); return [r]; }
     if (op === 'update') { const hit = tables[t].filter(match); hit.forEach((r) => Object.assign(r, payload)); return hit; }
-    return tables[t].filter(match);
+    const out = tables[t].filter(match);
+    if (sortBy) out.sort((a, b) => (String(a[sortBy[0]]) < String(b[sortBy[0]]) ? 1 : -1) * (sortBy[1] ? 1 : -1));
+    return out;
   };
   const o = {
     select: () => o, eq: (k, v) => { f.push([k, v]); return o; }, is: (k, v) => { f.push([k, v]); return o; },
-    in: () => o, order: () => o, limit: () => o, gte: () => o, lte: () => o,
+    in: (k, v) => { f.push([k, v]); return o; }, order: (k, opt) => { sortBy = [k, opt?.ascending === false]; return o; }, limit: () => o, gte: () => o, lte: () => o,
     ilike: () => o,
     upsert: (p, opt) => { op = 'upsert'; payload = p; keys = String(opt?.onConflict ?? '').split(','); return o; },
     insert: (p) => { op = 'insert'; payload = p; return o; }, update: (p) => { op = 'update'; payload = p; return o; },
@@ -75,7 +77,7 @@ test('file names lose any folder part', () => {
 
 // A ResultsPlus sample file as the machine software writes it: UTF-16 with a byte order mark.
 const param = (name, unit, shown, warn = '') => `<SampleParameter xsi:type="PredictedSampleParameter"><ParameterName>${name}</ParameterName><ParameterUnit>${unit}</ParameterUnit>${shown === null ? '<DisplayedResult xsi:nil="true" />' : `<DisplayedResult>${shown}</DisplayedResult>`}<Outliers><SampleParameterOutlier><Actual>63.6</Actual></SampleParameterOutlier></Outliers><WarningMessage${warn ? `>${warn}</WarningMessage>` : ' />'}<Replicates><Replicate><DisplayedResult>9.99</DisplayedResult></Replicate></Replicates></SampleParameter>`;
-const sampleXml = (over = {}) => `<?xml version="1.0" encoding="utf-16"?><Samples><Sample><Id>${over.id ?? 'guid-1'}</Id><ClientName>ResultsPlus</ClientName><SampleNumber>${over.no ?? 'HMST2'}</SampleNumber><LongDate>2026-12-22T08:02:57+05:30</LongDate><AnalysisEnd>2026-12-22T08:02:57.15+05:30</AnalysisEnd><InstrumentSerialNumber>FRA92300</InstrumentSerialNumber><InstrumentModel>LactoScope FT-A</InstrumentModel><AnalysisProfileName>STD Milk</AnalysisProfileName><IsControlSample>false</IsControlSample><IsIgnored>false</IsIgnored><IsRejected>false</IsRejected><SampleParameters>${param('Fat', '% m/m', over.fat ?? '4.46', over.fatWarn ?? '')}${param('Solid non fat', '% m/m', '8.41')}${param('Protein', '% m/m', '3.5')}${param('pH', '-', '6.53')}${param('FFA', 'meq/100g fat', '0', 'Out of range')}${param('Total solids', '% m/m', null)}</SampleParameters></Sample></Samples>`;
+const sampleXml = (over = {}) => `<?xml version="1.0" encoding="utf-16"?><Samples><Sample><Id>${over.id ?? 'guid-1'}</Id><ClientName>ResultsPlus</ClientName><SampleNumber>${over.no ?? 'HMST2'}</SampleNumber><LongDate>2026-12-22T08:02:57+05:30</LongDate><AnalysisEnd>${over.end ?? '2026-12-22T08:02:57.15+05:30'}</AnalysisEnd><InstrumentSerialNumber>FRA92300</InstrumentSerialNumber><InstrumentModel>LactoScope FT-A</InstrumentModel><AnalysisProfileName>${over.profile ?? 'STD Milk'}</AnalysisProfileName><ProductName>${over.product ?? 'Milk'}</ProductName><IsControlSample>false</IsControlSample><IsIgnored>false</IsIgnored><IsRejected>false</IsRejected><SampleParameters>${param('Fat', '% m/m', over.fat ?? '4.46', over.fatWarn ?? '')}${param('Solid non fat', '% m/m', '8.41')}${param('Protein', '% m/m', '3.5')}${param('Acidity', '% lactic acid', over.acidity ?? '0.133')}${param('pH', '-', '6.53')}${param('FFA', 'meq/100g fat', '0', 'Out of range')}${param('Total solids', '% m/m', null)}</SampleParameters></Sample></Samples>`;
 const utf16 = (t) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(t, 'utf16le')]);
 
 test('a ResultsPlus UTF-16 file is read: sample number, time, the parameter values (not their replicates); a flagged or empty value is left out', () => {
@@ -83,7 +85,7 @@ test('a ResultsPlus UTF-16 file is read: sample number, time, the parameter valu
   assert.equal(s.sample_number, 'HMST2');
   assert.equal(s.analysed_at, '2026-12-22T02:32:57.150Z');
   assert.equal(s.instrument_model, 'LactoScope FT-A');
-  assert.deepEqual(s.values.map((v) => v.name), ['Fat', 'Solid non fat', 'Protein', 'pH', 'FFA', 'Total solids']);
+  assert.deepEqual(s.values.map((v) => v.name), ['Fat', 'Solid non fat', 'Protein', 'Acidity', 'pH', 'FFA', 'Total solids']);
   const k = keyValues(s);
   assert.equal(k.fat_pct, 4.46); assert.equal(k.snf_pct, 8.41); assert.equal(k.protein_pct, 3.5); assert.equal(k.ph, 6.53);
   assert.equal(k.lactose_pct, null, 'not in the file');
@@ -121,4 +123,67 @@ test('an XML file that is not a ResultsPlus sample is only kept', async () => {
   const r = await receiveFile({ id: 1, unit: '6' }, 'other.xml', Buffer.from('<root><a>1</a></root>'));
   assert.equal(r.status, 'received');
   assert.equal(tables.qc_analyzer_results.length, 2);
+});
+
+// ---- tanker samples: "<DC>-<cell>" ----
+const { tankerSampleRef, dcKey } = req('../dist/lib/analyzerXml.js');
+const tk = (sample_number, profile_name = 'TANKER', product_name = 'TANKER') => tankerSampleRef({ sample_number, profile_name, product_name });
+
+test('a TANKER sample "<DC>-<cell>" gives the DC and the cell', () => {
+  assert.deepEqual(tk('13251-FC'), { dc_number: '13251', dc_key: '13251', cell: 'FC' });
+  assert.equal(tk('13251-BC').cell, 'BC');
+  assert.equal(tk('13251-MC').cell, 'MC');
+  assert.equal(tk('13251-RC').cell, 'BC', 'rear cell is the back cell');
+});
+
+test('the name is read leniently: case, spaces, underscores, no separator, leading zeros', () => {
+  assert.equal(tk('1829 RC').dc_key, '1829');
+  assert.equal(tk('1829_FC').cell, 'FC');
+  assert.equal(tk('0642 rc').dc_key, '642');
+  assert.equal(tk('0642 rc').dc_number, '0642');
+  assert.equal(tk(' 13251fc ').dc_number, '13251');
+  assert.equal(dcKey('0642'), '642');
+  assert.equal(dcKey('0'), '0');
+});
+
+test('only TANKER samples are read as a DC; plant samples and odd names are not', () => {
+  assert.equal(tk('PKT1', 'STD Milk', 'STD Milk'), null);
+  assert.equal(tk('13251-FC', 'STD Milk', 'Milk'), null, 'not a tanker profile');
+  assert.equal(tk('13251-FC', 'ALL IN ONE', 'TANKER').cell, 'FC', 'product name TANKER is enough');
+  assert.equal(tk('FC'), null);
+  assert.equal(tk('TANKER-FC'), null, 'a DC has digits');
+  assert.equal(tk('13251'), null, 'no cell');
+  assert.equal(tk('13251-XX'), null);
+});
+
+const { analyzerQualityForTrip } = req('../dist/lib/analyzerQuality.js');
+const tankerXml = (no, fat, id, end) => utf16(sampleXml({ no, fat, id, end, profile: 'TANKER', product: 'TANKER' }));
+
+test('a tanker sample file stores its DC and cell; a plant sample does not', async () => {
+  const agent = { id: 1, unit: '6' };
+  const r = await receiveFile(agent, '13251-FC.xml', tankerXml('13251-FC', '4.30', 't1', '2026-12-22T08:00:00+05:30'));
+  assert.match(r.message, /Sample 13251-FC \(DC 13251, FC\): fat 4.3/);
+  const row = tables.qc_analyzer_results.find((x) => x.sample_number === '13251-FC');
+  assert.equal(row.dc_number, '13251'); assert.equal(row.dc_key, '13251'); assert.equal(row.cell, 'FC');
+  const plant = tables.qc_analyzer_results.find((x) => x.sample_number === 'PKT');
+  assert.equal(plant.dc_key, null); assert.equal(plant.cell, null);
+});
+
+test('a trip gets the newest reading of each cell from samples named with its DCs, nothing from other trips or units', async () => {
+  const agent = { id: 1, unit: '6' };
+  tables.tanker_trips.push({ id: 501, dairy_unit_id: '6' }, { id: 502, dairy_unit_id: '9' });
+  tables.trip_loadings.push({ trip_id: 501, dc_number: '13251' }, { trip_id: 501, dc_number: '0642' }, { trip_id: 502, dc_number: '999' });
+  await receiveFile(agent, 'a.xml', tankerXml('13251-RC', '4.10', 't2', '2026-12-22T08:10:00+05:30'));
+  await receiveFile(agent, 'b.xml', tankerXml('13251-RC', '4.20', 't3', '2026-12-22T08:20:00+05:30')); // measured again: newer wins
+  await receiveFile(agent, 'c.xml', tankerXml('642 fc', '3.90', 't4', '2026-12-22T08:30:00+05:30')); // 0642 and 642 are one DC
+  await receiveFile(agent, 'd.xml', tankerXml('999-FC', '5.00', 't5', '2026-12-22T08:40:00+05:30')); // another trip's DC
+  const q = await analyzerQualityForTrip('6', 501);
+  assert.equal(q.cells.length, 3, 'FC of 13251, BC of 13251 (newest of the two), FC of 642');
+  const byCell = Object.fromEntries(q.cells.map((c) => [`${c.dc_number}-${c.cell}`, c]));
+  assert.equal(byCell['13251-BC'].fat_pct, 4.2);
+  assert.equal(byCell['13251-BC'].acidity_pct, 0.133);
+  assert.equal(byCell['642-FC'].fat_pct, 3.9);
+  assert.equal(byCell['13251-FC'].fat_pct, 4.3);
+  assert.ok(!q.cells.some((c) => c.sample_number === '999-FC'));
+  await assert.rejects(analyzerQualityForTrip('6', 502), /not found/, 'a trip of another unit is not readable');
 });

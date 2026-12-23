@@ -7,7 +7,7 @@
  * Read so far: ResultsPlus sample XML files (QC analyzer) -> `qc_analyzer_results`.
  */
 import { supabase } from '../supabase';
-import { decodeXml, keyValues, parseAnalyzerSample } from './analyzerXml';
+import { decodeXml, keyValues, parseAnalyzerSample, tankerSampleRef } from './analyzerXml';
 import type { AnalyzerSample } from './analyzerXml';
 import type { Row } from './json';
 export interface MapResult { status: 'received' | 'mapped' | 'unmatched' | 'error'; message: string; mapped_to?: Record<string, unknown> }
@@ -34,9 +34,10 @@ export async function mapFile(unit: string, name: string, bytes: Buffer, fileId?
 /** A ResultsPlus sample: one row per analysed sample (the same sample again updates its row, so "Map again" is safe). */
 async function saveAnalyzerSample(unit: string, s: AnalyzerSample, fileId?: number): Promise<MapResult> {
   const k = keyValues(s);
-  const row = { dairy_unit_id: unit, sample_guid: s.guid, sample_number: s.sample_number, analysed_at: s.analysed_at, instrument_model: s.instrument_model, instrument_serial: s.instrument_serial, profile_name: s.profile_name, is_ignored: s.is_ignored, is_rejected: s.is_rejected, is_control: s.is_control, ...k, results: s.values, inbox_file_id: fileId ?? null };
+  const ref = tankerSampleRef(s);
+  const row = { dairy_unit_id: unit, sample_guid: s.guid, sample_number: s.sample_number, analysed_at: s.analysed_at, instrument_model: s.instrument_model, instrument_serial: s.instrument_serial, profile_name: s.profile_name, dc_number: ref?.dc_number ?? null, dc_key: ref?.dc_key ?? null, cell: ref?.cell ?? null, is_ignored: s.is_ignored, is_rejected: s.is_rejected, is_control: s.is_control, ...k, results: s.values, inbox_file_id: fileId ?? null };
   const { data, error } = await supabase.from('qc_analyzer_results').upsert(row, { onConflict: 'dairy_unit_id,sample_guid' }).select('id').single();
   if (error) throw error;
   const show = (n: number | null) => (n === null ? '-' : String(n));
-  return { status: 'mapped', message: `Sample ${s.sample_number}: fat ${show(k.fat_pct)}, SNF ${show(k.snf_pct)}, protein ${show(k.protein_pct)}`, mapped_to: { analyzer_result_id: Number((data as Row).id), sample_number: s.sample_number } };
+  return { status: 'mapped', message: `Sample ${s.sample_number}${ref ? ` (DC ${ref.dc_number}, ${ref.cell})` : ''}: fat ${show(k.fat_pct)}, SNF ${show(k.snf_pct)}, protein ${show(k.protein_pct)}`, mapped_to: { analyzer_result_id: Number((data as Row).id), sample_number: s.sample_number } };
 }

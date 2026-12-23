@@ -13,3 +13,9 @@ Files are **never moved or deleted** (the machine software keeps using them); `s
 `lib/inboxParser.ts` `mapFile` → for a ResultsPlus sample file (`lib/analyzerXml.ts`) one row in `qc_analyzer_results` (unique per unit + the sample's Id, so "Map again" is safe): sample number, analysis time, instrument, key values (fat, SNF, protein, lactose, solids, acidity, pH, density, freezing point; a value the machine flags, e.g. "Out of range", is left empty) and all values as JSON.
 
 **Not done yet:** linking a sample to a tanker / compartment. The file has no tanker number, only the sample number the QC operator typed; the rule (and an "unmatched" list) is added once the numbering is agreed. Not tested on a real Windows PC yet.
+
+## Tanker samples → QC form
+
+A tanker sample is named in ResultsPlus as `<DC>-<cell>`, with the **TANKER** product/profile selected: `13251-FC` is DC 13251, front cell. The cell can be `FC`, `MC`, `BC` or `RC` (rear = `BC`); upper/lower case, a space, `_`, `-` or nothing between the DC and the cell all work, and leading zeros do not matter (`0642` = `642`). Samples of other profiles (`PKT1`, `HMST2`, `RMST 1` …) are never read as a DC.
+
+The server keeps the DC and the cell with the sample (`qc_analyzer_results.dc_number/dc_key/cell`). When the QC form of a trip opens, `GET /analyzer-quality/trip/:id` returns the newest reading per cell for the trip's DCs (ignored, rejected and control samples skipped) and the form fills **Fat, SNF and Acidity** of the matching cell rows, only where they are still empty. **Get from analyzer** asks again and replaces those three values (for a re-test). The lab checks and saves as before; a machine flag such as "Out of range" is shown in the note. Admin → Plant Agent → Analyzer samples shows each sample's DC and cell, and the vehicle of the trip that has that DC (or "no trip with this DC").
