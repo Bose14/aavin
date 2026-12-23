@@ -475,7 +475,8 @@ export function QcModal({ s }: { s: QCLabState }) {
                               onChange={(e) => updateReceivedQuality(idx, 'cob', e.target.value as any)}
                               style={{ padding: '2px 6px', border: '1px solid #94a3b8', borderRadius: 2, backgroundColor: '#ffffff' }}
                             >
-                              <option value="Negative">Negative</option>
+                              <option value="">-</option>
+<option value="Negative">Negative</option>
                               <option value="Positive">Positive</option>
                             </select>
                           </div>
@@ -673,7 +674,8 @@ export function QcModal({ s }: { s: QCLabState }) {
                                       onChange={(e) => updateCellTest(activeCell, 'freshnessOrganoleptic', e.target.value as any)}
                                       style={{ height: 24, padding: '1px 6px', border: '1px solid #86efac', borderRadius: 2, backgroundColor: '#ffffff' }}
                                     >
-                                      <option value="Satisfied">Satisfied</option>
+                                      <option value="">-</option>
+<option value="Satisfied">Satisfied</option>
                                       <option value="Unsatisfied">Unsatisfied</option>
                                     </select>
                                   </div>
@@ -765,8 +767,9 @@ export function QcModal({ s }: { s: QCLabState }) {
                                           fontWeight: currentTests[tItem.key] === 'Positive' ? 700 : 500,
                                         }}
                                       >
-                                        {!['Negative', 'Positive', 'Not Tested'].includes(currentTests[tItem.key]) && <option value={currentTests[tItem.key]}>{currentTests[tItem.key] || '-'}</option>}
-                                        <option value="Negative">Negative</option>
+                                        {!['', 'Negative', 'Positive', 'Not Tested'].includes(currentTests[tItem.key]) && <option value={currentTests[tItem.key]}>{currentTests[tItem.key]}</option>}
+                                        <option value="">-</option>
+<option value="Negative">Negative</option>
                                         <option value="Positive">Positive</option>
                                         <option value="Not Tested">Not Tested</option>
                                       </select>
@@ -848,7 +851,8 @@ export function QcModal({ s }: { s: QCLabState }) {
                                         fontWeight: currentTests.antibioticTest === 'Positive' ? 700 : 500,
                                       }}
                                     >
-                                      <option value="Negative">Negative</option>
+                                      <option value="">-</option>
+<option value="Negative">Negative</option>
                                       <option value="Positive">Positive</option>
                                       <option value="Not Tested">Not Tested</option>
                                     </select>
@@ -869,7 +873,8 @@ export function QcModal({ s }: { s: QCLabState }) {
                                         fontWeight: currentTests.aflatoxinTest === 'Positive' ? 700 : 500,
                                       }}
                                     >
-                                      <option value="Negative">Negative</option>
+                                      <option value="">-</option>
+<option value="Negative">Negative</option>
                                       <option value="Positive">Positive</option>
                                       <option value="Not Tested">Not Tested</option>
                                     </select>
@@ -971,7 +976,8 @@ export function QcModal({ s }: { s: QCLabState }) {
                                         fontWeight: currentTests.motTest === 'Positive' ? 700 : 500,
                                       }}
                                     >
-                                      <option value="Negative">Negative</option>
+                                      <option value="">-</option>
+<option value="Negative">Negative</option>
                                       <option value="Positive">Positive</option>
                                       <option value="Not Tested">Not Tested</option>
                                     </select>

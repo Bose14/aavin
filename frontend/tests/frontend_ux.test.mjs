@@ -562,7 +562,8 @@ test('Plant Agent page: keys, a downloadable setup file that installs the schedu
   const qcHook = rd('../src/pages/plant/qc/useQCLab.tsx'); const qcModal = rd('../src/pages/plant/qc/QcModal.tsx');
   assert.match(qcHook, /\/analyzer-quality\/trip\//); assert.match(qcHook, /replace \|\| row\.fat === ''/); assert.match(qcHook, /if \(!isEdit\) void fillFromAnalyzer/);
   assert.match(qcModal, /Get from analyzer/);
-  assert.match(qcHook, /!c\.rejected/); assert.match(qcHook, /\.\.\.c\.tests/); assert.match(qcModal, /Not Tested'\]\.includes\(currentTests\[tItem\.key\]\)/);
+  assert.match(qcHook, /!c\.rejected/); assert.match(qcHook, /\.\.\.c\.tests/); assert.match(qcModal, /'Not Tested'\]\.includes\(currentTests\[tItem\.key\]\)/);
+  assert.match(qcHook, /freshnessTemp: ''/); assert.match(qcHook, /sugarTest: ''/); assert.doesNotMatch(qcHook, /sugarTest: 'Negative'/); // the form starts empty
   // a laptop on battery must still run the task (the Windows default is not to start it)
   assert.match(inst, /-AllowStartIfOnBatteries/); assert.match(inst, /-DontStopIfGoingOnBatteries/);
   assert.match(inst, /Register-ScheduledTask/); assert.match(inst, /AtStartup/);
