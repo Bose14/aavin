@@ -2,8 +2,10 @@ import { supabase } from '../supabase';
 import { dcKey } from './analyzerXml';
 import { MfgError } from './mfgStore';
 import type { Row } from './json';
+import { testsFromValues } from './analyzerTests';
+import type { AnalyzerValue } from './analyzerXml';
 
-export interface CellQuality { cell: string; dc_number: string; sample_number: string; analysed_at: string | null; fat_pct: number | null; snf_pct: number | null; acidity_pct: number | null; protein_pct: number | null; density: number | null; flagged: string[] }
+export interface CellQuality { cell: string; dc_number: string; sample_number: string; analysed_at: string | null; fat_pct: number | null; snf_pct: number | null; acidity_pct: number | null; protein_pct: number | null; density: number | null; flagged: string[]; rejected: boolean; tests: Record<string, string> }
 
 /** The DC numbers a trip carries (one per BMC loading). */
 async function tripDcs(unit: string, tripId: number): Promise<string[]> {
@@ -17,15 +19,16 @@ async function tripDcs(unit: string, tripId: number): Promise<string[]> {
 
 /**
  * The newest analyzer reading for each cell of a trip: samples named "<DC>-<cell>" whose DC is one of the trip's DCs.
- * Ignored, rejected and control samples are skipped; a value the machine flagged is returned with its flag so the lab sees it.
+ * Ignored and control samples are skipped. A sample marked rejected in ResultsPlus is returned with `rejected: true`; a value the machine
+ * flagged is returned with its flag; `tests` are the QC form's test fields as the file shows them.
  */
 export async function analyzerQualityForTrip(unit: string, tripId: number): Promise<{ dcs: string[]; cells: CellQuality[] }> {
   const dcs = await tripDcs(unit, tripId);
   const keys = [...new Set(dcs.map(dcKey).filter(Boolean))];
   if (keys.length === 0) return { dcs, cells: [] };
   const { data, error } = await supabase.from('qc_analyzer_results')
-    .select('sample_number, dc_number, dc_key, cell, analysed_at, fat_pct, snf_pct, acidity_pct, protein_pct, density, results')
-    .eq('dairy_unit_id', unit).in('dc_key', keys).eq('is_ignored', false).eq('is_rejected', false).eq('is_control', false)
+    .select('sample_number, dc_number, dc_key, cell, analysed_at, is_rejected, fat_pct, snf_pct, acidity_pct, protein_pct, density, results')
+    .eq('dairy_unit_id', unit).in('dc_key', keys).eq('is_ignored', false).eq('is_control', false)
     .order('analysed_at', { ascending: false }).limit(200);
   if (error) throw error;
   const seen = new Set<string>();
@@ -34,8 +37,9 @@ export async function analyzerQualityForTrip(unit: string, tripId: number): Prom
     const id = `${String(r.dc_key)}|${String(r.cell)}`;
     if (seen.has(id)) continue; // newest first: the first one of a DC + cell is the latest
     seen.add(id);
-    const flagged = (Array.isArray(r.results) ? (r.results as Array<{ name: string; warning: string }>) : []).filter((v) => v.warning && ['Fat', 'Solid non fat', 'Acidity'].includes(v.name)).map((v) => `${v.name}: ${v.warning}`);
-    cells.push({ cell: String(r.cell), dc_number: String(r.dc_number), sample_number: String(r.sample_number), analysed_at: (r.analysed_at as string | null) ?? null, fat_pct: r.fat_pct as number | null, snf_pct: r.snf_pct as number | null, acidity_pct: r.acidity_pct as number | null, protein_pct: r.protein_pct as number | null, density: r.density as number | null, flagged });
+    const values = Array.isArray(r.results) ? (r.results as AnalyzerValue[]) : [];
+    const flagged = values.filter((v) => v.warning && ['Fat', 'Solid non fat', 'Acidity'].includes(v.name)).map((v) => `${v.name}: ${v.warning}`);
+    cells.push({ cell: String(r.cell), dc_number: String(r.dc_number), sample_number: String(r.sample_number), analysed_at: (r.analysed_at as string | null) ?? null, fat_pct: r.fat_pct as number | null, snf_pct: r.snf_pct as number | null, acidity_pct: r.acidity_pct as number | null, protein_pct: r.protein_pct as number | null, density: r.density as number | null, flagged, rejected: r.is_rejected === true, tests: testsFromValues(values) });
   }
   return { dcs, cells };
 }

@@ -23,7 +23,8 @@ export interface QcDispatchQuality {
   qty: string;
 }
 
-export type AdulterationTestResult = 'Positive' | 'Negative' | 'Not Tested';
+/** Negative / Positive / Not Tested, or the number the analyzer measured (shown as it is in the file) */
+export type AdulterationTestResult = 'Positive' | 'Negative' | 'Not Tested' | (string & {});
 
 export interface QcCellTests {
   // A. Freshness Test
@@ -107,7 +108,7 @@ export interface QcReceivedQuality {
   analyzerSample?: string;
 }
 
-export interface AnalyzerCellQuality { cell: string; dc_number: string; sample_number: string; fat_pct: number | null; snf_pct: number | null; acidity_pct: number | null; flagged: string[] }
+export interface AnalyzerCellQuality { cell: string; dc_number: string; sample_number: string; fat_pct: number | null; snf_pct: number | null; acidity_pct: number | null; flagged: string[]; rejected: boolean; tests: Record<string, string> }
 const show2 = (n: number | null) => (n === null || n === undefined ? '' : String(Math.round(n * 100) / 100));
 
 export interface QCLabProps {
@@ -596,9 +597,11 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
   const fillFromAnalyzer = async (tripId: string | number, replace: boolean) => {
     try {
       const res = await api.get<{ dcs: string[]; cells: AnalyzerCellQuality[] }>(`/analyzer-quality/trip/${tripId}`);
-      const cells = res.data?.cells ?? [];
+      const cells = (res.data?.cells ?? []).filter((c) => !c.rejected); // a sample marked rejected in ResultsPlus is not a reading to fill in
       if (cells.length === 0) { setAnalyzerNote(replace ? `No analyzer sample found yet${res.data?.dcs?.length ? ` for DC ${res.data.dcs.join(', ')}` : ''}. Name the sample like "${res.data?.dcs?.[0] ?? '13251'}-FC" in ResultsPlus.` : ''); return; }
       const used: string[] = [];
+      // the test fields (sugar, starch, salt ... FFA) of each cell: the numbers as the file shows them
+      setCellTests((prev) => { const next = { ...prev }; for (const c of cells) if (prev[c.cell]) next[c.cell] = { ...prev[c.cell], ...c.tests } as QcCellTests; return next; });
       setReceivedQualityList((rows) => rows.map((row) => {
         const m = cells.find((c) => c.cell === row.cell);
         if (!m) return row;
@@ -610,7 +613,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
         if (changed) { next.analyzerSample = m.sample_number; used.push(`${m.sample_number}${m.flagged.length ? ` (${m.flagged.join(', ')})` : ''}`); }
         return next;
       }));
-      setAnalyzerNote(used.length ? `Fat / SNF / Acidity filled from the analyzer: ${used.join('; ')}. Check them before saving.` : (replace ? 'The analyzer values are already filled in.' : ''));
+      setAnalyzerNote(used.length ? `Fat / SNF / Acidity and the test values filled from the analyzer: ${used.join('; ')}. Check them before saving.` : (replace ? 'The analyzer values are already filled in.' : ''));
     } catch { setAnalyzerNote(replace ? 'Could not read the analyzer samples. Try again.' : ''); }
   };
 

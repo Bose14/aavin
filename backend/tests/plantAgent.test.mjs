@@ -77,7 +77,7 @@ test('file names lose any folder part', () => {
 
 // A ResultsPlus sample file as the machine software writes it: UTF-16 with a byte order mark.
 const param = (name, unit, shown, warn = '') => `<SampleParameter xsi:type="PredictedSampleParameter"><ParameterName>${name}</ParameterName><ParameterUnit>${unit}</ParameterUnit>${shown === null ? '<DisplayedResult xsi:nil="true" />' : `<DisplayedResult>${shown}</DisplayedResult>`}<Outliers><SampleParameterOutlier><Actual>63.6</Actual></SampleParameterOutlier></Outliers><WarningMessage${warn ? `>${warn}</WarningMessage>` : ' />'}<Replicates><Replicate><DisplayedResult>9.99</DisplayedResult></Replicate></Replicates></SampleParameter>`;
-const sampleXml = (over = {}) => `<?xml version="1.0" encoding="utf-16"?><Samples><Sample><Id>${over.id ?? 'guid-1'}</Id><ClientName>ResultsPlus</ClientName><SampleNumber>${over.no ?? 'HMST2'}</SampleNumber><LongDate>2026-12-22T08:02:57+05:30</LongDate><AnalysisEnd>${over.end ?? '2026-12-22T08:02:57.15+05:30'}</AnalysisEnd><InstrumentSerialNumber>FRA92300</InstrumentSerialNumber><InstrumentModel>LactoScope FT-A</InstrumentModel><AnalysisProfileName>${over.profile ?? 'STD Milk'}</AnalysisProfileName><ProductName>${over.product ?? 'Milk'}</ProductName><IsControlSample>false</IsControlSample><IsIgnored>false</IsIgnored><IsRejected>false</IsRejected><SampleParameters>${param('Fat', '% m/m', over.fat ?? '4.46', over.fatWarn ?? '')}${param('Solid non fat', '% m/m', '8.41')}${param('Protein', '% m/m', '3.5')}${param('Acidity', '% lactic acid', over.acidity ?? '0.133')}${param('pH', '-', '6.53')}${param('FFA', 'meq/100g fat', '0', 'Out of range')}${param('Total solids', '% m/m', null)}</SampleParameters></Sample></Samples>`;
+const sampleXml = (over = {}) => `<?xml version="1.0" encoding="utf-16"?><Samples><Sample><Id>${over.id ?? 'guid-1'}</Id><ClientName>ResultsPlus</ClientName><SampleNumber>${over.no ?? 'HMST2'}</SampleNumber><LongDate>2026-12-22T08:02:57+05:30</LongDate><AnalysisEnd>${over.end ?? '2026-12-22T08:02:57.15+05:30'}</AnalysisEnd><InstrumentSerialNumber>FRA92300</InstrumentSerialNumber><InstrumentModel>LactoScope FT-A</InstrumentModel><AnalysisProfileName>${over.profile ?? 'STD Milk'}</AnalysisProfileName><ProductName>${over.product ?? 'Milk'}</ProductName><IsControlSample>false</IsControlSample><IsIgnored>false</IsIgnored><IsRejected>${over.rejected ? 'true' : 'false'}</IsRejected><SampleParameters>${param('Fat', '% m/m', over.fat ?? '4.46', over.fatWarn ?? '')}${param('Solid non fat', '% m/m', '8.41')}${param('Protein', '% m/m', '3.5')}${param('Acidity', '% lactic acid', over.acidity ?? '0.133')}${param('pH', '-', '6.53')}${param('FFA', 'meq/100g fat', '0', 'Out of range')}${param('Total solids', '% m/m', null)}${over.extra ?? ''}</SampleParameters></Sample></Samples>`;
 const utf16 = (t) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(t, 'utf16le')]);
 
 test('a ResultsPlus UTF-16 file is read: sample number, time, the parameter values (not their replicates); a flagged or empty value is left out', () => {
@@ -157,7 +157,7 @@ test('only TANKER samples are read as a DC; plant samples and odd names are not'
 });
 
 const { analyzerQualityForTrip } = req('../dist/lib/analyzerQuality.js');
-const tankerXml = (no, fat, id, end) => utf16(sampleXml({ no, fat, id, end, profile: 'TANKER', product: 'TANKER' }));
+const tankerXml = (no, fat, id, end, extra = {}) => utf16(sampleXml({ no, fat, id, end, profile: 'TANKER', product: 'TANKER', ...extra }));
 
 test('a tanker sample file stores its DC and cell; a plant sample does not', async () => {
   const agent = { id: 1, unit: '6' };
@@ -201,7 +201,7 @@ test('QC completes by itself once the trip is weighed and every cell has a readi
   assert.equal(calls.length, 0, 'not weighed yet: waits');
   assert.doesNotMatch(a.message, /automatically/);
   tables.trip_stages.push({ trip_id: 503, stage_key: 'gross_weight', status: 'done', data: { seal_number: 'S-55' } });
-  await receiveFile(agent, 'f2.xml', tankerXml('7777-FC', '4.04', 'u2', '2026-12-22T09:01:00+05:30'));
+  await receiveFile(agent, 'f2.xml', tankerXml('7777-FC', '4.04', 'u2', '2026-12-22T09:01:00+05:30', { extra: param('Sucrose adulteration', '% m/m', '0') + param('Glucose adulteration', '% m/m', '0.03') + param('Salt adulteration', '% m/m', '0.9') + param('FFA', 'meq/100g fat', '0.4') }));
   assert.equal(calls.length, 0, 'weighed, but the back cell has no reading yet: waits');
   const b = await receiveFile(agent, 'b.xml', utf16(sampleXml({ no: '7777-RC', fat: '5.90', fatWarn: 'Out of range', id: 'u3', end: '2026-12-22T09:02:00+05:30', profile: 'TANKER', product: 'TANKER' })));
   assert.equal(calls.length, 1);
@@ -212,6 +212,13 @@ test('QC completes by itself once the trip is weighed and every cell has a readi
   assert.deepEqual(p.received_quality.map((r) => [r.cell, r.fat, r.snf, r.qty, r.seal, r.analyzerSample]), [['FC', '4.04', '8.41', '1000', 'S-55', '7777-FC'], ['BC', '5.9', '8.41', '3000', 'S-55', '7777-RC']]);
   assert.equal(p.received_fat_pct, 5.44, 'weighted by the litres of each cell: (4.04*1000 + 5.9*3000) / 4000');
   assert.match(p.remarks, /Fat: Out of range/);
+  const t = p.test_categories;
+  assert.equal(t.FC.sugarTest, '0 / 0.03', 'Sucrose / Glucose as the file shows them, also the 0');
+  assert.equal(t.FC.saltTest, '0.9'); assert.equal(t.FC.freeFattyAcid, '0.4');
+  assert.equal(t.FC.starchTest, '', 'not in this file: stays empty');
+  assert.equal(t.FC.freshnessChemist, 'QC Analyzer (automatic)'); assert.equal(t.BC.freshnessOrganoleptic, ''); assert.equal(t.BC.freshnessTemp, ''); assert.equal(t.BC.antibioticTest, ''); assert.equal(t.BC.brReading, '');
+  assert.equal(p.temperature, undefined); assert.equal(p.received_quality[0].temp, '');
+  assert.equal(p.snf_adulteration_test, t); assert.deepEqual(p.test_types, { FC: 'ALL', BC: 'ALL' }); assert.equal(p.tests_completed, 'FC: ALL, BC: ALL');
   await receiveFile(agent, 'again.xml', tankerXml('7777-FC', '4.10', 'u4', '2026-12-22T09:10:00+05:30'));
   assert.equal(calls.length, 1, 'QC is already recorded: a new sample does not record it again');
 });
@@ -229,4 +236,45 @@ test('a plant sample or a DC with no trip completes nothing, and a failed QC rec
   const r = await receiveFile(agent, 'x.xml', tankerXml('8888-FC', '4.0', 'x1', '2026-12-22T10:05:00+05:30'));
   assert.equal(n, 1); assert.equal(r.status, 'mapped'); assert.match(r.message, /could not be completed automatically for trip 504: Cannot record QC/);
   assert.ok(tables.qc_analyzer_results.some((x) => x.sample_number === '8888-FC'), 'the sample itself is kept');
+});
+
+const { testsFromValues } = req('../dist/lib/analyzerTests.js');
+test('test fields take the numbers as shown; FFA only when the machine does not flag it', () => {
+  const v = (name, shown, warning = '') => ({ name, shown, value: Number(shown), warning });
+  assert.deepEqual(testsFromValues([v('Urea adulteration', '0'), v('FFA', '0', 'Out of range'), v('Freezing point depression', '533.85'), v('Ammonium adulteration', '0.01'), v('Sulphate adulteration', '0.01')]), { ureaTest: '0', waterTest: '533.85', ammoniumSulphateTest: '0.01 / 0.01' });
+  assert.equal(testsFromValues([v('FFA', '0.6')]).freeFattyAcid, '0.6');
+  assert.deepEqual(testsFromValues([v('Fat', '4.2')]), {});
+});
+
+test('a sample marked rejected in ResultsPlus rejects the trip with the sample as the reason; the weighing is still needed', async () => {
+  const agent = { id: 1, unit: '6' };
+  const calls = [];
+  setQcRecorder(async (unit, tripId, payload) => { calls.push({ tripId, payload }); tables.trip_stages.push({ trip_id: tripId, stage_key: 'qc_completed', status: 'rejected', data: {} }); return { ok: true, message: 'recorded' }; });
+  tables.tanker_trips.push({ id: 505, dairy_unit_id: '6', status: 'weighed' });
+  tables.trip_loadings.push({ trip_id: 505, dc_number: '9999', cell_key: 'FC', quantity_litres: 1000 }, { trip_id: 505, dc_number: '9999', cell_key: 'BC', quantity_litres: 1000 });
+  await receiveFile(agent, 'r1.xml', tankerXml('9999-FC', '4.00', 'rj1', '2026-12-22T11:00:00+05:30', { rejected: true }));
+  assert.equal(calls.length, 0, 'not weighed yet: waits');
+  tables.trip_stages.push({ trip_id: 505, stage_key: 'gross_weight', status: 'done', data: {} });
+  const r = await receiveFile(agent, 'r2.xml', tankerXml('9999-FC', '4.01', 'rj2', '2026-12-22T11:05:00+05:30', { rejected: true }));
+  assert.equal(calls.length, 1);
+  assert.match(r.message, /QC rejected automatically for trip 505/);
+  assert.equal(calls[0].payload.qc_status, 'rejected'); assert.equal(calls[0].payload.accepted, false);
+  assert.equal(calls[0].payload.rejection_reason, 'Rejected in the QC analyzer (ResultsPlus): sample 9999-FC');
+  assert.deepEqual(calls[0].payload.received_quality.map((x) => x.cell), ['FC'], 'only the cell that has a sample');
+});
+
+test('a rejected sample that was measured again (newest not rejected) does not reject the trip; weighing triggers QC too', async () => {
+  const agent = { id: 1, unit: '6' };
+  const calls = [];
+  setQcRecorder(async (unit, tripId, payload) => { calls.push(payload); tables.trip_stages.push({ trip_id: tripId, stage_key: 'qc_completed', status: 'done', data: {} }); return { ok: true, message: 'recorded' }; });
+  tables.tanker_trips.push({ id: 506, dairy_unit_id: '6', status: 'entered' });
+  tables.trip_loadings.push({ trip_id: 506, dc_number: '4444', cell_key: 'FC', quantity_litres: 1000 });
+  await receiveFile(agent, 'q0.xml', tankerXml('4444-FC', '4.00', 'rq0', '2026-12-22T12:00:00+05:30', { rejected: true }));
+  await receiveFile(agent, 'q1.xml', tankerXml('4444-FC', '4.10', 'rq1', '2026-12-22T12:05:00+05:30'));
+  assert.equal(calls.length, 0, 'not weighed yet');
+  tables.trip_stages.push({ trip_id: 506, stage_key: 'gross_weight', status: 'done', data: {} });
+  const { autoCompleteQcForTrip } = req('../dist/lib/autoQc.js');
+  assert.match(await autoCompleteQcForTrip('6', 506), /QC completed automatically for trip 506/); // what the gross weight stage calls
+  assert.equal(calls.length, 1); assert.equal(calls[0].qc_status, 'accepted'); assert.equal(calls[0].received_quality[0].fat, '4.1');
+  assert.equal(await autoCompleteQcForTrip('6', 506), null, 'recorded once only');
 });

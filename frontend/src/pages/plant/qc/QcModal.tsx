@@ -765,6 +765,7 @@ export function QcModal({ s }: { s: QCLabState }) {
                                           fontWeight: currentTests[tItem.key] === 'Positive' ? 700 : 500,
                                         }}
                                       >
+                                        {!['Negative', 'Positive', 'Not Tested'].includes(currentTests[tItem.key]) && <option value={currentTests[tItem.key]}>{currentTests[tItem.key] || '-'}</option>}
                                         <option value="Negative">Negative</option>
                                         <option value="Positive">Positive</option>
                                         <option value="Not Tested">Not Tested</option>

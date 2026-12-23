@@ -1,6 +1,7 @@
 import { supabase } from '../supabase';
 import { analyzerQualityForTrip } from './analyzerQuality';
 import { dcKey } from './analyzerXml';
+import { emptyCellTests } from './analyzerTests';
 import type { CellQuality } from './analyzerQuality';
 import type { Row } from './json';
 
@@ -17,7 +18,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Completes QC as accepted, from the analyzer, once the trip is weighed and EVERY cell it carries has a reading
- * (fat and SNF above zero). A machine flag does not stop it; a rejection is never automatic. A trip whose QC is already
+ * (fat and SNF above zero). A machine flag does not stop it. A sample marked rejected in ResultsPlus (IsRejected) rejects the trip
+ * instead. A trip whose QC is already
  * recorded (by the lab, or earlier) is left alone. Returns what happened, or null when the trip is not ready yet.
  */
 export async function autoCompleteQcForTrip(unit: string, tripId: number): Promise<string | null> {
@@ -37,28 +39,43 @@ export async function autoCompleteQcForTrip(unit: string, tripId: number): Promi
   if (litres.size === 0) return null;
 
   const { cells } = await analyzerQualityForTrip(unit, tripId);
+  const order = ['FC', 'MC', 'BC'];
+  const used = [...litres.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const newest = new Map<string, CellQuality>(); // the latest sample of each cell, whatever it says
+  for (const c of cells) { const old = newest.get(c.cell); if (!old || String(c.analysed_at ?? '') > String(old.analysed_at ?? '')) newest.set(c.cell, c); }
+  const rowOf = (cell: string, m: CellQuality) => ({ cell, purpose: 'Purchase', cps: 'Chilled', fat: m.fat_pct != null ? String(r2(num(m.fat_pct))) : '', snf: m.snf_pct != null ? String(r2(num(m.snf_pct))) : '', clr: '', acidity: m.acidity_pct != null ? String(r2(num(m.acidity_pct))) : '', temp: '', seal, mbrt: '', sampleDate: '', sampleTime: '', spGr: '', cob: 'Negative', milkType: 'MIXED MILK', cellRejected: false, qty: String(litres.get(cell) ?? ''), analyzerSample: m.sample_number });
+
+  // marked rejected in ResultsPlus (<IsRejected>true): the lab's call, recorded as a rejection with the sample as the reason
+  const rejected = used.filter((c) => newest.get(c)?.rejected);
+  if (rejected.length > 0) {
+    const names = rejected.map((c) => (newest.get(c) as CellQuality).sample_number);
+    const reason = `Rejected in the QC analyzer (ResultsPlus): sample ${names.join(', ')}`;
+    const out = await recorder(unit, tripId, { qc_status: 'rejected', accepted: false, rejection_reason: reason, received_quality: used.filter((c) => newest.has(c)).map((c) => rowOf(c, newest.get(c) as CellQuality)), remarks: `${reason}. Recorded automatically.`, dc_number: [...new Set(used.map((c) => newest.get(c)?.dc_number).filter(Boolean))].join(', '), auto_from_analyzer: true });
+    return out.ok ? `QC rejected automatically for trip ${tripId} (${reason})` : `QC could not be rejected automatically for trip ${tripId}: ${out.message}`;
+  }
+
   const pick = new Map<string, CellQuality>();
-  for (const c of cells) { // newest first overall is not guaranteed across DCs: keep the latest reading of each cell
+  for (const c of cells) { // the latest usable reading of each cell
     if (!(num(c.fat_pct) > 0 && num(c.snf_pct) > 0)) continue;
     const old = pick.get(c.cell);
     if (!old || String(c.analysed_at ?? '') > String(old.analysed_at ?? '')) pick.set(c.cell, c);
   }
-  if ([...litres.keys()].some((cell) => !pick.has(cell))) return null; // a cell has no reading yet: wait
+  if (used.some((cell) => !pick.has(cell))) return null; // a cell has no reading yet: wait
 
-  const order = ['FC', 'MC', 'BC'];
-  const used = [...litres.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  const rows = used.map((cell) => {
-    const m = pick.get(cell) as CellQuality;
-    return { cell, purpose: 'Purchase', cps: 'Chilled', fat: String(r2(num(m.fat_pct))), snf: String(r2(num(m.snf_pct))), clr: '', acidity: m.acidity_pct != null ? String(r2(num(m.acidity_pct))) : '', temp: '4.0', seal, mbrt: '', sampleDate: '', sampleTime: '', spGr: '', cob: 'Negative', milkType: 'MIXED MILK', cellRejected: false, qty: String(litres.get(cell) ?? ''), analyzerSample: m.sample_number };
-  });
+  const rows = used.map((cell) => rowOf(cell, pick.get(cell) as CellQuality));
   const totalQty = used.reduce((s, c) => s + (litres.get(c) ?? 0), 0);
   const avg = (key: 'fat_pct' | 'snf_pct') => (totalQty > 0 ? used.reduce((s, c) => s + num((pick.get(c) as CellQuality)[key]) * (litres.get(c) ?? 0), 0) / totalQty : num((pick.get(used[0]) as CellQuality)[key]));
   const flagged = used.flatMap((c) => (pick.get(c) as CellQuality).flagged.map((f) => `${(pick.get(c) as CellQuality).sample_number} ${f}`));
   const remarks = `Recorded automatically from the QC analyzer (${rows.map((r) => r.analyzerSample).join(', ')}).${flagged.length ? ` Machine flags: ${flagged.join('; ')}.` : ''}`;
   const dcs = [...new Set(used.map((c) => (pick.get(c) as CellQuality).dc_number))];
+  // every test field of each cell: empty, then what the analyzer measured (the numbers as shown, also 0)
+  const chemist = 'QC Analyzer (automatic)';
+  const testsByCell = Object.fromEntries(used.map((c) => [c, { ...emptyCellTests(chemist), ...(pick.get(c) as CellQuality).tests }]));
   const out = await recorder(unit, tripId, {
-    qc_status: 'accepted', accepted: true, received_fat_pct: r2(avg('fat_pct')), received_snf_pct: r2(avg('snf_pct')), temperature: 4,
-    received_quality: rows, tests_completed: 'Analyzer (automatic)', remarks, dc_number: dcs.join(', '), auto_from_analyzer: true,
+    qc_status: 'accepted', accepted: true, received_fat_pct: r2(avg('fat_pct')), received_snf_pct: r2(avg('snf_pct')),
+    received_quality: rows, test_categories: testsByCell, freshness_test: testsByCell, snf_adulteration_test: testsByCell, special_test: testsByCell, fat_adulteration_test: testsByCell,
+    test_types: Object.fromEntries(used.map((c) => [c, 'ALL'])), tests_completed: used.map((c) => `${c}: ALL`).join(', '),
+    remarks, dc_number: dcs.join(', '), auto_from_analyzer: true,
   });
   return out.ok ? `QC completed automatically for trip ${tripId} (${rows.map((r) => `${r.cell} fat ${r.fat} SNF ${r.snf}`).join(', ')})` : `QC could not be completed automatically for trip ${tripId}: ${out.message}`;
 }
