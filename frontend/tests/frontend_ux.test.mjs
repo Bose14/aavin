@@ -558,5 +558,7 @@ test('Plant Agent page: keys, a downloadable setup file that installs the schedu
   assert.doesNotMatch(agent, /Move-Item -LiteralPath/, 'the machine software\'s files are never moved or deleted');
   assert.match(agent, /will retry/, 'a failed upload is tried again next round');
   const inst = rd('../public/agent/install-aavin-agent.ps1');
+  // a laptop on battery must still run the task (the Windows default is not to start it)
+  assert.match(inst, /-AllowStartIfOnBatteries/); assert.match(inst, /-DontStopIfGoingOnBatteries/);
   assert.match(inst, /Register-ScheduledTask/); assert.match(inst, /AtStartup/);
 });
