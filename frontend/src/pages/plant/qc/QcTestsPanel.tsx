@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import type { QcCellTests } from './useQCLab';
+import { DataTable } from '../../../components/DataTable';
+import type { DataColumn } from '../../../components/DataTable';
+import { formatDateTimeDDMMYYYY } from '../../../lib/format';
+import type { AnalyzerReading, CellReadings, QcCellTests } from './useQCLab';
 
 type ValueKey = Exclude<keyof QcCellTests, 'freshnessChemist' | 'snfChemist' | 'specialChemist' | 'fatChemist'>;
 
@@ -35,11 +38,20 @@ export function testsDone(t: Partial<QcCellTests> | undefined): ValueKey[] {
  * Tests of one cell: only what has a value (from the analyzer file or typed) is shown, as text boxes.
  * "Add test" opens one more box for a test that was done by hand. One chemist per cell.
  */
-export function QcTestsPanel({ cells, active, onActive, tests, onChange }: {
+const readingCols: DataColumn<AnalyzerReading>[] = [
+  { key: 'name', header: 'Parameter', render: (r) => r.name, sortValue: (r) => r.name, searchValue: (r) => r.name },
+  { key: 'shown', header: 'Value', align: 'right', render: (r) => r.shown },
+  { key: 'unit', header: 'Unit', render: (r) => r.unit },
+  { key: 'warning', header: 'Machine flag', render: (r) => r.warning },
+];
+
+export function QcTestsPanel({ cells, active, onActive, tests, readings, onChange }: {
   cells: string[];
   active: string;
   onActive: (cell: string) => void;
   tests: Record<string, QcCellTests>;
+  /** Everything the analyzer file held, per cell (kept with the QC entry). */
+  readings: Record<string, CellReadings>;
   onChange: (cell: string, field: keyof QcCellTests, value: string) => void;
 }) {
   // boxes the lab opened itself; they stay while it types (a cleared box must not vanish under the cursor)
@@ -115,6 +127,15 @@ export function QcTestsPanel({ cells, active, onActive, tests, onChange }: {
           />
         </label>
       </div>
+
+      {readings[active] && (
+        <details style={{ marginTop: 12 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem', color: '#334155' }}>
+            All analyzer values: sample {readings[active].sample_number}{readings[active].analysed_at ? `, ${formatDateTimeDDMMYYYY(readings[active].analysed_at)}` : ''} ({readings[active].readings.length} values)
+          </summary>
+          <DataTable rows={readings[active].readings} columns={readingCols} getRowKey={(r) => r.name} paginate={false} dense searchable={false} emptyMessage="No values." />
+        </details>
+      )}
     </div>
   );
 }

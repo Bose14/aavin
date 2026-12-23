@@ -1,0 +1,21 @@
+name: Delete analyzer files of departed tankers
+# Once a day (03:30 IST): the raw analyzer file of a tanker that has left is deleted; its values stay in the QC entry.
+# Needs the repository secret CRON_SECRET (same value as CRON_SECRET on Render).
+on:
+  schedule:
+    - cron: '0 22 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call /cron/cleanup-analyzer-files
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 120 --retry 2 --retry-delay 20 \
+            -X POST -H "x-cron-secret: $CRON_SECRET" https://aavin.onrender.com/cron/cleanup-analyzer-files

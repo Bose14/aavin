@@ -4,6 +4,7 @@ import { addDays, todayIst } from '../lib/common';
 import { fail } from '../lib/http';
 import { validateSyncRange } from '../lib/portalSyncCore';
 import { cronSecretMatches } from '../lib/cronAuth';
+import { deleteFilesOfDepartedTankers } from '../lib/inboxCleanup';
 
 /**
  * Called by a scheduler (GitHub Actions), not by a signed-in person: it proves itself with the CRON_SECRET header.
@@ -41,6 +42,11 @@ router.post('/portal-sync', async (req, res) => {
   } catch (err) {
     fail(res, req, err);
   }
+});
+
+// POST /cron/cleanup-analyzer-files — deletes the raw analyzer files of tankers that have left (the values stay in the QC entry and the sample rows).
+router.post('/cleanup-analyzer-files', async (req, res) => {
+  try { res.json(await deleteFilesOfDepartedTankers()); } catch (err) { fail(res, req, err); }
 });
 
 export default router;

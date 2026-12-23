@@ -1458,6 +1458,7 @@ async function recordStageHandler(req: import('express').Request, res: import('e
     if (payload.received_from) stageData.received_from = payload.received_from;
     if (payload.test_categories) stageData.test_categories = payload.test_categories;
     if (payload.tests_completed) stageData.tests_completed = payload.tests_completed;
+    if (payload.analyzer_readings && typeof payload.analyzer_readings === 'object') stageData.analyzer_readings = payload.analyzer_readings;
   } else if (stageKey === 'unloaded') {
     const litres = payload.unloaded_litres != null ? Number(payload.unloaded_litres) : Number(trip.quantity_dispatched);
     stageData.silo_or_bay = payload.silo_or_bay || payload.unloaded_to_silo || 'Main Bay';
