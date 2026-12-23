@@ -532,3 +532,15 @@ test('vehicle weighment: the slip number is generated (not typed) and the Entry 
   assert.doesNotMatch(d, /ticket_no: ticket/); assert.match(d, /readOnly/);
   assert.match(rd('../src/pages/production/VehicleTrips.tsx'), /view === 'entry' \? getLocalTodayIso\(\)/);
 });
+
+test('QC Analyzer: an admin page on the shared Web Serial connection keeps each printout as a record, never guesses a port, and starts after sign-in', () => {
+  const rd = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+  const lib = rd('../src/lib/analyzer.ts'); const page = rd('../src/pages/admin/AdminQcAnalyzer.tsx');
+  assert.match(lib, /GAP_MS/);
+  assert.match(lib, /if \(!mark\) return;/);
+  assert.match(page, /Download log/);
+  assert.match(page, /Select port & Connect/);
+  assert.match(rd('../src/App.tsx'), /path="\/admin\/qc-analyzer" element=\{<ProtectedRoute role="admin">/);
+  assert.match(rd('../src/components/Layout.tsx'), /analyzer\.start\(\)/);
+  assert.match(rd('../src/i18n/translations.ts'), /navQcAnalyzer: 'QC அனலைசர்/);
+});

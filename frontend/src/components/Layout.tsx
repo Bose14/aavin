@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { scale } from '../lib/scale';
+import { analyzer } from '../lib/analyzer';
 import { useTranslation } from '../context/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
 import aavinLogo from '../assets/aavin-logo.png';
@@ -61,6 +62,7 @@ const adminNav: NavItem[] = [
   },
   { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
   { to: '/admin/rs232', labelKey: 'navRs232', fallbackLabel: 'RS232 Connect' },
+  { to: '/admin/qc-analyzer', labelKey: 'navQcAnalyzer', fallbackLabel: 'QC Analyzer (COM)' },
   { to: '/admin/norms', labelKey: 'navNorms', fallbackLabel: 'Norms' },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
@@ -150,6 +152,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   // The weighing indicator connects by itself (saved unit settings, port already allowed on this PC).
   const profileId = profile?.id;
   useEffect(() => { if (profileId) void scale.start(); }, [profileId]);
+  useEffect(() => { if (profileId) analyzer.start(); }, [profileId]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
