@@ -19,7 +19,7 @@ const bat = (s: string) => s.replace(/%/g, '%%');
 /** The setup file for one PC: double-click it, say Yes to the Windows prompt, and the agent installs itself and starts with the PC. The key is inside, so it is made here and not kept. */
 export function setupBat(o: { name: string; site: string; apiUrl: string; key: string; watch: string; filter: string; sinceDays: number }): string {
   const label = o.name.replace(/[^\w .-]/g, '');
-  const ps = `[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; & ([scriptblock]::Create((Invoke-WebRequest ${q(`${o.site}/agent/install-aavin-agent.ps1`)} -UseBasicParsing).Content)) -ApiUrl ${q(o.apiUrl)} -ApiKey ${q(o.key)} -SiteUrl ${q(o.site)} -Watch ${q(o.watch)} -Filter ${q(o.filter)} -SinceDays ${Math.max(0, Math.round(o.sinceDays))}`;
+  const ps = `[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $w = New-Object Net.WebClient; $w.Encoding = [Text.Encoding]::UTF8; & ([scriptblock]::Create($w.DownloadString(${q(`${o.site}/agent/install-aavin-agent.ps1`)}).TrimStart([char]0xFEFF))) -ApiUrl ${q(o.apiUrl)} -ApiKey ${q(o.key)} -SiteUrl ${q(o.site)} -Watch ${q(o.watch)} -Filter ${q(o.filter)} -SinceDays ${Math.max(0, Math.round(o.sinceDays))}`;
   return [
     '@echo off', 'title Aavin agent setup', 'net session >nul 2>&1', 'if errorlevel 1 goto elevate',
     `echo Setting up the Aavin agent "${label}" on this PC...`, 'echo.',

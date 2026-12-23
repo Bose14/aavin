@@ -550,6 +550,8 @@ test('Plant Agent page: keys, a downloadable setup file that installs the schedu
   const page = rd('../src/pages/admin/AdminPlantAgent.tsx');
   assert.match(page, /\/plant-agent\/agents/); assert.match(page, /\/plant-agent\/files/); assert.match(page, /\/plant-agent\/results/);
   assert.match(page, /install-aavin-agent\.ps1/); assert.match(page, /AavinAgent-Setup\.bat/); assert.match(page, /-Verb RunAs/);
+  // .ps1 is served as a binary type, so Invoke-WebRequest .Content is a byte array and scriptblock::Create turns it into '35 32 73 ...' – read it as text instead.
+  assert.doesNotMatch(page, /Invoke-WebRequest[^`]*\.Content/); assert.match(page, /DownloadString/);
   assert.match(page, /ConfirmDialog/);
   const agent = rd('../public/agent/aavin-agent.ps1');
   assert.match(agent, /\/agent\/files/); assert.match(agent, /sent\.json/);
