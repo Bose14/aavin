@@ -75,7 +75,7 @@ test('file names lose any folder part', () => {
 
 // A ResultsPlus sample file as the machine software writes it: UTF-16 with a byte order mark.
 const param = (name, unit, shown, warn = '') => `<SampleParameter xsi:type="PredictedSampleParameter"><ParameterName>${name}</ParameterName><ParameterUnit>${unit}</ParameterUnit>${shown === null ? '<DisplayedResult xsi:nil="true" />' : `<DisplayedResult>${shown}</DisplayedResult>`}<Outliers><SampleParameterOutlier><Actual>63.6</Actual></SampleParameterOutlier></Outliers><WarningMessage${warn ? `>${warn}</WarningMessage>` : ' />'}<Replicates><Replicate><DisplayedResult>9.99</DisplayedResult></Replicate></Replicates></SampleParameter>`;
-const sampleXml = (over = {}) => `<?xml version="1.0" encoding="utf-16"?><Samples><Sample><Id>${over.id ?? 'guid-1'}</Id><ClientName>ResultsPlus</ClientName><SampleNumber>${over.no ?? 'HMST2'}</SampleNumber><LongDate>2026-12-22T08:02:57+05:30</LongDate><AnalysisEnd>2026-12-22T08:02:57.15+05:30</AnalysisEnd><InstrumentSerialNumber>FRA92300</InstrumentSerialNumber><InstrumentModel>LactoScope FT-A</InstrumentModel><AnalysisProfileName>STD Milk</AnalysisProfileName><IsControlSample>false</IsControlSample><IsIgnored>false</IsIgnored><IsRejected>false</IsRejected><SampleParameters>${param('Fat', '% m/m', over.fat ?? '4.46')}${param('Solid non fat', '% m/m', '8.41')}${param('Protein', '% m/m', '3.5')}${param('pH', '-', '6.53')}${param('FFA', 'meq/100g fat', '0', 'Out of range')}${param('Total solids', '% m/m', null)}</SampleParameters></Sample></Samples>`;
+const sampleXml = (over = {}) => `<?xml version="1.0" encoding="utf-16"?><Samples><Sample><Id>${over.id ?? 'guid-1'}</Id><ClientName>ResultsPlus</ClientName><SampleNumber>${over.no ?? 'HMST2'}</SampleNumber><LongDate>2026-12-22T08:02:57+05:30</LongDate><AnalysisEnd>2026-12-22T08:02:57.15+05:30</AnalysisEnd><InstrumentSerialNumber>FRA92300</InstrumentSerialNumber><InstrumentModel>LactoScope FT-A</InstrumentModel><AnalysisProfileName>STD Milk</AnalysisProfileName><IsControlSample>false</IsControlSample><IsIgnored>false</IsIgnored><IsRejected>false</IsRejected><SampleParameters>${param('Fat', '% m/m', over.fat ?? '4.46', over.fatWarn ?? '')}${param('Solid non fat', '% m/m', '8.41')}${param('Protein', '% m/m', '3.5')}${param('pH', '-', '6.53')}${param('FFA', 'meq/100g fat', '0', 'Out of range')}${param('Total solids', '% m/m', null)}</SampleParameters></Sample></Samples>`;
 const utf16 = (t) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(t, 'utf16le')]);
 
 test('a ResultsPlus UTF-16 file is read: sample number, time, the parameter values (not their replicates); a flagged or empty value is left out', () => {
@@ -107,6 +107,14 @@ test('a sample file received from the agent becomes one analyzer result; reading
   const b = await receiveFile(agent, 'PKT_22_12_2026_08-20.xml', utf16(sampleXml({ id: 'guid-2', no: 'PKT', fat: '4.45' })));
   assert.equal(b.status, 'mapped');
   assert.equal(tables.qc_analyzer_results.length, 2);
+});
+
+test('a real reading flagged "Out of range" is kept (the flag stays in the values); a flagged zero is not a reading', () => {
+  const hi = parseAnalyzerSample(decodeXml(utf16(sampleXml({ fat: '5.9', fatWarn: 'Out of range' }))));
+  assert.equal(keyValues(hi).fat_pct, 5.9);
+  assert.equal(hi.values.find((v) => v.name === 'Fat').warning, 'Out of range');
+  const zero = parseAnalyzerSample(decodeXml(utf16(sampleXml({ fat: '0', fatWarn: 'Out of range' }))));
+  assert.equal(keyValues(zero).fat_pct, null);
 });
 
 test('an XML file that is not a ResultsPlus sample is only kept', async () => {
