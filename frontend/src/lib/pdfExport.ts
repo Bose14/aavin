@@ -85,7 +85,9 @@ export function buildTablePdfBuffer(input: Omit<PdfTableInput, 'filename'>): Uin
   const ROWS_PER_PAGE = Math.max(20, Math.floor((PAGE_H - 135) / ROW_H));
 
   const pageSpecs: Array<{ section: PdfTableSection; slice: (string | number | null | undefined)[][] }> = [];
-  for (const section of sections) {
+  for (const rawSection of sections) {
+    const cleanRows = rawSection.rows.filter((r) => !isDateSeparatorRow(r));
+    const section = { ...rawSection, rows: cleanRows };
     const totalSecPages = Math.max(1, Math.ceil(section.rows.length / ROWS_PER_PAGE));
     for (let p = 0; p < totalSecPages; p++) {
       pageSpecs.push({ section, slice: section.rows.slice(p * ROWS_PER_PAGE, (p + 1) * ROWS_PER_PAGE) });

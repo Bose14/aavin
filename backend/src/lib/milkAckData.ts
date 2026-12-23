@@ -297,14 +297,13 @@ export function ackSheetTable(days: AckDay[]): { columns: string[]; widths: numb
   return {
     columns: COLS.map((c) => c.header),
     widths: COLS.map((c) => c.width),
-    rows: days.flatMap((d) => [
-      [ddmmyyyy(d.date), ...Array(COLS.length - 1).fill('')],
-      ...d.rows.map((r) => COLS.map((c) => {
+    rows: days.flatMap((d) =>
+      d.rows.map((r) => COLS.map((c) => {
         const v = c.get(r);
         if (c.header === 'NAME OF THE BMC/CC' && r.is_total) return 'TOTAL';
         return formatExcelCell(v, c.fmt);
       })),
-    ]),
+    ),
   };
 }
 
