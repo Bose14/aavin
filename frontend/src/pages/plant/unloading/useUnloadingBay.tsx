@@ -70,8 +70,8 @@ export function useUnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) 
   const [lineNumber, setLineNumber] = useState<'Line 1' | 'Line 2' | 'Line 3' | 'Line 4'>('Line 1');
   const [grossWeightKg, setGrossWeightKg] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [cellFcChecked, setCellFcChecked] = useState(true);
-  const [cellBcChecked, setCellBcChecked] = useState(true);
+  // every cell the tanker carries starts ticked; this holds the ones the operator unticked
+  const [uncheckedCells, setUncheckedCells] = useState<string[]>([]);
   const [isNpdTransfer, setIsNpdTransfer] = useState<'Yes' | 'No'>('No');
 
   // 4.3 Received Quality (FC and BC)
@@ -253,7 +253,7 @@ export function useUnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) 
         ? grossRows.map((r: any) => ({ cell: r.cell || 'FC', fat: r.fat, snf: r.snf }))
         : comps && Array.isArray(comps) && comps.length > 0
         ? comps.map((c: any, idx: number) => ({
-            cell: comps.length === 3 ? (idx === 0 ? 'FC' : idx === 1 ? 'MC' : 'BC') : (idx === 0 ? 'FC' : 'BC'),
+            cell: c.cell || c.cell_key || (comps.length === 3 ? (idx === 0 ? 'FC' : idx === 1 ? 'MC' : 'BC') : (idx === 0 ? 'FC' : 'BC')),
             fat: c.fat_pct ?? c.fat,
             snf: c.snf_pct ?? c.snf,
           }))
@@ -276,6 +276,9 @@ export function useUnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) 
         }))
       );
     }
+
+    const savedCells = t.stage_data?.unloaded?.unloading_cells ?? {};
+    setUncheckedCells(Object.keys(savedCells).filter((k) => savedCells[k] === false).map((k) => k.toUpperCase()));
 
     if (t.stage_data?.unloaded) {
       const u = t.stage_data.unloaded;
@@ -315,6 +318,12 @@ export function useUnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) 
     showDcModal,
   ]);
 
+  const carried: string[] = [
+    ...(activeTanker?.compartments ?? []).map((c: any) => String(c.cell ?? c.cell_key ?? '')),
+    ...receivedQualityList.map((r) => r.cell),
+  ];
+  const unloadCells = ['FC', 'MC', 'BC'].filter((c) => carried.includes(c));
+
   const updateReceivedQuality = (idx: number, field: keyof UnloadReceivedQuality, val: any) => {
     setReceivedQualityList((prev) => {
       const next = [...prev];
@@ -345,10 +354,7 @@ export function useUnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) 
         line_number: lineNumber,
         gross_weight_kg: Number(grossWeightKg) || activeTanker.gross_weight_kg,
         remarks: remarks.trim() || undefined,
-        unloading_cells: {
-          fc: cellFcChecked,
-          bc: cellBcChecked,
-        },
+        unloading_cells: Object.fromEntries(unloadCells.map((c) => [c.toLowerCase(), !uncheckedCells.includes(c)])),
         dc_details: {
           dc_number: dcNumber,
           vehicle_number: vehicleNo,
@@ -404,7 +410,7 @@ export function useUnloadingBay({ embedded }: { embedded?: EmbeddedEdit } = {}) 
 
   const filteredUnloadWaiters = unloadEligibleTankers.filter(matchesSearch);
   const filteredUnloadCompleted = unloadCompleted.filter(matchesSearch);
-  return { profile, isAdmin, lang, tankers, setTankers, setLoading, error, setError, successMsg, setSuccessMsg, selectedTankerId, setSelectedTankerId, submitting, setSubmitting, searchQuery, setSearchQuery, showUnloadModal, setShowUnloadModal, showDcModal, setShowDcModal, unloadViewMode, setUnloadViewMode, isEditingStage, setIsEditingStage, editReason, setEditReason, lastLoadedTankerIdRef, vehicleNo, setVehicleNo, receivedFromList, setReceivedFromList, dcNumber, setDcNumber, unloadingDate, setUnloadingDate, unloadingTime, setUnloadingTime, unloadingAmPm, setUnloadingAmPm, outletSealNumber, setOutletSealNumber, unloadedToSilo, setUnloadedToSilo, unloadOperatorName, setUnloadOperatorName, lineNumber, setLineNumber, grossWeightKg, setGrossWeightKg, remarks, setRemarks, cellFcChecked, setCellFcChecked, cellBcChecked, setCellBcChecked, isNpdTransfer, setIsNpdTransfer, receivedQualityList, setReceivedQualityList, fetchTankers, unloadEligibleTankers, activeTanker, journey, isQcRejected, cipUnsatisfiedTankers, unloadCompleted, populateUnloadForm, openUnloadModal, updateReceivedQuality, handleUpdateUnloading, matchesSearch, filteredUnloadWaiters, filteredUnloadCompleted, embedded };
+  return { unloadCells, uncheckedCells, setUncheckedCells, profile, isAdmin, lang, tankers, setTankers, setLoading, error, setError, successMsg, setSuccessMsg, selectedTankerId, setSelectedTankerId, submitting, setSubmitting, searchQuery, setSearchQuery, showUnloadModal, setShowUnloadModal, showDcModal, setShowDcModal, unloadViewMode, setUnloadViewMode, isEditingStage, setIsEditingStage, editReason, setEditReason, lastLoadedTankerIdRef, vehicleNo, setVehicleNo, receivedFromList, setReceivedFromList, dcNumber, setDcNumber, unloadingDate, setUnloadingDate, unloadingTime, setUnloadingTime, unloadingAmPm, setUnloadingAmPm, outletSealNumber, setOutletSealNumber, unloadedToSilo, setUnloadedToSilo, unloadOperatorName, setUnloadOperatorName, lineNumber, setLineNumber, grossWeightKg, setGrossWeightKg, remarks, setRemarks, isNpdTransfer, setIsNpdTransfer, receivedQualityList, setReceivedQualityList, fetchTankers, unloadEligibleTankers, activeTanker, journey, isQcRejected, cipUnsatisfiedTankers, unloadCompleted, populateUnloadForm, openUnloadModal, updateReceivedQuality, handleUpdateUnloading, matchesSearch, filteredUnloadWaiters, filteredUnloadCompleted, embedded };
 }
 
 export type UnloadingBayState = ReturnType<typeof useUnloadingBay>;
