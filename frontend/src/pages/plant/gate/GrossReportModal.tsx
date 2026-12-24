@@ -1,3 +1,4 @@
+import { cellName } from '../../../lib/tankerCells';
 import type { GateOperationsState } from './useGateOperations';
 
 /** One step of the GateOperations screen — markup moved as it was; all state and handlers come from useGateOperations. */
@@ -29,6 +30,7 @@ export function GrossReportModal({ s }: { s: GateOperationsState }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', fontSize: '0.85rem', marginBottom: '1rem' }}>
               <div><strong>Vehicle No:</strong> {grossVehicleNo || activeTanker?.tanker_number || '—'}</div>
               <div><strong>DC Number:</strong> #{grossDcNo || activeTanker?.dc_number || '—'}</div>
+              <div><strong>Route:</strong> {activeTanker?.route_name || '—'}</div>
               <div><strong>Destination:</strong> {activeTanker?.destination_name || '—'}</div>
               <div><strong>Weighment Date:</strong> {grossDate}</div>
               <div><strong>Entry Time:</strong> {grossEntryTime} {grossEntryAmPm}</div>
@@ -63,7 +65,7 @@ export function GrossReportModal({ s }: { s: GateOperationsState }) {
               <tbody>
                 {grossQualityRows.map((r, i) => (
                   <tr key={i} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                    <td style={{ padding: '6px 8px', fontWeight: 700 }}>{r.cell}</td>
+                    <td style={{ padding: '6px 8px', fontWeight: 700 }}>{cellName(r.cell)}</td>
                     <td style={{ padding: '6px 8px' }}>{r.bmc}</td>
                     <td style={{ padding: '6px 8px' }}>{r.fat}</td>
                     <td style={{ padding: '6px 8px' }}>{r.snf}</td>

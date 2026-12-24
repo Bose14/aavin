@@ -19,7 +19,7 @@ export function roleHome(role: string) {
 }
 
 export default function ProtectedRoute({ children, role, allowPasswordChange = false }: Props) {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, refreshProfile, signOut } = useAuth();
 
   if (loading) {
     return (
@@ -29,7 +29,18 @@ export default function ProtectedRoute({ children, role, allowPasswordChange = f
     );
   }
   if (!user) return <Navigate to="/login" replace />;
-  if (!profile) return <Navigate to="/login" replace />;
+  // still signed in, only the account could not be read just now: offer another try instead of the login page
+  if (!profile) {
+    return (
+      <div className="loading full-page" style={{ flexDirection: 'column', gap: 12 }}>
+        <p>Could not load your account. Check the internet connection and try again.</p>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => void refreshProfile()}>Try again</button>
+          <button type="button" className="btn-secondary" style={{ width: 'auto' }} onClick={() => void signOut()}>Sign out</button>
+        </div>
+      </div>
+    );
+  }
 
   if (profile.must_change_password && !allowPasswordChange) {
     return <Navigate to="/change-password" replace />;

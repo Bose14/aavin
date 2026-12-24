@@ -774,7 +774,7 @@ router.get('/:id/dispatch-ack', async (req, res) => {
     const [{ data: loadings, error: lErr }, { data: acks, error: aErr }, { data: tripRow }] = await Promise.all([
       lq,
       aq,
-      supabase.from('tanker_trips').select('tanker_id, driver_name').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle(),
+      supabase.from('tanker_trips').select('tanker_id, driver_name, route_name').eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle(),
     ]);
     if (lErr) throw new Error(lErr.message);
     if (aErr) throw new Error(aErr.message);
@@ -800,7 +800,8 @@ router.get('/:id/dispatch-ack', async (req, res) => {
       tare_weight_kg: found.row.tare_weight_kg ?? null,
       net_weight_kg: found.row.net_weight_kg ?? null,
       silo: unloaded.silo_or_bay ?? unloaded.unloaded_to_silo ?? null,
-      route_name: tankerRow?.route_name ?? null,
+      // the route chosen on this trip's dispatch form; the tanker's registered route only when the trip has none
+      route_name: (tripRow?.route_name as string | null) || found.row.route_name || tankerRow?.route_name || null,
       // The driver recorded on this trip (editable) wins over the tanker's default driver.
       driver_name: (tripRow?.driver_name as string | null) || tankerRow?.driver_name || null,
       acknowledged: (acks ?? []).length > 0,

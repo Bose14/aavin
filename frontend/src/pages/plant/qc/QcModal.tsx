@@ -1,3 +1,4 @@
+import { cellName } from '../../../lib/tankerCells';
 import { Locked } from '../../../components/Locked';
 import { QcTestsPanel, testsDone } from './QcTestsPanel';
 import type { QCLabState } from './useQCLab';
@@ -226,7 +227,7 @@ export function QcModal({ s }: { s: QCLabState }) {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {dispatchQualityList.map((row, idx) => (
                       <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', fontSize: '0.85rem' }}>
-                        <span style={{ fontWeight: 800, width: 35, color: '#1e293b' }}>{row.cell}</span>
+                        <span style={{ fontWeight: 800, width: 35, color: '#1e293b' }}>{cellName(row.cell)}</span>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <span style={{ color: '#475569' }}>Fat%</span>
@@ -332,7 +333,7 @@ export function QcModal({ s }: { s: QCLabState }) {
                       <div key={idx} style={{ border: '1px solid #cbd5e1', borderRadius: 4, padding: '10px 12px', background: '#f8fafc' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
                           <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0f172a' }}>
-                            {row.cell}
+                            {cellName(row.cell)}
                           </span>
                         </div>
 
@@ -554,7 +555,7 @@ export function QcModal({ s }: { s: QCLabState }) {
                               borderRadius: 4,
                             }}
                           >
-                            {cell} {n > 0 ? `✓ (${n} tests)` : 'no tests'}
+                            {cellName(cell)} {n > 0 ? `✓ (${n} tests)` : 'no tests'}
                           </span>
                         );
                       })}

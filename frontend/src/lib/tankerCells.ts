@@ -21,3 +21,6 @@ export function fitRowsToCells<T extends { cell: string }>(rows: T[], allowed: s
   }
   return out.length > 0 ? out : rows.slice(0, 1).map((r) => ({ ...r, cell: allowed[0] }));
 }
+
+/** The back cell is stored as BC but is read as RC (rear compartment) everywhere on screen. */
+export const cellName = (cell: unknown): string => String(cell ?? '').replace(/\bBC\b/g, 'RC');

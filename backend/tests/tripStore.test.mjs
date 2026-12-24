@@ -267,3 +267,13 @@ test('a tanker only accepts the cells it was created with', async () => {
   assert.throws(() => assertCellsOnTanker(two, ['FC', 'MC'], 'TN1'), /MC cannot be used/);
   assert.doesNotThrow(() => assertCellsOnTanker(three, ['MC'], 'TN1'));
 });
+
+test('a trip row carries its own route and destination for the plant forms', () => {
+  const load = [loading(1, 101, 'Rasipuram', 'FC', 3000, 'DC-1')];
+  const chosen = store.shapeTrip(trip({ route_name: 'Minnakkal', dairy_destinations: { id: 5, code: 'SNR', name: 'Sholinganallur' } }), load, []);
+  assert.equal(chosen.route_name, 'Minnakkal');
+  assert.equal(chosen.destination_name, 'Sholinganallur');
+  assert.equal(chosen.destination_code, 'SNR');
+  // no route typed: the first BMC on the tanker names it
+  assert.equal(store.shapeTrip(trip(), load, []).route_name, 'Rasipuram');
+});

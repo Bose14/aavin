@@ -1,3 +1,4 @@
+import { cellName } from '../../lib/tankerCells';
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateTimeDDMMYYYY, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
@@ -96,7 +97,7 @@ export default function AdminPlantAgent() {
   const resultCols: DataColumn<AnalyzerResult>[] = [
     { key: 'at', header: 'Analysed', render: (r) => (r.analysed_at ? formatDateTimeDDMMYYYY(r.analysed_at) : '-'), sortValue: (r) => r.analysed_at ?? '' },
     { key: 'no', header: 'Sample no', render: (r) => r.sample_number, sortValue: (r) => r.sample_number, searchValue: (r) => r.sample_number },
-    { key: 'tanker', header: 'Tanker', render: (r) => (r.dc_number ? `DC ${r.dc_number} ${r.cell ?? ''} - ${r.trip_id ? (r.vehicle_number || 'trip found') : 'no trip with this DC'}` : ''), sortValue: (r) => r.dc_number ?? '', searchValue: (r) => `${r.dc_number ?? ''} ${r.vehicle_number ?? ''}` },
+    { key: 'tanker', header: 'Tanker', render: (r) => (r.dc_number ? `DC ${r.dc_number} ${cellName(r.cell)} - ${r.trip_id ? (r.vehicle_number || 'trip found') : 'no trip with this DC'}` : ''), sortValue: (r) => r.dc_number ?? '', searchValue: (r) => `${r.dc_number ?? ''} ${r.vehicle_number ?? ''}` },
     { key: 'fat', header: 'Fat %', align: 'right', render: (r) => dec(r.fat_pct), sortValue: (r) => r.fat_pct ?? -1 },
     { key: 'snf', header: 'SNF %', align: 'right', render: (r) => dec(r.snf_pct), sortValue: (r) => r.snf_pct ?? -1 },
     { key: 'protein', header: 'Protein %', align: 'right', render: (r) => dec(r.protein_pct) },

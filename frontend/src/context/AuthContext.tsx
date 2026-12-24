@@ -2,6 +2,10 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+
+/** Waits between tries when the account cannot be read (the network or server is briefly away). */
+const RETRY_DELAYS_MS = [1000, 3000];
 
 export interface UserProfile {
   /** users.id */
@@ -74,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const fetchProfile = async (authUser: User): Promise<boolean> => {
-    const { data, error } = await supabase
+    const read = () => supabase
       .from('users')
       .select(
         'id, id_token, dairy_unit_id, bmc_id, full_name, email, sub_role, is_active, must_change_password, ' +
@@ -82,6 +86,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       )
       .eq('auth_user_id', authUser.id)
       .maybeSingle();
+
+    let { data, error } = await read();
+    for (const delay of RETRY_DELAYS_MS) {
+      if (!error) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      ({ data, error } = await read());
+    }
 
     if (error || !data) {
       setProfile(null);
@@ -154,7 +165,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (activeSession?.expires_at && activeSession.expires_at * 1000 <= Date.now()) {
         const { data, error } = await supabase.auth.refreshSession();
-        if (error || !data.session) {
+        if (error && isAuthRetryableFetchError(error)) {
+          // no network at this moment: keep the saved session, it is refreshed when the connection is back
+        } else if (error || !data.session) {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
           activeSession = null;
         } else {

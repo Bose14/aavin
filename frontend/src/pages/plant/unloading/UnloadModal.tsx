@@ -1,3 +1,4 @@
+import { cellName } from '../../../lib/tankerCells';
 import { Locked } from '../../../components/Locked';
 import type { UnloadingBayState } from './useUnloadingBay';
 import TripDestination from '../../../components/TripDestination';
@@ -290,7 +291,7 @@ export function UnloadModal({ s }: { s: UnloadingBayState }) {
                             checked={!uncheckedCells.includes(cell)}
                             onChange={(e) => setUncheckedCells(e.target.checked ? uncheckedCells.filter((c) => c !== cell) : [...uncheckedCells, cell])}
                           />
-                          {cell}
+                          {cellName(cell)}
                         </label>
                       ))}
                       <button
@@ -353,7 +354,7 @@ export function UnloadModal({ s }: { s: UnloadingBayState }) {
                       <div key={idx} style={{ border: '1px solid #cbd5e1', borderRadius: 4, padding: '10px 12px', background: '#f8fafc' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
                           <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0f172a' }}>
-                            {row.cell}
+                            {cellName(row.cell)}
                           </span>
                         </div>
 

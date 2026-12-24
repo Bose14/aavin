@@ -148,7 +148,7 @@ export function assertCellsOnTanker(cells: TankerCell[], used: string[], vehicle
   const have = new Set(cells.map((c) => String(c.cell_key)));
   const bad = [...new Set(used.map((k) => String(k).toUpperCase()))].filter((k) => !have.has(k));
   if (bad.length === 0) return;
-  throw new DispatchError(`Tanker ${vehicle} has ${have.size} cell(s) (${[...have].join(', ')}); ${bad.join(', ')} cannot be used.`, 400);
+  throw new DispatchError(`Tanker ${vehicle} has ${have.size} cell(s) (${[...have].join(', ').replace('BC', 'RC')}); ${bad.join(', ').replace('BC', 'RC')} cannot be used.`, 400);
 }
 
 export function shapeTanker(row: Record<string, any>): TankerRecord {
@@ -485,7 +485,7 @@ export async function updateSimpleTanker(dairyUnitId: string, tankerId: string, 
       if (uErr) throw new Error(uErr.message);
       const keep = new Set(newCells.map((c) => c.cell_key));
       const lost = [...new Set((used ?? []).map((r) => String(r.cell_key)))].filter((k) => !keep.has(k as TankerCell['cell_key']));
-      if (lost.length > 0) throw new DispatchError(`This tanker has milk loaded in cell ${lost.join(', ')} on a trip that is not finished, so its cells cannot be reduced yet.`, 409);
+      if (lost.length > 0) throw new DispatchError(`This tanker has milk loaded in cell ${lost.join(', ').replace('BC', 'RC')} on a trip that is not finished, so its cells cannot be reduced yet.`, 409);
     }
   }
 
@@ -736,7 +736,10 @@ export function shapeTrip(trip: Record<string, any>, loadings: LoadingRow[], sta
     dispatch_time: first?.dispatch_time_text ?? null,
     dispatch_ampm: ampm,
     quantity_dispatched: loaded,
+    route_name: trip.route_name || first?.bmcs?.name || null,
     destination,
+    destination_name: destination,
+    destination_code: chosen?.code ? String(chosen.code) : null,
     destination_id: trip.destination_id != null ? String(trip.destination_id) : null,
     dispatch_fat_pct: dispatchFat,
     dispatch_snf_pct: dispatchSnf,
