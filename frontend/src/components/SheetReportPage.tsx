@@ -36,8 +36,13 @@ export interface SheetReportConfig<R extends { name: string }> {
   /** Line under the period bar when the report has something to flag (e.g. milk not acknowledged yet). */
   notice?: (total: R) => string | null;
   footnote: string;
+  /** Search box hint when the rows are not BMCs. */
+  searchPlaceholder?: { en: string; ta: string };
   noRows: { en: (from: string, to: string) => string; ta: (from: string, to: string) => string };
 }
+
+/** What the GET endpoint returns; `title` replaces the PDF title when given. */
+type SheetData<R> = { rows: R[]; total: R; title?: string };
 
 /**
  * Period report laid out like the Excel sheet: a month / week / custom period bar, Excel and PDF downloads,
@@ -51,7 +56,7 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
   const [period, setPeriod] = useState<PeriodKey>(currentPeriod(today));
   const [customFrom, setCustomFrom] = useState(`${today.slice(0, 7)}-01`);
   const [customTo, setCustomTo] = useState(today);
-  const [report, setReport] = useState<{ rows: R[]; total: R } | null>(null);
+  const [report, setReport] = useState<SheetData<R> | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -66,7 +71,7 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
   const tooLongToDownload = !invalid && span > MAX_DOWNLOAD_DAYS;
 
   const fetchReport = useCallback(
-    async () => (await cachedGet<{ rows: R[]; total: R }>(cfg.endpoint, { from: range.from, to: range.to })).data,
+    async () => (await cachedGet<SheetData<R>>(cfg.endpoint, { from: range.from, to: range.to })).data,
     [cfg.endpoint, range.from, range.to],
   );
 
@@ -104,7 +109,7 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
     try {
       const data = !tooLongToView && report ? report : await fetchReport();
       downloadTableAsPdf({
-        title: cfg.pdf.title,
+        title: data.title ?? cfg.pdf.title,
         subtitle: `Period: ${ddmmyyyy(range.from)} to ${ddmmyyyy(range.to)}`,
         headers: cfg.pdf.headers,
         headerGroups: [{ label: '', span: cfg.labelColumns.length }, ...cfg.groups.map(([label, span]) => ({ label, span }))],
@@ -182,7 +187,7 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
             }),
           ]}
           getRowKey={cfg.rowKey}
-          searchPlaceholder={ta ? 'பி.எம்.சி, குறியீடு அல்லது குழு தேடு…' : 'Search BMC, code or team…'}
+          searchPlaceholder={cfg.searchPlaceholder ? t(cfg.searchPlaceholder) : ta ? 'பி.எம்.சி, குறியீடு அல்லது குழு தேடு…' : 'Search BMC, code or team…'}
           paginate={false}
           dense
           showTotalsRow

@@ -23,6 +23,7 @@ import AdminRateChart from './pages/admin/AdminRateChart';
 import AdminSettings from './pages/admin/AdminSettings';
 
 import AdminBmcReceipts from './pages/admin/AdminBmcReceipts';
+import AdminProcurementReport from './pages/admin/AdminProcurementReport';
 import AdminRs232 from './pages/admin/AdminRs232';
 import AdminPlantAgent from './pages/admin/AdminPlantAgent';
 import AdminMilkAck from './pages/admin/AdminMilkAck';
@@ -148,6 +149,7 @@ export default function App() {
             <Route path="/admin/norms" element={<ProtectedRoute role="admin"><Layout><AdminNorms /></Layout></ProtectedRoute>} />
             <Route path="/admin/dmr-report" element={<ProtectedRoute role="admin"><Layout><AdminDmrReport /></Layout></ProtectedRoute>} />
             <Route path="/admin/qq-report" element={<ProtectedRoute role="admin"><Layout><AdminQqReport /></Layout></ProtectedRoute>} />
+            <Route path="/admin/procurement-report" element={<ProtectedRoute role="admin"><Layout><AdminProcurementReport /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-dmr" element={<ProtectedRoute role="admin"><Layout><AdminBmcDmr /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-receipts" element={<ProtectedRoute role="admin"><Layout><AdminBmcReceipts /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-report" element={<Navigate to="/admin/bmc-detail" replace />} />
