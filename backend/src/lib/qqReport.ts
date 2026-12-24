@@ -38,6 +38,11 @@ export function qqTotal(rows: QqRow[]): QqTotal {
   return { qty: sum('qty'), ack_qty: sum('ack_qty'), diff_qty: sum('diff_qty') };
 }
 
+/** The latest few distinct dates of a newest-first list of trips, offered when the chosen date has no line. */
+export function recentDates(trips: Array<{ trip_date?: unknown }>, limit = 7): string[] {
+  return [...new Set(trips.map((t) => String(t.trip_date ?? '')).filter(Boolean))].slice(0, limit);
+}
+
 const thin = { style: 'thin' as const };
 const box = { top: thin, bottom: thin, left: thin, right: thin };
 

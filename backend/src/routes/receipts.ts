@@ -10,7 +10,7 @@ import { buildDmr, buildDmrWorkbook } from '../lib/bmcDmr';
 import { listNorms } from '../lib/normStore';
 import { validateNorm } from '../lib/norms';
 import { ackFilterOptions, ackFilters, filterAckDays } from '../lib/milkAck';
-import { buildQqRows, buildQqWorkbook, qqTitle } from '../lib/qqReport';
+import { buildQqRows, buildQqWorkbook, qqTitle, recentDates } from '../lib/qqReport';
 import { periodSheetName } from '../lib/sheetName';
 import { fail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
@@ -108,7 +108,16 @@ router.get(['/qq', '/qq/xlsx'], async (req, res) => {
     ]);
     const unitName = String(unit.data?.name ?? '');
     if (req.path !== '/qq/xlsx') {
-      res.json({ title: qqTitle(unitName), rows: buildQqRows(days) });
+      const rows = buildQqRows(days);
+      let dates: string[] = [];
+      if (rows.length === 0) {
+        const { data, error } = await supabase.from('tanker_trips').select('trip_date')
+          .eq('dairy_unit_id', dairyUnitId).eq('qc_status', 'accepted').not('received_litres', 'is', null).neq('status', 'cancelled')
+          .order('trip_date', { ascending: false }).limit(200);
+        if (error) throw new Error(error.message);
+        dates = recentDates(data ?? []);
+      }
+      res.json({ title: qqTitle(unitName), rows, dates });
       return;
     }
     const file = await buildQqWorkbook(buildQqRows(filterAckDays(days, ackFilters(req.query))), unitName, date!);

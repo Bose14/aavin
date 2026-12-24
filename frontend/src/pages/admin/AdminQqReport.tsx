@@ -16,7 +16,7 @@ interface QqRow {
   ack_qty: number | null; ack_fat: number | null; ack_snf: number | null;
   diff_qty: number | null; diff_fat: number | null; diff_snf: number | null;
 }
-interface QqReport { title: string; rows: QqRow[] }
+interface QqReport { title: string; rows: QqRow[]; dates?: string[] }
 
 type NumKey = 'qty' | 'fat' | 'snf' | 'ack_qty' | 'ack_fat' | 'ack_snf' | 'diff_qty' | 'diff_fat' | 'diff_snf';
 /** Number columns in sheet order: key, heading, decimals, totalled. */
@@ -61,6 +61,8 @@ export default function AdminQqReport() {
     }
   }, [date]);
   useEffect(() => { void load(); }, [load]);
+
+  const chooseDate = (value: string) => { setDate(value); setPicked({ bmc: '', dest: '', tanker: '' }); };
 
   const all = report?.rows ?? [];
   const rows = all.filter((r) => (!picked.bmc || r.bmc === picked.bmc) && (!picked.dest || r.dest === picked.dest) && (!picked.tanker || r.tanker === picked.tanker));
@@ -125,7 +127,7 @@ export default function AdminQqReport() {
       <div className="rf-bar">
         <label className="rf-field">
           {ta ? 'தேதி' : 'Date'}
-          <input type="date" value={date} max={today} onChange={(e) => { if (e.target.value) { setDate(e.target.value); setPicked({ bmc: '', dest: '', tanker: '' }); } }} className="rf-input" />
+          <input type="date" value={date} max={today} onChange={(e) => { if (e.target.value) chooseDate(e.target.value); }} className="rf-input" />
         </label>
         <button type="button" className="rp-pdf" disabled={busy || !hasRows} onClick={() => void downloadExcel()}>{busy ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}</button>
         <button type="button" className="rp-pdf" disabled={!hasRows} onClick={downloadPdf}>{ta ? 'PDF பதிவிறக்கம்' : 'Download PDF'}</button>
@@ -134,7 +136,17 @@ export default function AdminQqReport() {
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading && <PageLoader />}
       {!loading && !error && all.length === 0 && (
-        <p style={{ color: 'var(--text-muted)' }}>{ta ? `${ddmmyyyy(date)} அன்று ஒப்புகை பெற்ற டேங்கர் இல்லை.` : `No acknowledged tanker for ${ddmmyyyy(date)}. A tanker appears once its QC and tare weight are done.`}</p>
+        <p style={{ color: 'var(--text-muted)' }}>
+          {ta
+            ? `${ddmmyyyy(date)} தேதியிட்ட, QC மற்றும் காலி எடை முடிந்த டேங்கர் இல்லை. டேங்கர் அனுப்பப்பட்ட தேதியில் காட்டப்படும்.`
+            : `No tanker dated ${ddmmyyyy(date)} with QC and tare weight done. A tanker is listed under its dispatch date, not the day it was tested.`}
+        </p>
+      )}
+      {!loading && all.length === 0 && (report?.dates?.length ?? 0) > 0 && (
+        <div className="rf-bar">
+          <span>{ta ? 'தரவு உள்ள தேதிகள்:' : 'Dates with data:'}</span>
+          {report!.dates!.map((d) => <button key={d} type="button" className="rp-chip" onClick={() => chooseDate(d)}>{ddmmyyyy(d)}</button>)}
+        </div>
       )}
       {!loading && all.length > 0 && (
         <DataTable
