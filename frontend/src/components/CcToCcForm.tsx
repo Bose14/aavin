@@ -28,6 +28,28 @@ const localNow = () => {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 };
+/** stored time -> datetime-local value */
+const local = (v: string | null | undefined) => {
+  if (!v) return '';
+  const d = new Date(v);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+const str = (v: unknown) => (v == null ? '' : String(v));
+
+/** A saved dispatch, as GET /transfers returns it, opened again to edit it. */
+export interface SavedDispatch {
+  id: number; product_id: number; destination_id: number; dc_number: string | null; transfer_date: string; sent_at: string | null;
+  empty_arrival_at?: string | null; expected_delivery_at?: string | null; vehicle_number: string; transporter?: string | null; vehicle_status?: string | null;
+  driver_name: string | null; driver_phone?: string | null; seal_number?: string | null; door_seal_no?: string | null;
+  sealed_by?: string | null; tested_by?: string | null; incharge_name?: string | null; remarks?: string | null;
+  sent_qty: number; sent_fat_pct: number | null; sent_snf_pct: number | null;
+  cells?: Array<{ cell_key: string; quantity_litres: number; fat_pct: number | null; snf_pct: number | null; cob: CellRow['cob'] | null; temperature: number | null; mbrt: string | null; seal_no: string | null }> | null;
+}
+const savedRows = (t: SavedDispatch): CellRow[] => (t.cells?.length
+  ? t.cells.map((c) => ({ cell: c.cell_key, qty: str(c.quantity_litres), fat: str(c.fat_pct), snf: str(c.snf_pct), cob: c.cob ?? '', temp: str(c.temperature), mbrt: str(c.mbrt), seal: str(c.seal_no) }))
+  // saved without compartments: its totals are shown as one
+  : [{ ...blankRow('FC'), cob: '', qty: str(t.sent_qty), fat: str(t.sent_fat_pct), snf: str(t.sent_snf_pct) }]);
 /** datetime-local value -> ISO, or undefined when empty */
 const iso = (v: string) => (v ? new Date(v).toISOString() : undefined);
 
@@ -35,7 +57,7 @@ const iso = (v: string) => (v ? new Date(v).toISOString() : undefined);
  * CC to CC: milk or product sent from our dairy to another chilling centre / dairy, as on the CC to CC despatch
  * note. Saved as a dairy transfer (admin only), so it also reduces the stock and shows on the Transfers page.
  */
-export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void; onSuccess: (message: string) => void }) {
+export default function CcToCcForm({ onClose, onSuccess, edit }: { onClose: () => void; onSuccess: (message: string) => void; edit?: SavedDispatch }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [tankers, setTankers] = useState<TankerOption[]>([]);
@@ -77,6 +99,16 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
         setTankers(Array.isArray(t.data) ? t.data : []);
         setProducts(r.data.products);
         setDestinations(r.data.destinations);
+        if (edit) {
+          setF({
+            product_id: str(edit.product_id), destination_id: str(edit.destination_id), dc_number: str(edit.dc_number), transfer_date: edit.transfer_date, sent_at: local(edit.sent_at),
+            empty_arrival_at: local(edit.empty_arrival_at), expected_delivery_at: local(edit.expected_delivery_at), vehicle_number: edit.vehicle_number,
+            transporter: str(edit.transporter), vehicle_status: str(edit.vehicle_status), driver_name: str(edit.driver_name), driver_phone: str(edit.driver_phone),
+            door_seal_no: str(edit.door_seal_no), sealed_by: str(edit.sealed_by), tested_by: str(edit.tested_by), incharge_name: str(edit.incharge_name), remarks: str(edit.remarks),
+          });
+          setRows(savedRows(edit));
+          return;
+        }
         setF((x) => ({
           ...x,
           product_id: String(r.data.products.find((p) => p.code === 'SKIM_MILK')?.id ?? r.data.products.find((p) => p.code === 'WHOLE_MILK')?.id ?? r.data.products[0]?.id ?? ''),
@@ -86,7 +118,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
       .catch((err) => { if (alive) setError(getApiErrorMessage(err, 'Could not load the destinations.')); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, []);
+  }, [edit]);
 
   const unit = products.find((p) => String(p.id) === f.product_id)?.unit ?? 'L';
   const totals = useMemo(() => {
@@ -109,17 +141,20 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
     if (used.length === 0) { setError('Enter the litres of at least one compartment.'); return; }
     setSaving(true);
     try {
-      await api.post('/transfers', {
+      const body = {
         ...f,
+        // not on this form (set from the Transfers page), so it is sent back as it was
+        ...(edit ? { seal_number: edit.seal_number ?? '' } : {}),
         sent_at: iso(f.sent_at),
         empty_arrival_at: iso(f.empty_arrival_at) ?? null,
         expected_delivery_at: iso(f.expected_delivery_at) ?? null,
         cells: used.map((c) => ({
           cell_key: c.cell, quantity_litres: c.qty, fat_pct: c.fat, snf_pct: c.snf, cob: c.cob, temperature: c.temp, mbrt: c.mbrt, seal_no: c.seal,
         })),
-      });
+      };
+      if (edit) await api.put(`/transfers/${edit.id}`, body); else await api.post('/transfers', body);
       const dest = destinations.find((d) => d.id === f.destination_id);
-      onSuccess(`✓ DC ${f.dc_number.trim().toUpperCase()}: ${totals.litres.toLocaleString('en-IN')} ${unit} sent to ${dest?.name ?? 'the other CC'} (${f.vehicle_number.toUpperCase()}). It is on the Transfers page.`);
+      onSuccess(edit ? `✓ DC ${f.dc_number.trim().toUpperCase()} updated.` : `✓ DC ${f.dc_number.trim().toUpperCase()}: ${totals.litres.toLocaleString('en-IN')} ${unit} sent to ${dest?.name ?? 'the other CC'} (${f.vehicle_number.toUpperCase()}). It is listed under Dairy to Metro / Union Dispatches.`);
       onClose();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not save the transfer.'));
@@ -154,7 +189,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
       <div style={grid}>
         <div><label style={label}>Tanker number * <InlineCreateTanker onCreated={addedTanker} /></label>
           <SearchSelect value={f.vehicle_number} onChange={chooseTanker} required placeholder="Select a registered tanker"
-            options={toOptions(tankers, (t) => t.vehicle_number, (t) => t.vehicle_number)} />
+            options={toOptions(f.vehicle_number && !tankers.some((t) => t.vehicle_number === f.vehicle_number) ? [...tankers, { id: 'saved', vehicle_number: f.vehicle_number }] : tankers, (t) => t.vehicle_number, (t) => t.vehicle_number)} />
           {tankers.length === 0 && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 2 }}>No registered tankers found.</div>}
         </div>
         <div><label style={label}>Transport contractor / union</label><input style={input} value={f.transporter} onChange={(e) => set('transporter', e.target.value)} /></div>
@@ -214,7 +249,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
         The other CC's own gate and QC are not entered here. Add what they report back later on the Transfers page.
       </p>
       <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-        <button type="submit" className="btn-primary" disabled={saving} style={{ width: 'auto', padding: '6px 22px' }}>{saving ? 'Saving…' : 'Save Transfer'}</button>
+        <button type="submit" className="btn-primary" disabled={saving} style={{ width: 'auto', padding: '6px 22px' }}>{saving ? 'Saving…' : edit ? 'Save changes' : 'Save Transfer'}</button>
         <button type="button" className="btn-secondary" onClick={onClose} style={{ width: 'auto' }}>Cancel</button>
       </div>
     </form>
