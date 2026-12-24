@@ -277,11 +277,11 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
     }
     try {
       if (format === 'json') {
-        res.json(ackSheetTable(await loadAckDays(dairyUnitId, from, to, 'dispatch'), download));
+        res.json(ackSheetTable(await loadAckDays(dairyUnitId, from, to, 'dispatch', { direct: true }), download));
         return;
       }
       const [ackDays, unit] = await Promise.all([
-        loadAckDays(dairyUnitId, from, to, 'dispatch'),
+        loadAckDays(dairyUnitId, from, to, 'dispatch', { direct: true }),
         supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
       ]);
       const title = `${String(unit.data?.name ?? '').toUpperCase()} UNION - MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${from} TO ${to}`;

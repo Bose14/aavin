@@ -6,6 +6,8 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
+import DirectDispatchRecords from '../../components/DirectDispatchRecords';
+import { monthRange } from '../../lib/monthRange';
 import { useTranslation } from '../../context/LanguageContext';
 import type { SavedDispatch } from '../../components/CcToCcForm';
 import TransferAckModal, { type AckTransfer } from '../../components/TransferAckModal';
@@ -43,11 +45,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
   const [deleting, setDeleting] = useState<Transfer | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const range = useMemo(() => {
-    const [y, m] = month.split('-').map(Number);
-    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
-  }, [month]);
+  const range = useMemo(() => monthRange(month), [month]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -149,6 +147,13 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
         searchPlaceholder={ta ? 'தேடு: தயாரிப்பு, சேருமிடம், வாகனம், DC' : 'Search product, destination, vehicle or DC'}
         emptyMessage={ta ? 'இந்த காலத்தில் மாற்றங்கள் இல்லை.' : 'No transfers in this period.'}
       />
+
+      {isAck && (
+        <>
+          <h3 style={{ margin: '1.25rem 0 0.5rem', fontSize: 15 }}>BMCs to Other Union (direct from BMCs)</h3>
+          <DirectDispatchRecords view="ack" from={range.from} to={range.to} />
+        </>
+      )}
 
       {editing && <ReceiptEntryModal mode="cc" editTransfer={editing} onClose={() => setEditing(null)} onSuccess={() => { void load(); }} />}
 

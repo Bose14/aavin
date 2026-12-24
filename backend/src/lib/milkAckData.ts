@@ -19,7 +19,7 @@ const istDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { time
 export type AckDateBasis = 'ack' | 'dispatch';
 
 /** trip id -> the date it is filed under (see AckDateBasis), for the acknowledged trips whose date falls in the range. */
-async function ackDatesInRange(dairyUnitId: string, from: string, to: string, basis: AckDateBasis): Promise<Map<string, string>> {
+async function ackDatesInRange(dairyUnitId: string, from: string, to: string, basis: AckDateBasis, direct: boolean): Promise<Map<string, string>> {
   const fromIso = new Date(`${from}T00:00:00+05:30`).toISOString();
   const toIso = new Date(`${to}T23:59:59.999+05:30`).toISOString();
   let near: { data: Array<{ trip_id?: string | number; id?: string | number }> | null; error: { message: string } | null };
@@ -46,11 +46,17 @@ async function ackDatesInRange(dairyUnitId: string, from: string, to: string, ba
   }
   if (near.error) throw new Error(near.error.message);
   const candidates = [...new Set((near.data ?? []).map((r) => String(r.trip_id ?? r.id)))];
+  if (direct && basis === 'ack') {
+    // sent straight from the BMCs: no plant stages, so they are filed under their dispatch date
+    const { data, error } = await supabase.from('tanker_trips').select('id').eq('dairy_unit_id', dairyUnitId).eq('direct_dispatch', true).gte('trip_date', from).lte('trip_date', to);
+    if (error) throw new Error(error.message);
+    for (const t of data ?? []) if (!candidates.includes(String(t.id))) candidates.push(String(t.id));
+  }
   const out = new Map<string, string>();
   for (const ids of chunk(candidates)) {
     const [stages, trips] = await Promise.all([
       fetchAllPages<AckStageRow>((a, b) => supabase.from('trip_stages').select('trip_id, stage_key, done_at').in('trip_id', ids).in('stage_key', ['qc_completed', 'tare_weight']).eq('status', 'done').order('id').range(a, b) as never),
-      fetchAllPages<AckTripRow>((a, b) => supabase.from('tanker_trips').select('id, qc_status, trip_date').in('id', ids).order('id').range(a, b) as never),
+      fetchAllPages<AckTripRow>((a, b) => supabase.from('tanker_trips').select('id, qc_status, trip_date, direct_dispatch').in('id', ids).order('id').range(a, b) as never),
     ]);
     if (stages.error) throw new Error(stages.error.message);
     if (trips.error) throw new Error(trips.error.message);
@@ -61,6 +67,10 @@ async function ackDatesInRange(dairyUnitId: string, from: string, to: string, ba
       const e = at.get(String(r.trip_id)) ?? {};
       if (r.stage_key === 'qc_completed') e.qc = String(r.done_at); else e.tare = String(r.done_at);
       at.set(String(r.trip_id), e);
+    }
+    for (const t of trips.data ?? []) {
+      const day = tripDate.get(String(t.id)) ?? '';
+      if (direct && t.direct_dispatch && t.qc_status && day >= from && day <= to) out.set(String(t.id), day);
     }
     for (const [id, e] of at) {
       if (!e.qc) continue;                                   // no QC yet: not acknowledged
@@ -81,13 +91,17 @@ async function ackDatesInRange(dairyUnitId: string, from: string, to: string, ba
  * on the 5th and exits on the 6th is still on one date. Tankers still waiting for QC or tare weight are not in it yet.
  * With basis 'dispatch' (the Milk ACK statement) the trip is filed under its dispatch date instead; it still needs QC and tare done.
  */
-export async function loadAckDays(dairyUnitId: string, from: string, to: string, basis: AckDateBasis = 'ack'): Promise<AckDay[]> {
+export async function loadAckDays(
+  dairyUnitId: string, from: string, to: string, basis: AckDateBasis = 'ack',
+  /** Also the tankers sent straight from the BMCs to another union. Off for the reports of milk received at our dairy. */
+  { direct = false }: { direct?: boolean } = {},
+): Promise<AckDay[]> {
   // these do not depend on the acknowledged trips: start them now and use them at the end
   const defaultDestP = loadDefaultDestination(dairyUnitId);
   const normsP = loadNormsFor(dairyUnitId);
   const ccToCcP = listTransfers(dairyUnitId, { from, to });
   for (const p of [defaultDestP, normsP, ccToCcP]) p.catch(() => undefined);
-  const ackDateByTrip = await ackDatesInRange(dairyUnitId, from, to, basis);
+  const ackDateByTrip = await ackDatesInRange(dairyUnitId, from, to, basis, direct);
   const ackedTripIds = [...ackDateByTrip.keys()];
 
   // Received tankers get their acknowledgement filled in on first use, the same as the older export did.

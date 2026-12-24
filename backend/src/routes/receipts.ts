@@ -60,7 +60,7 @@ router.get('/ack', async (req, res) => {
   const bad = validateRange(from, to);
   if (bad) { res.status(400).json({ error: bad }); return; }
   try {
-    const all = await loadAckDays(req.profile.dairy_unit_id, from!, to!, 'dispatch');
+    const all = await loadAckDays(req.profile.dairy_unit_id, from!, to!, 'dispatch', { direct: true });
     res.json({ days: filterAckDays(all, ackFilters(req.query)), options: ackFilterOptions(all) });
   } catch (err) {
     fail(res, req, err);
@@ -75,7 +75,7 @@ router.get('/ack/xlsx', async (req, res) => {
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
     const [days, unit] = await Promise.all([
-      loadAckDays(dairyUnitId, from!, to!, 'dispatch'),
+      loadAckDays(dairyUnitId, from!, to!, 'dispatch', { direct: true }),
       supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
     ]);
     const title = `${String(unit.data?.name ?? '').toUpperCase()} UNION - MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${from} TO ${to}`;
@@ -103,7 +103,7 @@ router.get(['/qq', '/qq/xlsx'], async (req, res) => {
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
     const [days, unit] = await Promise.all([
-      loadAckDays(dairyUnitId, date!, date!, 'dispatch'),
+      loadAckDays(dairyUnitId, date!, date!, 'dispatch', { direct: true }),
       supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
     ]);
     const unitName = String(unit.data?.name ?? '');

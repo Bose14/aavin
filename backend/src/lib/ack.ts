@@ -154,11 +154,11 @@ export async function tankerAverageForTrip(tripId: string, receivedQuality: unkn
 export async function syncTripAcknowledgements(tripId: string): Promise<void> {
   const { data: trip, error } = await supabase
     .from('tanker_trips')
-    .select('id, status, qc_status, received_litres, received_fat_pct, received_snf_pct')
+    .select('id, status, qc_status, received_litres, received_fat_pct, received_snf_pct, direct_dispatch')
     .eq('id', tripId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!trip) return;
+  if (!trip || trip.direct_dispatch) return;
 
   const ready = trip.status !== 'cancelled' && trip.qc_status === 'accepted' && trip.received_litres != null;
   const { data: existing } = await supabase.from('trip_acknowledgements').select('id, bmc_id, dc_number').eq('trip_id', tripId);
