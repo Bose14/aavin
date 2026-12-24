@@ -77,7 +77,7 @@ test('5. Gate pass print escapes every stored value, and a new pass number comes
   const printCode = fs.readFileSync(new URL('../src/lib/gatePassPrint.ts', import.meta.url), 'utf8');
   const raw = [...printCode.matchAll(/\$\{\s*passData\./g)];
   assert.equal(raw.length, 0, 'no passData value is written into the print HTML without escapeHtml()');
-  assert.ok(printCode.includes('escapeHtml(passData.item'), 'item is escaped');
+  assert.ok(printCode.includes('escapeHtml(l.item)') && printCode.includes('escapeHtml(l.quantity)'), 'every item row is escaped');
   assert.ok(qcContent.includes('gatePassHtml(passData'), 'the print button uses that page');
   assert.ok(printCode.includes("['GATE COPY', 'OFFICE COPY', 'DRIVER COPY']") && printCode.includes('size: A4 portrait'), 'three copies on one A4 side');
   assert.ok(!qcContent.includes('maxIssued'), 'the browser no longer works out the next number from the trips it loaded');

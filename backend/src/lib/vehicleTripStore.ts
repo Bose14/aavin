@@ -4,6 +4,7 @@ import { stockBalances } from './mfgBatchStore';
 import { stockEntry } from './mfgBatch';
 import { weighmentTolerance } from './mfgPackStore';
 import { DATE_RE, num, r3, todayIst } from './common';
+import { getNextGatePassNo } from './gatePassStore';
 import { GROSS_TOLERANCE_KG, TRAY_LITRES, firstWeight, netWeight, nextStep, secondWeight, stageAfter, stageBefore, trayWeightKg, type Direction, type Stage, type Step } from './vehicleTrip';
 import type { Row } from './json';
 
@@ -16,6 +17,7 @@ export function loadedKg(items: TripItem[]): number | null {
   if (items.length === 0 || !items.every((i) => i.trays != null || i.uom === 'kg')) return null;
   return r3(trayWeightKg(items.reduce((a, i) => a + (i.trays ?? 0), 0)) + items.filter((i) => i.trays == null).reduce((a, i) => a + i.qty, 0));
 }
+const tripCtx = (t: Row) => ({ direction: String(t.direction) as Direction, gatePassNo: (t.gate_pass_no as string) ?? null });
 const shape = (t: Row, items: TripItem[]) => ({
   id: Number(t.id), trip_no: String(t.trip_no), direction: String(t.direction), entry_date: String(t.entry_date), vehicle_no: String(t.vehicle_no), driver: (t.driver as string) ?? null,
   driver_phone: (t.driver_phone as string) ?? null, party: (t.party as string) ?? null, purpose: (t.purpose as string) ?? null, stage: String(t.stage),
@@ -23,7 +25,7 @@ const shape = (t: Row, items: TripItem[]) => ({
   crates: t.crates == null ? null : Number(t.crates), ticket_no: (t.ticket_no as string) ?? null, signed_by: (t.signed_by as string) ?? null,
   loaded_kg: String(t.direction) === 'dispatch' ? loadedKg(items) : null, tolerance_kg: GROSS_TOLERANCE_KG, trays_total: items.reduce((a, i) => a + (i.trays ?? 0), 0), net_kg: t.net_kg == null ? null : num(t.net_kg), expected_kg: t.expected_kg == null ? null : num(t.expected_kg), diff_kg: t.diff_kg == null ? null : num(t.diff_kg), reason: (t.reason as string) ?? null,
   production_at: (t.production_at as string) ?? null, out_at: (t.out_at as string) ?? null, remarks: (t.remarks as string) ?? null,
-  first_weight: firstWeight(String(t.direction) as Direction), next: nextStep(String(t.stage) as Stage), items,
+  first_weight: firstWeight(String(t.direction) as Direction), next: nextStep(String(t.stage) as Stage, tripCtx(t)), gate_pass_no: (t.gate_pass_no as string) ?? null, gate_pass_at: (t.gate_pass_at as string) ?? null, gate_pass_by: (t.gate_pass_by as string) ?? null, items,
 });
 
 async function itemsOf(ids: number[]): Promise<Map<number, TripItem[]>> {
@@ -57,7 +59,7 @@ async function own(unit: string, id: number): Promise<Row> {
 }
 const need = (t: Row, step: Step) => {
   if (String(t.stage) !== stageBefore(step)) {
-    const n = nextStep(String(t.stage) as Stage);
+    const n = nextStep(String(t.stage) as Stage, tripCtx(t));
     throw new MfgError(n ? `This vehicle is waiting for ${n.step.replace('_', ' ')} (${n.team} team).` : `This trip is ${t.stage}.`);
   }
 };
@@ -251,10 +253,25 @@ export async function completeProduction(unit: string, userId: string, userName:
 export async function vehicleOut(unit: string, userId: string, userName: string, id: number) {
   const t = await own(unit, id);
   need(t, 'out');
+  if (String(t.direction) === 'dispatch' && !t.gate_pass_no) throw new MfgError('Issue the gate pass before the vehicle goes out.');
   const { error } = await supabase.from('mfg_vehicle_trips').update({ stage: 'out', out_at: new Date().toISOString() }).eq('dairy_unit_id', unit).eq('id', id).eq('stage', 'second_weighed');
   if (error) throw new Error(error.message);
   await audit(unit, 'vehicle_trip', id, 'out', 'second_weighed', 'out', userId, userName);
   return { id };
+}
+
+/** Gate pass for a loaded vehicle (dispatch, after the gross weighment): takes the next number of the shared gate pass sequence; one pass per trip. */
+export async function issueGatePass(unit: string, userId: string, userName: string, id: number) {
+  const t = await own(unit, id);
+  need(t, 'gate_pass');
+  if (String(t.direction) !== 'dispatch') throw new MfgError('A gate pass is only for vehicles taking products out.');
+  if (t.gate_pass_no) throw new MfgError(`Gate pass ${t.gate_pass_no} is already issued for this vehicle.`);
+  const no = await getNextGatePassNo();
+  const { data, error } = await supabase.from('mfg_vehicle_trips').update({ gate_pass_no: no, gate_pass_at: new Date().toISOString(), gate_pass_by: userName }).eq('dairy_unit_id', unit).eq('id', id).eq('stage', 'second_weighed').is('gate_pass_no', null).select('id');
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new MfgError('A gate pass was just issued for this vehicle. Refresh the list.');
+  await audit(unit, 'vehicle_trip', id, 'gate_pass', 'second_weighed', 'second_weighed', userId, userName, { gate_pass_no: no });
+  return { id, gate_pass_no: no };
 }
 
 /** Only a vehicle that has not been loaded / unloaded yet can be cancelled (nothing is posted before that). */

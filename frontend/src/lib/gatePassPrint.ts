@@ -15,6 +15,20 @@ export function gatePassHtml(passData: any, depts: readonly string[], aavinLogo:
     .map((d) => (d.toLowerCase() === selectedDept.toLowerCase() ? `<u style="font-weight:900;border-bottom:2px solid #000;padding-bottom:1px;">${escapeHtml(d)}</u>` : escapeHtml(d)))
     .join(' / ');
 
+  // one item line (tanker) or several (a vehicle carrying more than one product: passData.rows)
+  const lines: Array<{ item: string; quantity: string; purpose: string; whether_returnable: string }> = Array.isArray(passData.rows) && passData.rows.length > 0
+    ? passData.rows
+    : [{ item: passData.item || 'EMPTY TANKER', quantity: passData.quantity || '1', purpose: passData.purpose || 'BMC ROUTE', whether_returnable: passData.whether_returnable || 'Returnable' }];
+  const itemRows = lines
+    .map((l, i) => `<tr>
+          <td style="text-align: center;">${escapeHtml(lines.length === 1 ? passData.sl_no || '1)' : `${i + 1})`)}</td>
+          <td>${escapeHtml(l.item)}</td>
+          <td style="text-align: center;">${escapeHtml(l.quantity)}</td>
+          <td>${escapeHtml(l.purpose)}</td>
+          <td style="text-align: center;">${escapeHtml(l.whether_returnable)}</td>
+        </tr>`)
+    .join('\n        ');
+
   const voucher = (copy: string) => `<div class="slot">
   <div class="voucher">
     <div class="voucher-watermark">
@@ -51,13 +65,7 @@ export function gatePassHtml(passData: any, depts: readonly string[], aavinLogo:
         </tr>
       </thead>
       <tbody>
-        <tr>
-          <td style="text-align: center;">${escapeHtml(passData.sl_no || '1)')}</td>
-          <td>${escapeHtml(passData.item || 'EMPTY TANKER')}</td>
-          <td style="text-align: center;">${escapeHtml(passData.quantity || '1')}</td>
-          <td>${escapeHtml(passData.purpose || 'BMC ROUTE')}</td>
-          <td style="text-align: center;">${escapeHtml(passData.whether_returnable || 'Returnable')}</td>
-        </tr>
+        ${itemRows}
       </tbody>
     </table>
 

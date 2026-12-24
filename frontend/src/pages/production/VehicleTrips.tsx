@@ -7,21 +7,22 @@ import type { BadgeTone } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { printVehicleGatePass } from '../../lib/vehicleGatePass';
 import VehicleStepDialog from '../../components/VehicleStepDialog';
 import type { StepMode, Trip } from '../../components/VehicleStepDialog';
 
 const STAGE: Record<string, { label: string; tone: BadgeTone }> = {
   at_gate: { label: 'At gate - first weight', tone: 'amber' }, first_weighed: { label: 'Waiting for production', tone: 'indigo' }, production_done: { label: 'Waiting for second weight', tone: 'amber' },
-  second_weighed: { label: 'Waiting to go out', tone: 'amber' }, out: { label: 'Out', tone: 'green' }, cancelled: { label: 'Cancelled', tone: 'grey' },
+  second_weighed: { label: 'Waiting for gate pass / out', tone: 'amber' }, out: { label: 'Out', tone: 'green' }, cancelled: { label: 'Cancelled', tone: 'grey' },
 };
 
 export type VehicleView = 'records' | 'entry' | 'weighment' | 'loading' | 'out';
 const VIEW: Record<VehicleView, { title: string; subtitle: string; stages: string[] | null }> = {
-  records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is. Dispatch: entry, tare, loading, gross, out. Purchase: entry, gross, receiving, tare, out.', stages: null },
+  records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is. Dispatch: entry, tare, loading, gross, gate pass, out. Purchase: entry, gross, receiving, tare, out.', stages: null },
   entry: { title: 'Marketing Vehicle Entry', subtitle: 'Enter a vehicle that arrives at the gate. This list is the day\'s entries; the weighment is done under Weighment.', stages: null },
   weighment: { title: 'Weighment', subtitle: 'Vehicles waiting for the weighbridge. A vehicle taking products out is weighed empty first (tare); one bringing bought products is weighed full first (gross).', stages: ['at_gate', 'production_done'] },
   loading: { title: 'Loading / Receiving', subtitle: 'Vehicles that have had their first weighment. Enter what is loaded (stock goes out) or received (stock comes in).', stages: ['first_weighed'] },
-  out: { title: 'Vehicle Out', subtitle: 'Vehicles with both weighments done, waiting to leave.', stages: ['second_weighed'] },
+  out: { title: 'Vehicle Out', subtitle: 'Vehicles with both weighments done. A vehicle taking products out gets its gate pass here first, then goes out.', stages: ['second_weighed'] },
 };
 
 /**
@@ -50,13 +51,18 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
   const call = async (path: string, msg: string) => {
     try { await api.post(path); await load(); } catch (err) { setError(getApiErrorMessage(err, msg)); }
   };
+  const issuePass = async (t: Trip) => {
+    try { const r = await api.post<{ gate_pass_no: string }>(`/vehicle-trips/${t.id}/gate-pass`); await load(); printVehicleGatePass({ ...t, gate_pass_no: r.data.gate_pass_no, gate_pass_at: new Date().toISOString(), gate_pass_by: String(profile?.full_name ?? '') }); } catch (err) { setError(getApiErrorMessage(err, 'Could not issue the gate pass.')); }
+  };
   const run = async () => { const a = ask; setAsk(null); if (a) await call(a.path, a.msg); };
 
   const action = (t: Trip) => {
     const nx = t.next;
     const btns: React.ReactNode[] = [];
+    if (t.gate_pass_no && t.stage !== 'cancelled') btns.push(<button key="r" className="btn btn-secondary btn-sm" onClick={() => printVehicleGatePass(t)}>Print pass {t.gate_pass_no}</button>);
     if (view !== 'entry' && view !== 'loading' && nx && nx.team === 'gate' && canGateSteps) {
-      if (nx.step === 'out') btns.push(<button key="o" className="btn btn-primary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/out`, msg: 'Could not take the vehicle out.', title: 'Vehicle out', text: `Take ${t.vehicle_no} out of the plant? This closes the trip.`, label: 'Yes, vehicle out', danger: false })}>Vehicle out</button>);
+      if (nx.step === 'gate_pass') btns.push(<button key="g" className="btn btn-primary btn-sm" onClick={() => void issuePass(t)}>Issue gate pass</button>);
+      else if (nx.step === 'out') btns.push(<button key="o" className="btn btn-primary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/out`, msg: 'Could not take the vehicle out.', title: 'Vehicle out', text: `Take ${t.vehicle_no} out of the plant? This closes the trip.`, label: 'Yes, vehicle out', danger: false })}>Vehicle out</button>);
       else btns.push(<button key="w" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'weight', trip: t })}>{(nx.step === 'first_weight' ? t.first_weight : t.first_weight === 'tare' ? 'gross' : 'tare') === 'tare' ? 'Tare weight' : 'Gross weight'}</button>);
     }
     if (view !== 'entry' && view !== 'weighment' && view !== 'out' && nx && nx.team === 'production' && role === 'production') btns.push(<button key="p" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'production', trip: t })}>{t.direction === 'dispatch' ? 'Load' : 'Receive'}</button>);
@@ -74,6 +80,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     { key: 'items', header: 'Products', render: (r) => (r.items.length ? r.items.map((i) => `${i.product} ${n(i.qty, i.uom === 'nos' ? 0 : 1)} ${i.uom === 'nos' ? 'Nos' : 'KG'}`).join(', ') : '-') },
     { key: 'crates', header: 'Trays', align: 'right', render: (r) => ((r.trays_total || r.crates) ? n(r.trays_total || r.crates || 0) : '-') },
     { key: 'tkt', header: 'Slip no', render: (r) => r.ticket_no ?? '-' },
+    { key: 'gp', header: 'Gate pass', render: (r) => r.gate_pass_no ?? '-' },
     { key: 'tare', header: 'Tare KG', render: (r) => (r.tare_kg == null ? '-' : n(r.tare_kg, 1)), align: 'right' },
     { key: 'gross', header: 'Gross KG', render: (r) => (r.gross_kg == null ? '-' : n(r.gross_kg, 1)), align: 'right' },
     { key: 'net', header: 'Net KG', render: (r) => (r.net_kg == null ? '-' : n(r.net_kg, 1)), align: 'right' },

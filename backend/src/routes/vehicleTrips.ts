@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 import { MfgError } from '../lib/mfgStore';
-import { cancelTrip, completeProduction, enterVehicle, listTrips, loadableProducts, recordWeight, vehicleOut, type ItemBody } from '../lib/vehicleTripStore';
+import { cancelTrip, completeProduction, enterVehicle, issueGatePass, listTrips, loadableProducts, recordWeight, vehicleOut, type ItemBody } from '../lib/vehicleTripStore';
 import { buildVehicleReportWorkbook, loadVehicleReport } from '../lib/vehicleReport';
 import { DATE_RE } from '../lib/common';
 import { fail as sendFail } from '../lib/http';
@@ -43,6 +43,7 @@ router.post('/:id/weight', gate, async (req, res) => { try { const w = who(req);
 router.post('/:id/production', production, async (req, res) => {
   try { const w = who(req); res.json(await completeProduction(w.unit, w.id, w.name, Number(req.params.id), { items: (req.body?.items ?? []) as ItemBody[], date: req.body?.date, crates: req.body?.crates })); } catch (err) { fail(res, req, err); }
 });
+router.post('/:id/gate-pass', gate, async (req, res) => { try { const w = who(req); res.json(await issueGatePass(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.post('/:id/out', gate, async (req, res) => { try { const w = who(req); res.json(await vehicleOut(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.post('/:id/cancel', gate, async (req, res) => { try { const w = who(req); res.json(await cancelTrip(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 
