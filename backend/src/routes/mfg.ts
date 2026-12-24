@@ -8,6 +8,8 @@ import {
 import { suggestMix, specificGravity } from '../lib/prepChart';
 import { getDaily, getClose, saveClose, confirmClose, getSolidBalance } from '../lib/mfgCloseStore';
 import { buildSolidBalanceWorkbook } from '../lib/solidBalance';
+import { getStg } from '../lib/stgStore';
+import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
 import { packTemplates, updateTemplate, weighmentTolerance, setTolerance, listPacking, savePacking, confirmPacking, listDispatches, saveDispatch, confirmDispatch } from '../lib/mfgPackStore';
 import {
@@ -155,6 +157,19 @@ router.get('/solid-balance/xlsx', async (req, res) => {
     const buf = await buildSolidBalanceWorkbook(r, r.date, r.unit_name);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="Solid_Balance_${r.date}.xlsx"`);
+    res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
+
+// ---- STG sheet (receipt and disposal statement of each product) ----
+const stgFor = (req: import('express').Request) => getStg(who(req).unit, String(req.query.date ?? ''), { fat: req.query.adj_fat, snf: req.query.adj_snf });
+router.get('/stg', async (req, res) => { try { res.json(await stgFor(req)); } catch (err) { fail(res, req, err); } });
+router.get('/stg/xlsx', async (req, res) => {
+  try {
+    const r = await stgFor(req);
+    const buf = await buildStgWorkbook(r.sections, r.date, r.union_name);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="STG_${r.date}.xlsx"`);
     res.send(buf);
   } catch (err) { fail(res, req, err); }
 });
