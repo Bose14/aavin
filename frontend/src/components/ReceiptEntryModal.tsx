@@ -3,7 +3,7 @@ import { fitRowsToCells, tankerCellKeys } from '../lib/tankerCells';
 import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso, mobile10 } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
-import CcToCcForm from './CcToCcForm';
+import CcToCcForm, { type SavedDispatch } from './CcToCcForm';
 import SearchSelect from './SearchSelect';
 import InlineCreateTanker from './InlineCreateTanker';
 import InlineAddDestination from './InlineAddDestination';
@@ -90,10 +90,12 @@ interface Props {
   mode?: 'gate' | 'bmc' | 'cc';
   /** Admin correction of a recorded trip: the whole note is loaded, edited and written back. */
   editTripId?: string;
+  /** A saved Dairy to Metro / Union dispatch to edit (with mode "cc"). */
+  editTransfer?: SavedDispatch;
 }
 
 /** One form for a BMC despatch note: the gate (or admin) copies it from the paper note when the tanker arrives. */
-export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', editTripId }: Props) {
+export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', editTripId, editTransfer }: Props) {
   const { profile } = useAuth();
   const isBmc = mode === 'bmc';
   const isAdmin = !isBmc && (profile?.role || '').toLowerCase() === 'admin';
@@ -322,12 +324,12 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }}>
       <div style={{ width: '100%', maxWidth: 980, margin: 'auto', background: '#fff', borderRadius: 8, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', overflow: 'hidden' }}>
         <div style={{ backgroundColor: '#52525b', color: '#fff', padding: '0.5rem 1rem', fontSize: '0.88rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ minWidth: 0 }}>{isEdit ? 'Edit / Modify Dispatch Details' : isCc ? 'Dairy to Metro / Union Dispatch Form' : isBmc ? 'BMCs to Metro / Union Dispatch Form — from your BMC' : 'BMCs to Metro / Union Dispatch Form (Dispatch Note)'}</span>
+          <span style={{ minWidth: 0 }}>{isEdit ? 'Edit / Modify Dispatch Details' : isCc ? (editTransfer ? 'Edit / Modify Dairy to Metro / Union Dispatch' : 'Dairy to Metro / Union Dispatch Form') : isBmc ? 'BMCs to Metro / Union Dispatch Form — from your BMC' : 'BMCs to Metro / Union Dispatch Form (Dispatch Note)'}</span>
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.1rem', cursor: 'pointer', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>✕</button>
         </div>
 
         {isCc ? (
-          <div style={{ padding: '1rem 1.5rem 1.25rem' }}><CcToCcForm onClose={onClose} onSuccess={onSuccess} /></div>
+          <div style={{ padding: '1rem 1.5rem 1.25rem' }}><CcToCcForm edit={editTransfer} onClose={onClose} onSuccess={onSuccess} /></div>
         ) : (
         <form
           onSubmit={submit}
