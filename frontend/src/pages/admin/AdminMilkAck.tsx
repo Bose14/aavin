@@ -91,13 +91,16 @@ interface AckDay { date: string; rows: AckRow[] }
 
 const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 
-const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Dest', 'Tanker', 'Inv no.', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF'];
+const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Dest', 'Tanker', 'Inv no.', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF', 'Excess/Short Fat', 'Excess/Short SNF'];
 
-const signed = (v: number | null) => ((v ?? 0) > 0 ? `+${fmt(v, 2)}` : fmt(v, 2));
+const signed = (v: number | null, dp = 2) => ((v ?? 0) > 0 ? `+${fmt(v, dp)}` : fmt(v, dp));
 const neg = (v: number | null) => ((v ?? 0) < 0 ? 'var(--danger)' : undefined);
 const textCol = (i: number, get: (r: AckRow) => string | number): DataColumn<AckRow> => ({ key: HEAD[i], header: HEAD[i], render: (r) => get(r) });
 const numCol = (i: number, get: (r: AckRow) => number | null, dp: number, red = false): DataColumn<AckRow> => ({
   key: HEAD[i], header: HEAD[i], align: 'right', render: (r) => (red ? <span style={{ color: neg(get(r)) }}>{fmt(get(r), dp)}</span> : fmt(get(r), dp)),
+});
+const excessCol = (i: number, get: (r: AckRow) => number | null): DataColumn<AckRow> => ({
+  key: HEAD[i], header: HEAD[i], align: 'right', render: (r) => <span style={{ color: neg(get(r)) }}>{signed(get(r), 1)}</span>,
 });
 const ACK_COLUMNS: DataColumn<AckRow>[] = [
   textCol(0, (r) => r.shift), textCol(1, (r) => r.route), textCol(2, (r) => r.code ?? ''), textCol(3, (r) => r.name), textCol(4, (r) => r.dest), textCol(5, (r) => r.tanker), textCol(6, (r) => r.inv_no),
@@ -105,6 +108,7 @@ const ACK_COLUMNS: DataColumn<AckRow>[] = [
   numCol(11, (r) => r.ack_qty, 0), numCol(12, (r) => r.ack_fat, 2), numCol(13, (r) => r.ack_snf, 2), numCol(14, (r) => r.ack_kg, 0),
   numCol(15, (r) => r.qty_diff, 1, true), numCol(16, (r) => r.diff_fat_kg, 1), numCol(17, (r) => r.diff_snf_kg, 1),
   numCol(18, (r) => r.loss_fat, 1, true), numCol(19, (r) => r.loss_snf, 1, true),
+  excessCol(20, (r) => r.above_fat), excessCol(21, (r) => r.above_snf),
 ];
 
 
@@ -206,8 +210,8 @@ export default function AdminMilkAck() {
       );
       downloadTableAsPdf({
         title: `MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${range.from} TO ${range.to}`,
-        // downloads show Excess (+) / Short (-) where the screen shows Net Loss
-        headers: [...HEAD.slice(0, -2), 'Excess/Short Fat', 'Excess/Short SNF'],
+        // downloads leave out Net Loss and keep Excess (+) / Short (-)
+        headers: [...HEAD.slice(0, -4), ...HEAD.slice(-2)],
         rows,
         filename: `Milk_Ack_${range.from}_to_${range.to}.pdf`,
       });

@@ -61,7 +61,7 @@ function MilkAckReportPage() {
   const [view, setView] = useState<{ key: string; data: SheetView } | null>(null);
   const groupParams: Record<string, string> = group === 'date' ? {} : { group };
 
-  // the PDF's own copy: it has Excess/Short where the view has Net Loss
+  // the PDF's own copy: like the Excel file, without the Net Loss columns
   const loadForDownload = async () => {
     const res = await cachedGet<SheetView>('/export/milk-ack', { from, to, format: 'json', download: '1', ...groupParams });
     return res.data;
