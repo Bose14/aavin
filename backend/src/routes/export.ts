@@ -264,7 +264,7 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
   const dairyUnitId = req.profile.dairy_unit_id;
 
   // format=json: the same statement as columns and rows, to view before downloading.
-  // Files (and the PDF, which asks with download=1) show Excess/Short where the screen shows Net Loss.
+  // The screen shows Net Loss and Excess/Short; files (and the PDF, which asks with download=1) only Excess/Short.
   const download = format !== 'json' || req.query.download === '1';
   const asTable = (columns: string[], rows: Array<Record<string, unknown>>) => ({ columns, rows: rows.map((r) => columns.map((c) => r[c] ?? '')) });
 

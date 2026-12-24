@@ -280,12 +280,13 @@ const COLS: Col[] = [
   { header: 'Net Loss Snf', width: 8, get: (r) => r.loss_snf, fmt: n1 },
 ];
 
-/** Downloaded files show Excess (+) / Short (-) against the norms where the screen shows Net Loss. */
-const DOWNLOAD_COLS: Col[] = [
-  ...COLS.slice(0, -2),
+/** Excess (+) / Short (-) against the norms. The screen shows it after Net Loss; downloaded files show it instead. */
+const EXCESS_COLS: Col[] = [
   { header: 'Excess/Short Fat', width: 9, get: (r) => r.above_fat, fmt: signed },
   { header: 'Excess/Short Snf', width: 9, get: (r) => r.above_snf, fmt: signed },
 ];
+const VIEW_COLS: Col[] = [...COLS, ...EXCESS_COLS];
+const DOWNLOAD_COLS: Col[] = [...COLS.slice(0, -2), ...EXCESS_COLS];
 
 const thin = { style: 'thin' as const };
 const box = { top: thin, bottom: thin, left: thin, right: thin };
@@ -306,7 +307,7 @@ function formatExcelCell(v: string | number | null, fmt?: string): string | numb
 
 /** The statement as plain columns and rows: for viewing on screen, or (`download`) with the same cells as the Excel file. */
 export function ackSheetTable(days: AckDay[], download = false): { columns: string[]; widths: number[]; rows: Array<Array<string | number | null>> } {
-  const cols = download ? DOWNLOAD_COLS : COLS;
+  const cols = download ? DOWNLOAD_COLS : VIEW_COLS;
   return {
     columns: cols.map((c) => c.header),
     widths: cols.map((c) => c.width),

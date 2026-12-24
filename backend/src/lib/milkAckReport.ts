@@ -42,8 +42,8 @@ export const ACK_COLUMNS = [
   'Net Loss Fat', 'Net Loss Snf',
 ] as const;
 
-/** Columns of a downloaded file: Excess (+) / Short (-) against the norms in place of Net Loss. */
-export const ackColumns = (download = false): string[] => (download ? [...ACK_COLUMNS.slice(0, -2), 'Excess/Short Fat', 'Excess/Short Snf'] : [...ACK_COLUMNS]);
+/** The screen shows Net Loss and Excess (+) / Short (-) against the norms; a downloaded file shows only Excess / Short. */
+export const ackColumns = (download = false): string[] => [...(download ? ACK_COLUMNS.slice(0, -2) : ACK_COLUMNS), 'Excess/Short Fat', 'Excess/Short Snf'];
 
 function toSheetRow(r: Record<string, unknown>, label: Record<string, unknown>, download: boolean): Row {
   const out: Row = {};
@@ -55,7 +55,8 @@ function toSheetRow(r: Record<string, unknown>, label: Record<string, unknown>, 
     r.qty_diff_lit, r.diff_fat_kg, r.diff_snf_kg, r.fat_lit_diff, r.snf_lit_diff,
     r.milk30_kg, r.milk30_lit, r.milk30_lit_fat, r.milk30_lit_snf, r.norm_fat_032, r.norm_snf_032,
     r.allowed_fat, r.allowed_snf, r.above_fat, r.above_snf,
-    ...(download ? [r.above_fat, r.above_snf] : [r.net_loss_fat, r.net_loss_snf]),
+    ...(download ? [] : [r.net_loss_fat, r.net_loss_snf]),
+    r.above_fat, r.above_snf,
   ];
   ackColumns(download).forEach((c, i) => {
     const v = vals[i];
@@ -160,11 +161,11 @@ export const SUMMARY_COLUMNS = {
 /** One line per team / BMC / tanker with the quantities that matter, plus a grand total. */
 export function buildAckSummary(rows: AckViewRow[], group: AckGroup, download = false): { columns: string[]; rows: Row[] } {
   const label = SUMMARY_COLUMNS[group];
-  const [fatCol, snfCol] = ackColumns(download).slice(-2);
+  const lossColumns = download ? [] : ['Net Loss Fat', 'Net Loss Snf'];
   const columns = [
     label, 'Trips', 'Dmr/Inv.Qty (In Lts.)', 'Ack. Qty ( In Lts.)', 'QTY -DIFF (LIT)',
     'Inv. Fat%', 'Inv. Snf%', 'Ack. Fat%', 'Ack. Snf%',
-    'Dmr/Inv. Kg Fat', 'Ack. KG FAT', 'DIFF-FAT KG', 'Dmr/Inv. Kg Snf', 'Ack. KG SNF', 'DIFF-SNF KG', fatCol, snfCol,
+    'Dmr/Inv. Kg Fat', 'Ack. KG FAT', 'DIFF-FAT KG', 'Dmr/Inv. Kg Snf', 'Ack. KG SNF', 'DIFF-SNF KG', ...lossColumns, 'Excess/Short Fat', 'Excess/Short Snf',
   ];
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const line = (name: string, part: AckViewRow[]): Row => {
@@ -182,7 +183,8 @@ export function buildAckSummary(rows: AckViewRow[], group: AckGroup, download = 
       'Ack. Snf%': t.ack_litres ? r2((t.ack_lit_snf / t.ack_litres) * 100) : 0,
       'Dmr/Inv. Kg Fat': r2(t.inv_kg_fat), 'Ack. KG FAT': r2(t.ack_kg_fat), 'DIFF-FAT KG': r2(t.diff_fat_kg),
       'Dmr/Inv. Kg Snf': r2(t.inv_kg_snf), 'Ack. KG SNF': r2(t.ack_kg_snf), 'DIFF-SNF KG': r2(t.diff_snf_kg),
-      [fatCol]: r2(download ? t.above_fat : t.net_loss_fat), [snfCol]: r2(download ? t.above_snf : t.net_loss_snf),
+      ...(download ? {} : { 'Net Loss Fat': r2(t.net_loss_fat), 'Net Loss Snf': r2(t.net_loss_snf) }),
+      'Excess/Short Fat': r2(t.above_fat), 'Excess/Short Snf': r2(t.above_snf),
     };
   };
   const by = new Map<string, AckViewRow[]>();
