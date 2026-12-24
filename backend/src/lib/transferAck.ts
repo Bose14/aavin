@@ -4,11 +4,13 @@
  * against what the other CC reported back. Only products counted in litres are milk; butter, SMP and the like are not part of this statement.
  */
 import type { AckInput } from './milkAck';
+import { milkModeLabel } from './common';
 
 export interface TransferForAck {
   id: number; transfer_date: string; sent_at: string | null; status: string; unit: string; product_code: string;
   vehicle_number: string; dc_number: string | null; destination_code: string; destination_name: string;
   sent_qty: number; sent_fat_pct: number | null; sent_snf_pct: number | null;
+  milk_mode?: string | null;
   received_qty: number | null; received_fat_pct: number | null; received_snf_pct: number | null;
 }
 
@@ -31,6 +33,7 @@ export function transfersToAckInputs(transfers: TransferForAck[]): AckInput[] {
       kind: 'CC',
       route: '',
       milk_type: ackMilkType(t.product_code),
+      milk_mode: milkModeLabel(t.milk_mode),
       team: '',
       code: OWN_DAIRY_CC_CODE,
       name: '',

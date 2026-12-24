@@ -32,7 +32,7 @@ export interface AckLoadingRow {
   shift: string | null; milk_type: string | null; quantity_litres: Num; fat_pct: Num; snf_pct: Num;
   bmcs: Joined<{ name: string; team_name: string | null; kind: string | null; cc_code: Num; route_name: string | null }>;
   tanker_trips: Joined<{
-    trip_date: string; route_name: string | null; dairy_unit_id: number | string; status: string;
+    trip_date: string; route_name: string | null; milk_mode?: string | null; dairy_unit_id: number | string; status: string;
     dairy_destinations: Joined<DestRef>;
     tankers: Joined<{ vehicle_number: string | null; route_name: string | null; dairy_destinations: Joined<DestRef> }>;
   }>;

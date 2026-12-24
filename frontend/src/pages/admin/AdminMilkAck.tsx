@@ -20,6 +20,7 @@ type Selection =
 /** Every descriptive column can be filtered; the keys are the API's query parameters. */
 const FILTERS = [
   { key: 'shift', label: 'Shift' }, { key: 'kind', label: 'BMC / CC' }, { key: 'route', label: 'Route' }, { key: 'milk_type', label: 'Milk type' },
+  { key: 'milk_mode', label: 'Mode of milk' },
   { key: 'team', label: 'Team' }, { key: 'code', label: 'Code' }, { key: 'name', label: 'BMC / CC name' }, { key: 'dest', label: 'Destination' },
   { key: 'tanker', label: 'Tanker' }, { key: 'inv_no', label: 'Inv no.' },
 ] as const;
@@ -36,6 +37,7 @@ interface AckRow {
   name: string;
   tanker: string;
   inv_no: string;
+  milk_mode: string;
   qty: number; fat: number; snf: number; kg: number;
   acked: boolean;
   ack_qty: number | null; ack_fat: number | null; ack_snf: number | null; ack_kg: number | null;
@@ -47,7 +49,7 @@ interface AckDay { date: string; rows: AckRow[] }
 
 const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 
-const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Dest', 'Tanker', 'Inv no.', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF', 'Excess/Short Fat', 'Excess/Short SNF'];
+const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Dest', 'Tanker', 'Inv no.', 'Mode of milk', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF', 'Excess/Short Fat', 'Excess/Short SNF'];
 
 const signed = (v: number | null, dp = 2) => ((v ?? 0) > 0 ? `+${fmt(v, dp)}` : fmt(v, dp));
 const neg = (v: number | null) => ((v ?? 0) < 0 ? 'var(--danger)' : undefined);
@@ -59,12 +61,12 @@ const excessCol = (i: number, get: (r: AckRow) => number | null): DataColumn<Ack
   key: HEAD[i], header: HEAD[i], align: 'right', render: (r) => <span style={{ color: neg(get(r)) }}>{signed(get(r), 1)}</span>,
 });
 const ACK_COLUMNS: DataColumn<AckRow>[] = [
-  textCol(0, (r) => r.shift), textCol(1, (r) => r.route), textCol(2, (r) => r.code ?? ''), textCol(3, (r) => r.name), textCol(4, (r) => r.dest), textCol(5, (r) => r.tanker), textCol(6, (r) => r.inv_no),
-  numCol(7, (r) => r.qty, 0), numCol(8, (r) => r.fat, 2), numCol(9, (r) => r.snf, 2), numCol(10, (r) => r.kg, 0),
-  numCol(11, (r) => r.ack_qty, 0), numCol(12, (r) => r.ack_fat, 2), numCol(13, (r) => r.ack_snf, 2), numCol(14, (r) => r.ack_kg, 0),
-  numCol(15, (r) => r.qty_diff, 1, true), numCol(16, (r) => r.diff_fat_kg, 1), numCol(17, (r) => r.diff_snf_kg, 1),
-  numCol(18, (r) => r.loss_fat, 1, true), numCol(19, (r) => r.loss_snf, 1, true),
-  excessCol(20, (r) => r.above_fat), excessCol(21, (r) => r.above_snf),
+  textCol(0, (r) => r.shift), textCol(1, (r) => r.route), textCol(2, (r) => r.code ?? ''), textCol(3, (r) => r.name), textCol(4, (r) => r.dest), textCol(5, (r) => r.tanker), textCol(6, (r) => r.inv_no), textCol(7, (r) => r.milk_mode),
+  numCol(8, (r) => r.qty, 0), numCol(9, (r) => r.fat, 2), numCol(10, (r) => r.snf, 2), numCol(11, (r) => r.kg, 0),
+  numCol(12, (r) => r.ack_qty, 0), numCol(13, (r) => r.ack_fat, 2), numCol(14, (r) => r.ack_snf, 2), numCol(15, (r) => r.ack_kg, 0),
+  numCol(16, (r) => r.qty_diff, 1, true), numCol(17, (r) => r.diff_fat_kg, 1), numCol(18, (r) => r.diff_snf_kg, 1),
+  numCol(19, (r) => r.loss_fat, 1, true), numCol(20, (r) => r.loss_snf, 1, true),
+  excessCol(21, (r) => r.above_fat), excessCol(22, (r) => r.above_snf),
 ];
 
 
@@ -157,7 +159,7 @@ export default function AdminMilkAck() {
       const rows = ackDays.flatMap((d) =>
         d.rows.map((r) => [
           r.is_total ? `TOTAL ${ddmmyyyy(d.date)}` : r.shift,
-          r.route, r.code ?? '', r.name, r.dest, r.tanker, r.inv_no,
+          r.route, r.code ?? '', r.name, r.dest, r.tanker, r.inv_no, r.milk_mode,
           fmt(r.qty), fmt(r.fat, 1), fmt(r.snf, 2), fmt(r.kg, 1),
           r.acked ? fmt(r.ack_qty) : '', r.acked ? fmt(r.ack_fat, 1) : '', r.acked ? fmt(r.ack_snf, 2) : '', r.acked ? fmt(r.ack_kg, 1) : '',
           fmt(r.qty_diff), fmt(r.diff_fat_kg, 2), fmt(r.diff_snf_kg, 2), signed(r.above_fat), signed(r.above_snf),

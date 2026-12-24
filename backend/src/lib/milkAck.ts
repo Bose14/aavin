@@ -14,6 +14,8 @@ export interface AckInput {
   kind: string; // BMC | CC
   route: string;
   milk_type: string;
+  /** Why the milk left (Sales / Conversion / Own Dairy Use), as chosen on the despatch note */
+  milk_mode?: string;
   team: string;
   code: number | null;
   name: string;
@@ -40,6 +42,7 @@ export interface AckRow {
   kind: string;
   route: string;
   milk_type: string;
+  milk_mode: string;
   team: string;
   code: number | null;
   name: string;
@@ -102,7 +105,7 @@ export function computeAckRow(i: AckInput, groupQty: number, norms: AckNorms = D
   const sg = specificGravity(i.fat, i.snf);
   const kg = i.qty * sg;
   const base = {
-    is_total: false, date: i.date, shift: i.shift, kind: i.kind, route: i.route, milk_type: i.milk_type,
+    is_total: false, date: i.date, shift: i.shift, kind: i.kind, route: i.route, milk_type: i.milk_type, milk_mode: i.milk_mode ?? '',
     team: i.team, code: i.code, name: i.name, dest: i.dest, tanker: i.tanker, inv_no: i.inv_no, serial: i.serial ?? '',
     qty: i.qty, fat: i.fat, snf: i.snf,
     lit_fat: (i.qty * i.fat) / 100, lit_snf: (i.qty * i.snf) / 100,
@@ -155,7 +158,7 @@ const SUM_KEYS = [
 ] as const;
 
 /** TOTAL line for a route/tanker: sums, with fat/SNF as litre-weighted averages. */
-export function totalRow(rows: AckRow[], label: { date: string; route: string; milk_type: string; dest: string; tanker: string }): AckRow {
+export function totalRow(rows: AckRow[], label: { date: string; route: string; milk_type: string; milk_mode?: string; dest: string; tanker: string }): AckRow {
   const sums: Record<string, number> = {};
   for (const k of SUM_KEYS) sums[k] = 0;
   let ackedSent = 0; // litres sent on rows that were acknowledged
@@ -169,7 +172,7 @@ export function totalRow(rows: AckRow[], label: { date: string; route: string; m
   const aq = sums.ack_qty;
   const ackOrNull = (v: number) => (anyAck ? v : null);
   return {
-    is_total: true, date: label.date, shift: '', kind: '', route: label.route, milk_type: label.milk_type,
+    is_total: true, date: label.date, shift: '', kind: '', route: label.route, milk_type: label.milk_type, milk_mode: label.milk_mode ?? '',
     team: '', code: null, name: 'TOTAL', dest: label.dest, tanker: label.tanker,
     inv_no: [...new Set(rows.map((r) => r.serial).filter(Boolean))].join('/'),
     qty: q, fat: q > 0 ? (sums.lit_fat / q) * 100 : 0, snf: q > 0 ? (sums.lit_snf / q) * 100 : 0,
@@ -221,7 +224,7 @@ export function buildAckDays(inputs: AckInput[], normsFor: NormsFor = defaultNor
       rows.push(...computed);
       const first = list[0];
       if (first.route || first.kind === 'BMC') {
-        rows.push(totalRow(computed, { date, route: first.route, milk_type: first.milk_type, dest: first.dest, tanker: first.tanker }));
+        rows.push(totalRow(computed, { date, route: first.route, milk_type: first.milk_type, milk_mode: first.milk_mode, dest: first.dest, tanker: first.tanker }));
       }
     }
     days.push({ date, rows });
@@ -261,7 +264,7 @@ export function mergeInvoiceLines(rows: AckInput[]): AckInput[] {
 }
 
 /** Columns of the statement that can be filtered. */
-export const ACK_FILTER_KEYS = ['shift', 'kind', 'route', 'milk_type', 'team', 'code', 'name', 'dest', 'tanker', 'inv_no'] as const;
+export const ACK_FILTER_KEYS = ['shift', 'kind', 'route', 'milk_type', 'milk_mode', 'team', 'code', 'name', 'dest', 'tanker', 'inv_no'] as const;
 export type AckFilterKey = (typeof ACK_FILTER_KEYS)[number];
 export type AckFilters = Partial<Record<AckFilterKey, string>>;
 export type AckFilterOptions = Record<AckFilterKey, string[]>;

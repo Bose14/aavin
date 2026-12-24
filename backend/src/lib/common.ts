@@ -63,3 +63,6 @@ export function dateRange(from: unknown, to: unknown, opts: { today?: string; de
 export const MILK_MODES = ['sales', 'conversion', 'own_use'] as const;
 export type MilkMode = typeof MILK_MODES[number];
 export const milkMode = (v: unknown): MilkMode | null => MILK_MODES.find((m) => m === v) ?? null;
+const MILK_MODE_LABELS: Record<MilkMode, string> = { sales: 'Sales', conversion: 'Conversion', own_use: 'Own Dairy Use' };
+/** As shown in the statements; '' when the despatch note carries none. */
+export const milkModeLabel = (v: unknown): string => { const m = milkMode(v); return m ? MILK_MODE_LABELS[m] : ''; };
