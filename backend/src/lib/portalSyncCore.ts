@@ -3,7 +3,7 @@
  * The portal returns one row per BMC per day with morning and evening cans/litres.
  */
 import { createHash } from 'node:crypto';
-import { r2, r3 } from './common';
+import { addDays, r2, r3 } from './common';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -19,6 +19,19 @@ export function eachDay(from: string, to: string): string[] {
 }
 
 export const MAX_SYNC_DAYS = 31;
+
+/**
+ * The past days the nightly catch-up reads again, because a BMC can upload to the portal days late. It covers the
+ * last MAX_SYNC_DAYS but never a unit's first day of data or anything before it: a unit's balances start there, so
+ * milk added earlier would change every opening balance after it. Null when there is nothing to re-read.
+ */
+export function catchUpRange(today: string, firstDay: string | null): { from: string; to: string } | null {
+  if (!firstDay) return null;
+  const oldest = addDays(today, -(MAX_SYNC_DAYS - 1));
+  const afterFirst = addDays(firstDay, 1);
+  const from = oldest > afterFirst ? oldest : afterFirst;
+  return from <= today ? { from, to: today } : null;
+}
 
 export function validateSyncRange(from: unknown, to: unknown, today: string): string | null {
   const re = /^\d{4}-\d{2}-\d{2}$/;
@@ -79,26 +92,27 @@ export function detailHash(r: DetailRow): string {
 /**
  * Splits incoming lines into new, changed and unchanged against what is stored (key -> id and hash).
  * Stored lines of a day the portal returned lines for, but missing from the new response, are `removed`.
- * A day with no incoming lines at all removes nothing (an empty or failed response must not wipe data).
+ * A BMC with no incoming lines at all for a day removes nothing (an empty or partial response must not wipe its milk).
  */
 export function planDetailUpsert(existing: Map<string, { id: number; row_hash: string; collection_date: string }>, incoming: DetailRow[]) {
   const inserts: DetailRow[] = [];
   const updates: Array<{ id: number; row: DetailRow }> = [];
   let unchanged = 0;
   const seen = new Set<string>();
-  const daysWithData = new Set<string>();
+  const bmcDaysWithData = new Set<string>();
+  const bmcDayOf = (key: string) => key.split('|', 2).join('|'); // bmc|date
   for (const r of incoming) {
     const k = detailKey(r);
     if (seen.has(k)) continue; // the portal repeated a line within one response
     seen.add(k);
-    daysWithData.add(r.collection_date);
+    bmcDaysWithData.add(bmcDayOf(k));
     const have = existing.get(k);
     if (!have) inserts.push(r);
     else if (have.row_hash !== detailHash(r)) updates.push({ id: have.id, row: r });
     else unchanged += 1;
   }
   const removed: Array<{ id: number; key: string }> = [];
-  for (const [key, have] of existing) if (!seen.has(key) && daysWithData.has(have.collection_date)) removed.push({ id: have.id, key });
+  for (const [key, have] of existing) if (!seen.has(key) && bmcDaysWithData.has(bmcDayOf(key))) removed.push({ id: have.id, key });
   return { inserts, updates, unchanged, removed };
 }
 

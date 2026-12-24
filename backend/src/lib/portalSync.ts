@@ -61,6 +61,14 @@ export interface SyncResult {
   unmatched: Array<{ code: string; name: string }>;
 }
 
+/** The first day the dairy unit has portal milk for, or null. */
+export async function firstMilkDay(dairyUnitId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('portal_milk_shifts').select('collection_date')
+    .eq('dairy_unit_id', dairyUnitId).order('collection_date', { ascending: true }).limit(1);
+  if (error) throw new Error(error.message);
+  return data?.[0]?.collection_date ? String(data[0].collection_date) : null;
+}
+
 export async function runMilkSync(dairyUnitId: string, userId: string | null, from: string, to: string): Promise<SyncResult> {
   // One sync at a time per dairy unit (a double click, or two people).
   const { data: busy, error: busyErr } = await supabase.from('portal_sync_runs').select('id')
@@ -137,9 +145,11 @@ export async function runMilkSync(dairyUnitId: string, userId: string | null, fr
       if (error) throw new Error(error.message);
     }
 
-    // The per-BMC shift totals are recalculated for every BMC and day the portal returned lines for.
+    // The per-BMC shift totals are recalculated only for the days where a line changed, so a long re-read rewrites little.
     if (plan.inserts.length || plan.updates.length || plan.removed.length) {
-      const touched = [...new Set(incoming.map((r) => r.collection_date))];
+      const touched = [...new Set([
+        ...plan.inserts.map((r) => r.collection_date), ...plan.updates.map((u) => u.row.collection_date), ...plan.removed.map((x) => x.key.split('|')[1]),
+      ])];
       const { data: all, error: allErr } = await fetchAllPages<Record<string, unknown>>((a, b) =>
         supabase.from('portal_milk_details')
           .select('bmc_code, bmc_name, collection_date, shift, society_code, society_name, cans, litres, fat, snf, kg_fat, kg_snf')

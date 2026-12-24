@@ -1,0 +1,25 @@
+name: Re-read late milk entries
+# Once a day (03:05 IST): reads the last 31 days from the portal again, so milk a BMC uploaded late still reaches the app.
+# The hourly sync only reads yesterday and today. Needs the repository secret CRON_SECRET.
+on:
+  schedule:
+    - cron: '35 21 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  catch-up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Call /cron/portal-sync with catchUp
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 600 --retry 2 --retry-delay 120 \
+            -X POST -H "x-cron-secret: $CRON_SECRET" -H "content-type: application/json" \
+            -d '{"catchUp":true}' https://aavin.onrender.com/cron/portal-sync -o result.json
+          cat result.json
+          # a unit that could not be synced is reported inside the answer: fail the run so it is noticed
+          ! grep -q '"error"' result.json

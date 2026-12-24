@@ -40,6 +40,24 @@ test('a second sync of the same data writes nothing; changed lines update; vanis
   assert.equal(planDetailUpsert(new Map(), [rows[0], rows[0]]).inserts.length, 1, 'a repeated line counts once');
 });
 
+test('a response that leaves out a BMC for a day removes none of that milk', async () => {
+  const { planDetailUpsert, detailHash, detailKey } = await core();
+  const line = (bmc_code, shift, society_code) => ({ bmc_code, bmc_name: bmc_code, collection_date: '2026-12-10', shift, society_code, society_name: society_code, cans: 1, litres: 40, fat: 4, snf: 8, kg_fat: 1.6, kg_snf: 3.2 });
+  const all = [line('1', 'M', 'a'), line('1', 'E', 'a'), line('2', 'M', 'a'), line('2', 'M', 'b')];
+  const stored = new Map(all.map((r, i) => [detailKey(r), { id: i + 1, row_hash: detailHash(r), collection_date: r.collection_date }]));
+  assert.deepEqual(planDetailUpsert(stored, [all[2], all[3]]).removed, [], 'BMC 1 missing');
+  assert.deepEqual(planDetailUpsert(stored, [all[0], all[1], all[2]]).removed.map((x) => x.id), [4], 'one society dropped from a returned BMC');
+});
+
+test('the nightly catch-up reads the last 31 days, after the first day of a unit', async () => {
+  const { catchUpRange, validateSyncRange } = await core();
+  assert.deepEqual(catchUpRange('2026-12-24', '2026-10-01'), { from: '2026-11-24', to: '2026-12-24' });
+  assert.equal(validateSyncRange('2026-11-24', '2026-12-24', '2026-12-24'), null);
+  assert.deepEqual(catchUpRange('2026-12-24', '2026-12-10'), { from: '2026-12-11', to: '2026-12-24' });
+  assert.equal(catchUpRange('2026-12-24', '2026-12-24'), null);
+  assert.equal(catchUpRange('2026-12-24', null), null);
+});
+
 test('shift totals use the litre-weighted fat and SNF, not a plain average of the percentages', async () => {
   const { normaliseDetailRows, summariseShifts } = await core();
   const { rows } = normaliseDetailRows(sample);
