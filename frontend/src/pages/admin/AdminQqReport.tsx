@@ -110,7 +110,7 @@ export default function AdminQqReport() {
         ['', 'TOTAL', '', '', '', ...NUMBERS.map(([k, , dp, totalled]) => (totalled ? formatNumber(total(k), dp) : ''))],
       ],
       redNegativeCols: [11, 12, 13],
-      footer: [...NOTE, '', `${' '.repeat(180)}DM(Dg)${' '.repeat(30)}AGM(Dg)`],
+      footer: [...NOTE, '', '', `${' '.repeat(40)}Lab Tech.${' '.repeat(120)}DM(QC)${' '.repeat(120)}M(QC)`],
       filename: `Q_and_Q_Report_${date}.pdf`,
     });
   };

@@ -20,8 +20,9 @@ test('Q & Q workbook: the sheet layout with difference and total formulas', asyn
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await buildQqWorkbook(buildQqRows(buildAckDays([line({})])), 'Namakkal', '2026-12-01'));
   const ws = wb.getWorksheet('1');
-  assert.equal(ws.getCell('A1').value, 'NAMAKKAL BMCs - TANKER Milk Quantity and Quality Report');
+  assert.equal(ws.getCell('A1').value, 'NAMAKKAL BMCs - Tanker Milk Acknowledged Quantity and Quality Report');
   assert.equal(ws.getCell('E4').value, 16824);
   assert.equal(ws.getCell('L4').value.formula, 'I4-F4');
   assert.equal(ws.getCell('F5').value.formula, 'SUM(F4:F4)');
+  assert.deepEqual(['B11', 'F11', 'L11'].map((a) => ws.getCell(a).value), ['Lab Tech.', 'DM(QC)', 'M(QC)']);
 });
