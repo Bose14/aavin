@@ -23,6 +23,9 @@ Whole Milk in the Delite stock is not typed. From the date of its opening (the o
 - Posting is atomic (`mfg_post_batch`, `mfg_post_doc`) and safe to repeat.
 - Production postings are also copied into the older quantity-only Daily Statement and Product Ledgers.
 
+## STG report
+`/production/stg` (`lib/stg.ts`, figures from `lib/stgStore.ts`) is the plant's STG sheet for one day: receipt and disposal of each product, worked with the sheet's own formulas. It keeps the sheet's hand-written parts on purpose: the separation adjustment (always +8.5 fat, +3 SNF kg, fixed in the formula and named on the line), +1 / -1 kg on the product totals, 1.0275 for the BMC fat and SNF %, and the Delite and STD whole milk rows taking each other's SNF. `tests/stg.test.mjs` checks the sheet of 01-09-2026. Lines the app has no entry for (butter, CBM) show as zero; water is what the batches used, with no stock.
+
 ## Vehicle trips (products out, products bought in)
 Screen: **Vehicle Trips**, in the Production and Gate dashboards only (`/production/vehicles`, `/gate/vehicles`; not Admin). Same list for both teams, different buttons. Tables `mfg_vehicle_trips` / `mfg_vehicle_trip_items`, rules in `lib/vehicleTrip.ts`, steps in `lib/vehicleTripStore.ts`, API `/vehicle-trips`.
 - **Dispatch** (our products go out): gate entry → **tare** (gate) → **loading** (production) → **gross** (gate) → **gate pass** (gate) → vehicle out (gate).
