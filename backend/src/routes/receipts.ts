@@ -85,7 +85,7 @@ router.get(['/procurement', '/procurement/xlsx'], async (req, res) => {
     const report = buildProcurement(shifts.data ?? [], settings.milk_density_kg_per_litre);
     const unitName = String(unit.data?.name ?? '');
     if (!excel) {
-      res.json({ title: `${unionName(unitName)} - ${PROCUREMENT_REPORT}`, ...report });
+      res.json({ heading: [unionName(unitName), PROCUREMENT_REPORT], ...report });
       return;
     }
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

@@ -41,8 +41,8 @@ export interface SheetReportConfig<R extends { name: string }> {
   noRows: { en: (from: string, to: string) => string; ta: (from: string, to: string) => string };
 }
 
-/** What the GET endpoint returns; `title` replaces the PDF title when given. */
-type SheetData<R> = { rows: R[]; total: R; title?: string };
+/** What the GET endpoint returns; `heading` is printed above the table, on screen and in the PDF. */
+type SheetData<R> = { rows: R[]; total: R; heading?: string[] };
 
 /**
  * Period report laid out like the Excel sheet: a month / week / custom period bar, Excel and PDF downloads,
@@ -109,7 +109,8 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
     try {
       const data = !tooLongToView && report ? report : await fetchReport();
       downloadTableAsPdf({
-        title: data.title ?? cfg.pdf.title,
+        title: cfg.pdf.title,
+        heading: data.heading,
         subtitle: `Period: ${ddmmyyyy(range.from)} to ${ddmmyyyy(range.to)}`,
         headers: cfg.pdf.headers,
         headerGroups: [{ label: '', span: cfg.labelColumns.length }, ...cfg.groups.map(([label, span]) => ({ label, span }))],
@@ -168,6 +169,12 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
         <p style={{ color: 'var(--text-muted)' }}>{ta ? cfg.noRows.ta(ddmmyyyy(range.from), ddmmyyyy(range.to)) : cfg.noRows.en(ddmmyyyy(range.from), ddmmyyyy(range.to))}</p>
       )}
       {!loading && notice && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{notice}</p>}
+
+      {hasRows && report?.heading && (
+        <div style={{ textAlign: 'center', fontWeight: 700, margin: '0 0 10px' }}>
+          {report.heading.map((line) => <div key={line}>{line}</div>)}
+        </div>
+      )}
 
       {hasRows && report && (
         <DataTable

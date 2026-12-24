@@ -32,6 +32,8 @@ export interface PdfTableInput {
   /** Column numbers (from 0) whose negative figures are printed in red. */
   redNegativeCols?: number[];
   filename: string;
+  /** Centred heading lines printed above the table in place of the one-line title. */
+  heading?: string[];
 }
 
 const isNumericCell = (v: string) => /^-?[\d,]+(\.\d+)?%?$/.test(v.trim());
@@ -86,7 +88,7 @@ export function buildTablePdfBuffer(input: Omit<PdfTableInput, 'filename'>): Uin
   const MARGIN_X = 20;
   const CONTENT_W = PAGE_W - MARGIN_X * 2;
   const ROW_H = 16;
-  const ROWS_PER_PAGE = Math.max(20, Math.floor((PAGE_H - 135) / ROW_H)) - (input.footer ? input.footer.length + 1 : 0);
+  const ROWS_PER_PAGE = Math.max(20, Math.floor((PAGE_H - 135) / ROW_H)) - (input.footer ? input.footer.length + 1 : 0) - (input.heading?.length ?? 0);
 
   const pageSpecs: Array<{ section: PdfTableSection; slice: (string | number | null | undefined)[][] }> = [];
   for (const rawSection of sections) {
@@ -136,9 +138,13 @@ export function buildTablePdfBuffer(input: Omit<PdfTableInput, 'filename'>): Uin
     // Excel-style clean bold sheet title row (no page counter or footer chrome)
     const titleText = section.title ? `${input.title} - ${section.title}` : input.title;
     cmds.push('0.06 0.09 0.16 rg');
-    drawText(MARGIN_X, PAGE_H - 32, 11.5, true, titleText);
-
     let y = PAGE_H - 48;
+    if (input.heading?.length) {
+      input.heading.forEach((line, i) => drawText((PAGE_W - approxWidth(line, 12.5, true)) / 2, PAGE_H - 32 - i * 17, 12.5, true, line));
+      y -= input.heading.length * 17 - 8;
+    } else {
+      drawText(MARGIN_X, PAGE_H - 32, 11.5, true, titleText);
+    }
     if (input.subtitle) {
       cmds.push('0.25 0.28 0.35 rg');
       drawText(MARGIN_X, y, 8.5, false, input.subtitle.slice(0, 180));
