@@ -2,10 +2,9 @@ import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 import { MfgError } from '../lib/mfgStore';
-import { cancelTrip, completeProduction, enterVehicle, listTrips, recordWeight, vehicleOut, type ItemBody } from '../lib/vehicleTripStore';
+import { cancelTrip, completeProduction, enterVehicle, listTrips, loadableProducts, recordWeight, vehicleOut, type ItemBody } from '../lib/vehicleTripStore';
 import { buildVehicleReportWorkbook, loadVehicleReport } from '../lib/vehicleReport';
 import { DATE_RE } from '../lib/common';
-import { listProducts } from '../lib/mfgProductStore';
 import { fail as sendFail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
 
@@ -23,9 +22,9 @@ const production = requireRole('production');
 router.get('/', gate, async (req, res) => {
   try { res.json(await listTrips(who(req).unit, { from: String(req.query.from ?? ''), to: String(req.query.to ?? ''), open: req.query.open === '1' })); } catch (err) { fail(res, req, err); }
 });
-// products a vehicle can carry (counted in Nos or KG), for the loading screen
+// products a vehicle can carry, for the loading screen: by tray count (pouches, milk) or by quantity (?direction=purchase for bought products)
 router.get('/products', production, async (req, res) => {
-  try { res.json((await listProducts(who(req).unit)).filter((p) => p.kind && p.is_active && p.unit.toLowerCase() !== 'l')); } catch (err) { fail(res, req, err); }
+  try { res.json(await loadableProducts(who(req).unit, req.query.direction === 'purchase' ? 'purchase' : 'dispatch')); } catch (err) { fail(res, req, err); }
 });
 // weighment report of a day: marketing (sachet) vehicles by shift and the raw milk tankers weighed in; Production only
 const reportDate = (req: import('express').Request) => { const d = String(req.query.date ?? ''); if (!DATE_RE.test(d)) throw new MfgError('Choose the date.'); return d; };

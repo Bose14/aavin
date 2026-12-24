@@ -27,3 +27,11 @@ export function netWeight(gross: number, tare: number): number {
   if (n <= 0) throw new Error('The gross weight must be more than the tare weight.');
   return n;
 }
+
+/** A marketing vehicle is loaded in trays (crates): one full tray (12 L of milk plus the tray itself) weighs 13.872 kg, as in the Vehicle Weighment sheet (nett = trays x 13.872; the empty crates are already on the vehicle at tare). */
+export const TRAY_LITRES = 12;
+export const TRAY_KG = 13.872;
+/** The gross weighment may differ from tare + loaded products by this much (KG) before a reason is needed. */
+export const GROSS_TOLERANCE_KG = 10;
+/** What the loaded trays weigh: the milk and the trays themselves. */
+export const trayWeightKg = (trays: number): number => Math.round(trays * TRAY_KG * 1000) / 1000;

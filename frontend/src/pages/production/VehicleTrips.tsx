@@ -72,7 +72,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     { key: 'type', header: 'Type', render: (r) => (r.direction === 'dispatch' ? 'Dispatch (out)' : 'Purchase (in)') },
     { key: 'party', header: 'Party', render: (r) => r.party ?? '-' },
     { key: 'items', header: 'Products', render: (r) => (r.items.length ? r.items.map((i) => `${i.product} ${n(i.qty, i.uom === 'nos' ? 0 : 1)} ${i.uom === 'nos' ? 'Nos' : 'KG'}`).join(', ') : '-') },
-    { key: 'crates', header: 'Crates', align: 'right', render: (r) => (r.crates == null ? '-' : n(r.crates)) },
+    { key: 'crates', header: 'Trays', align: 'right', render: (r) => ((r.trays_total || r.crates) ? n(r.trays_total || r.crates || 0) : '-') },
     { key: 'tkt', header: 'Slip no', render: (r) => r.ticket_no ?? '-' },
     { key: 'tare', header: 'Tare KG', render: (r) => (r.tare_kg == null ? '-' : n(r.tare_kg, 1)), align: 'right' },
     { key: 'gross', header: 'Gross KG', render: (r) => (r.gross_kg == null ? '-' : n(r.gross_kg, 1)), align: 'right' },

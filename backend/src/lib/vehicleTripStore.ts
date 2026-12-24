@@ -1,21 +1,27 @@
 import { supabase } from '../supabase';
-import { MfgError, assertDayOpen, audit } from './mfgStore';
+import { MfgError, assertDayOpen, audit, getSettings } from './mfgStore';
 import { stockBalances } from './mfgBatchStore';
+import { stockEntry } from './mfgBatch';
 import { weighmentTolerance } from './mfgPackStore';
 import { DATE_RE, num, r3, todayIst } from './common';
-import { firstWeight, netWeight, nextStep, secondWeight, stageAfter, stageBefore, type Direction, type Stage, type Step } from './vehicleTrip';
+import { GROSS_TOLERANCE_KG, TRAY_LITRES, firstWeight, netWeight, nextStep, secondWeight, stageAfter, stageBefore, trayWeightKg, type Direction, type Stage, type Step } from './vehicleTrip';
 import type { Row } from './json';
 
 const DIRECTIONS: Direction[] = ['dispatch', 'purchase'];
 const text = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max) || null;
 
-export interface TripItem { product_id: number; product: string; qty: number; uom: string }
+export interface TripItem { product_id: number; product: string; qty: number; uom: string; trays: number | null }
+/** What the loaded products weigh (trays of milk and pouches, products by KG): null when something loaded has no known weight. */
+export function loadedKg(items: TripItem[]): number | null {
+  if (items.length === 0 || !items.every((i) => i.trays != null || i.uom === 'kg')) return null;
+  return r3(trayWeightKg(items.reduce((a, i) => a + (i.trays ?? 0), 0)) + items.filter((i) => i.trays == null).reduce((a, i) => a + i.qty, 0));
+}
 const shape = (t: Row, items: TripItem[]) => ({
   id: Number(t.id), trip_no: String(t.trip_no), direction: String(t.direction), entry_date: String(t.entry_date), vehicle_no: String(t.vehicle_no), driver: (t.driver as string) ?? null,
   driver_phone: (t.driver_phone as string) ?? null, party: (t.party as string) ?? null, purpose: (t.purpose as string) ?? null, stage: String(t.stage),
   entered_at: t.entered_at as string, tare_kg: t.tare_kg == null ? null : num(t.tare_kg), tare_at: (t.tare_at as string) ?? null, gross_kg: t.gross_kg == null ? null : num(t.gross_kg), gross_at: (t.gross_at as string) ?? null,
   crates: t.crates == null ? null : Number(t.crates), ticket_no: (t.ticket_no as string) ?? null, signed_by: (t.signed_by as string) ?? null,
-  net_kg: t.net_kg == null ? null : num(t.net_kg), expected_kg: t.expected_kg == null ? null : num(t.expected_kg), diff_kg: t.diff_kg == null ? null : num(t.diff_kg), reason: (t.reason as string) ?? null,
+  loaded_kg: String(t.direction) === 'dispatch' ? loadedKg(items) : null, tolerance_kg: GROSS_TOLERANCE_KG, trays_total: items.reduce((a, i) => a + (i.trays ?? 0), 0), net_kg: t.net_kg == null ? null : num(t.net_kg), expected_kg: t.expected_kg == null ? null : num(t.expected_kg), diff_kg: t.diff_kg == null ? null : num(t.diff_kg), reason: (t.reason as string) ?? null,
   production_at: (t.production_at as string) ?? null, out_at: (t.out_at as string) ?? null, remarks: (t.remarks as string) ?? null,
   first_weight: firstWeight(String(t.direction) as Direction), next: nextStep(String(t.stage) as Stage), items,
 });
@@ -23,12 +29,12 @@ const shape = (t: Row, items: TripItem[]) => ({
 async function itemsOf(ids: number[]): Promise<Map<number, TripItem[]>> {
   const by = new Map<number, TripItem[]>();
   if (ids.length === 0) return by;
-  const { data, error } = await supabase.from('mfg_vehicle_trip_items').select('trip_id, product_id, qty, uom').in('trip_id', ids);
+  const { data, error } = await supabase.from('mfg_vehicle_trip_items').select('trip_id, product_id, qty, uom, trays').in('trip_id', ids);
   if (error) throw new Error(error.message);
   const pids = [...new Set((data ?? []).map((i) => Number(i.product_id)))];
   const { data: ps } = pids.length ? await supabase.from('production_products').select('id, name').in('id', pids) : { data: [] as Row[] };
   const name = new Map((ps ?? []).map((p) => [Number(p.id), String(p.name)]));
-  for (const i of data ?? []) { const k = Number(i.trip_id); by.set(k, [...(by.get(k) ?? []), { product_id: Number(i.product_id), product: name.get(Number(i.product_id)) ?? '', qty: num(i.qty), uom: String(i.uom) }]); }
+  for (const i of data ?? []) { const k = Number(i.trip_id); by.set(k, [...(by.get(k) ?? []), { product_id: Number(i.product_id), product: name.get(Number(i.product_id)) ?? '', qty: num(i.qty), uom: String(i.uom), trays: i.trays == null ? null : Number(i.trays) }]); }
   return by;
 }
 
@@ -105,11 +111,19 @@ export async function recordWeight(unit: string, userId: string, userName: strin
     const tare = kind === 'tare' ? kg : num(t.tare_kg); const gross = kind === 'gross' ? kg : num(t.gross_kg);
     try { patch.net_kg = netWeight(gross, tare); } catch (e) { throw new MfgError((e as Error).message); }
     const items = (await itemsOf([id])).get(id) ?? [];
-    if (items.length > 0 && items.every((i) => i.uom === 'kg')) {
+    const reason = text(body.reason, 200);
+    if (direction === 'dispatch') {
+      // tare + what is loaded (trays of milk or pouches, products by KG) should come to the gross weight, within 10 KG
+      const expected = loadedKg(items);
+      if (expected != null) {
+        patch.expected_kg = expected; patch.diff_kg = r3(num(patch.net_kg) - expected);
+        if (Math.abs(num(patch.diff_kg)) > GROSS_TOLERANCE_KG && !reason) throw new MfgError(`Gross weight differs from tare + loaded products by ${num(patch.diff_kg).toFixed(1)} KG (more than ${GROSS_TOLERANCE_KG} KG). Give the reason.`);
+        patch.reason = reason;
+      }
+    } else if (items.length > 0 && items.every((i) => i.uom === 'kg')) {
       const expected = r3(items.reduce((s, i) => s + i.qty, 0));
       patch.expected_kg = expected; patch.diff_kg = r3(num(patch.net_kg) - expected);
       const tol = await weighmentTolerance(unit);
-      const reason = text(body.reason, 200);
       if (tol != null && Math.abs(num(patch.diff_kg)) > tol && !reason) throw new MfgError(`The net weight differs from the loaded weight by ${num(patch.diff_kg).toFixed(1)} KG. Give the reason.`);
       patch.reason = reason;
     }
@@ -128,7 +142,30 @@ export async function recordWeight(unit: string, userId: string, userName: strin
   return { id, weight: kind, net_kg: patch.net_kg ?? null, ticket_no: ticket };
 }
 
-export interface ItemBody { product_id: unknown; qty: unknown }
+export interface ItemBody { product_id: unknown; qty?: unknown; trays?: unknown }
+export interface TrayProduct { id: number; name: string; unit: string; mode: 'tray' | 'qty'; per_tray: number | null; per_tray_unit: 'pouches' | 'L' | null; tray_kg: number | null }
+
+/**
+ * Products a vehicle can carry. Dispatch: pouch products (their pack template says how many pouches one tray holds: 24 of 500 ml, 60 of 200 ml)
+ * and milk products in litres (one tray = 12 L) are loaded by tray count; other products counted in Nos or KG by quantity.
+ */
+export async function loadableProducts(unit: string, direction: Direction): Promise<TrayProduct[]> {
+  const { data: prods, error } = await supabase.from('production_products').select('id, name, unit, kind, is_active, sort_order').eq('dairy_unit_id', unit).not('kind', 'is', null).eq('is_active', true).order('sort_order');
+  if (error) throw new Error(error.message);
+  const { data: tpls, error: te } = await supabase.from('mfg_pack_templates').select('pack_product_id, pouches_per_crate').eq('dairy_unit_id', unit);
+  if (te) throw new Error(te.message);
+  const perCrate = new Map((tpls ?? []).map((t) => [Number(t.pack_product_id), Number(t.pouches_per_crate)]));
+  const out: TrayProduct[] = [];
+  for (const p of prods ?? []) {
+    const unitOf = String(p.unit).toLowerCase();
+    const base = { id: Number(p.id), name: String(p.name), unit: String(p.unit) };
+    if (direction === 'dispatch' && perCrate.has(base.id) && perCrate.get(base.id)! > 0) out.push({ ...base, mode: 'tray', per_tray: perCrate.get(base.id)!, per_tray_unit: 'pouches', tray_kg: trayWeightKg(1) });
+    else if (direction === 'dispatch' && unitOf === 'l' && p.kind === 'milk_variant') out.push({ ...base, mode: 'tray', per_tray: TRAY_LITRES, per_tray_unit: 'L', tray_kg: trayWeightKg(1) });
+    else if (unitOf !== 'l') out.push({ ...base, mode: 'qty', per_tray: null, per_tray_unit: null, tray_kg: null });
+  }
+  return out;
+}
+
 /** Production step: what was loaded (dispatch) or received (purchase). Stock is posted here, out for dispatch and in for purchase. */
 export async function completeProduction(unit: string, userId: string, userName: string, id: number, body: { items?: ItemBody[]; date?: string; crates?: unknown }) {
   const t = await own(unit, id);
@@ -137,7 +174,7 @@ export async function completeProduction(unit: string, userId: string, userName:
   const date = DATE_RE.test(String(body.date ?? '')) ? String(body.date) : todayIst();
   await assertDayOpen(unit, date);
   const raw = body.items ?? [];
-  const crates = body.crates == null || body.crates === '' ? null : Number(body.crates);
+  let crates = body.crates == null || body.crates === '' ? null : Number(body.crates);
   if (crates != null && (!Number.isInteger(crates) || crates < 0)) throw new MfgError('The number of crates must be a whole number.');
   if (raw.length === 0 && !(crates != null && crates > 0)) throw new MfgError(direction === 'dispatch' ? 'Add what was loaded, or the number of crates.' : 'Add what was received.');
   const ids = raw.map((i) => Number(i.product_id));
@@ -145,26 +182,39 @@ export async function completeProduction(unit: string, userId: string, userName:
   const { data: prods, error } = await supabase.from('production_products').select('id, name, unit, kind, is_active').eq('dairy_unit_id', unit).in('id', ids);
   if (error) throw new Error(error.message);
   const by = new Map((prods ?? []).map((p) => [Number(p.id), p]));
+  const loadable = new Map((await loadableProducts(unit, direction)).map((p) => [p.id, p]));
   const items = raw.map((i) => {
     const p = by.get(Number(i.product_id));
     if (!p || !p.kind) throw new MfgError('Choose a product that is tracked in stock.');
     if (!p.is_active) throw new MfgError(`${p.name} is switched off for this unit. Turn it on in Products first.`);
     const unitOf = String(p.unit).toLowerCase();
-    if (unitOf === 'l') throw new MfgError(`${p.name} is counted in litres. Milk is sent through Transfer to Other Dairy; here use products counted in Nos or KG.`);
+    const lp = loadable.get(Number(p.id));
+    if (!lp) throw new MfgError(unitOf === 'l' ? `${p.name} is counted in litres. Milk is sent through Transfer to Other Dairy; here use products counted in Nos or KG.` : `${p.name} cannot be loaded on a vehicle.`);
+    if (lp.mode === 'tray') {
+      const trays = num(i.trays);
+      if (!(trays > 0) || trays !== Math.round(trays)) throw new MfgError(`Enter the number of trays of ${p.name} (a whole number).`);
+      const qty = r3(trays * (lp.per_tray as number));
+      return { product_id: Number(p.id), name: String(p.name), qty, uom: lp.per_tray_unit === 'L' ? 'l' : 'nos', trays };
+    }
     const qty = num(i.qty);
     if (!(qty > 0)) throw new MfgError(`Enter the quantity of ${p.name}.`);
     if (unitOf === 'nos' && qty !== Math.round(qty)) throw new MfgError(`${p.name} is counted in whole Nos.`);
-    return { product_id: Number(p.id), name: String(p.name), qty, uom: unitOf === 'nos' ? 'nos' : 'kg' };
+    return { product_id: Number(p.id), name: String(p.name), qty, uom: unitOf === 'nos' ? 'nos' : 'kg', trays: null as number | null };
   });
+  // the crates of a marketing vehicle are its trays
+  if (crates == null && items.some((i) => i.trays != null)) crates = items.reduce((a, i) => a + (i.trays ?? 0), 0);
   const sign = direction === 'dispatch' ? -1 : 1;
+  const { data: st } = await supabase.from('mfg_settings').select('allow_negative_stock').eq('dairy_unit_id', unit).maybeSingle();
+  const check = direction === 'dispatch' && !st?.allow_negative_stock;
+  // the stock is read only when it is needed: to check the quantity, or for the fat and SNF milk leaves with
+  const bal = check || items.some((i) => i.uom === 'l') ? await stockBalances(unit) : [];
+  const settings = await getSettings(unit);
   if (direction === 'dispatch') {
-    const { data: st } = await supabase.from('mfg_settings').select('allow_negative_stock').eq('dairy_unit_id', unit).maybeSingle();
-    if (!st?.allow_negative_stock) {
-      const bal = await stockBalances(unit);
+    if (check) {
       for (const i of items) {
         const b = bal.find((r) => r.product_id === i.product_id);
-        const have = i.uom === 'nos' ? b?.qty_nos ?? 0 : b?.qty_kg ?? 0;
-        if (have - i.qty < -0.001) throw new MfgError(`Not enough ${i.name} in stock (${Math.round(have)} ${i.uom === 'nos' ? 'Nos' : 'KG'} available).`);
+        const have = i.uom === 'nos' ? b?.qty_nos ?? 0 : i.uom === 'l' ? b?.qty_l ?? 0 : b?.qty_kg ?? 0;
+        if (have - i.qty < -0.001) throw new MfgError(`Not enough ${i.name} in stock (${Math.round(have)} ${i.uom === 'nos' ? 'Nos' : i.uom === 'l' ? 'Lit' : 'KG'} available).`);
       }
     }
   }
@@ -174,14 +224,20 @@ export async function completeProduction(unit: string, userId: string, userName:
   if ((claimed ?? []).length === 0) throw new MfgError('This trip was just changed by someone else. Refresh and try again.');
   try {
     if (items.length > 0) {
-    const { error: ie } = await supabase.from('mfg_vehicle_trip_items').insert(items.map((i) => ({ trip_id: id, product_id: i.product_id, qty: i.qty, uom: i.uom })));
-    if (ie) throw new Error(ie.message);
-    const ledger = items.map((i) => ({
-      dairy_unit_id: unit, entry_date: date, product_id: i.product_id, qty_kg: i.uom === 'kg' ? sign * i.qty : 0, kg_fat: 0, kg_snf: 0, qty_l: null, qty_nos: i.uom === 'nos' ? sign * i.qty : 0,
-      movement_type: direction === 'dispatch' ? 'DISPATCH' : 'RECEIPT', doc_type: 'vehicle_trip', doc_id: id, note: `${t.trip_no} ${t.vehicle_no}`, created_by: Number(userId),
-    }));
-    const { error: le } = await supabase.from('mfg_stock_ledger').insert(ledger);
-    if (le) throw new Error(le.message);
+      const { error: ie } = await supabase.from('mfg_vehicle_trip_items').insert(items.map((i) => ({ trip_id: id, product_id: i.product_id, qty: i.qty, uom: i.uom, trays: i.trays })));
+      if (ie) throw new Error(ie.message);
+      const ledger = items.map((i) => {
+        const base = { dairy_unit_id: unit, entry_date: date, product_id: i.product_id, movement_type: direction === 'dispatch' ? 'DISPATCH' : 'RECEIPT', doc_type: 'vehicle_trip', doc_id: id, note: `${t.trip_no} ${t.vehicle_no}`, created_by: Number(userId) };
+        if (i.uom === 'l') {
+          // milk leaves at the fat and SNF of what is in stock, so the percentages of the rest do not change
+          const b = bal.find((r) => r.product_id === i.product_id);
+          const e = stockEntry('L', i.qty, b?.fat_pct ?? 0, b?.snf_pct ?? 0, direction === 'dispatch' ? 'out' : 'in', settings);
+          return { ...base, qty_kg: e.qty_kg, kg_fat: e.kg_fat, kg_snf: e.kg_snf, qty_l: e.qty_l, qty_nos: 0 };
+        }
+        return { ...base, qty_kg: i.uom === 'kg' ? sign * i.qty : 0, kg_fat: 0, kg_snf: 0, qty_l: null, qty_nos: i.uom === 'nos' ? sign * i.qty : 0 };
+      });
+      const { error: le } = await supabase.from('mfg_stock_ledger').insert(ledger);
+      if (le) throw new Error(le.message);
     }
   } catch (e) {
     await supabase.from('mfg_vehicle_trip_items').delete().eq('trip_id', id);
