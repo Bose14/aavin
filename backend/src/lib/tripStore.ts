@@ -13,7 +13,7 @@ import { supabase } from '../supabase';
 import { idLookup } from './ids';
 import type { PlantTeam, StageRecordItem, TankerStageKey } from './tankerJourney';
 import { at } from './json';
-import { DateRangeError, isIsoDate } from './common';
+import { DateRangeError, isIsoDate, type MilkMode } from './common';
 import type { Row } from './json';
 
 // ---------------------------------------------------------------------------
@@ -961,6 +961,15 @@ export async function setTripDestination(dairyUnitId: string, tripId: string, de
   if (!destinationId) return;
   let q = supabase.from('tanker_trips').update({ destination_id: destinationId }).eq('id', tripId).eq('dairy_unit_id', dairyUnitId);
   if (onlyIfEmpty) q = q.is('destination_id', null);
+  const { error } = await q;
+  if (error) throw new Error(error.message);
+}
+
+/** Puts the mode of milk on the trip of a despatch note. With onlyIfEmpty an earlier BMC's choice stays. */
+export async function setTripMilkMode(dairyUnitId: string, tripId: string, mode: MilkMode | null, onlyIfEmpty = false): Promise<void> {
+  if (!mode) return;
+  let q = supabase.from('tanker_trips').update({ milk_mode: mode }).eq('id', tripId).eq('dairy_unit_id', dairyUnitId);
+  if (onlyIfEmpty) q = q.is('milk_mode', null);
   const { error } = await q;
   if (error) throw new Error(error.message);
 }

@@ -2,7 +2,7 @@
 import { supabase } from '../supabase';
 import { planDispatchEdit, type LoadingRecord } from './dispatchEdit';
 import { planReceipt, planReceiptLines, receiptTimeDiff, type ReceiptBody, type ReceiptLineInput } from './receiptEntry';
-import { r2 } from './common';
+import { r2, milkMode } from './common';
 import {
   CorrectionError, assertCellsOnTanker, findTanker, istTimestamp, milkTypeToLabel, resolveDestinationId, updateStageData,
   type LegacyTripRow,
@@ -20,7 +20,7 @@ async function loadingsOf(tripId: string): Promise<LoadingRecord[]> {
 
 async function tripRecord(dairyUnitId: string, tripId: string) {
   const { data, error } = await supabase.from('tanker_trips')
-    .select('id, tanker_id, cells, capacity_litres, status, trip_date, route_name, driver_name, driver_phone, destination_id, entered_at, exited_at')
+    .select('id, tanker_id, cells, capacity_litres, status, trip_date, route_name, driver_name, driver_phone, destination_id, milk_mode, entered_at, exited_at')
     .eq('id', tripId).eq('dairy_unit_id', dairyUnitId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new CorrectionError('Tanker trip not found');
@@ -69,11 +69,12 @@ export async function readDispatchForm(dairyUnitId: string, row: LegacyTripRow, 
     vehicle_status: String(arrival?.vehicle_status ?? ''),
     delay_reason: String(arrival?.delay_reason ?? ''),
     destination_id: trip.destination_id != null ? String(trip.destination_id) : '',
+    milk_mode: trip.milk_mode ?? '',
     lines: [...lines.values()],
   };
 }
 
-export type DispatchEditBody = ReceiptBody & { destination_id?: unknown; unchanged?: unknown };
+export type DispatchEditBody = ReceiptBody & { destination_id?: unknown; milk_mode?: unknown; unchanged?: unknown };
 
 /**
  * Validates the edited note and writes it over the trip. Everything is checked before the first write; the
@@ -178,6 +179,7 @@ export async function saveDispatchEdit(input: {
     driver_name: plan.driver_name,
     driver_phone: plan.driver_phone,
     ...(destinationId ? { destination_id: destinationId } : {}),
+    ...(milkMode(body.milk_mode) ? { milk_mode: milkMode(body.milk_mode) } : {}),
     ...(arrival ? { entered_at: istTimestamp(plan.entry_date, plan.entry_time) } : {}),
   }).eq('id', tripId).eq('dairy_unit_id', dairyUnitId);
   if (tripErr) throw new Error(tripErr.message);

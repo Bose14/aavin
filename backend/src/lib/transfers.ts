@@ -1,4 +1,4 @@
-import { DATE_RE, r3 } from './common';
+import { DATE_RE, milkMode, r3, type MilkMode } from './common';
 /**
  * Transfers of milk / products from this dairy to another dairy. Pure helpers: no database access.
  */
@@ -9,6 +9,7 @@ export interface TransferInput {
   sent_qty: number; sent_fat_pct: number | null; sent_snf_pct: number | null; remarks: string | null;
   /** Despatch note details; left out of the object when the form did not send them (so an edit keeps what is stored). */
   cells?: TransferCell[] | null;
+  milk_mode?: MilkMode | null;
   transporter?: string | null; vehicle_status?: 'Approved' | 'Alternate' | null;
   empty_arrival_at?: string | null; expected_delivery_at?: string | null;
   top_seal_no?: string | null; door_seal_no?: string | null;
@@ -105,6 +106,7 @@ export function validateTransfer(body: Record<string, unknown>): { error?: strin
   if (arrival.error || expected.error) return { error: arrival.error || expected.error };
   const status = clean(body.vehicle_status);
   if (status && status !== 'Approved' && status !== 'Alternate') return { error: 'Vehicle must be Approved or Alternate.' };
+  if (clean(body.milk_mode) && !milkMode(body.milk_mode)) return { error: 'Unknown mode of milk.' };
   const text = (key: string, upper = false): Record<string, string | null> => {
     if (body[key] === undefined) return {};
     const v = clean(body[key]);
@@ -113,6 +115,7 @@ export function validateTransfer(body: Record<string, unknown>): { error?: strin
   return {
     value: {
       ...(cellsOut ? { cells: cellsOut } : {}),
+      ...(body.milk_mode !== undefined ? { milk_mode: milkMode(body.milk_mode) } : {}),
       ...(arrival.value !== undefined ? { empty_arrival_at: arrival.value } : {}),
       ...(expected.value !== undefined ? { expected_delivery_at: expected.value } : {}),
       ...(body.vehicle_status !== undefined ? { vehicle_status: (status as 'Approved' | 'Alternate' | null) ?? null } : {}),
