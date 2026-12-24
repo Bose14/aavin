@@ -95,7 +95,7 @@ export async function clearReceipt(dairyUnitId: string, id: number) {
   if (!(await getOne(dairyUnitId, id))) return null;
   const { error } = await supabase.from('dairy_transfers').update({
     status: 'in_transit', received_at: null, received_qty: null, received_fat_pct: null, received_snf_pct: null,
-    received_gross_kg: null, received_tare_kg: null, received_ref: null, updated_at: new Date().toISOString(),
+    received_gross_kg: null, received_tare_kg: null, received_ref: null, received_cells: null, updated_at: new Date().toISOString(),
   }).eq('id', id).eq('dairy_unit_id', dairyUnitId);
   if (error) throw new Error(error.message);
   return getOne(dairyUnitId, id);

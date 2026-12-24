@@ -133,6 +133,8 @@ export interface ReceiptInput {
   status: 'received' | 'rejected'; received_at: string | null; received_qty: number | null;
   received_fat_pct: number | null; received_snf_pct: number | null;
   received_gross_kg: number | null; received_tare_kg: number | null; received_ref: string | null; remarks: string | null;
+  /** Compartment-wise receipt; the quantity, fat and SNF above come from it. */
+  received_cells?: TransferCell[] | null;
 }
 
 export function validateReceipt(body: Record<string, unknown>): { error?: string; value?: ReceiptInput } {
@@ -143,12 +145,18 @@ export function validateReceipt(body: Record<string, unknown>): { error?: string
     if (!Number.isFinite(n) || n < 0) return { value: null, error: `Enter a valid ${label}.` };
     return { value: n };
   };
-  const qty = num(body.received_qty, 'quantity received');
+  // with a compartment breakdown the received totals come from it (a rejected tanker may have none)
+  let cells: ReturnType<typeof validateTransferCells> | null = null;
+  if (Array.isArray(body.received_cells) && body.received_cells.length > 0) {
+    cells = validateTransferCells(body.received_cells);
+    if (cells.error) return { error: cells.error };
+  }
+  const qty = cells ? { value: cells.qty as number, error: undefined } : num(body.received_qty, 'quantity received');
   if (qty.error) return { error: qty.error };
   if (status === 'received' && (qty.value == null || qty.value <= 0)) return { error: 'Enter the quantity the other dairy received.' };
-  const fat = pct(body.received_fat_pct, 'fat %');
+  const fat = cells ? { value: cells.fat ?? null, error: undefined } : pct(body.received_fat_pct, 'fat %');
   if (fat.error) return { error: fat.error };
-  const snf = pct(body.received_snf_pct, 'SNF %');
+  const snf = cells ? { value: cells.snf ?? null, error: undefined } : pct(body.received_snf_pct, 'SNF %');
   if (snf.error) return { error: snf.error };
   const gross = num(body.received_gross_kg, 'gross weight');
   if (gross.error) return { error: gross.error };
@@ -162,6 +170,7 @@ export function validateReceipt(body: Record<string, unknown>): { error?: string
       status, received_at: at, received_qty: status === 'rejected' ? (qty.value ?? 0) : qty.value,
       received_fat_pct: fat.value, received_snf_pct: snf.value, received_gross_kg: gross.value, received_tare_kg: tare.value,
       received_ref: clean(body.received_ref), remarks: clean(body.remarks),
+      ...(body.received_cells !== undefined ? { received_cells: cells?.cells ?? null } : {}),
     },
   };
 }
