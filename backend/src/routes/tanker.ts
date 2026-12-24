@@ -49,6 +49,7 @@ import {
   bmcDispatchNote,
   resolveDestinationId,
   setTripDestination,
+  setTripMilkMode,
 } from '../lib/tripStore';
 import { getNextGatePassNo, peekNextGatePassNo } from '../lib/gatePassStore';
 import { supabase } from '../supabase';
@@ -59,7 +60,7 @@ import { bmcFilter } from '../middleware/scope';
 import { at } from '../lib/json';
 import { fail } from '../lib/http';
 import { autoCompleteQcForTrip } from '../lib/autoQc';
-import { DateRangeError, dateRange } from '../lib/common';
+import { DateRangeError, dateRange, milkMode } from '../lib/common';
 
 const router = Router();
 router.use(authMiddleware);
@@ -976,6 +977,7 @@ router.post('/receipt', requireRole('admin', 'gate'), async (req, res) => {
       clientRequestId: req.body?.client_request_id ? String(req.body.client_request_id) : null,
     });
     await setTripDestination(dairyUnitId, tripId, destinationId);
+    await setTripMilkMode(dairyUnitId, tripId, milkMode(req.body?.milk_mode));
 
     await writeAuditLog({
       dairy_unit_id: dairyUnitId,
@@ -1035,6 +1037,7 @@ router.post('/bmc-dispatch', requireRole('bmc'), async (req, res) => {
       clientRequestId: b.client_request_id ? String(b.client_request_id) : null,
     });
     await setTripDestination(dairyUnitId, tripId, destinationId, true); // the first BMC on the tanker chooses it
+    await setTripMilkMode(dairyUnitId, tripId, milkMode(b.milk_mode), true);
     await writeAuditLog({
       dairy_unit_id: dairyUnitId,
       bmc_id: String(bmcId),

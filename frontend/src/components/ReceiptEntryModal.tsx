@@ -8,6 +8,7 @@ import SearchSelect from './SearchSelect';
 import InlineCreateTanker from './InlineCreateTanker';
 import InlineAddDestination from './InlineAddDestination';
 import { toOptions } from '../lib/searchOptions';
+import { MILK_MODES } from '../lib/milkMode';
 
 interface TankerOption {
   id: string;
@@ -37,7 +38,7 @@ interface StoredNote {
   tanker_number: string; cells: Array<{ cell_key: string }>; capacity_litres: number; route_name: string;
   driver_name: string; driver_phone: string; dispatch_date: string; dispatch_time: string; has_arrival: boolean;
   entry_date: string; entry_time: string; outlet_seal_no: string; milk_type: string; vehicle_status: string;
-  delay_reason: string; destination_id: string;
+  delay_reason: string; destination_id: string; milk_mode: string;
   lines: Array<{ bmc_id: string; dc_number: string; advice_no: string; cells: StoredCell[] }>;
 }
 const str = (v: unknown) => (v == null ? '' : String(v));
@@ -122,6 +123,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
   const [outletSeal, setOutletSeal] = useState('');
   const [chosenRoute, setChosenRoute] = useState('');
   const [milkType, setMilkType] = useState(MILK_TYPES[0]);
+  const [milkMode, setMilkMode] = useState('');
   const [vehicleStatus, setVehicleStatus] = useState('');
   const [delayReason, setDelayReason] = useState('');
   const [lines, setLines] = useState<LineForm[]>(() => [{ ...blankLine(), bmc_id: isBmc ? (profile?.bmc_id ?? '') : '' }]);
@@ -168,6 +170,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
     setOutletSeal(n.outlet_seal_no);
     setChosenRoute(n.route_name);
     setMilkType(n.milk_type);
+    setMilkMode(n.milk_mode);
     setVehicleStatus(n.vehicle_status);
     setDelayReason(n.delay_reason);
     setDestinationId(n.destination_id);
@@ -272,6 +275,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
       ...(isBmc ? {} : { entry_date: entryDate, entry_time: to12h(entryTime) }),
       outlet_seal_no: outletSeal,
       milk_type: milkType,
+      milk_mode: milkMode,
       destination_id: destinationId || null,
       vehicle_status: vehicleStatus,
       delay_reason: delayReason,
@@ -361,6 +365,11 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
                 )}
                 <div><label style={label}>Type of milk</label>
                   <select style={input} value={milkType} onChange={(e) => setMilkType(e.target.value)}>{[...new Set([...MILK_TYPES, milkType])].map((m) => <option key={m}>{m}</option>)}</select>
+                </div>
+                <div><label style={label}>Mode of milk{isEdit ? '' : ' *'}</label>
+                  <select style={input} value={milkMode} onChange={(e) => setMilkMode(e.target.value)} required={!isEdit}>
+                    <option value="">Select…</option>{MILK_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                  </select>
                 </div>
               </div>
 

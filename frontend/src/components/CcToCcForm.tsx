@@ -7,6 +7,7 @@ import InlineCreateTanker from './InlineCreateTanker';
 import InlineAddDestination from './InlineAddDestination';
 import InlineAddProduct from './InlineAddProduct';
 import { toOptions } from '../lib/searchOptions';
+import { MILK_MODES } from '../lib/milkMode';
 
 interface Product { id: number; code: string; name: string; unit: string }
 interface Destination { id: string; code: string; name: string }
@@ -44,6 +45,7 @@ export interface SavedDispatch {
   driver_name: string | null; driver_phone?: string | null; seal_number?: string | null; door_seal_no?: string | null;
   sealed_by?: string | null; tested_by?: string | null; incharge_name?: string | null; remarks?: string | null;
   sent_qty: number; sent_fat_pct: number | null; sent_snf_pct: number | null;
+  milk_mode?: string | null;
   cells?: Array<{ cell_key: string; quantity_litres: number; fat_pct: number | null; snf_pct: number | null; cob: CellRow['cob'] | null; temperature: number | null; mbrt: string | null; seal_no: string | null }> | null;
 }
 const savedRows = (t: SavedDispatch): CellRow[] => (t.cells?.length
@@ -67,7 +69,7 @@ export default function CcToCcForm({ onClose, onSuccess, edit }: { onClose: () =
   const [f, setF] = useState<Record<string, string>>({
     product_id: '', destination_id: '', dc_number: '', transfer_date: getLocalTodayIso(), sent_at: localNow(),
     empty_arrival_at: '', expected_delivery_at: '', vehicle_number: '', transporter: '', vehicle_status: '',
-    driver_name: '', driver_phone: '', door_seal_no: '', sealed_by: '', tested_by: '', incharge_name: '', remarks: '',
+    driver_name: '', driver_phone: '', milk_mode: '', door_seal_no: '', sealed_by: '', tested_by: '', incharge_name: '', remarks: '',
   });
   const [rows, setRows] = useState<CellRow[]>([blankRow('FC')]);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -103,7 +105,7 @@ export default function CcToCcForm({ onClose, onSuccess, edit }: { onClose: () =
           setF({
             product_id: str(edit.product_id), destination_id: str(edit.destination_id), dc_number: str(edit.dc_number), transfer_date: edit.transfer_date, sent_at: local(edit.sent_at),
             empty_arrival_at: local(edit.empty_arrival_at), expected_delivery_at: local(edit.expected_delivery_at), vehicle_number: edit.vehicle_number,
-            transporter: str(edit.transporter), vehicle_status: str(edit.vehicle_status), driver_name: str(edit.driver_name), driver_phone: str(edit.driver_phone),
+            transporter: str(edit.transporter), vehicle_status: str(edit.vehicle_status), driver_name: str(edit.driver_name), driver_phone: str(edit.driver_phone), milk_mode: str(edit.milk_mode),
             door_seal_no: str(edit.door_seal_no), sealed_by: str(edit.sealed_by), tested_by: str(edit.tested_by), incharge_name: str(edit.incharge_name), remarks: str(edit.remarks),
           });
           setRows(savedRows(edit));
@@ -178,6 +180,11 @@ export default function CcToCcForm({ onClose, onSuccess, edit }: { onClose: () =
         <div><label style={label}>Product * <InlineAddProduct onCreated={(p) => { setProducts((l) => [...l, p]); set('product_id', String(p.id)); }} /></label>
           <SearchSelect value={f.product_id} onChange={(v) => set('product_id', v)} required placeholder="Select product…"
             options={toOptions(products, (p) => String(p.id), (p) => `${DISPATCH_NAME[p.code] ?? p.name} (${p.unit})`)} />
+        </div>
+        <div><label style={label}>Mode of milk *</label>
+          <select style={input} value={f.milk_mode} onChange={(e) => set('milk_mode', e.target.value)} required>
+            <option value="">Select…</option>{MILK_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </select>
         </div>
         <div><label style={label}>Date of dispatch *</label><input style={input} type="date" value={f.transfer_date} onChange={(e) => set('transfer_date', e.target.value)} required /></div>
         <div><label style={label}>Time of dispatch *</label><input style={input} type="datetime-local" value={f.sent_at} onChange={(e) => set('sent_at', e.target.value)} required /></div>

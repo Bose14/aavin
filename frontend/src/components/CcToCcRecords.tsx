@@ -6,6 +6,7 @@ import ReceiptEntryModal from './ReceiptEntryModal';
 import type { SavedDispatch } from './CcToCcForm';
 import { DataTable } from './DataTable';
 import type { DataColumn } from './DataTable';
+import { milkModeLabel } from '../lib/milkMode';
 
 type Transfer = SavedDispatch & {
   product_name: string; unit: string; destination_name: string; destination_code: string;
@@ -66,6 +67,7 @@ export default function CcToCcRecords({ reloadKey = 0 }: { reloadKey?: number })
     { key: 'driver', header: 'Driver', render: (r) => r.driver_name ?? '' },
     { key: 'to', header: 'To (CC / dairy)', render: (r) => `${r.destination_name} (${r.destination_code})`, sortValue: (r) => r.destination_name },
     { key: 'product', header: 'Product', render: (r) => r.product_name, sortValue: (r) => r.product_name },
+    { key: 'mode', header: 'Mode of milk', render: (r) => milkModeLabel(r.milk_mode), sortValue: (r) => milkModeLabel(r.milk_mode) },
     { key: 'sent', header: 'Sent', align: 'right', render: (r) => `${f(r.sent_qty)} ${r.unit}`, sortValue: (r) => r.sent_qty },
     { key: 'fat', header: 'Fat %', align: 'right', render: (r) => f(r.sent_fat_pct, 2), sortValue: (r) => r.sent_fat_pct ?? 0 },
     { key: 'snf', header: 'SNF %', align: 'right', render: (r) => f(r.sent_snf_pct, 2), sortValue: (r) => r.sent_snf_pct ?? 0 },

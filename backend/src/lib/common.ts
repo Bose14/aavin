@@ -58,3 +58,8 @@ export function dateRange(from: unknown, to: unknown, opts: { today?: string; de
   if (days > maxDays) throw new DateRangeError(`Choose at most ${maxDays} days at a time.`);
   return { from: start, to: t };
 }
+
+/** Why the milk leaves, as chosen on the despatch forms. */
+export const MILK_MODES = ['sales', 'conversion', 'own_use'] as const;
+export type MilkMode = typeof MILK_MODES[number];
+export const milkMode = (v: unknown): MilkMode | null => MILK_MODES.find((m) => m === v) ?? null;
