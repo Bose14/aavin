@@ -8,7 +8,7 @@ import type { AckDay, AckInput, AckRow } from './milkAck';
 import { listTransfers } from './transferStore';
 import { listDestinations } from './tripStore';
 import { transfersToAckInputs } from './transferAck';
-import { ddmmyyyy, one } from './common';
+import { ddmmyyyy, milkModeLabel, one } from './common';
 import type { AckLoadingRow, AckNearRow, AckStageRow, AckTripRow, MilkAckHistoryRow } from './rows';
 
 const num = (v: unknown) => (v == null ? 0 : Number(v));
@@ -110,7 +110,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string,
         fetchAllPages<AckLoadingRow>((a, b) =>
           supabase
             .from('trip_loadings')
-            .select('id, trip_id, bmc_id, dc_number, advice_no, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, route_name, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
+            .select('id, trip_id, bmc_id, dc_number, advice_no, shift, milk_type, quantity_litres, fat_pct, snf_pct, bmcs(name, team_name, kind, cc_code, route_name), tanker_trips!inner(trip_date, route_name, milk_mode, dairy_unit_id, status, dairy_destinations(code), tankers(vehicle_number, route_name, dairy_destinations(code)))')
             .in('trip_id', ids)
             .order('id')
             .range(a, b) as never,
@@ -161,6 +161,7 @@ export async function loadAckDays(dairyUnitId: string, from: string, to: string,
       kind: String(bmc?.kind ?? 'BMC'),
       route: isCc ? '' : String(trip?.route_name || firstBmcOfTrip.get(String(l.trip_id)) || ''),
       milk_type: String(l.milk_type ?? 'RCM'),
+      milk_mode: milkModeLabel(trip?.milk_mode),
       team: String(bmc?.team_name ?? ''),
       code: bmc?.cc_code != null ? Number(bmc.cc_code) : null,
       name: String(bmc?.name ?? '').toUpperCase(),
@@ -237,6 +238,7 @@ const COLS: Col[] = [
   { header: 'BMC/CC', width: 7, get: (r) => r.kind },
   { header: 'NAME OF THE ROUTE', width: 26, get: (r) => r.route },
   { header: 'TYPE OF MILK', width: 8, get: (r) => r.milk_type },
+  { header: 'MODE OF MILK', width: 11, get: (r) => r.milk_mode },
   { header: 'NAME OF THE TEAM', width: 9, get: (r) => r.team },
   { header: 'BMC/CC-CODE', width: 8, get: (r) => r.code },
   { header: 'NAME OF THE BMC/CC', width: 26, get: (r) => r.name },
@@ -348,7 +350,7 @@ export async function buildAckWorkbook(days: AckDay[], title: string, sheetName:
       }
     }
   }
-  ws.views = [{ state: 'frozen', ySplit: 2, xSplit: 8 }];
+  ws.views = [{ state: 'frozen', ySplit: 2, xSplit: 9 }];
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
