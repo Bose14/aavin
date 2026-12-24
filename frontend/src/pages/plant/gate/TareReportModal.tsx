@@ -30,6 +30,7 @@ export function TareReportModal({ s }: { s: GateOperationsState }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', fontSize: '0.85rem', marginBottom: '1rem' }}>
               <div><strong>Vehicle No:</strong> {tareVehicleNo || activeTanker?.tanker_number || '—'}</div>
               <div><strong>DC Number:</strong> #{tareDcNo || activeTanker?.dc_number || '—'}</div>
+              <div><strong>Destination:</strong> {activeTanker?.destination_name || '—'}</div>
               <div><strong>Tare Date:</strong> {tareDate}</div>
               <div><strong>Tare Time:</strong> {tareTime} {tareAmPm}</div>
               <div><strong>Dispatch Weight:</strong> {tareDispatchWeightKg ? `${Number(tareDispatchWeightKg).toLocaleString('en-IN')} kg` : '—'}</div>

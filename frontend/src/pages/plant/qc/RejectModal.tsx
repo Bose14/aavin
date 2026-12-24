@@ -12,7 +12,7 @@ export function RejectModal({ s }: { s: QCLabState }) {
               Confirm Tanker Milk Rejection
             </h3>
             <p style={{ fontSize: '0.88rem', color: '#475569', marginBottom: '1rem' }}>
-              Are you sure you want to REJECT Tanker <strong>{activeTanker.tanker_number}</strong>? This tanker will be blocked from unloading bay and rerouted directly to weighbridge for Tare weighing and departure.
+              Are you sure you want to REJECT Tanker <strong>{activeTanker.tanker_number}</strong>? This tanker will be blocked from unloading bay and rerouted directly to weighbridge for Tare weighing and departure. Destination: <strong>{activeTanker.destination_name || '—'}</strong>.
             </p>
 
             <label style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem', marginBottom: '0.4rem', color: '#1e293b' }}>

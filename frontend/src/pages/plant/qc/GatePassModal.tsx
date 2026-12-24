@@ -2,6 +2,7 @@ import aavinLogo from '../../../assets/aavin-logo.png';
 import gatePassWatermark from '../../../assets/gatepass-watermark.jpg';
 import { GATE_PASS_DEPTS } from './useQCLab';
 import type { QCLabState } from './useQCLab';
+import TripDestination from '../../../components/TripDestination';
 
 /** One step of the QCLab screen — markup moved as it was; all state and handlers come from useQCLab. */
 export function GatePassModal({ s }: { s: QCLabState }) {
@@ -98,6 +99,7 @@ export function GatePassModal({ s }: { s: QCLabState }) {
                   void handleSaveGatePass();
                 }}
               >
+                <TripDestination trip={gatePassTanker || activeTanker} />
                 {/* 1. Header: Aavin logo, Union title, Gate Pass, Serial Number */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1.5px solid #ca8a04', paddingBottom: '0.75rem', marginBottom: '0.75rem', gap: '8px' }}>
                   {/* Left: Aavin Logo */}

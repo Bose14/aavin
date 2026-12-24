@@ -1,6 +1,7 @@
 import { Locked } from '../../../components/Locked';
 import { QcTestsPanel, testsDone } from './QcTestsPanel';
 import type { QCLabState } from './useQCLab';
+import TripDestination from '../../../components/TripDestination';
 
 /** One step of the QCLab screen — markup moved as it was; all state and handlers come from useQCLab. */
 export function QcModal({ s }: { s: QCLabState }) {
@@ -69,6 +70,7 @@ export function QcModal({ s }: { s: QCLabState }) {
                   void handleUpdateQc();
                 }}
               >
+                <TripDestination trip={activeTanker} />
                 {isEditingStage && (
                   <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 6, padding: '8px 12px', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     

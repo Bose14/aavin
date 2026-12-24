@@ -17,6 +17,13 @@ export async function listProducts(dairyUnitId: string): Promise<ProductRow[]> {
   return (data ?? []) as ProductRow[];
 }
 
+/** Every unit can dispatch raw and skim milk: adds the two to a unit that has no row for them (a row switched off stays off). */
+export async function ensureMilkProducts(dairyUnitId: string): Promise<void> {
+  const rows = [['WHOLE_MILK', 'Whole Milk'], ['SKIM_MILK', 'Skim Milk']].map(([code, name], i) => ({ dairy_unit_id: dairyUnitId, code, name, unit: 'L', kind: 'ingredient', sort_order: i + 1, is_active: true }));
+  const { error } = await supabase.from('production_products').upsert(rows, { onConflict: 'dairy_unit_id,code', ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+}
+
 export async function getProduct(dairyUnitId: string, id: number): Promise<ProductRow | null> {
   const { data, error } = await supabase.from('production_products')
     .select('id, code, name, unit, sort_order').eq('dairy_unit_id', dairyUnitId).eq('id', id).maybeSingle();
