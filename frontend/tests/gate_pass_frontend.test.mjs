@@ -74,13 +74,12 @@ test('4. GateOperations requires Gate Pass before allowing vehicle exit (Tanker 
 
 test('5. Gate pass print escapes every stored value, and a new pass number comes from the server', () => {
   const qcContent = readPlant('QCLab');
-  const start = qcContent.indexOf('const printGatePassVoucher');
-  const end = qcContent.indexOf('const handlePrintGatePass');
-  const printCode = qcContent.slice(start, end);
-  assert.ok(start >= 0 && end > start, 'print function found');
+  const printCode = fs.readFileSync(new URL('../src/lib/gatePassPrint.ts', import.meta.url), 'utf8');
   const raw = [...printCode.matchAll(/\$\{\s*passData\./g)];
   assert.equal(raw.length, 0, 'no passData value is written into the print HTML without escapeHtml()');
   assert.ok(printCode.includes('escapeHtml(passData.item'), 'item is escaped');
+  assert.ok(qcContent.includes('gatePassHtml(passData'), 'the print button uses that page');
+  assert.ok(printCode.includes("['GATE COPY', 'OFFICE COPY', 'DRIVER COPY']") && printCode.includes('size: A4 portrait'), 'three copies on one A4 side');
   assert.ok(!qcContent.includes('maxIssued'), 'the browser no longer works out the next number from the trips it loaded');
   assert.ok(qcContent.includes('/tanker/next-gate-pass-no'), 'the form previews the server number');
 });
