@@ -59,12 +59,6 @@ export default function CcToCcRecords({ reloadKey = 0 }: { reloadKey?: number })
   };
 
   const columns: DataColumn<Transfer>[] = [
-    { key: 'actions', header: 'Action', render: (r) => (
-      <span style={{ display: 'flex', gap: 6, whiteSpace: 'nowrap' }}>
-        <button type="button" className="btn-primary btn-sm" style={{ width: 'auto' }} onClick={() => setEditing(r)}>Edit / Modify</button>
-        <button type="button" className="btn-secondary btn-sm" style={{ color: '#b91c1c' }} onClick={() => setDeleting(r)}>Delete</button>
-      </span>
-    ) },
     { key: 'date', header: 'Date', render: (r) => ddmmyyyy(r.transfer_date), sortValue: (r) => r.transfer_date, searchValue: (r) => `${r.dc_number ?? ''} ${r.vehicle_number} ${r.driver_name ?? ''} ${r.destination_name} ${r.product_name}` },
     { key: 'time', header: 'Time', render: (r) => time(r.sent_at) },
     { key: 'dc', header: 'DC no', render: (r) => r.dc_number ?? '', sortValue: (r) => r.dc_number ?? '' },
@@ -77,6 +71,12 @@ export default function CcToCcRecords({ reloadKey = 0 }: { reloadKey?: number })
     { key: 'snf', header: 'SNF %', align: 'right', render: (r) => f(r.sent_snf_pct, 2), sortValue: (r) => r.sent_snf_pct ?? 0 },
     { key: 'received', header: 'Received', align: 'right', render: (r) => (r.received_qty != null ? `${f(r.received_qty)} ${r.unit}` : ''), sortValue: (r) => r.received_qty ?? 0 },
     { key: 'status', header: 'Status', render: (r) => <strong style={{ color: STATUS[r.status].color }}>{STATUS[r.status].label}</strong>, sortValue: (r) => r.status },
+    { key: 'actions', header: 'Action', render: (r) => (
+      <span style={{ display: 'flex', gap: 6, whiteSpace: 'nowrap' }}>
+        <button type="button" className="btn-primary btn-sm" style={{ width: 'auto' }} onClick={() => setEditing(r)}>Edit / Modify</button>
+        <button type="button" className="btn-secondary btn-sm" style={{ color: '#b91c1c' }} onClick={() => setDeleting(r)}>Delete</button>
+      </span>
+    ) },
   ];
   return (
     <div>
