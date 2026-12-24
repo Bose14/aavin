@@ -44,11 +44,6 @@ export function MainSection({ s }: { s: GateOperationsState }) {
               <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('bmc')}>
                 + BMCs to Metro / Union Dispatch Form
               </button>
-              {isAdmin && (
-                <button type="button" className="btn-primary" style={{ width: 'auto', padding: '6px 16px' }} onClick={() => setReceiptForm('cc')}>
-                  + Dairy to Metro / Union Dispatch Form
-                </button>
-              )}
             </div>
           )}
         </div>

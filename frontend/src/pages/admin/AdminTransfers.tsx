@@ -5,25 +5,18 @@ import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrim
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
-import SearchSelect from '../../components/SearchSelect';
-import { toOptions } from '../../lib/searchOptions';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
 import { useTranslation } from '../../context/LanguageContext';
+import type { SavedDispatch } from '../../components/CcToCcForm';
+import { milkModeLabel } from '../../lib/milkMode';
 
-interface Product { id: number; code: string; name: string; unit: string }
-interface Destination { id: string; code: string; name: string }
 interface Variance { qty_diff: number; qty_diff_pct: number | null; fat_kg_diff: number | null; snf_kg_diff: number | null }
-interface Transfer {
-  id: number; product_id: number; destination_id: number; transfer_date: string; sent_at: string | null;
-  vehicle_number: string; driver_name: string | null; driver_phone: string | null; dc_number: string | null; seal_number: string | null;
-  sent_qty: number; sent_fat_pct: number | null; sent_snf_pct: number | null;
+type Transfer = SavedDispatch & {
   status: 'in_transit' | 'received' | 'rejected';
   received_at: string | null; received_qty: number | null; received_fat_pct: number | null; received_snf_pct: number | null;
-  received_gross_kg: number | null; received_tare_kg: number | null; received_ref: string | null; remarks: string | null;
+  received_gross_kg: number | null; received_tare_kg: number | null; received_ref: string | null;
   product_name: string; unit: string; destination_code: string; destination_name: string; variance: Variance | null;
-  /** compartments of a transfer typed from a despatch note (the totals come from them) */
-  cells?: unknown[] | null;
-}
+};
 
 const n = (v: number | null | undefined, dp = 0) => (v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: 3 }));
 const input = { height: 32, padding: '2px 8px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1', width: '100%', boxSizing: 'border-box' as const };
@@ -46,12 +39,9 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
   const [month, setMonth] = useState(today.slice(0, 7));
   const [status, setStatus] = useState('');
   const [rows, setRows] = useState<Transfer[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [destinations, setDestinations] = useState<Destination[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [form, setForm] = useState<Record<string, string> | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Transfer | null>(null);
   const [receipt, setReceipt] = useState<{ t: Transfer; v: Record<string, string> } | null>(null);
   const [deleting, setDeleting] = useState<Transfer | null>(null);
   const [saving, setSaving] = useState(false);
@@ -77,37 +67,6 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
     }
   }, [range, status]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => {
-    api.get<{ products: Product[]; destinations: Destination[] }>('/transfers/options')
-      .then((r) => { setProducts(r.data.products); setDestinations(r.data.destinations); })
-      .catch((err) => setError(getApiErrorMessage(err, 'Could not load products and destinations.')));
-  }, []);
-
-  const openEdit = (t: Transfer) => {
-    setEditingId(t.id);
-    setFormError('');
-    setForm({
-      product_id: String(t.product_id), destination_id: String(t.destination_id), transfer_date: t.transfer_date, sent_at: toLocalInput(t.sent_at),
-      vehicle_number: t.vehicle_number, driver_name: t.driver_name ?? '', driver_phone: t.driver_phone ?? '', dc_number: t.dc_number ?? '', seal_number: t.seal_number ?? '',
-      sent_qty: String(t.sent_qty), sent_fat_pct: t.sent_fat_pct == null ? '' : String(t.sent_fat_pct), sent_snf_pct: t.sent_snf_pct == null ? '' : String(t.sent_snf_pct), remarks: t.remarks ?? '',
-    });
-  };
-  const save = async () => {
-    if (!form) return;
-    setSaving(true);
-    setFormError('');
-    try {
-      const body = { ...form, sent_at: fromLocalInput(form.sent_at) };
-      if (editingId) await api.put(`/transfers/${editingId}`, body); else await api.post('/transfers', body);
-      setForm(null);
-      await load();
-    } catch (err) {
-      setFormError(getApiErrorMessage(err, 'Could not save the transfer.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const openReceipt = (t: Transfer) => {
     setFormError('');
     setReceipt({
@@ -142,10 +101,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
     try { await api.delete(`/transfers/${deleting.id}`); setDeleting(null); await load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not delete the transfer.')); setDeleting(null); } finally { setSaving(false); }
   };
 
-  const lockedTotals = !!(editingId && rows.find((r) => r.id === editingId)?.cells?.length);
-  const set = (k: string, v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
   const setR = (k: string, v: string) => setReceipt((r) => (r ? { ...r, v: { ...r.v, [k]: v } } : r));
-  const pUnit = products.find((p) => String(p.id) === form?.product_id)?.unit ?? '';
 
   const { lang } = useTranslation();
   const ta = lang === 'ta';
@@ -156,6 +112,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
     { key: 'to', header: ta ? 'சேருமிடம்' : 'To', render: (t) => t.destination_name || t.destination_code, sortValue: (t) => t.destination_name },
     { key: 'vehicle', header: ta ? 'வாகனம்' : 'Vehicle', render: (t) => t.vehicle_number, sortValue: (t) => t.vehicle_number },
     { key: 'dc', header: ta ? 'DC எண்' : 'DC no', render: (t) => t.dc_number ?? '' },
+    { key: 'mode', header: ta ? 'பால் பயன்பாடு' : 'Mode of milk', render: (t) => milkModeLabel(t.milk_mode) },
     { key: 'sent', header: ta ? 'அனுப்பியது' : 'Sent', align: 'right', render: (t) => `${n(t.sent_qty)} ${t.unit}`, sortValue: (t) => t.sent_qty },
     { key: 'fat', header: ta ? 'கொழுப்பு %' : 'Fat %', align: 'right', render: (t) => n(t.sent_fat_pct, 2) },
     { key: 'snf', header: 'SNF %', align: 'right', render: (t) => n(t.sent_snf_pct, 2) },
@@ -181,7 +138,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
             </>
           ) : (
             <>
-              <button type="button" className="btn-secondary" onClick={() => openEdit(t)}>{ta ? 'திருத்து' : 'Edit'}</button>
+              <button type="button" className="btn-secondary" onClick={() => setEditing(t)}>{ta ? 'திருத்து' : 'Edit / Modify'}</button>
               <button type="button" className="btn-secondary" onClick={() => setDeleting(t)}>{ta ? 'நீக்கு' : 'Delete'}</button>
             </>
           )}
@@ -204,7 +161,6 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
         </Field>
         {!isAck && <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => setShowDispatchForm(true)}>+ {ta ? 'பண்ணை முதல் மெட்ரோ / யூனியன் அனுப்புதல் படிவம்' : 'Dairy to Metro / Union Dispatch Form'}</button>}
       </div>
-      {destinations.length === 0 && !loading && <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{ta ? 'இந்த பிரிவுக்கு இன்னும் சேருமிடப் பண்ணைகள் அமைக்கப்படவில்லை.' : 'No destination dairies are set up for this unit yet.'}</p>}
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {showDispatchForm && (
         <ReceiptEntryModal mode="cc" onClose={() => setShowDispatchForm(false)} onSuccess={() => { void load(); }} />
@@ -218,34 +174,7 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
         emptyMessage={ta ? 'இந்த காலத்தில் மாற்றங்கள் இல்லை.' : 'No transfers in this period.'}
       />
 
-      {form && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card" style={{ maxWidth: 640, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}>
-            <h3 className="modal-title">{editingId ? 'Edit transfer' : 'New transfer'}</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Field label="Product"><SearchSelect value={String(form.product_id)} onChange={(v) => set('product_id', v)} options={toOptions(products, (p) => String(p.id), (p) => `${p.name} (${p.unit})`)} /></Field>
-              <Field label="Destination dairy"><SearchSelect value={String(form.destination_id)} onChange={(v) => set('destination_id', v)} options={toOptions(destinations, (d) => String(d.id), (d) => `${d.name} (${d.code})`)} /></Field>
-              <Field label="Transfer date"><input type="date" value={form.transfer_date} onChange={(e) => set('transfer_date', e.target.value)} style={input} /></Field>
-              <Field label="Dispatched at"><input type="datetime-local" value={form.sent_at} onChange={(e) => set('sent_at', e.target.value)} style={input} /></Field>
-              <Field label="Vehicle number"><input value={form.vehicle_number} onChange={(e) => set('vehicle_number', e.target.value)} style={input} /></Field>
-              <Field label="DC / challan no"><input value={form.dc_number} onChange={(e) => set('dc_number', e.target.value)} style={input} /></Field>
-              <Field label="Driver"><input value={form.driver_name} onChange={(e) => set('driver_name', e.target.value)} style={input} /></Field>
-              <Field label="Driver phone"><input value={form.driver_phone} onChange={(e) => set('driver_phone', e.target.value)} style={input} /></Field>
-              <Field label={`Quantity sent (${pUnit})`}><input inputMode="decimal" value={form.sent_qty} disabled={lockedTotals} onChange={(e) => set('sent_qty', e.target.value)} style={input} /></Field>
-              <Field label="Seal number"><input value={form.seal_number} onChange={(e) => set('seal_number', e.target.value)} style={input} /></Field>
-              <Field label="Fat %"><input inputMode="decimal" value={form.sent_fat_pct} disabled={lockedTotals} onChange={(e) => set('sent_fat_pct', e.target.value)} style={input} /></Field>
-              <Field label="SNF %"><input inputMode="decimal" value={form.sent_snf_pct} disabled={lockedTotals} onChange={(e) => set('sent_snf_pct', e.target.value)} style={input} /></Field>
-            </div>
-            {lockedTotals && <p style={{ margin: '8px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>The quantity, fat and SNF come from the compartments typed on the dispatch note, so they cannot be changed here.</p>}
-            <div style={{ marginTop: 10 }}><Field label="Remarks"><input value={form.remarks} onChange={(e) => set('remarks', e.target.value)} style={input} /></Field></div>
-            {formError && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{formError}</p>}
-            <div className="modal-actions">
-              <button type="button" className="btn-secondary" onClick={() => setForm(null)} disabled={saving}>Cancel</button>
-              <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => void save()} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {editing && <ReceiptEntryModal mode="cc" editTransfer={editing} onClose={() => setEditing(null)} onSuccess={() => { void load(); }} />}
 
       {receipt && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
