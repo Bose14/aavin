@@ -20,7 +20,7 @@ export interface PortalEntryRow { id: number | string; litres: Num; avg_fat: Num
 
 export interface AckStageRow { trip_id: number | string; stage_key: string; done_at: string }
 export interface AckNearRow { trip_id: number | string; tanker_trips: Joined<{ dairy_unit_id: number | string; status: string }> }
-export interface AckTripRow { id: number | string; qc_status: string | null }
+export interface AckTripRow { id: number | string; qc_status: string | null; direct_dispatch?: boolean | null }
 export interface MilkAckHistoryRow {
   ack_date: string; seq: Num; shift: string; kind: string; route: string; milk_type: string; team: string;
   bmc_code: Num; bmc_name: string; dest: string; tanker: string; inv_no: string; qty_litres: Num; fat_pct: Num; snf_pct: Num;

@@ -30,6 +30,7 @@ import AdminBmcDmr from './pages/admin/AdminBmcDmr';
 import AdminDmrReport from './pages/admin/AdminDmrReport';
 import AdminQqReport from './pages/admin/AdminQqReport';
 import AdminTransfers from './pages/admin/AdminTransfers';
+import AdminBmcDirect from './pages/admin/AdminBmcDirect';
 import ProductionStatement from './pages/production/ProductionStatement';
 import ProductionLedger from './pages/production/ProductionLedger';
 import BmcAbstractReport from './pages/unit/BmcAbstractReport';
@@ -125,6 +126,7 @@ export default function App() {
 
             <Route path="/admin/transfers" element={<ProtectedRoute role="admin"><Layout><AdminTransfers /></Layout></ProtectedRoute>} />
             <Route path="/admin/transfers/acknowledgement" element={<ProtectedRoute role="admin"><Layout><AdminTransfers view="ack" /></Layout></ProtectedRoute>} />
+            <Route path="/admin/transfers/bmc-direct" element={<ProtectedRoute role="admin"><Layout><AdminBmcDirect /></Layout></ProtectedRoute>} />
             <Route path="/admin/stock" element={<Navigate to="/admin/transfers" replace />} />
 
             {/* Admin portal */}

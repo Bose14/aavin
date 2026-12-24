@@ -88,7 +88,7 @@ interface Props {
   onClose: () => void;
   onSuccess: (message: string) => void;
   /** 'bmc': a BMC types its own note (one line, its own BMC, no arrival); default is the gate/admin copying a paper note. */
-  mode?: 'gate' | 'bmc' | 'cc';
+  mode?: 'gate' | 'bmc' | 'cc' | 'direct';
   /** Admin correction of a recorded trip: the whole note is loaded, edited and written back. */
   editTripId?: string;
   /** A saved Dairy to Metro / Union dispatch to edit (with mode "cc"). */
@@ -101,6 +101,8 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
   const isBmc = mode === 'bmc';
   const isAdmin = !isBmc && (profile?.role || '').toLowerCase() === 'admin';
   const isCc = mode === 'cc' && isAdmin;
+  // BMCs straight to another union: the tanker never comes to our dairy
+  const isDirect = mode === 'direct' && isAdmin;
   const isEdit = !!editTripId;
   const [note, setNote] = useState<StoredNote | null>(null);
   const [reason, setReason] = useState('');
@@ -135,12 +137,12 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
         const [t, b, d, stored] = await Promise.all([
           api.get<TankerOption[]>('/tanker/registered'), api.get('/bmcs'),
           api.get<DestinationOption[]>('/tanker/destinations').catch(() => ({ data: [] as DestinationOption[] })),
-          editTripId ? api.get<StoredNote>(`/tanker/${editTripId}/dispatch`) : null,
+          editTripId ? api.get<StoredNote>(isDirect ? `/transfers/bmc-direct/${editTripId}` : `/tanker/${editTripId}/dispatch`) : null,
         ]);
         if (!alive) return;
-        const dests = Array.isArray(d.data) ? d.data : [];
+        const dests = (Array.isArray(d.data) ? d.data : []).filter((x) => !(isDirect && x.is_default));
         setDestinations(dests);
-        setDestinationId((cur) => cur || (dests.find((x) => x.is_default) ?? dests[0])?.id || '');
+        setDestinationId((cur) => cur || (isDirect ? '' : (dests.find((x) => x.is_default) ?? dests[0])?.id || ''));
         setTankers(Array.isArray(t.data) ? t.data : []);
         const list = Array.isArray(b.data) ? b.data : (b.data?.bmcs ?? []);
         const used = new Set(stored?.data.lines.map((l) => l.bmc_id) ?? []);
@@ -153,7 +155,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
       }
     })();
     return () => { alive = false; };
-  }, [editTripId]);
+  }, [editTripId, isDirect]);
 
   /** Puts the stored note of a trip into the form. */
   function fill(n: StoredNote) {
@@ -215,7 +217,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
     const key = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const t = key ? tankers.find((x) => x.vehicle_number.toUpperCase().replace(/[^A-Z0-9]/g, '') === key) : null;
     if (t && !isEdit) {
-      if (t.destination_id) setDestinationId(t.destination_id); // the destination this tanker normally takes milk to
+      if (t.destination_id && !isDirect) setDestinationId(t.destination_id); // the destination this tanker normally takes milk to
       setDriverName((v) => v || t.driver_name || '');
       setDriverPhone((v) => v || mobile10(t.driver_phone || ''));
     }
@@ -251,9 +253,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
   const routeName = chosenRoute || bmcs.find((b) => b.id === lines[0]?.bmc_id)?.name || '';
 
   // a BMC has already sent this tanker's note: the gate only confirms the arrival (Vehicle Entry), it does not type the note again
-  const sentByBmc = !isEdit && !isBmc && !!tanker?.has_active_trip && !tanker.is_at_plant;
+  const sentByBmc = !isEdit && !isBmc && !isDirect && !!tanker?.has_active_trip && !tanker.is_at_plant;
   const overCapacity = !!tanker && capacity > 0 && totals.litres > capacity;
-  const showArrival = !isBmc && (!isEdit || !!note?.has_arrival);
+  const showArrival = !isBmc && !isDirect && (!isEdit || !!note?.has_arrival);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -261,7 +263,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
     if (!tanker) { setError('Choose a registered tanker.'); return; }
     if (!(isEdit && !driverPhone) && !/^\d{10}$/.test(driverPhone)) { setError('Enter the driver mobile number (10 digits).'); return; }
     if (isBmc && !lines[0]?.bmc_id) { setError('Your login is not linked to a BMC.'); return; }
-    if (isBmc && !dispatchTime) { setError('Enter the dispatch time.'); return; }
+    if ((isBmc || isDirect) && !dispatchTime) { setError('Enter the dispatch time.'); return; }
     if (destinations.length > 0 && !destinationId) { setError('Select the destination of this milk.'); return; }
     if (sentByBmc) { setError('The BMC has already sent the dispatch note for this tanker. Use Vehicle Entry to confirm its arrival.'); return; }
     if (overCapacity) { setError(`The note carries ${totals.litres.toLocaleString('en-IN')} L, more than the tanker capacity of ${capacity.toLocaleString('en-IN')} L.`); return; }
@@ -272,7 +274,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
       driver_phone: driverPhone,
       dispatch_date: dispatchDate,
       dispatch_time: to12h(dispatchTime),
-      ...(isBmc ? {} : { entry_date: entryDate, entry_time: to12h(entryTime) }),
+      ...(isBmc || isDirect ? {} : { entry_date: entryDate, entry_time: to12h(entryTime) }),
       outlet_seal_no: outletSeal,
       milk_type: milkType,
       milk_mode: milkMode,
@@ -300,7 +302,10 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
     };
     setSubmitting(true);
     try {
-      if (isEdit && note) {
+      if (isDirect) {
+        if (editTripId) await api.put(`/transfers/bmc-direct/${editTripId}`, body); else await api.post('/transfers/bmc-direct', body);
+        onSuccess(`✓ DC ${dcNumber.trim().toUpperCase()} saved: ${tanker.vehicle_number}, ${totals.litres.toLocaleString('en-IN')} L sent to the other union.`);
+      } else if (isEdit && note) {
         // header values left as they were stay as each BMC recorded them
         const unchanged = [
           outletSeal === note.outlet_seal_no && 'outlet_seal_no',
@@ -328,7 +333,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }}>
       <div style={{ width: '100%', maxWidth: 980, margin: 'auto', background: '#fff', borderRadius: 8, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', overflow: 'hidden' }}>
         <div style={{ backgroundColor: '#52525b', color: '#fff', padding: '0.5rem 1rem', fontSize: '0.88rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ minWidth: 0 }}>{isEdit ? 'Edit / Modify Dispatch Details' : isCc ? (editTransfer ? 'Edit / Modify Dairy to Metro / Union Dispatch' : 'Dairy to Metro / Union Dispatch Form') : isBmc ? 'BMCs to Metro / Union Dispatch Form — from your BMC' : 'BMCs to Metro / Union Dispatch Form (Dispatch Note)'}</span>
+          <span style={{ minWidth: 0 }}>{isDirect ? (isEdit ? 'Edit / Modify BMCs to Other Union Dispatch' : 'BMCs to Other Union Dispatch Form') : isEdit ? 'Edit / Modify Dispatch Details' : isCc ? (editTransfer ? 'Edit / Modify Dairy to Metro / Union Dispatch' : 'Dairy to Metro / Union Dispatch Form') : isBmc ? 'BMCs to Metro / Union Dispatch Form — from your BMC' : 'BMCs to Metro / Union Dispatch Form (Dispatch Note)'}</span>
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.1rem', cursor: 'pointer', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>✕</button>
         </div>
 
@@ -342,7 +347,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
           {error && <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: 4, marginBottom: '0.75rem', fontSize: '0.85rem' }}>{error}</div>}
           {loading ? <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading…</div> : isEdit && !note ? null : (
             <>
-              {isEdit && (
+              {isEdit && !isDirect && (
                 <div><label style={label}>Reason for this change *</label><input style={input} value={reason} onChange={(e) => setReason(e.target.value)} required placeholder="e.g. Wrong litres typed for the front cell" /></div>
               )}
               <div style={section}>Dispatch note</div>
@@ -452,7 +457,7 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
               </div>
 
               <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-                <button type="submit" className="btn-primary" disabled={submitting || overCapacity || sentByBmc} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isEdit ? 'Save changes' : isBmc ? 'Send to dairy' : 'Save Milk Receipt'}</button>
+                <button type="submit" className="btn-primary" disabled={submitting || overCapacity || sentByBmc} style={{ width: 'auto', padding: '6px 22px' }}>{submitting ? 'Saving…' : isEdit ? 'Save changes' : isBmc ? 'Send to dairy' : isDirect ? 'Save Dispatch' : 'Save Milk Receipt'}</button>
                 <button type="button" className="btn-secondary" onClick={onClose} style={{ width: 'auto' }}>Cancel</button>
               </div>
             </>

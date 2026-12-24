@@ -46,6 +46,7 @@ const adminNav: NavItem[] = [
     to: '/admin/transfers', labelKey: 'navTransfers', fallbackLabel: 'Transfer to Other Dairy',
     children: [
       { to: '/admin/transfers', labelKey: 'navDairyDispatch', fallbackLabel: 'Dairy to Metro / Union Dispatch' },
+      { to: '/admin/transfers/bmc-direct', labelKey: 'navBmcDirect', fallbackLabel: 'BMCs to Other Union Dispatch' },
       { to: '/admin/transfers/acknowledgement', labelKey: 'navTransferAck', fallbackLabel: 'Acknowledgement' },
     ],
   },

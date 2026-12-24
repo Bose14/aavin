@@ -806,7 +806,7 @@ export async function fetchTrips(q: TripQuery): Promise<TripsResult> {
   if ((q.from && !isIsoDate(q.from)) || (q.to && !isIsoDate(q.to))) throw new DateRangeError('Dates must be real dates in YYYY-MM-DD format.');
 
   const buildTripQuery = (idChunk: string[] | null) => {
-  let query = supabase.from('tanker_trips').select(TRIP_SELECT).eq('dairy_unit_id', q.dairyUnitId).neq('status', 'cancelled');
+  let query = supabase.from('tanker_trips').select(TRIP_SELECT).eq('dairy_unit_id', q.dairyUnitId).eq('direct_dispatch', false).neq('status', 'cancelled');
   if (idChunk) query = query.in('id', idChunk);
   if (q.from && q.to) {
     const fromIso = new Date(`${q.from}T00:00:00+05:30`).toISOString();

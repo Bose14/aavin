@@ -205,13 +205,13 @@ router.get('/reports/receipt-register/xlsx', requireRole('production'), async (r
 router.get('/reports/bmc-loss', requireRole('production'), async (req, res) => {
   const r = reportRange(req, res, MAX_DOWNLOAD_DAYS);
   if (!r) return;
-  try { res.json(buildBmcLoss(await loadAckDays(req.profile.dairy_unit_id, r.from, r.to))); } catch (err) { fail(res, req, err); }
+  try { res.json(buildBmcLoss(await loadAckDays(req.profile.dairy_unit_id, r.from, r.to, 'ack', { direct: true }))); } catch (err) { fail(res, req, err); }
 });
 router.get('/reports/bmc-loss/xlsx', requireRole('production'), async (req, res) => {
   const r = reportRange(req, res, MAX_DOWNLOAD_DAYS);
   if (!r) return;
   try {
-    const buf = await buildBmcLossWorkbook(buildBmcLoss(await loadAckDays(req.profile.dairy_unit_id, r.from, r.to)), r.from, r.to);
+    const buf = await buildBmcLossWorkbook(buildBmcLoss(await loadAckDays(req.profile.dairy_unit_id, r.from, r.to, 'ack', { direct: true })), r.from, r.to);
     res.setHeader('Content-Type', XLSX_TYPE);
     res.setHeader('Content-Disposition', `attachment; filename="BMC_wise_Receipt_and_Loss_${r.from}_to_${r.to}.xlsx"`);
     res.send(buf);
