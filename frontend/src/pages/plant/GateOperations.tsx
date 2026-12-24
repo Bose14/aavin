@@ -1,5 +1,3 @@
-import { useState } from 'react';
-import CcToCcRecords from '../../components/CcToCcRecords';
 import type { GateOperationsProps } from './gate/useGateOperations';
 import type { EmbeddedEdit } from '../../lib/useEditDeepLink';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -18,8 +16,6 @@ export * from './gate/useGateOperations';
 
 export default function GateOperations({ activeView = 'receipt', embedded }: GateOperationsProps & { embedded?: EmbeddedEdit }) {
   const s = useGateOperations({ activeView, embedded });
-  // bumped after a dispatch is saved, so the dairy dispatch list is read again
-  const [saved, setSaved] = useState(0);
   const { lang, error, successMsg, setSuccessMsg, gateSubTab, setGateViewMode, receiptForm, setReceiptForm, fetchTankers } = s;
   return (
     <Page embedded={!!embedded}>
@@ -43,13 +39,6 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
       {/* Main Vehicle Sheet Container */}
       <MainSection s={s} />
 
-      {gateSubTab === 'receipt' && s.isAdmin && !embedded && (
-        <div className="card card-body" style={{ marginTop: '1rem' }}>
-          <h3 style={{ margin: '0 0 0.75rem', fontSize: 15 }}>{lang === 'ta' ? 'பண்ணை முதல் மெட்ரோ / யூனியன் அனுப்புதல்கள்' : 'Dairy to Metro / Union Dispatches'}</h3>
-          <CcToCcRecords reloadKey={saved} />
-        </div>
-      )}
-
       {/* DIALOG BOX MODAL 1: VEHICLE ENTRY DETAILS */}
       <EntryModal s={s} />
 
@@ -69,9 +58,9 @@ export default function GateOperations({ activeView = 'receipt', embedded }: Gat
       <GrossReportModal s={s} />
       {receiptForm && (
         <ReceiptEntryModal
-          mode={receiptForm === 'cc' ? 'cc' : 'gate'}
+          mode="gate"
           onClose={() => setReceiptForm(null)}
-          onSuccess={(msg) => { setSuccessMsg(msg); setSaved((n) => n + 1); setGateViewMode('completed'); void fetchTankers(true); }}
+          onSuccess={(msg) => { setSuccessMsg(msg); setGateViewMode('completed'); void fetchTankers(true); }}
         />
       )}
     </Page>

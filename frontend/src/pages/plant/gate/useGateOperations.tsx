@@ -199,7 +199,7 @@ export function useGateOperations({ activeView = 'receipt', embedded }: GateOper
 
   // Dialog Box Modal controls
   const [showEntryModal, setShowEntryModal] = useState(false);
-  const [receiptForm, setReceiptForm] = useState<null | 'bmc' | 'cc'>(null);
+  const [receiptForm, setReceiptForm] = useState<null | 'bmc'>(null);
   const [showGrossModal, setShowGrossModal] = useState(false);
   const [showTareModal, setShowTareModal] = useState(false);
   const [showExitModal, setShowExitModal] = useState(false);

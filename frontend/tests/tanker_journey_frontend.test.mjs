@@ -493,7 +493,7 @@ test('5. Additional Forms: Tare Weight, Tanker Out, and CIP waiting conditions',
 test('long pick lists use the searchable dropdown', () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
   assert.ok(read('components/SearchSelect.tsx').includes('Type to search'), 'SearchSelect has a search box');
-  for (const f of ['components/ReceiptEntryModal.tsx', 'components/CcToCcForm.tsx', 'pages/admin/AdminTransfers.tsx', 'pages/production/ProductionLedger.tsx', 'pages/admin/AdminTeams.tsx']) {
+  for (const f of ['components/ReceiptEntryModal.tsx', 'components/CcToCcForm.tsx', 'pages/production/ProductionLedger.tsx', 'pages/admin/AdminTeams.tsx']) {
     assert.ok(read(f).includes('<SearchSelect'), `${f} uses SearchSelect`);
   }
 });
@@ -520,7 +520,8 @@ test('BMC to CC and CC to CC are separate dispatch forms (Dairy to Dairy)', () =
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
   const gate = readPlant('GateOperations');
   assert.ok(gate.includes('+ BMCs to Metro / Union Dispatch Form'), 'gate has the BMCs to Metro / Union button');
-  assert.ok(gate.includes('+ Dairy to Metro / Union Dispatch Form'), 'gate has the Dairy to Metro / Union button');
+  assert.ok(!gate.includes('Dairy to Metro / Union Dispatch'), 'the dairy dispatch is not on the gate page');
+  assert.ok(read('pages/admin/AdminTransfers.tsx').includes('<ReceiptEntryModal mode="cc" editTransfer={editing}'), 'Transfer to Other Dairy adds and edits it with the full form');
   assert.ok(!read('components/ReceiptEntryModal.tsx').includes('setMovement'), 'no movement toggle inside one form');
 });
 
