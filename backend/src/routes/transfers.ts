@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 import { listDestinations } from '../lib/tripStore';
-import { listProducts } from '../lib/productionData';
+import { ensureMilkProducts, listProducts } from '../lib/productionData';
 import { validateReceipt, validateTransfer } from '../lib/transfers';
 import {
   TransferError, clearReceipt, createTransfer, deleteTransfer, listTransfers, loadStockNow, recordReceipt, updateTransfer,
@@ -23,6 +23,7 @@ router.use(requireRole('admin'));
 // GET /transfers/options — products and destination dairies to choose from
 router.get('/options', async (req, res) => {
   try {
+    await ensureMilkProducts(req.profile.dairy_unit_id);
     const [products, destinations] = await Promise.all([listProducts(req.profile.dairy_unit_id), listDestinations(req.profile.dairy_unit_id)]);
     res.json({ products, destinations });
   } catch (err) { fail(res, req, err); }

@@ -4,6 +4,8 @@ import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso, mobile10 } from '../lib/format';
 import SearchSelect from './SearchSelect';
 import InlineCreateTanker from './InlineCreateTanker';
+import InlineAddDestination from './InlineAddDestination';
+import InlineAddProduct from './InlineAddProduct';
 import { toOptions } from '../lib/searchOptions';
 
 interface Product { id: number; code: string; name: string; unit: string }
@@ -12,6 +14,8 @@ interface TankerOption { id: string | number; vehicle_number: string; driver_nam
 interface CellRow { cell: string; qty: string; fat: string; snf: string; cob: '' | 'Negative' | 'Positive'; temp: string; mbrt: string; seal: string }
 
 const CELL_LABEL: Record<string, string> = { FC: 'Front (FC)', MC: 'Middle (MC)', BC: 'Rear (RC)' };
+/** The two milks go by their dispatch names on this note. */
+const DISPATCH_NAME: Record<string, string> = { WHOLE_MILK: 'Raw Cow Milk (RCM)', SKIM_MILK: 'Skim Separated Milk (SSM)' };
 const blankRow = (cell: string): CellRow => ({ cell, qty: '', fat: '', snf: '', cob: 'Negative', temp: '', mbrt: '', seal: '' });
 
 const label: React.CSSProperties = { display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#1e293b', marginBottom: 3 };
@@ -132,13 +136,13 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
       <div style={{ ...section, marginTop: 0 }}>Dispatch note</div>
       <div style={grid}>
         <div><label style={label}>Serial no (DC no) *</label><input style={input} value={f.dc_number} onChange={(e) => set('dc_number', e.target.value)} required placeholder="e.g. 190" /></div>
-        <div><label style={label}>Destination CC / dairy *</label>
+        <div><label style={label}>Destination CC / dairy * <InlineAddDestination onCreated={(d) => { setDestinations((l) => [...l, d]); set('destination_id', String(d.id)); }} /></label>
           <SearchSelect value={f.destination_id} onChange={(v) => set('destination_id', v)} required placeholder="Select destination…"
             options={toOptions(destinations, (d) => String(d.id), (d) => `${d.name} (${d.code})`)} />
         </div>
-        <div><label style={label}>Product *</label>
+        <div><label style={label}>Product * <InlineAddProduct onCreated={(p) => { setProducts((l) => [...l, p]); set('product_id', String(p.id)); }} /></label>
           <SearchSelect value={f.product_id} onChange={(v) => set('product_id', v)} required placeholder="Select product…"
-            options={toOptions(products, (p) => String(p.id), (p) => `${p.name} (${p.unit})`)} />
+            options={toOptions(products, (p) => String(p.id), (p) => `${DISPATCH_NAME[p.code] ?? p.name} (${p.unit})`)} />
         </div>
         <div><label style={label}>Date of dispatch *</label><input style={input} type="date" value={f.transfer_date} onChange={(e) => set('transfer_date', e.target.value)} required /></div>
         <div><label style={label}>Time of dispatch *</label><input style={input} type="datetime-local" value={f.sent_at} onChange={(e) => set('sent_at', e.target.value)} required /></div>

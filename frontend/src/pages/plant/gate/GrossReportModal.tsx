@@ -29,6 +29,7 @@ export function GrossReportModal({ s }: { s: GateOperationsState }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', fontSize: '0.85rem', marginBottom: '1rem' }}>
               <div><strong>Vehicle No:</strong> {grossVehicleNo || activeTanker?.tanker_number || '—'}</div>
               <div><strong>DC Number:</strong> #{grossDcNo || activeTanker?.dc_number || '—'}</div>
+              <div><strong>Destination:</strong> {activeTanker?.destination_name || '—'}</div>
               <div><strong>Weighment Date:</strong> {grossDate}</div>
               <div><strong>Entry Time:</strong> {grossEntryTime} {grossEntryAmPm}</div>
               <div><strong>Contractor / Supplier:</strong> {activeTanker?.contractor_name || activeTanker?.bmcs?.name || 'Aavin Transport'}</div>
