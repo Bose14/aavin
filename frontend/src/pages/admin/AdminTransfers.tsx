@@ -8,6 +8,7 @@ import { Page, PageHeader } from '../../components/PageLayout';
 import ReceiptEntryModal from '../../components/ReceiptEntryModal';
 import { useTranslation } from '../../context/LanguageContext';
 import type { SavedDispatch } from '../../components/CcToCcForm';
+import TransferAckModal, { type AckTransfer } from '../../components/TransferAckModal';
 import { milkModeLabel } from '../../lib/milkMode';
 
 interface Variance { qty_diff: number; qty_diff_pct: number | null; fat_kg_diff: number | null; snf_kg_diff: number | null }
@@ -16,16 +17,11 @@ type Transfer = SavedDispatch & {
   received_at: string | null; received_qty: number | null; received_fat_pct: number | null; received_snf_pct: number | null;
   received_gross_kg: number | null; received_tare_kg: number | null; received_ref: string | null;
   product_name: string; unit: string; destination_code: string; destination_name: string; variance: Variance | null;
+  received_cells?: AckTransfer['received_cells'];
 };
 
 const n = (v: number | null | undefined, dp = 0) => (v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: 3 }));
 const input = { height: 32, padding: '2px 8px', fontSize: '0.85rem', borderRadius: 4, border: '1px solid #cbd5e1', width: '100%', boxSizing: 'border-box' as const };
-const toLocalInput = (iso: string | null) => {
-  if (!iso) return '';
-  const d = new Date(new Date(iso).getTime() + 5.5 * 3600 * 1000);
-  return d.toISOString().slice(0, 16);
-};
-const fromLocalInput = (v: string) => (v ? new Date(`${v}:00+05:30`).toISOString() : '');
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="rf-field">{label}{children}</label>;
@@ -42,10 +38,10 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<Transfer | null>(null);
-  const [receipt, setReceipt] = useState<{ t: Transfer; v: Record<string, string> } | null>(null);
+  const [receipt, setReceipt] = useState<Transfer | null>(null);
+  const [clearing, setClearing] = useState<Transfer | null>(null);
   const [deleting, setDeleting] = useState<Transfer | null>(null);
   const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState('');
 
   const range = useMemo(() => {
     const [y, m] = month.split('-').map(Number);
@@ -67,33 +63,10 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
     }
   }, [range, status]);
   useEffect(() => { void load(); }, [load]);
-  const openReceipt = (t: Transfer) => {
-    setFormError('');
-    setReceipt({
-      t, v: {
-        status: t.status === 'rejected' ? 'rejected' : 'received', received_at: toLocalInput(t.received_at ?? new Date().toISOString()),
-        received_qty: t.received_qty == null ? '' : String(t.received_qty), received_fat_pct: t.received_fat_pct == null ? '' : String(t.received_fat_pct),
-        received_snf_pct: t.received_snf_pct == null ? '' : String(t.received_snf_pct), received_gross_kg: t.received_gross_kg == null ? '' : String(t.received_gross_kg),
-        received_tare_kg: t.received_tare_kg == null ? '' : String(t.received_tare_kg), received_ref: t.received_ref ?? '', remarks: t.remarks ?? '',
-      },
-    });
-  };
-  const saveReceipt = async () => {
-    if (!receipt) return;
+  const clearReceipt = async () => {
+    if (!clearing) return;
     setSaving(true);
-    setFormError('');
-    try {
-      await api.post(`/transfers/${receipt.t.id}/receipt`, { ...receipt.v, received_at: fromLocalInput(receipt.v.received_at) });
-      setReceipt(null);
-      await load();
-    } catch (err) {
-      setFormError(getApiErrorMessage(err, 'Could not save the receipt.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-  const undoReceipt = async (t: Transfer) => {
-    try { await api.delete(`/transfers/${t.id}/receipt`); await load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not undo the receipt.')); }
+    try { await api.delete(`/transfers/${clearing.id}/receipt`); await load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not delete the acknowledgement.')); } finally { setClearing(null); setSaving(false); }
   };
   const remove = async () => {
     if (!deleting) return;
@@ -101,7 +74,6 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
     try { await api.delete(`/transfers/${deleting.id}`); setDeleting(null); await load(); } catch (err) { setError(getApiErrorMessage(err, 'Could not delete the transfer.')); setDeleting(null); } finally { setSaving(false); }
   };
 
-  const setR = (k: string, v: string) => setReceipt((r) => (r ? { ...r, v: { ...r.v, [k]: v } } : r));
 
   const { lang } = useTranslation();
   const ta = lang === 'ta';
@@ -133,8 +105,12 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
         <span style={{ display: 'flex', gap: 6 }}>
           {isAck ? (
             <>
-              <button type="button" className="btn-secondary" onClick={() => openReceipt(t)}>{t.status === 'in_transit' ? (ta ? 'ஒப்புதல் பதிவு' : 'Record acknowledgement') : (ta ? 'ஒப்புதல் திருத்து' : 'Edit acknowledgement')}</button>
-              {t.status !== 'in_transit' && <button type="button" className="btn-secondary" onClick={() => void undoReceipt(t)}>{ta ? 'ரத்து' : 'Undo'}</button>}
+              <button type="button" className="btn-secondary" onClick={() => setReceipt(t)}>{t.status === 'in_transit' ? (ta ? 'ஒப்புதல் பதிவு' : 'Record acknowledgement') : (ta ? 'திருத்து' : 'Edit / Modify')}</button>
+              {t.status !== 'in_transit' && (
+                <button type="button" className="btn-secondary" style={{ color: 'var(--danger)' }} onClick={() => setClearing(t)} title={ta ? 'ஒப்புதலை நீக்கு' : 'Delete acknowledgement'} aria-label={ta ? 'ஒப்புதலை நீக்கு' : 'Delete acknowledgement'}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" /></svg>
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -176,33 +152,18 @@ export default function AdminTransfers({ view = 'dispatch' }: { view?: 'dispatch
 
       {editing && <ReceiptEntryModal mode="cc" editTransfer={editing} onClose={() => setEditing(null)} onSuccess={() => { void load(); }} />}
 
-      {receipt && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card" style={{ maxWidth: 640, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}>
-            <h3 className="modal-title">Receipt reported by {receipt.t.destination_name || receipt.t.destination_code}</h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
-              We sent {n(receipt.t.sent_qty)} {receipt.t.unit} of {receipt.t.product_name} on {ddmmyyyy(receipt.t.transfer_date)} (vehicle {receipt.t.vehicle_number}).
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Field label="Outcome"><select value={receipt.v.status} onChange={(e) => setR('status', e.target.value)} style={input}><option value="received">Accepted</option><option value="rejected">Rejected</option></select></Field>
-              <Field label="Received at"><input type="datetime-local" value={receipt.v.received_at} onChange={(e) => setR('received_at', e.target.value)} style={input} /></Field>
-              <Field label={`Quantity received (${receipt.t.unit})`}><input inputMode="decimal" value={receipt.v.received_qty} onChange={(e) => setR('received_qty', e.target.value)} style={input} /></Field>
-              <Field label="Their reference / challan no"><input value={receipt.v.received_ref} onChange={(e) => setR('received_ref', e.target.value)} style={input} /></Field>
-              <Field label="Fat % (their QC)"><input inputMode="decimal" value={receipt.v.received_fat_pct} onChange={(e) => setR('received_fat_pct', e.target.value)} style={input} /></Field>
-              <Field label="SNF % (their QC)"><input inputMode="decimal" value={receipt.v.received_snf_pct} onChange={(e) => setR('received_snf_pct', e.target.value)} style={input} /></Field>
-              <Field label="Gross weight (kg)"><input inputMode="decimal" value={receipt.v.received_gross_kg} onChange={(e) => setR('received_gross_kg', e.target.value)} style={input} /></Field>
-              <Field label="Tare weight (kg)"><input inputMode="decimal" value={receipt.v.received_tare_kg} onChange={(e) => setR('received_tare_kg', e.target.value)} style={input} /></Field>
-            </div>
-            <div style={{ marginTop: 10 }}><Field label="Remarks"><input value={receipt.v.remarks} onChange={(e) => setR('remarks', e.target.value)} style={input} /></Field></div>
-            {formError && <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{formError}</p>}
-            <div className="modal-actions">
-              <button type="button" className="btn-secondary" onClick={() => setReceipt(null)} disabled={saving}>Cancel</button>
-              <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={() => void saveReceipt()} disabled={saving}>{saving ? 'Saving…' : 'Save receipt'}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {receipt && <TransferAckModal transfer={receipt} onClose={() => setReceipt(null)} onSaved={() => { void load(); }} />}
 
+      <ConfirmDialog
+        open={Boolean(clearing)}
+        title="Delete this acknowledgement?"
+        message={clearing ? `The acknowledgement of DC ${clearing.dc_number ?? '—'} (${clearing.destination_name || clearing.destination_code}) will be deleted and the dispatch goes back to In transit. The dispatch itself is kept.` : ''}
+        confirmLabel="Delete"
+        danger
+        loading={saving}
+        onConfirm={() => void clearReceipt()}
+        onCancel={() => setClearing(null)}
+      />
       <ConfirmDialog
         open={Boolean(deleting)}
         title="Delete this transfer?"
