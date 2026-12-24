@@ -108,8 +108,7 @@ test('dispatch: entry, tare, loading posts stock out, gross, out; steps cannot b
   assert.deepEqual(ledger().map((l) => [l.product_id, l.qty_kg, l.qty_nos, l.movement_type]), [[2, -400, 0, 'DISPATCH']]);
   await assert.rejects(store.vehicleOut(U, '1', 'Gate', id), /waiting for second weight/);
   await assert.rejects(store.recordWeight(U, '1', 'Gate', id, { kg: 2900 }), /more than the tare/);
-  // net 1000 vs loaded 400 kg is far outside the 5 kg tolerance: a reason is needed
-  await assert.rejects(store.recordWeight(U, '1', 'Gate', id, { kg: 4000 }), /Give the reason/);
+  // net 1000 vs loaded 400 kg is far off: allowed, the difference is kept (a reason is optional)
   await store.recordWeight(U, '1', 'Gate', id, { kg: 4000, reason: 'crates and packing' });
   assert.equal(trip(id).net_kg, 1000); assert.equal(trip(id).gross_kg, 4000);
   assert.match(String(trip(id).ticket_no), /^\d+$/, 'the slip number is made by the system at the first weighment and kept');
@@ -208,11 +207,10 @@ test('marketing vehicle: trays of pouches and milk, stock out per tray, gross ch
   assert.equal(trip(id).expected_kg, 443.904); assert.ok(Math.abs(trip(id).diff_kg + 3.904) < 0.001); assert.equal(trip(id).net_kg, 440);
 });
 
-test('gross more than 10 KG away from tare + tray weight needs a reason; the difference is kept', async () => {
+test('gross more than 10 KG away from tare + tray weight may carry a reason; it is not required and the difference is kept', async () => {
   const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 7002' });
   await store.recordWeight(U, '1', 'Gate', id, { kg: 3000 });
   await store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 6, trays: 10 }] }); // 138.72 kg
-  await assert.rejects(store.recordWeight(U, '1', 'Gate', id, { kg: 3200 }), /by 61\.3 KG \(more than 10 KG\)\. Give the reason/);
   await store.recordWeight(U, '1', 'Gate', id, { kg: 3200, reason: 'extra empty trays on board' });
   assert.equal(trip(id).reason, 'extra empty trays on board'); assert.ok(Math.abs(trip(id).diff_kg - 61.28) < 0.001);
   const ok = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 7003' });

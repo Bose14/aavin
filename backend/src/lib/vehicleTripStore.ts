@@ -115,11 +115,10 @@ export async function recordWeight(unit: string, userId: string, userName: strin
     const items = (await itemsOf([id])).get(id) ?? [];
     const reason = text(body.reason, 200);
     if (direction === 'dispatch') {
-      // tare + what is loaded (trays of milk or pouches, products by KG) should come to the gross weight, within 10 KG
+      // tare + what is loaded (trays of milk or pouches, products by KG) should come to the gross weight; the form shows the difference (green within 10 KG), a reason may be typed but is not required
       const expected = loadedKg(items);
       if (expected != null) {
         patch.expected_kg = expected; patch.diff_kg = r3(num(patch.net_kg) - expected);
-        if (Math.abs(num(patch.diff_kg)) > GROSS_TOLERANCE_KG && !reason) throw new MfgError(`Gross weight differs from tare + loaded products by ${num(patch.diff_kg).toFixed(1)} KG (more than ${GROSS_TOLERANCE_KG} KG). Give the reason.`);
         patch.reason = reason;
       }
     } else if (items.length > 0 && items.every((i) => i.uom === 'kg')) {

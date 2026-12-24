@@ -118,7 +118,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
                 )}
               </FormRow>
               {second && <FormRow label="Net Weight(Kgs)"><input className="field-input" style={{ width: 170 }} value={net == null ? '' : net.toFixed(1)} readOnly /></FormRow>}
-              {second && (off || (!check && t.direction === 'purchase')) && <FormRow label={off ? `Reason (gross is more than ${t.tolerance_kg} kg off)` : 'Reason (only if net differs from received)'} required={off}><input className="field-input" style={{ width: 320 }} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} required={off} /></FormRow>}
+              {second && (off || (!check && t.direction === 'purchase')) && <FormRow label={off ? `Reason (optional, gross is more than ${t.tolerance_kg} kg off)` : 'Reason (only if net differs from received)'}><input className="field-input" style={{ width: 320 }} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></FormRow>}
             </div>
           );
         })()}
