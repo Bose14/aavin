@@ -125,8 +125,8 @@ interface Row {
 }
 interface DispatchAck { gross_weight_kg: number | null; tare_weight_kg: number | null; net_weight_kg: number | null; silo: string | null; route_name: string | null; driver_name: string | null; acknowledged: boolean; rows: Row[] }
 
-const MILK_NAME: Record<string, string> = { RCM: 'Raw Cow Milk', SSM: 'Skim Separated Milk' };
-const MILK_CODE: Record<string, string> = { 'Raw Cow Milk': 'RCM', 'Skim Separated Milk': 'SSM' };
+const MILK_NAME: Record<string, string> = { RCM: 'Raw Chilled Milk', SSM: 'Separated Skimmed Milk' };
+const MILK_CODE: Record<string, string> = { 'Raw Chilled Milk': 'RCM', 'Separated Skimmed Milk': 'SSM' };
 const card: React.CSSProperties = { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '14px 12px', marginBottom: 12 };
 const num = (v: number, d = 2) => v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 2) => (v > 0 ? '+' : '') + num(v, d);

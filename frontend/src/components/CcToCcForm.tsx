@@ -15,7 +15,7 @@ interface CellRow { cell: string; qty: string; fat: string; snf: string; cob: ''
 
 const CELL_LABEL: Record<string, string> = { FC: 'Front (FC)', MC: 'Middle (MC)', BC: 'Rear (RC)' };
 /** The two milks go by their dispatch names on this note. */
-const DISPATCH_NAME: Record<string, string> = { WHOLE_MILK: 'Raw Cow Milk (RCM)', SKIM_MILK: 'Skim Separated Milk (SSM)' };
+const DISPATCH_NAME: Record<string, string> = { WHOLE_MILK: 'Raw Chilled Milk (RCM)', SKIM_MILK: 'Separated Skimmed Milk (SSM)' };
 const blankRow = (cell: string): CellRow => ({ cell, qty: '', fat: '', snf: '', cob: 'Negative', temp: '', mbrt: '', seal: '' });
 
 const label: React.CSSProperties = { display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#1e293b', marginBottom: 3 };
@@ -45,7 +45,7 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
   const [f, setF] = useState<Record<string, string>>({
     product_id: '', destination_id: '', dc_number: '', transfer_date: getLocalTodayIso(), sent_at: localNow(),
     empty_arrival_at: '', expected_delivery_at: '', vehicle_number: '', transporter: '', vehicle_status: '',
-    driver_name: '', driver_phone: '', top_seal_no: '', door_seal_no: '', sealed_by: '', tested_by: '', incharge_name: '', remarks: '',
+    driver_name: '', driver_phone: '', door_seal_no: '', sealed_by: '', tested_by: '', incharge_name: '', remarks: '',
   });
   const [rows, setRows] = useState<CellRow[]>([blankRow('FC')]);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -204,7 +204,6 @@ export default function CcToCcForm({ onClose, onSuccess }: { onClose: () => void
 
       <div style={section}>Seals and sign-off</div>
       <div style={grid}>
-        <div><label style={label}>Top manhole door seal</label><input style={input} value={f.top_seal_no} onChange={(e) => set('top_seal_no', e.target.value)} /></div>
         <div><label style={label}>Door seal</label><input style={input} value={f.door_seal_no} onChange={(e) => set('door_seal_no', e.target.value)} /></div>
         <div><label style={label}>Sealed by</label><input style={input} value={f.sealed_by} onChange={(e) => set('sealed_by', e.target.value)} /></div>
         <div><label style={label}>Quality tested by</label><input style={input} value={f.tested_by} onChange={(e) => set('tested_by', e.target.value)} /></div>

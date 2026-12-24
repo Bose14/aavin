@@ -43,7 +43,7 @@ interface StoredNote {
 const str = (v: unknown) => (v == null ? '' : String(v));
 
 const CELL_LABEL: Record<string, string> = { FC: 'Front (FC)', MC: 'Middle (MC)', BC: 'Rear (RC)' };
-const MILK_TYPES = ['Raw Cow Milk', 'Skim Separated Milk'];
+const MILK_TYPES = ['Raw Chilled Milk', 'Separated Skimmed Milk'];
 const blankCell = (): CellForm => ({ qty: '', fat: '', snf: '', temp: '', cob: 'Negative', manhole: '', valve: '' });
 const blankRow = (cell: string): CellRow => ({ cell, ...blankCell() });
 const blankLine = (): LineForm => ({ bmc_id: '', advice_no: '', rows: [blankRow('FC')] });

@@ -360,7 +360,7 @@ export function QcModal({ s }: { s: QCLabState }) {
                             >
                               <option value="Chilled">Chilled</option>
                               <option value="Pasteurized">Pasteurized</option>
-                              <option value="Skim Separated Milk">Skim Separated Milk</option>
+                              <option value="Separated Skimmed Milk">Separated Skimmed Milk</option>
                               <option value="Condensed Skim Milk">Condensed Skim Milk</option>
                             </select>
                           </div>
