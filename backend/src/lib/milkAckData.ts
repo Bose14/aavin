@@ -229,6 +229,7 @@ const n1 = '#,##0.0';
 const n2 = '0.00';
 const n3 = '0.000';
 const n0 = '#,##0';
+const signed = '+#,##0.0;-#,##0.0;0.0';
 
 const COLS: Col[] = [
   { header: 'Date', width: 11, get: (r) => ddmmyyyy(r.date) },
@@ -279,11 +280,22 @@ const COLS: Col[] = [
   { header: 'Net Loss Snf', width: 8, get: (r) => r.loss_snf, fmt: n1 },
 ];
 
+/** Downloaded files show Excess (+) / Short (-) against the norms where the screen shows Net Loss. */
+const DOWNLOAD_COLS: Col[] = [
+  ...COLS.slice(0, -2),
+  { header: 'Excess/Short Fat', width: 9, get: (r) => r.above_fat, fmt: signed },
+  { header: 'Excess/Short Snf', width: 9, get: (r) => r.above_snf, fmt: signed },
+];
+
 const thin = { style: 'thin' as const };
 const box = { top: thin, bottom: thin, left: thin, right: thin };
 
 function formatExcelCell(v: string | number | null, fmt?: string): string | number | null {
   if (typeof v !== 'number' || !fmt) return v;
+  if (fmt === signed) {
+    const t = v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return Number(t.replace(/,/g, '')) > 0 ? `+${t}` : t === '-0.0' ? '0.0' : t;
+  }
   if (fmt === n0) return Math.round(v).toLocaleString('en-US');
   if (fmt === n1) return v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   if (fmt === n2) return v.toFixed(2);
@@ -292,13 +304,14 @@ function formatExcelCell(v: string | number | null, fmt?: string): string | numb
   return v;
 }
 
-/** The statement as plain columns and rows (the same cells as the Excel file), for viewing on screen. */
-export function ackSheetTable(days: AckDay[]): { columns: string[]; widths: number[]; rows: Array<Array<string | number | null>> } {
+/** The statement as plain columns and rows: for viewing on screen, or (`download`) with the same cells as the Excel file. */
+export function ackSheetTable(days: AckDay[], download = false): { columns: string[]; widths: number[]; rows: Array<Array<string | number | null>> } {
+  const cols = download ? DOWNLOAD_COLS : COLS;
   return {
-    columns: COLS.map((c) => c.header),
-    widths: COLS.map((c) => c.width),
+    columns: cols.map((c) => c.header),
+    widths: cols.map((c) => c.width),
     rows: days.flatMap((d) =>
-      d.rows.map((r) => COLS.map((c) => {
+      d.rows.map((r) => cols.map((c) => {
         const v = c.get(r);
         if (c.header === 'NAME OF THE BMC/CC' && r.is_total) return 'TOTAL';
         return formatExcelCell(v, c.fmt);
@@ -312,20 +325,20 @@ export async function buildAckWorkbook(days: AckDay[], title: string, sheetName:
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(sheetName);
   ws.addRow([title]).font = { bold: true, size: 13 };
-  const head = ws.addRow(COLS.map((c) => c.header));
+  const head = ws.addRow(DOWNLOAD_COLS.map((c) => c.header));
   head.font = { bold: true };
   head.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
   head.height = 48;
   head.eachCell((c) => { c.border = box; });
-  COLS.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; });
+  DOWNLOAD_COLS.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; });
 
   for (const day of days) {
     ws.addRow([ddmmyyyy(day.date)]).font = { bold: true };
     for (const r of day.rows) {
-      const row = ws.addRow(COLS.map((c) => c.get(r)));
+      const row = ws.addRow(DOWNLOAD_COLS.map((c) => c.get(r)));
       row.eachCell({ includeEmpty: true }, (cell, col) => {
         cell.border = box;
-        const fmt = COLS[col - 1]?.fmt;
+        const fmt = DOWNLOAD_COLS[col - 1]?.fmt;
         if (fmt) cell.numFmt = fmt;
       });
       if (r.is_total) {
