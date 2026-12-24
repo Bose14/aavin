@@ -17,8 +17,8 @@ export interface QqRow {
 export interface QqTotal { qty: number; ack_qty: number; diff_qty: number }
 
 export const QQ_NOTE = 'IN THE ATTACHED BMC REPORT (INVOICE & ACKNOWLEDGEMENT). THE HIGHLIGHTED VALUES IN FAT% & SNF% OF DIFFERENCE COLUMN IS SUBMITTED FOR KIND PERUSAL & FURTHER ACTION IN THIS REGARD OF THE CONCERN.';
-export const QQ_SIGNATURES = ['DM(Dg)', 'AGM(Dg)'];
-export const qqTitle = (unit: string) => `${unit.toUpperCase()} BMCs - TANKER Milk Quantity and Quality Report`;
+export const QQ_SIGNATURES = ['Lab Tech.', 'DM(QC)', 'M(QC)'];
+export const qqTitle = (unit: string) => `${unit.toUpperCase()} BMCs - Tanker Milk Acknowledged Quantity and Quality Report`;
 
 const minus = (a: number | null, b: number) => (a == null ? null : Math.round((a - b) * 10000) / 10000);
 
@@ -92,7 +92,7 @@ export async function buildQqWorkbook(rows: QqRow[], unit: string, date: string)
   ws.getCell(`A${noteRow}`).alignment = { wrapText: true, vertical: 'top' };
   ws.mergeCells(`A${noteRow}:N${noteRow + 1}`);
   ws.getRow(noteRow).height = 24;
-  ws.getCell(`K${noteRow + 4}`).value = QQ_SIGNATURES[0];
-  ws.getCell(`M${noteRow + 4}`).value = QQ_SIGNATURES[1];
+  // signature places below the note, with room above for signing
+  ['B', 'F', 'L'].forEach((col, i) => { ws.getCell(`${col}${noteRow + 5}`).value = QQ_SIGNATURES[i]; });
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
