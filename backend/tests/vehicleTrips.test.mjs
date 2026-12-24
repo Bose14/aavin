@@ -194,21 +194,21 @@ test('marketing vehicle: trays of pouches and milk, stock out per tray, gross ch
   // Curd: 20 trays x 12 L = 240 L, out at the fat and SNF % of what is in stock (80 / 2060 and 170 / 2060 of the kg)
   assert.equal(rows[1][2], -240); assert.ok(rows[1][3] < 0);
   assert.ok(Math.abs(rows[1][4] / rows[1][3] - 80 / 2060) < 0.0005); assert.ok(Math.abs(rows[1][5] / rows[1][3] - 170 / 2060) < 0.0005);
-  // expected = 32 trays x (13.872 + 1.5) = 491.904 kg; gross 3000 + 500 is 8.1 kg off: fine
-  await store.recordWeight(U, '1', 'Gate', id, { kg: 3500 });
-  assert.equal(trip(id).expected_kg, 491.904); assert.ok(Math.abs(trip(id).diff_kg - 8.096) < 0.001); assert.equal(trip(id).net_kg, 500);
+  // expected = 32 trays x 13.872 (milk and tray) = 443.904 kg; gross 3000 + 440 is 3.9 kg under: fine
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 3440 });
+  assert.equal(trip(id).expected_kg, 443.904); assert.ok(Math.abs(trip(id).diff_kg + 3.904) < 0.001); assert.equal(trip(id).net_kg, 440);
 });
 
 test('gross more than 10 KG away from tare + tray weight needs a reason; the difference is kept', async () => {
   const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 7002' });
   await store.recordWeight(U, '1', 'Gate', id, { kg: 3000 });
-  await store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 6, trays: 10 }] }); // 153.72 kg
-  await assert.rejects(store.recordWeight(U, '1', 'Gate', id, { kg: 3200 }), /by 46\.3 KG \(more than 10 KG\)\. Give the reason/);
+  await store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 6, trays: 10 }] }); // 138.72 kg
+  await assert.rejects(store.recordWeight(U, '1', 'Gate', id, { kg: 3200 }), /by 61\.3 KG \(more than 10 KG\)\. Give the reason/);
   await store.recordWeight(U, '1', 'Gate', id, { kg: 3200, reason: 'extra empty trays on board' });
-  assert.equal(trip(id).reason, 'extra empty trays on board'); assert.ok(Math.abs(trip(id).diff_kg - 46.28) < 0.001);
+  assert.equal(trip(id).reason, 'extra empty trays on board'); assert.ok(Math.abs(trip(id).diff_kg - 61.28) < 0.001);
   const ok = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 7003' });
   await store.recordWeight(U, '1', 'Gate', ok.id, { kg: 3000 });
   await store.completeProduction(U, '1', 'P', ok.id, { items: [{ product_id: 6, trays: 10 }] });
-  await store.recordWeight(U, '1', 'Gate', ok.id, { kg: 3160 }); // 6.28 kg over: inside 10, no reason needed
+  await store.recordWeight(U, '1', 'Gate', ok.id, { kg: 3140 }); // 1.28 kg over: inside 10, no reason needed
   assert.equal(trip(ok.id).stage, 'second_weighed');
 });
