@@ -44,7 +44,7 @@ async function marketingRows(unit: string, date: string): Promise<MarketingRow[]
   if (error) throw new Error(error.message);
   const rows = (data ?? []).map((t: Row) => marketingRow({
     shift: shiftOf(String(t.gross_at)), vehicle_no: String(t.vehicle_no), route: String(t.party ?? ''), crates: Number(t.crates ?? 0), empty_kg: num(t.tare_kg), load_kg: num(t.gross_kg),
-    ticket_no: String(t.ticket_no ?? ''), signed_by: String(t.signed_by ?? ''),
+    ticket_no: String(t.trip_no ?? ''), signed_by: String(t.signed_by ?? ''),
   }));
   return [...rows.filter((r) => r.shift === 'DAY'), ...rows.filter((r) => r.shift === 'NIGHT')];
 }
@@ -110,7 +110,7 @@ export async function buildVehicleReportWorkbook(rep: VehicleReport): Promise<Bu
     const first = row + 2;
     lines.forEach((m, i) => {
       const r = first + i;
-      mk.getRow(r).values = [i + 1, shift, m.vehicle_no, m.route, m.crates, { formula: `E${r}*${CRATE_KG}`, result: m.crate_kg }, m.empty_kg, m.load_kg, { formula: `H${r}-G${r}`, result: m.nett_kg }, { formula: `E${r}*${MILK_KG_PER_CRATE}`, result: m.milk_kg }, { formula: `I${r}-J${r}`, result: m.diff_kg }, m.ticket_no ? Number(m.ticket_no) || m.ticket_no : '', m.signed_by];
+      mk.getRow(r).values = [i + 1, shift, m.vehicle_no, m.route, m.crates, { formula: `E${r}*${CRATE_KG}`, result: m.crate_kg }, m.empty_kg, m.load_kg, { formula: `H${r}-G${r}`, result: m.nett_kg }, { formula: `E${r}*${MILK_KG_PER_CRATE}`, result: m.milk_kg }, { formula: `I${r}-J${r}`, result: m.diff_kg }, m.ticket_no ? m.ticket_no : '', m.signed_by];
     });
     const last = first + Math.max(lines.length, 1) - 1;
     const tot = last + 1;

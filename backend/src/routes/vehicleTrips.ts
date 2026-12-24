@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 import { MfgError } from '../lib/mfgStore';
-import { cancelTrip, completeProduction, enterVehicle, issueGatePass, listTrips, loadableProducts, recordWeight, vehicleOut, type ItemBody } from '../lib/vehicleTripStore';
+import { cancelTrip, completeProduction, enterVehicle, issueGatePass, listRoutes, listTrips, loadableProducts, recordWeight, vehicleOut, type ItemBody } from '../lib/vehicleTripStore';
 import { buildVehicleReportWorkbook, loadVehicleReport } from '../lib/vehicleReport';
 import { DATE_RE } from '../lib/common';
 import { fail as sendFail } from '../lib/http';
@@ -21,6 +21,9 @@ const production = requireRole('production');
 
 router.get('/', gate, async (req, res) => {
   try { res.json(await listTrips(who(req).unit, { from: String(req.query.from ?? ''), to: String(req.query.to ?? ''), open: req.query.open === '1' })); } catch (err) { fail(res, req, err); }
+});
+router.get('/routes', gate, async (req, res) => {
+  try { res.json(await listRoutes(who(req).unit, req.query.direction === 'purchase' ? 'purchase' : 'dispatch')); } catch (err) { fail(res, req, err); }
 });
 // products a vehicle can carry, for the loading screen: by tray count (pouches, milk) or by quantity (?direction=purchase for bought products)
 router.get('/products', production, async (req, res) => {

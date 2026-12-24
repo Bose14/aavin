@@ -133,15 +133,17 @@ export async function recordWeight(unit: string, userId: string, userName: strin
   const { data, error } = await supabase.from('mfg_vehicle_trips').update(patch).eq('dairy_unit_id', unit).eq('id', id).eq('stage', stage).select('id');
   if (error) throw new Error(error.message);
   if ((data ?? []).length === 0) throw new MfgError('This trip was just changed by someone else. Refresh and try again.');
-  // the weighbridge slip number is made by the system at the first weighment and stays with the trip
-  let ticket = t.ticket_no ? String(t.ticket_no) : '';
-  if (!ticket) {
-    const { data: tk, error: te } = await supabase.rpc('mfg_assign_vehicle_ticket', { p_unit: Number(unit), p_trip: id });
-    if (te) throw new Error(te.message);
-    ticket = String(tk ?? '');
-  }
-  await audit(unit, 'vehicle_trip', id, kind, stage, String(patch.stage), userId, userName, { kg, ticket_no: ticket });
-  return { id, weight: kind, net_kg: patch.net_kg ?? null, ticket_no: ticket };
+  await audit(unit, 'vehicle_trip', id, kind, stage, String(patch.stage), userId, userName, { kg });
+  return { id, weight: kind, net_kg: patch.net_kg ?? null };
+}
+
+/** Routes / parties used before (the entry form's drop-down); a new one typed at entry joins the list by being used. */
+export async function listRoutes(unit: string, direction: Direction): Promise<string[]> {
+  const { data, error } = await supabase.from('mfg_vehicle_trips').select('party').eq('dairy_unit_id', unit).eq('direction', direction).order('id', { ascending: false }).limit(1000);
+  if (error) throw new Error(error.message);
+  const seen = new Map<string, string>();
+  for (const r of data ?? []) { const p = String(r.party ?? '').trim(); if (p && !seen.has(p.toLowerCase())) seen.set(p.toLowerCase(), p); }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
 export interface ItemBody { product_id: unknown; qty?: unknown; trays?: unknown }

@@ -112,7 +112,7 @@ test('dispatch: entry, tare, loading posts stock out, gross, out; steps cannot b
   await assert.rejects(store.recordWeight(U, '1', 'Gate', id, { kg: 4000 }), /Give the reason/);
   await store.recordWeight(U, '1', 'Gate', id, { kg: 4000, reason: 'crates and packing' });
   assert.equal(trip(id).net_kg, 1000); assert.equal(trip(id).gross_kg, 4000);
-  assert.match(String(trip(id).ticket_no), /^\d+$/, 'the slip number is made by the system at the first weighment and kept');
+  assert.equal(trip(id).ticket_no, undefined, 'no separate slip number: the trip id (VT-…) is the reference');
   await assert.rejects(store.cancelTrip(U, '1', 'Gate', id), /cannot be cancelled/);
   const shaped = async () => (await store.listTrips(U, {})).find((r) => r.id === id);
   assert.deepEqual((await shaped()).next, { step: 'gate_pass', team: 'gate' });
@@ -149,7 +149,7 @@ test('a vehicle that has not been loaded yet can be cancelled and a bad mobile n
   assert.equal((await store.listTrips('7', {})).length, 0);
 });
 
-test('crates, the generated weighbridge slip number and who weighed are kept; crates alone are enough for a marketing vehicle', async () => {
+test('crates and who weighed are kept; crates alone are enough for a marketing vehicle', async () => {
   const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 19 AQ 9160', party: 'NAMAKKAL DAY' });
   await store.recordWeight(U, '1', 'Gate', id, { kg: 3895 });
   await assert.rejects(store.completeProduction(U, '1', 'P', id, { items: [] }), /crates/);
@@ -158,7 +158,7 @@ test('crates, the generated weighbridge slip number and who weighed are kept; cr
   await store.completeProduction(U, '1', 'P', id, { items: [], crates: 211 });
   assert.equal(trip(id).crates, 211); assert.equal(ledger().length, before); // no products, so no stock movement
   await store.recordWeight(U, '1', 'Gate', id, { kg: 6835 });
-  assert.match(String(trip(id).ticket_no), /^\d+$/); assert.equal(trip(id).signed_by, 'Gate'); assert.equal(trip(id).net_kg, 2940);
+  assert.equal(trip(id).signed_by, 'Gate'); assert.equal(trip(id).net_kg, 2940);
 });
 
 test('the report lines follow the marketing sheet: crate weight, nett, milk quantity and difference; shifts split at noon', async () => {

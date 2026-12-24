@@ -36,7 +36,7 @@ export default function VehicleReport() {
       { key: 'route', header: 'Route name', render: (m) => m.route, sortValue: (m) => m.route },
       col('crates', 'No of crt', (m) => m.crates), col('crtwt', 'Crt. wt', (m) => m.crate_kg, 1), col('empty', 'Empty wt', (m) => m.empty_kg, 0, false), col('load', 'Load wt', (m) => m.load_kg, 0, false),
       col('nett', 'Nett wt', (m) => m.nett_kg, 0), col('milk', 'Milk qty wt-kg', (m) => m.milk_kg, 1), col('diff', 'Diff', (m) => m.diff_kg, 1),
-      { key: 'tkt', header: 'Tkt no', render: (m) => m.ticket_no || '-' }, { key: 'sign', header: 'Name & sign', render: (m) => m.signed_by },
+      { key: 'tkt', header: 'Trip ID', render: (m) => m.ticket_no || '-' }, { key: 'sign', header: 'Name & sign', render: (m) => m.signed_by },
     ];
   };
   const tankerCols: DataColumn<TankerRow>[] = [
