@@ -59,8 +59,8 @@ const STAGES: readonly StageSpec[] = [
     teamLabel: 'QC',
     tankY: 136,
     siloFloor: 48,
-    stepsEn: ['✓ FC / MC / BC Sampled', '● Fat, SNF & Temp Tested', '○ Approved for Unloading'],
-    stepsTa: ['✓ FC / MC / BC மாதிரி', '● கொழுப்பு & SNF சோதனை', '○ இறக்க அனுமதி'],
+    stepsEn: ['✓ FC / MC / RC Sampled', '● Fat, SNF & Temp Tested', '○ Approved for Unloading'],
+    stepsTa: ['✓ FC / MC / RC மாதிரி', '● கொழுப்பு & SNF சோதனை', '○ இறக்க அனுமதி'],
   },
   {
     key: 'unloaded',
@@ -81,7 +81,7 @@ const STAGES: readonly StageSpec[] = [
     teamLabel: 'QC',
     tankY: 222,
     siloFloor: 82,
-    stepsEn: ['✓ Spray Balls Active (FC/MC/BC)', '● Hot Water & Acid Rinse', '○ Forward to Tare Weighment'],
+    stepsEn: ['✓ Spray Balls Active (FC/MC/RC)', '● Hot Water & Acid Rinse', '○ Forward to Tare Weighment'],
     stepsTa: ['✓ ஸ்ப்ரே ஜெட் செயல்பாடு', '● சுடுநீர் & அமில சுத்தம்', '○ காலி எடைக்கு அனுப்பவும்'],
   },
   {
@@ -723,7 +723,7 @@ export function TankerFlowAnimation({
             <line x1="346" y1="123" x2="346" y2="227" stroke="#475569" strokeWidth="2.2" strokeDasharray="4 3" opacity="0.7" />
             <text x="185" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155">FC</text>
             <text x="292" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155">MC</text>
-            <text x="398" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155">BC</text>
+            <text x="398" y="216" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155">RC</text>
             {/* Aavin Logo on Center Compartment (MC) */}
             <image href={aavinLogo} x="255" y="149" width="74" height="42" preserveAspectRatio="xMidYMid meet" />
 

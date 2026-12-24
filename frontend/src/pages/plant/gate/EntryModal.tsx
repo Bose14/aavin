@@ -1,3 +1,4 @@
+import TripDestination from '../../../components/TripDestination';
 import { useEffect, useState } from 'react';
 import ReceiptEntryModal from '../../../components/ReceiptEntryModal';
 import api from '../../../lib/api';
@@ -126,6 +127,8 @@ export function EntryModal({ s }: { s: GateOperationsState }) {
                   });
                 }}
               >
+                <TripDestination trip={activeTanker} routeOnly />
+
                 {/* 1. Vehicle No */}
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                   <label style={{ width: 220, fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>

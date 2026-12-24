@@ -156,6 +156,8 @@ input[type="checkbox"], input[type="radio"] {
 .role-badge.unit { background: var(--primary-light); color: var(--primary-dark); }
 .main-content { margin-left: var(--sidebar-w); flex: 1; min-width: 0; max-width: 100%; min-height: 100vh; overflow-x: hidden; display: flex; flex-direction: column; }
 .main-content-body { flex: 1 0 auto; }
+.page-tools { display: flex; justify-content: flex-end; padding: 0.6rem 1.25rem 0; }
+@media print { .page-tools { display: none; } }
 .app-footer {
   padding: 0.9rem 1.5rem;
   border-top: 1px solid var(--border);

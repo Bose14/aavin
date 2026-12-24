@@ -55,7 +55,7 @@ async function updateRecordedQc(unit: string, tripId: number, data: unknown, sam
     ...(avg ? { received_fat_pct: avg.fat, received_snf_pct: avg.snf } : {}),
   }, reason);
   if (!out.ok) return `QC could not be updated for trip ${tripId}: ${out.message}`;
-  return `QC updated for trip ${tripId} (${sample.cell} fat ${r2(num(latest.fat_pct))} SNF ${r2(num(latest.snf_pct))})${latest.rejected ? '. This sample is marked rejected: the QC decision was not changed' : ''}`;
+  return `QC updated for trip ${tripId} (${sample.cell === 'BC' ? 'RC' : sample.cell} fat ${r2(num(latest.fat_pct))} SNF ${r2(num(latest.snf_pct))})${latest.rejected ? '. This sample is marked rejected: the QC decision was not changed' : ''}`;
 }
 
 /**
@@ -123,7 +123,7 @@ export async function autoCompleteQcForTrip(unit: string, tripId: number, sample
     analyzer_readings: Object.fromEntries(used.map((c) => { const q = pick.get(c) as CellQuality; return [c, { sample_number: q.sample_number, analysed_at: q.analysed_at, readings: q.readings }]; })),
     remarks, dc_number: dcs.join(', '), auto_from_analyzer: true,
   });
-  return out.ok ? `QC completed automatically for trip ${tripId} (${rows.map((r) => `${r.cell} fat ${r.fat} SNF ${r.snf}`).join(', ')})` : `QC could not be completed automatically for trip ${tripId}: ${out.message}`;
+  return out.ok ? `QC completed automatically for trip ${tripId} (${rows.map((r) => `${r.cell === 'BC' ? 'RC' : r.cell} fat ${r.fat} SNF ${r.snf}`).join(', ')})` : `QC could not be completed automatically for trip ${tripId}: ${out.message}`;
 }
 
 /** A tanker sample arrived: every open trip that carries this DC may now be ready for QC. */

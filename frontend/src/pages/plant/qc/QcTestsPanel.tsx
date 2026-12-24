@@ -1,3 +1,4 @@
+import { cellName } from '../../../lib/tankerCells';
 import { useState } from 'react';
 import { DataTable } from '../../../components/DataTable';
 import type { DataColumn } from '../../../components/DataTable';
@@ -78,7 +79,7 @@ export function QcTestsPanel({ cells, active, onActive, tests, readings, onChang
               color: active === cell ? 'var(--primary-dark)' : '#475569',
             }}
           >
-            {cell} {cell === 'FC' ? '(Front Cell)' : cell === 'BC' ? '(Back Cell)' : cell === 'MC' ? '(Middle Cell)' : ''}
+            {cellName(cell)} {cell === 'FC' ? '(Front Cell)' : cell === 'BC' ? '(Rear Cell)' : cell === 'MC' ? '(Middle Cell)' : ''}
             <span style={{ marginLeft: 6, fontWeight: 600, opacity: 0.8 }}>{testsDone(tests[cell]).length} tests</span>
           </button>
         ))}

@@ -1,3 +1,4 @@
+import { cellName } from '../../../lib/tankerCells';
 import { Locked } from '../../../components/Locked';
 import { GetWeight } from '../../../components/GetWeight';
 import type { GateOperationsState } from './useGateOperations';
@@ -334,7 +335,7 @@ export function GrossModal({ s }: { s: GateOperationsState }) {
                         <div key={cellKey} style={{ border: '1px solid #e2e8f0', borderRadius: 4, padding: '8px 12px', background: '#fafafa' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                             <span style={{ fontWeight: 800, color: '#1e293b', fontSize: '0.9rem' }}>
-                              {cellKey}
+                              {cellName(cellKey)}
                             </span>
                           </div>
 

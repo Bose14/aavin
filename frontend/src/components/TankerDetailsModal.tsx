@@ -1,3 +1,5 @@
+import TripDestination from './TripDestination';
+import { cellName } from '../lib/tankerCells';
 import { useEffect, useMemo, useState } from 'react';
 import SearchSelect from './SearchSelect';
 import { toOptions } from '../lib/searchOptions';
@@ -375,7 +377,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
               <Fact label="Silo" value={detail?.silo} />
               <Fact label="Fat %" value={avgFat != null ? num(avgFat, 2) : null} />
               <Fact label="SNF %" value={avgSnf != null ? num(avgSnf, 3) : null} />
-              <Fact label="Route" value={detail?.route_name} />
+              <Fact label="Route" value={detail?.route_name || trip.route_name} />
               <Fact label="Driver" value={trip.driver_name || detail?.driver_name} />
               <Fact label="Dispatched" value={`${formatDateDDMMYYYY(trip.date)}${trip.dispatch_time ? `, ${trip.dispatch_time}` : ''}`} />
               <Fact label="Union / destination" value={trip.destination} />
@@ -465,7 +467,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                       <tr key={`${r.bmc_id}|${r.dc_number}`}>
                         <td style={left}>{trip.destination || '—'}</td>
                         <td style={left}>{r.bmc_name}{r.bmc_code ? ` [${r.bmc_code}]` : ''}</td>
-                        <td style={left}>{r.cells.join(', ')}</td>
+                        <td style={left}>{cellName(r.cells.join(', '))}</td>
                         <td style={cellStyle}>{num(r.dispatched.fat_pct, 2)}</td>
                         <td style={cellStyle}>{num(r.dispatched.snf_pct, 2)}</td>
                         <td style={cellStyle}>{num(r.dispatched.kg, 2)}</td>
@@ -493,7 +495,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'baseline', marginBottom: 6 }}>
                     <strong style={{ fontSize: 14 }}>{r.bmc_name}</strong>
                     {r.bmc_code && <span style={{ fontSize: 12, color: '#64748b' }}>{r.bmc_code}</span>}
-                    <span style={{ fontSize: 12, color: '#64748b' }}>{r.advice_no ? `Advice ${r.advice_no} · ` : ''}DC {r.dc_number} · cell {r.cells.join(', ')}</span>
+                    <span style={{ fontSize: 12, color: '#64748b' }}>{r.advice_no ? `Advice ${r.advice_no} · ` : ''}DC {r.dc_number} · cell {cellName(r.cells.join(', '))}</span>
                   </div>
                 )}
                 <Comparison row={r} />
@@ -553,6 +555,8 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
 
               <div style={{ padding: '1.1rem' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, padding: 12, background: '#f8fafc', borderRadius: 8, marginBottom: 14 }}>
+                  <Fact label="Route" value={detail?.route_name || trip.route_name} />
+                  <Fact label="Destination" value={trip.destination} />
                   <Fact label="Recorded At" value={viewingStage.done_at ? formatDateTimeDDMMYYYY(viewingStage.done_at) : '—'} />
                   <Fact label="Recorded By" value={viewingStage.done_by_name || rawStageData.operator_name || rawStageData.unload_operator_name || rawStageData.security_guard || '—'} />
                   {scalarEntries.map(([k, v]) => (
@@ -578,7 +582,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                         <tbody>
                           {qualityRows.map((qr, idx) => (
                             <tr key={idx} style={{ borderTop: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '6px 8px', fontWeight: 600 }}>{qr.cell || qr.cell_key || `Cell ${idx + 1}`}</td>
+                              <td style={{ padding: '6px 8px', fontWeight: 600 }}>{cellName(qr.cell || qr.cell_key) || `Cell ${idx + 1}`}</td>
                               <td style={{ padding: '6px 8px' }}>{qr.fat ?? '—'}</td>
                               <td style={{ padding: '6px 8px' }}>{qr.snf ?? '—'}</td>
                               <td style={{ padding: '6px 8px' }}>{qr.temperature ?? qr.temp ?? '—'}</td>
@@ -607,7 +611,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
                         <tbody>
                           {unloadingCells.map((uc, idx) => (
                             <tr key={idx} style={{ borderTop: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '6px 8px', fontWeight: 600 }}>{uc.cell || uc.cell_key || `Cell ${idx + 1}`}</td>
+                              <td style={{ padding: '6px 8px', fontWeight: 600 }}>{cellName(uc.cell || uc.cell_key) || `Cell ${idx + 1}`}</td>
                               <td style={{ padding: '6px 8px' }}>{uc.silo || uc.silo_or_bay || '—'}</td>
                               <td style={{ padding: '6px 8px' }}>{uc.litres ?? uc.quantity_litres ?? '—'}</td>
                             </tr>
@@ -669,6 +673,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
 
             <form onSubmit={handleSaveModify} style={{ padding: '1.1rem' }}>
               {modifyError && <div style={{ marginBottom: 12 }}><ErrorBanner message={modifyError} /></div>}
+              <TripDestination trip={trip} />
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, padding: 12, background: '#f8fafc', borderRadius: 8, marginBottom: 14 }}>
                 {modifyingStage.key === 'vehicle_entered' && destinations.length > 0 && (

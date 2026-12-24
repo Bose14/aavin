@@ -158,7 +158,7 @@ export function buildReconPdf(input: ReconPdfInput): Promise<Buffer> {
         if (closesCell) hseg(UNION_FROM, UNION_TO, y + ROW);
 
         const ty = y + 2.7 + PAD;
-        put(l.cell, 'cell', ty);
+        put(l.cell === 'BC' ? 'RC' : l.cell, 'cell', ty);
         put(l.bmc_name, 'name', ty);
         put(l.advice_no, 'dc', ty);
         put(String(l.litres), 'sl', ty);

@@ -1,3 +1,4 @@
+import { cellName } from '../../../lib/tankerCells';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useEditDeepLink, useEmbeddedDone } from '../../../lib/useEditDeepLink';
 import { stageMoment } from '../../../lib/stageMoment';
@@ -1139,11 +1140,11 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
       const f = parseFloat(q.fat);
       const s = parseFloat(q.snf);
       if (isNaN(f) || f <= 0) {
-        setError(`Please enter valid Received Fat % for compartment ${q.cell}`);
+        setError(`Please enter valid Received Fat % for compartment ${cellName(q.cell)}`);
         return;
       }
       if (isNaN(s) || s <= 0) {
-        setError(`Please enter valid Received SNF % for compartment ${q.cell}`);
+        setError(`Please enter valid Received SNF % for compartment ${cellName(q.cell)}`);
         return;
       }
     }

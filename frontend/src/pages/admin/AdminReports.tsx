@@ -1,3 +1,4 @@
+import { cellName } from '../../lib/tankerCells';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import api, { getApiErrorMessage } from '../../lib/api';
@@ -327,7 +328,7 @@ function ReconciliationReportPage() {
               <DataTable
                 rows={t.lines.map((l, idx) => ({ ...l, idx }))}
                 columns={[
-                  { key: 'cell', header: 'Cell', render: (r) => r.cell },
+                  { key: 'cell', header: 'Cell', render: (r) => cellName(r.cell) },
                   { key: 'bmc', header: 'BMC', render: (r) => r.bmc_name },
                   { key: 'adv', header: 'Advice No', render: (r) => r.advice_no },
                   { key: 'sl', header: 'Sent (L)', align: 'right', render: (r) => r.litres },

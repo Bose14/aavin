@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { queryClient } from '../lib/queryClient';
 import { scale } from '../lib/scale';
 import { useTranslation } from '../context/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
@@ -153,6 +154,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => { if (profileId) void scale.start(); }, [profileId]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Refresh: drop the cached lists and build the page again, so everything is read from the server without a reload.
+  const [refreshCount, setRefreshCount] = useState(0);
+  const refreshPage = () => { queryClient.clear(); setRefreshCount((n) => n + 1); };
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
   useEffect(() => {
@@ -307,7 +311,10 @@ export default function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="main-content">
-        <div className="main-content-body">{children}</div>
+        <div className="page-tools">
+          <button type="button" className="btn-secondary btn-sm" onClick={refreshPage}>↻ {lang === 'ta' ? 'புதுப்பி' : 'Refresh'}</button>
+        </div>
+        <div className="main-content-body"><Fragment key={refreshCount}>{children}</Fragment></div>
         <footer className="app-footer">
           Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
         </footer>
