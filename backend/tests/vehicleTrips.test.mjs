@@ -13,7 +13,12 @@ const db = {
     { id: 2, dairy_unit_id: '6', code: 'GHEE', name: 'Ghee', unit: 'Kg', kind: 'finished', sort_order: 2, is_active: true },
     { id: 3, dairy_unit_id: '6', code: 'WHOLE_MILK', name: 'Whole Milk', unit: 'L', kind: 'ingredient', sort_order: 3, is_active: true },
     { id: 4, dairy_unit_id: '6', code: 'OFF', name: 'Off Product', unit: 'Nos', kind: 'finished', sort_order: 4, is_active: false },
+    { id: 5, dairy_unit_id: '6', code: 'DEL500', name: 'Delite 500 ml Pouch', unit: 'Nos', kind: 'finished', sort_order: 5, is_active: true },
+    { id: 6, dairy_unit_id: '6', code: 'DEL200', name: 'Delite 200 ml Pouch', unit: 'Nos', kind: 'finished', sort_order: 6, is_active: true },
+    { id: 7, dairy_unit_id: '6', code: 'CURD', name: 'Sachet Curd Milk', unit: 'L', kind: 'milk_variant', sort_order: 7, is_active: true },
   ],
+  mfg_pack_templates: [{ dairy_unit_id: '6', pack_product_id: 5, pouches_per_crate: 24 }, { dairy_unit_id: '6', pack_product_id: 6, pouches_per_crate: 60 }],
+  v_mfg_stock: [{ dairy_unit_id: '6', product_id: 5, qty_kg: 0, kg_fat: 0, kg_snf: 0, qty_l: 0, qty_nos: 1000 }, { dairy_unit_id: '6', product_id: 7, qty_kg: 2060, kg_fat: 80, kg_snf: 170, qty_l: 2000, qty_nos: 0 }],
   mfg_vehicle_trips: [], mfg_vehicle_trip_items: [], mfg_stock_ledger: [], mfg_audit_log: [], mfg_day_close: [], mfg_settings: [{ dairy_unit_id: '6', weighment_tolerance_kg: 5, allow_negative_stock: true }],
 };
 let seq = 100;
@@ -64,6 +69,8 @@ const rpc = async (name, a) => {
   return { data: t.ticket_no, error: null };
 };
 req.cache[sp] = { id: sp, filename: sp, loaded: true, exports: { supabase: { from: builder, rpc } } };
+const ackStock = fileURLToPath(new URL('../dist/lib/mfgAckStock.js', import.meta.url)); // Whole Milk from Milk ACK is not part of these tests
+req.cache[ackStock] = { id: ackStock, filename: ackStock, loaded: true, exports: { syncWholeMilkStock: async () => undefined } };
 
 const store = req('../dist/lib/vehicleTripStore.js');
 const rules = req('../dist/lib/vehicleTrip.js');
@@ -165,4 +172,43 @@ test('weighment time: the slip date and time (Indian time) are used, never a fut
   assert.throws(() => store.weighedAt({ date: '2026-12-23', time: '16:00' }, now), /future/);
   assert.throws(() => store.weighedAt({ date: '2026-12-23' }, now), /date and time/);
   assert.throws(() => store.weighedAt({ date: '23-12-2026', time: '10:00' }, now), /date and time/);
+});
+
+test('marketing vehicle: trays of pouches and milk, stock out per tray, gross checked against tare + tray weight within 10 KG', async () => {
+  db.mfg_stock_ledger.length = 0;
+  const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 7001', party: 'SALEM' });
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 3000 });
+  // what can be loaded: pouch products by tray (24 / 60 pouches), milk in litres by tray (12 L), others by quantity
+  const list = await store.loadableProducts(U, 'dispatch');
+  const by = (n) => list.find((p) => p.name === n);
+  assert.deepEqual([by('Delite 500 ml Pouch').mode, by('Delite 500 ml Pouch').per_tray, by('Delite 500 ml Pouch').per_tray_unit], ['tray', 24, 'pouches']);
+  assert.equal(by('Delite 200 ml Pouch').per_tray, 60);
+  assert.deepEqual([by('Sachet Curd Milk').mode, by('Sachet Curd Milk').per_tray, by('Sachet Curd Milk').per_tray_unit], ['tray', 12, 'L']);
+  assert.equal(by('Ghee').mode, 'qty'); assert.equal(by('Whole Milk'), undefined, 'only milk products can be loaded in litres'); assert.equal(by('Off Product'), undefined);
+  await assert.rejects(store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 5, trays: 2.5 }] }), /number of trays/);
+  await assert.rejects(store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 5 }] }), /number of trays/);
+  await store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 5, trays: 12 }, { product_id: 7, trays: 20 }] });
+  assert.equal(trip(id).crates, 32, 'the crates are the trays');
+  const rows = ledger().map((l) => [l.product_id, l.qty_nos, l.qty_l, l.qty_kg, l.kg_fat, l.kg_snf]);
+  assert.deepEqual(rows[0], [5, -288, null, 0, 0, 0], '12 trays x 24 pouches');
+  // Curd: 20 trays x 12 L = 240 L, out at the fat and SNF % of what is in stock (80 / 2060 and 170 / 2060 of the kg)
+  assert.equal(rows[1][2], -240); assert.ok(rows[1][3] < 0);
+  assert.ok(Math.abs(rows[1][4] / rows[1][3] - 80 / 2060) < 0.0005); assert.ok(Math.abs(rows[1][5] / rows[1][3] - 170 / 2060) < 0.0005);
+  // expected = 32 trays x (13.872 + 1.5) = 491.904 kg; gross 3000 + 500 is 8.1 kg off: fine
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 3500 });
+  assert.equal(trip(id).expected_kg, 491.904); assert.ok(Math.abs(trip(id).diff_kg - 8.096) < 0.001); assert.equal(trip(id).net_kg, 500);
+});
+
+test('gross more than 10 KG away from tare + tray weight needs a reason; the difference is kept', async () => {
+  const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 7002' });
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 3000 });
+  await store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 6, trays: 10 }] }); // 153.72 kg
+  await assert.rejects(store.recordWeight(U, '1', 'Gate', id, { kg: 3200 }), /by 46\.3 KG \(more than 10 KG\)\. Give the reason/);
+  await store.recordWeight(U, '1', 'Gate', id, { kg: 3200, reason: 'extra empty trays on board' });
+  assert.equal(trip(id).reason, 'extra empty trays on board'); assert.ok(Math.abs(trip(id).diff_kg - 46.28) < 0.001);
+  const ok = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 7003' });
+  await store.recordWeight(U, '1', 'Gate', ok.id, { kg: 3000 });
+  await store.completeProduction(U, '1', 'P', ok.id, { items: [{ product_id: 6, trays: 10 }] });
+  await store.recordWeight(U, '1', 'Gate', ok.id, { kg: 3160 }); // 6.28 kg over: inside 10, no reason needed
+  assert.equal(trip(ok.id).stage, 'second_weighed');
 });
