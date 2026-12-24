@@ -8,7 +8,7 @@ import { ensureAcknowledgements } from '../lib/ack';
 import { ackSheetTable, buildAckWorkbook, loadAckDays } from '../lib/milkAckData';
 import { MAX_DOWNLOAD_DAYS } from '../lib/bmcReceiptsData';
 import { periodSheetName } from '../lib/sheetName';
-import { buildMilkAckRows, buildGroupedAckRows, buildAckSummary, ackTitle, ACK_COLUMNS } from '../lib/milkAckReport';
+import { buildMilkAckRows, buildGroupedAckRows, buildAckSummary, ackTitle, ackColumns } from '../lib/milkAckReport';
 import type { AckViewRow, AckGroup } from '../lib/milkAckReport';
 import { requireRole } from '../middleware/requireRole';
 import { authMiddleware } from '../middleware/auth';
@@ -263,7 +263,9 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
   }
   const dairyUnitId = req.profile.dairy_unit_id;
 
-  // format=json: the same statement as columns and rows, to view before downloading
+  // format=json: the same statement as columns and rows, to view before downloading.
+  // Files (and the PDF, which asks with download=1) show Excess/Short where the screen shows Net Loss.
+  const download = format !== 'json' || req.query.download === '1';
   const asTable = (columns: string[], rows: Array<Record<string, unknown>>) => ({ columns, rows: rows.map((r) => columns.map((c) => r[c] ?? '')) });
 
   // The date-wise Excel is the MILK ACK statement layout (same file as the BMC > Milk Ack Report page).
@@ -275,7 +277,7 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
     }
     try {
       if (format === 'json') {
-        res.json(ackSheetTable(await loadAckDays(dairyUnitId, from, to, 'dispatch')));
+        res.json(ackSheetTable(await loadAckDays(dairyUnitId, from, to, 'dispatch'), download));
         return;
       }
       const [ackDays, unit] = await Promise.all([
@@ -309,7 +311,7 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
     const heading = ackTitle(unit?.name, from, to);
     let ws;
     if (group) {
-      const summary = buildAckSummary(viewRows, group);
+      const summary = buildAckSummary(viewRows, group, download);
       const label = summary.columns[0];
       XLSX.book_append_sheet(
         wb,
@@ -317,21 +319,21 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
         'Summary',
       );
       ws = {
-        rows: buildGroupedAckRows(viewRows, group, formatDateDDMMYYYY),
-        columns: [...ACK_COLUMNS] as string[],
+        rows: buildGroupedAckRows(viewRows, group, formatDateDDMMYYYY, download),
+        columns: ackColumns(download),
         title: `${heading} - ${label} WISE`,
         highlightRow: isTotal,
       };
       XLSX.book_append_sheet(wb, ws, 'Milk ACK');
     } else {
-      ws = { rows: buildMilkAckRows(viewRows, formatDateDDMMYYYY), columns: [...ACK_COLUMNS] as string[], title: heading, highlightRow: isTotal };
+      ws = { rows: buildMilkAckRows(viewRows, formatDateDDMMYYYY, download), columns: ackColumns(download), title: heading, highlightRow: isTotal };
       XLSX.book_append_sheet(wb, ws, 'Milk ACK');
     }
 
     if (format === 'json') {
       // grouped views: the summary first, then the grouped lines
-      const summary = buildAckSummary(viewRows, group!);
-      res.json({ ...asTable([...ACK_COLUMNS], ws.rows), summary: asTable(summary.columns, summary.rows) });
+      const summary = buildAckSummary(viewRows, group!, download);
+      res.json({ ...asTable(ackColumns(download), ws.rows), summary: asTable(summary.columns, summary.rows) });
       return;
     }
 

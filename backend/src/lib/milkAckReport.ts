@@ -42,7 +42,10 @@ export const ACK_COLUMNS = [
   'Net Loss Fat', 'Net Loss Snf',
 ] as const;
 
-function toSheetRow(r: Record<string, unknown>, label: Record<string, unknown>): Row {
+/** Columns of a downloaded file: Excess (+) / Short (-) against the norms in place of Net Loss. */
+export const ackColumns = (download = false): string[] => (download ? [...ACK_COLUMNS.slice(0, -2), 'Excess/Short Fat', 'Excess/Short Snf'] : [...ACK_COLUMNS]);
+
+function toSheetRow(r: Record<string, unknown>, label: Record<string, unknown>, download: boolean): Row {
   const out: Row = {};
   const vals: unknown[] = [
     label.date, label.shift, label.kind, label.route, label.milk, label.team, label.code, label.name, label.dest,
@@ -51,9 +54,10 @@ function toSheetRow(r: Record<string, unknown>, label: Record<string, unknown>):
     r.ack_litres, r.ack_fat, r.ack_snf, r.ack_lit_fat, r.ack_lit_snf, r.ack_kg, r.ack_sp, r.ack_kg_fat, r.ack_kg_snf,
     r.qty_diff_lit, r.diff_fat_kg, r.diff_snf_kg, r.fat_lit_diff, r.snf_lit_diff,
     r.milk30_kg, r.milk30_lit, r.milk30_lit_fat, r.milk30_lit_snf, r.norm_fat_032, r.norm_snf_032,
-    r.allowed_fat, r.allowed_snf, r.above_fat, r.above_snf, r.net_loss_fat, r.net_loss_snf,
+    r.allowed_fat, r.allowed_snf, r.above_fat, r.above_snf,
+    ...(download ? [r.above_fat, r.above_snf] : [r.net_loss_fat, r.net_loss_snf]),
   ];
-  ACK_COLUMNS.forEach((c, i) => {
+  ackColumns(download).forEach((c, i) => {
     const v = vals[i];
     out[c] = typeof v === 'number' || v == null ? v ?? '' : typeof v === 'string' && v !== '' && !Number.isNaN(Number(v)) && i >= 11 ? Number(v) : v;
   });
@@ -61,7 +65,7 @@ function toSheetRow(r: Record<string, unknown>, label: Record<string, unknown>):
 }
 
 /** Sums a set of rows into one TOTAL row; percentages and Sp.Gr. are recalculated from the totals (as in the statement). */
-function totalRow(group: AckViewRow[], label: string, date: string, extra: Record<string, unknown> = {}): Row {
+function totalRow(group: AckViewRow[], label: string, date: string, download: boolean, extra: Record<string, unknown> = {}): Row {
   const t: Record<string, number> = {};
   for (const f of SUM_FIELDS) t[f] = group.reduce((s, r) => s + n(r[f]), 0);
   const invFat = t.inv_l ? (t.inv_lit_fat / t.inv_l) * 100 : 0;
@@ -73,11 +77,11 @@ function totalRow(group: AckViewRow[], label: string, date: string, extra: Recor
     ack_fat: ackFat, ack_snf: ackSnf, ack_sp: sp(ackFat, ackSnf),
   }, {
     date, shift: '', kind: '', route: '', milk: '', team: '', code: '', name: label, dest: '', tanker: '', dc: '', ...extra,
-  });
+  }, download);
 }
 
 /** Build the statement rows, grouped by date, then tanker, with a TOTAL row after each tanker. */
-export function buildMilkAckRows(rows: AckViewRow[], formatDate: (iso: string) => string): Row[] {
+export function buildMilkAckRows(rows: AckViewRow[], formatDate: (iso: string) => string, download = false): Row[] {
   const sorted = [...rows].sort((a, b) =>
     a.trip_date.localeCompare(b.trip_date) ||
     a.dispatch_at.localeCompare(b.dispatch_at) ||
@@ -97,10 +101,10 @@ export function buildMilkAckRows(rows: AckViewRow[], formatDate: (iso: string) =
         date: formatDate(r.trip_date), shift: r.shift ?? '', kind: r.kind ?? '', route: r.route_name ?? '',
         milk: r.milk_type ?? '', team: r.team_name ?? '', code: r.code_no ?? r.bmc_code ?? '', name: r.bmc_name,
         dest: r.dest, tanker: r.vehicle_number, dc: r.dc_number,
-      }));
+      }, download));
     }
 
-    out.push(totalRow(group, 'TOTAL', formatDate(group[0].trip_date), {
+    out.push(totalRow(group, 'TOTAL', formatDate(group[0].trip_date), download, {
       route: group[0].route_name ?? '', milk: group[0].milk_type ?? '', dest: group[0].dest, tanker: group[0].vehicle_number,
       dc: [...new Set(group.map((r) => r.dc_number).filter(Boolean))].join('/'),
     }));
@@ -118,7 +122,7 @@ const groupKey = (g: AckGroup, r: AckViewRow) =>
  * Statement grouped by team, BMC or tanker: every group lists its rows (by date), then a
  * "TOTAL - <group>" row; a GRAND TOTAL closes the sheet.
  */
-export function buildGroupedAckRows(rows: AckViewRow[], group: AckGroup, formatDate: (iso: string) => string): Row[] {
+export function buildGroupedAckRows(rows: AckViewRow[], group: AckGroup, formatDate: (iso: string) => string, download = false): Row[] {
   const cmpIn = (a: AckViewRow, b: AckViewRow) =>
     a.trip_date.localeCompare(b.trip_date) ||
     a.dispatch_at.localeCompare(b.dispatch_at) ||
@@ -141,11 +145,11 @@ export function buildGroupedAckRows(rows: AckViewRow[], group: AckGroup, formatD
         date: formatDate(r.trip_date), shift: r.shift ?? '', kind: r.kind ?? '', route: r.route_name ?? '',
         milk: r.milk_type ?? '', team: r.team_name ?? '', code: r.code_no ?? r.bmc_code ?? '', name: r.bmc_name,
         dest: r.dest, tanker: r.vehicle_number, dc: r.dc_number,
-      }));
+      }, download));
     }
-    out.push(totalRow(part, `TOTAL - ${key}`, ''));
+    out.push(totalRow(part, `TOTAL - ${key}`, '', download));
   }
-  if (sorted.length) out.push(totalRow(sorted, 'GRAND TOTAL', ''));
+  if (sorted.length) out.push(totalRow(sorted, 'GRAND TOTAL', '', download));
   return out;
 }
 
@@ -154,12 +158,13 @@ export const SUMMARY_COLUMNS = {
 } as const;
 
 /** One line per team / BMC / tanker with the quantities that matter, plus a grand total. */
-export function buildAckSummary(rows: AckViewRow[], group: AckGroup): { columns: string[]; rows: Row[] } {
+export function buildAckSummary(rows: AckViewRow[], group: AckGroup, download = false): { columns: string[]; rows: Row[] } {
   const label = SUMMARY_COLUMNS[group];
+  const [fatCol, snfCol] = ackColumns(download).slice(-2);
   const columns = [
     label, 'Trips', 'Dmr/Inv.Qty (In Lts.)', 'Ack. Qty ( In Lts.)', 'QTY -DIFF (LIT)',
     'Inv. Fat%', 'Inv. Snf%', 'Ack. Fat%', 'Ack. Snf%',
-    'Dmr/Inv. Kg Fat', 'Ack. KG FAT', 'DIFF-FAT KG', 'Dmr/Inv. Kg Snf', 'Ack. KG SNF', 'DIFF-SNF KG', 'Net Loss Fat', 'Net Loss Snf',
+    'Dmr/Inv. Kg Fat', 'Ack. KG FAT', 'DIFF-FAT KG', 'Dmr/Inv. Kg Snf', 'Ack. KG SNF', 'DIFF-SNF KG', fatCol, snfCol,
   ];
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const line = (name: string, part: AckViewRow[]): Row => {
@@ -177,7 +182,7 @@ export function buildAckSummary(rows: AckViewRow[], group: AckGroup): { columns:
       'Ack. Snf%': t.ack_litres ? r2((t.ack_lit_snf / t.ack_litres) * 100) : 0,
       'Dmr/Inv. Kg Fat': r2(t.inv_kg_fat), 'Ack. KG FAT': r2(t.ack_kg_fat), 'DIFF-FAT KG': r2(t.diff_fat_kg),
       'Dmr/Inv. Kg Snf': r2(t.inv_kg_snf), 'Ack. KG SNF': r2(t.ack_kg_snf), 'DIFF-SNF KG': r2(t.diff_snf_kg),
-      'Net Loss Fat': r2(t.net_loss_fat), 'Net Loss Snf': r2(t.net_loss_snf),
+      [fatCol]: r2(download ? t.above_fat : t.net_loss_fat), [snfCol]: r2(download ? t.above_snf : t.net_loss_snf),
     };
   };
   const by = new Map<string, AckViewRow[]>();

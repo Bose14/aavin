@@ -80,7 +80,7 @@ router.get('/ack/xlsx', async (req, res) => {
     const title = `${String(unit.data?.name ?? '').toUpperCase()} UNION - MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${from} TO ${to}`;
     const filtered = filterAckDays(days, ackFilters(req.query));
     if (req.query.format === 'json') {
-      res.json({ title, ...ackSheetTable(filtered) });
+      res.json({ title, ...ackSheetTable(filtered, true) });
       return;
     }
     const sheet = periodSheetName(from!, to!);

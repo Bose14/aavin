@@ -84,6 +84,7 @@ interface AckRow {
   acked: boolean;
   ack_qty: number | null; ack_fat: number | null; ack_snf: number | null; ack_kg: number | null;
   qty_diff: number | null; diff_fat_kg: number | null; diff_snf_kg: number | null;
+  above_fat: number | null; above_snf: number | null;
   loss_fat: number | null; loss_snf: number | null;
 }
 interface AckDay { date: string; rows: AckRow[] }
@@ -92,6 +93,7 @@ const fmt = (v: number | null, dp = 0) => (v == null ? '' : v.toLocaleString('en
 
 const HEAD = ['Shift', 'Route', 'Code', 'BMC / CC', 'Dest', 'Tanker', 'Inv no.', 'Sent L', 'Fat %', 'SNF %', 'Sent kg', 'Ack L', 'Ack Fat %', 'Ack SNF %', 'Ack kg', 'Qty diff L', 'Fat diff kg', 'SNF diff kg', 'Net loss Fat', 'Net loss SNF'];
 
+const signed = (v: number | null) => ((v ?? 0) > 0 ? `+${fmt(v, 2)}` : fmt(v, 2));
 const neg = (v: number | null) => ((v ?? 0) < 0 ? 'var(--danger)' : undefined);
 const textCol = (i: number, get: (r: AckRow) => string | number): DataColumn<AckRow> => ({ key: HEAD[i], header: HEAD[i], render: (r) => get(r) });
 const numCol = (i: number, get: (r: AckRow) => number | null, dp: number, red = false): DataColumn<AckRow> => ({
@@ -199,12 +201,13 @@ export default function AdminMilkAck() {
           r.route, r.code ?? '', r.name, r.dest, r.tanker, r.inv_no,
           fmt(r.qty), fmt(r.fat, 1), fmt(r.snf, 2), fmt(r.kg, 1),
           r.acked ? fmt(r.ack_qty) : '', r.acked ? fmt(r.ack_fat, 1) : '', r.acked ? fmt(r.ack_snf, 2) : '', r.acked ? fmt(r.ack_kg, 1) : '',
-          fmt(r.qty_diff), fmt(r.diff_fat_kg, 2), fmt(r.diff_snf_kg, 2), fmt(r.loss_fat, 2), fmt(r.loss_snf, 2),
+          fmt(r.qty_diff), fmt(r.diff_fat_kg, 2), fmt(r.diff_snf_kg, 2), signed(r.above_fat), signed(r.above_snf),
         ]),
       );
       downloadTableAsPdf({
         title: `MILK DISPOSAL AND ACKNOWLEDGEMENT STATEMENT ${range.from} TO ${range.to}`,
-        headers: HEAD,
+        // downloads show Excess (+) / Short (-) where the screen shows Net Loss
+        headers: [...HEAD.slice(0, -2), 'Excess/Short Fat', 'Excess/Short SNF'],
         rows,
         filename: `Milk_Ack_${range.from}_to_${range.to}.pdf`,
       });

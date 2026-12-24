@@ -160,3 +160,19 @@ test('grouped statement by tanker keeps each vehicle together', async () => {
   const out = buildGroupedAckRows([view(1, 'A', 'D1', { vehicle_number: 'TN2' }), view(2, 'B', 'D2', { vehicle_number: 'TN1' }), view(3, 'C', 'D3', { vehicle_number: 'TN2' })], 'tanker', (d) => d);
   assert.deepEqual(out.map((r) => r['NAME OF THE BMC/CC']), ['B', 'TOTAL - TN1', 'A', 'C', 'TOTAL - TN2', 'GRAND TOTAL']);
 });
+
+test('downloads show Excess (+) / Short (-) against the norms; the view keeps Net Loss', async () => {
+  const { buildGroupedAckRows, buildAckSummary, ackColumns } = await import('../dist/lib/milkAckReport.js');
+  const rows = [view(1, 'A', 'D1', { above_fat: 2.5, above_snf: -1.1, net_loss_fat: 0, net_loss_snf: -1.1 })];
+  const seen = buildMilkAckRows(rows, (d) => d);
+  assert.equal(seen[0]['Net Loss Fat'], 0);
+  const file = buildMilkAckRows(rows, (d) => d, true);
+  assert.deepEqual(Object.keys(file[0]), ackColumns(true));
+  assert.deepEqual([file[0]['Excess/Short Fat'], file[0]['Excess/Short Snf'], 'Net Loss Fat' in file[0]], [2.5, -1.1, false]);
+  assert.equal(buildGroupedAckRows(rows, 'bmc', (d) => d, true).at(-1)['Excess/Short Fat'], 2.5);
+  assert.equal(buildAckSummary(rows, 'bmc', true).rows.at(-1)['Excess/Short Snf'], -1.1);
+  const { ackSheetTable } = await import('../dist/lib/milkAckData.js');
+  const day = { date: '2026-12-01', rows: [{ date: '2026-12-01', above_fat: 2.54, above_snf: -1.1, loss_fat: 0, loss_snf: -1.1 }] };
+  assert.deepEqual(ackSheetTable([day], true).rows[0].slice(-2), ['+2.5', '-1.1']);
+  assert.deepEqual(ackSheetTable([day]).columns.slice(-2), ['Net Loss Fat', 'Net Loss Snf']);
+});
