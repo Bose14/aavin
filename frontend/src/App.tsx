@@ -28,6 +28,7 @@ import AdminPlantAgent from './pages/admin/AdminPlantAgent';
 import AdminMilkAck from './pages/admin/AdminMilkAck';
 import AdminBmcDmr from './pages/admin/AdminBmcDmr';
 import AdminDmrReport from './pages/admin/AdminDmrReport';
+import AdminQqReport from './pages/admin/AdminQqReport';
 import AdminTransfers from './pages/admin/AdminTransfers';
 import ProductionStatement from './pages/production/ProductionStatement';
 import ProductionLedger from './pages/production/ProductionLedger';
@@ -144,6 +145,7 @@ export default function App() {
             <Route path="/admin/milk-ack" element={<ProtectedRoute role="admin"><Layout><AdminMilkAck /></Layout></ProtectedRoute>} />
             <Route path="/admin/norms" element={<ProtectedRoute role="admin"><Layout><AdminNorms /></Layout></ProtectedRoute>} />
             <Route path="/admin/dmr-report" element={<ProtectedRoute role="admin"><Layout><AdminDmrReport /></Layout></ProtectedRoute>} />
+            <Route path="/admin/qq-report" element={<ProtectedRoute role="admin"><Layout><AdminQqReport /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-dmr" element={<ProtectedRoute role="admin"><Layout><AdminBmcDmr /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-receipts" element={<ProtectedRoute role="admin"><Layout><AdminBmcReceipts /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-report" element={<Navigate to="/admin/bmc-detail" replace />} />

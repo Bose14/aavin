@@ -27,6 +27,10 @@ export interface PdfTableInput {
   colWidths?: number[];
   rows: (string | number | null | undefined)[][];
   extraTables?: PdfTableSection[];
+  /** Lines printed under the table on the last page (a note, signature titles). */
+  footer?: string[];
+  /** Column numbers (from 0) whose negative figures are printed in red. */
+  redNegativeCols?: number[];
   filename: string;
 }
 
@@ -82,7 +86,7 @@ export function buildTablePdfBuffer(input: Omit<PdfTableInput, 'filename'>): Uin
   const MARGIN_X = 20;
   const CONTENT_W = PAGE_W - MARGIN_X * 2;
   const ROW_H = 16;
-  const ROWS_PER_PAGE = Math.max(20, Math.floor((PAGE_H - 135) / ROW_H));
+  const ROWS_PER_PAGE = Math.max(20, Math.floor((PAGE_H - 135) / ROW_H)) - (input.footer ? input.footer.length + 1 : 0);
 
   const pageSpecs: Array<{ section: PdfTableSection; slice: (string | number | null | undefined)[][] }> = [];
   for (const rawSection of sections) {
@@ -218,7 +222,10 @@ export function buildTablePdfBuffer(input: Omit<PdfTableInput, 'filename'>): Uin
             if (!dateRow && isNumericCell(val)) {
               const tw = approxWidth(val, fontSize, bold);
               const rx = Math.max(colLefts[c] + 2, colLefts[c] + colWidths[c] - 2 - tw);
+              const red = val.startsWith('-') && input.redNegativeCols?.includes(c);
+              if (red) cmds.push('0.75 0.05 0.05 rg');
               drawText(rx, y + 5, fontSize, bold, val);
+              if (red) cmds.push('0.10 0.13 0.18 rg');
             } else {
               drawText(colLefts[c] + 2, y + 5, fontSize, bold, val);
             }
@@ -231,6 +238,11 @@ export function buildTablePdfBuffer(input: Omit<PdfTableInput, 'filename'>): Uin
       const gridTop = headerBottom + HEAD_H;
       for (let c = 0; c < colCount; c++) drawLine(colLefts[c], gridTop, colLefts[c], gridBottom);
       drawLine(MARGIN_X + CONTENT_W, gridTop, MARGIN_X + CONTENT_W, gridBottom);
+    }
+
+    if (pageIdx === totalPages - 1) {
+      cmds.push('0.10 0.13 0.18 rg');
+      (input.footer ?? []).forEach((line, i) => drawText(MARGIN_X, y - 4 - i * 14, 7.5, false, line));
     }
 
     contentStreams.push(cmds.join('\n'));
