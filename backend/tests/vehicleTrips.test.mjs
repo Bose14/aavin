@@ -35,6 +35,7 @@ const builder = (table) => {
     gte: (k, v) => { filters.push((r) => String(r[k]) >= String(v)); return o; }, lte: (k, v) => { filters.push((r) => String(r[k]) <= String(v)); return o; },
     eq: (k, v) => { filters.push((r) => String(r[k]) === String(v)); return o; },
     neq: (k, v) => { filters.push((r) => String(r[k]) !== String(v)); return o; },
+    is: (k, v) => { filters.push((r) => (v === null ? r[k] == null : r[k] === v)); return o; },
     in: (k, v) => { filters.push((r) => v.map(String).includes(String(r[k]))); return o; },
     ilike: (k, v) => { filters.push((r) => String(r[k]).toLowerCase() === String(v).replace(/\\/g, '').toLowerCase()); return o; },
     order: (k, opts) => { sort = { k, desc: opts?.ascending === false }; return o; }, limit: () => o,
@@ -62,7 +63,9 @@ const builder = (table) => {
 const req = createRequire(import.meta.url);
 const sp = fileURLToPath(new URL('../dist/supabase.js', import.meta.url));
 // the slip number function: running number per unit, kept once given
+let gatePassSeq = 100;
 const rpc = async (name, a) => {
+  if (name === 'next_gate_pass_no') { gatePassSeq += 1; return { data: String(gatePassSeq).padStart(6, '0'), error: null }; }
   if (name !== 'mfg_assign_vehicle_ticket') return { data: null, error: { message: 'unknown function' } };
   const t = db.mfg_vehicle_trips.find((r) => String(r.id) === String(a.p_trip));
   if (!t.ticket_no) t.ticket_no = String(Math.max(0, ...db.mfg_vehicle_trips.filter((r) => String(r.dairy_unit_id) === String(a.p_unit)).map((r) => Number(r.ticket_no) || 0)) + 1);
@@ -111,6 +114,12 @@ test('dispatch: entry, tare, loading posts stock out, gross, out; steps cannot b
   assert.equal(trip(id).net_kg, 1000); assert.equal(trip(id).gross_kg, 4000);
   assert.match(String(trip(id).ticket_no), /^\d+$/, 'the slip number is made by the system at the first weighment and kept');
   await assert.rejects(store.cancelTrip(U, '1', 'Gate', id), /cannot be cancelled/);
+  const shaped = async () => (await store.listTrips(U, {})).find((r) => r.id === id);
+  assert.deepEqual((await shaped()).next, { step: 'gate_pass', team: 'gate' });
+  await assert.rejects(store.vehicleOut(U, '1', 'Gate', id), /waiting for gate pass|Issue the gate pass/);
+  const gp = await store.issueGatePass(U, '1', 'Gate', id);
+  assert.equal(gp.gate_pass_no, '000101'); assert.equal(trip(id).gate_pass_no, '000101'); assert.deepEqual((await shaped()).next, { step: 'out', team: 'gate' });
+  await assert.rejects(store.issueGatePass(U, '1', 'Gate', id), /already issued/);
   await store.vehicleOut(U, '1', 'Gate', id);
   assert.equal(trip(id).stage, 'out');
   // the vehicle may come again once it is out

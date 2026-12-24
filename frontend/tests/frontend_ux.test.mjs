@@ -565,3 +565,12 @@ test('Plant Agent page: keys, a downloadable setup file that installs the schedu
   assert.match(inst, /-AllowStartIfOnBatteries/); assert.match(inst, /-DontStopIfGoingOnBatteries/);
   assert.match(inst, /Register-ScheduledTask/); assert.match(inst, /AtStartup/);
 });
+
+test('vehicle trips: a dispatch vehicle gets a gate pass (the tanker voucher, one row per product) before it goes out', () => {
+  const page = fs.readFileSync(new URL('../src/pages/production/VehicleTrips.tsx', import.meta.url), 'utf8');
+  assert.match(page, /Issue gate pass/); assert.match(page, /\/gate-pass/); assert.match(page, /printVehicleGatePass/);
+  const print = fs.readFileSync(new URL('../src/lib/vehicleGatePass.ts', import.meta.url), 'utf8');
+  assert.match(print, /gatePassHtml\(/); assert.match(print, /rows:/);
+  const voucher = fs.readFileSync(new URL('../src/lib/gatePassPrint.ts', import.meta.url), 'utf8');
+  assert.match(voucher, /passData\.rows/);
+});

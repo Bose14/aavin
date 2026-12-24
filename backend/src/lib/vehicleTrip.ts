@@ -1,23 +1,24 @@
 /** Pure rules of a vehicle trip (no database): which weighment comes first and which step may happen next. */
 export type Direction = 'dispatch' | 'purchase';
 export type Stage = 'at_gate' | 'first_weighed' | 'production_done' | 'second_weighed' | 'out' | 'cancelled';
-export type Step = 'entry' | 'first_weight' | 'production' | 'second_weight' | 'out';
+export type Step = 'entry' | 'first_weight' | 'production' | 'second_weight' | 'gate_pass' | 'out';
 
 /** Goods going out are weighed empty first (tare) and loaded (gross); goods coming in are weighed full first (gross). */
 export const firstWeight = (d: Direction): 'tare' | 'gross' => (d === 'dispatch' ? 'tare' : 'gross');
 export const secondWeight = (d: Direction): 'tare' | 'gross' => (d === 'dispatch' ? 'gross' : 'tare');
 
-const AFTER: Record<Step, Stage> = { entry: 'at_gate', first_weight: 'first_weighed', production: 'production_done', second_weight: 'second_weighed', out: 'out' };
-const BEFORE: Record<Step, Stage> = { entry: 'at_gate', first_weight: 'at_gate', production: 'first_weighed', second_weight: 'production_done', out: 'second_weighed' };
+const AFTER: Record<Step, Stage> = { entry: 'at_gate', first_weight: 'first_weighed', production: 'production_done', second_weight: 'second_weighed', gate_pass: 'second_weighed', out: 'out' };
+const BEFORE: Record<Step, Stage> = { entry: 'at_gate', first_weight: 'at_gate', production: 'first_weighed', second_weight: 'production_done', gate_pass: 'second_weighed', out: 'second_weighed' };
 export const stageAfter = (s: Step): Stage => AFTER[s];
 export const stageBefore = (s: Step): Stage => BEFORE[s];
 
 /** The step a trip is waiting for, and who does it. */
-export function nextStep(stage: Stage): { step: Step; team: 'gate' | 'production' } | null {
+/** A vehicle taking products out (dispatch) needs a gate pass before it can go out; `ctx` tells the rule whether one has been issued. */
+export function nextStep(stage: Stage, ctx?: { direction: Direction; gatePassNo: string | null }): { step: Step; team: 'gate' | 'production' } | null {
   if (stage === 'at_gate') return { step: 'first_weight', team: 'gate' };
   if (stage === 'first_weighed') return { step: 'production', team: 'production' };
   if (stage === 'production_done') return { step: 'second_weight', team: 'gate' };
-  if (stage === 'second_weighed') return { step: 'out', team: 'gate' };
+  if (stage === 'second_weighed') return ctx && ctx.direction === 'dispatch' && !ctx.gatePassNo ? { step: 'gate_pass', team: 'gate' } : { step: 'out', team: 'gate' };
   return null;
 }
 

@@ -10,7 +10,7 @@ export interface TripItem { product_id: number; product: string; qty: number; uo
 export interface Trip {
   id: number; trip_no: string; direction: 'dispatch' | 'purchase'; entry_date: string; vehicle_no: string; driver: string | null; driver_phone: string | null; party: string | null; purpose: string | null;
   stage: 'at_gate' | 'first_weighed' | 'production_done' | 'second_weighed' | 'out' | 'cancelled'; tare_kg: number | null; gross_kg: number | null; net_kg: number | null; expected_kg: number | null; diff_kg: number | null;
-  reason: string | null; crates: number | null; loaded_kg: number | null; tolerance_kg: number; trays_total: number; ticket_no: string | null; first_weight: 'tare' | 'gross'; next: { step: string; team: 'gate' | 'production' } | null; items: TripItem[];
+  reason: string | null; crates: number | null; loaded_kg: number | null; tolerance_kg: number; trays_total: number; ticket_no: string | null; gate_pass_no: string | null; gate_pass_at: string | null; gate_pass_by: string | null; first_weight: 'tare' | 'gross'; next: { step: string; team: 'gate' | 'production' } | null; items: TripItem[];
 }
 /** A product a vehicle can carry: by tray count (pouches, milk) or by quantity. */
 interface Prod { id: number; name: string; unit: string; mode: 'tray' | 'qty'; per_tray: number | null; per_tray_unit: 'pouches' | 'L' | null; tray_kg: number | null }
