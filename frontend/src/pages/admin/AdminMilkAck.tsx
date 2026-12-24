@@ -13,53 +13,9 @@ import { Page, PageHeader } from '../../components/PageLayout';
 import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, currentPeriod, periodRange, spanDays } from '../../lib/reportPeriods';
 import type { PeriodKey } from '../../lib/reportPeriods';
 
-type DateRangePreset = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month';
 type Selection =
   | { mode: 'period'; period: Exclude<PeriodKey, 'custom'> }
-  | { mode: 'preset'; preset: DateRangePreset }
   | { mode: 'custom' };
-
-const DATE_RANGE_PRESETS: Array<{ key: DateRangePreset; label: string }> = [
-  { key: 'today', label: 'Today' },
-  { key: 'yesterday', label: 'Yesterday' },
-  { key: 'this_week', label: 'This week' },
-  { key: 'last_week', label: 'Last week' },
-  { key: 'this_month', label: 'This month' },
-  { key: 'last_month', label: 'Last month' },
-];
-
-const shiftIsoDate = (iso: string, days: number) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
-
-function presetDateRange(today: string, preset: DateRangePreset): { from: string; to: string } {
-  if (preset === 'today') return { from: today, to: today };
-  if (preset === 'yesterday') {
-    const y = shiftIsoDate(today, -1);
-    return { from: y, to: y };
-  }
-  if (preset === 'this_week') {
-    const d = new Date(`${today}T00:00:00Z`);
-    const sinceMonday = (d.getUTCDay() + 6) % 7;
-    return { from: shiftIsoDate(today, -sinceMonday), to: today };
-  }
-  if (preset === 'last_week') {
-    const d = new Date(`${today}T00:00:00Z`);
-    const sinceMonday = (d.getUTCDay() + 6) % 7;
-    const thisMonday = shiftIsoDate(today, -sinceMonday);
-    return { from: shiftIsoDate(thisMonday, -7), to: shiftIsoDate(thisMonday, -1) };
-  }
-  if (preset === 'this_month') {
-    return { from: `${today.slice(0, 7)}-01`, to: today };
-  }
-  const [y, m] = today.slice(0, 7).split('-').map(Number);
-  const firstOfThisMonth = new Date(Date.UTC(y, m - 1, 1));
-  const lastOfPrevMonth = new Date(firstOfThisMonth.getTime() - 86_400_000);
-  const prevYm = lastOfPrevMonth.toISOString().slice(0, 7);
-  return { from: `${prevYm}-01`, to: lastOfPrevMonth.toISOString().slice(0, 10) };
-}
 
 /** Every descriptive column can be filtered; the keys are the API's query parameters. */
 const FILTERS = [
@@ -133,9 +89,8 @@ export default function AdminMilkAck() {
 
   const range = useMemo(() => {
     if (selection.mode === 'custom') return { from: customFrom, to: customTo };
-    if (selection.mode === 'preset') return presetDateRange(today, selection.preset);
     return periodRange(month, selection.period);
-  }, [selection, month, today, customFrom, customTo]);
+  }, [selection, month, customFrom, customTo]);
   const span = spanDays(range.from, range.to);
   const invalid = !range.from || !range.to || range.from > range.to;
   const tooLongToView = !invalid && span > MAX_VIEW_DAYS;
@@ -278,19 +233,6 @@ export default function AdminMilkAck() {
           {lang === 'ta' ? 'தேதி வரம்பு' : 'DATE RANGE'}
         </span>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {DATE_RANGE_PRESETS.map((p) => {
-            const active = selection.mode === 'preset' && selection.preset === p.key;
-            return (
-              <button
-                key={p.key}
-                type="button"
-                className={`rp-chip${active ? ' active' : ''}`}
-                onClick={() => setSelection({ mode: 'preset', preset: p.key })}
-              >
-                {p.label}
-              </button>
-            );
-          })}
           <button
             type="button"
             className={`rp-chip${selection.mode === 'custom' ? ' active' : ''}`}

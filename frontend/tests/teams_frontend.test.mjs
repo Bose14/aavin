@@ -277,10 +277,13 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
   assert.ok(adminReportsSrc.includes('Milk ACK (Analytical) Report'), 'AdminReports must title page Milk ACK (Analytical) Report');
   assert.ok(adminReportsSrc.includes('Download PDF'), 'AdminReports must include Download PDF');
 
-  // AdminMilkAck: both Month/PERIODS and DATE RANGE quick presets
+  // AdminMilkAck: Month/PERIODS, and a DATE RANGE that offers Custom only
   const adminMilkAckSrc = fs.readFileSync(path.resolve(__dirname, '../src/pages/admin/AdminMilkAck.tsx'), 'utf8');
-  for (const label of ['PERIODS', 'DATE RANGE', 'Today', 'Yesterday', 'This week', 'Last week', 'This month', 'Last month', 'Custom']) {
+  for (const label of ['PERIODS', 'DATE RANGE', 'Custom']) {
     assert.ok(adminMilkAckSrc.includes(label), `AdminMilkAck must include ${label}`);
+  }
+  for (const label of ['Today', 'Yesterday', 'This week', 'Last week', 'This month', 'Last month']) {
+    assert.ok(!adminMilkAckSrc.includes(`'${label}'`), `AdminMilkAck must not offer ${label}`);
   }
   for (const rel of [
     '../src/pages/admin/AdminMilkAck.tsx',
