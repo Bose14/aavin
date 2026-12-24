@@ -11,6 +11,9 @@ import { listNorms } from '../lib/normStore';
 import { validateNorm } from '../lib/norms';
 import { ackFilterOptions, ackFilters, filterAckDays } from '../lib/milkAck';
 import { buildQqRows, buildQqWorkbook, qqTitle } from '../lib/qqReport';
+import { PROCUREMENT_REPORT, buildProcurement, buildProcurementWorkbook, unionName, type ShiftFigures } from '../lib/procurementReport';
+import { getZoneSettings } from '../lib/settingsStore';
+import { fetchAllPages } from '../lib/paging';
 import { periodSheetName } from '../lib/sheetName';
 import { fail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
@@ -49,6 +52,45 @@ router.get('/bmc/xlsx', async (req, res) => {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="BMC_Receipts_${from}_to_${to}.xlsx"`);
     res.send(file);
+  } catch (err) {
+    fail(res, req, err);
+  }
+});
+
+// GET /receipts/procurement?from=&to= — Daily Milk Procurement average: all BMCs and both shifts, one line per date
+// GET /receipts/procurement/xlsx?from=&to= — the same report as an Excel file
+router.get(['/procurement', '/procurement/xlsx'], async (req, res) => {
+  const { from, to } = req.query as Record<string, string | undefined>;
+  const excel = req.path === '/procurement/xlsx';
+  const bad = validateRange(from, to, excel ? MAX_DOWNLOAD_DAYS : undefined);
+  if (bad) { res.status(400).json({ error: bad }); return; }
+  try {
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const [shifts, unit, settings] = await Promise.all([
+      fetchAllPages<ShiftFigures>((a, b) =>
+        supabase
+          .from('portal_milk_shifts')
+          .select('collection_date, litres, kg_fat, kg_snf')
+          .eq('dairy_unit_id', dairyUnitId)
+          .not('bmc_id', 'is', null)
+          .gte('collection_date', from!)
+          .lte('collection_date', to!)
+          .order('id')
+          .range(a, b) as never,
+      ),
+      supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
+      getZoneSettings(String(dairyUnitId)),
+    ]);
+    if (shifts.error) throw new Error(shifts.error.message);
+    const report = buildProcurement(shifts.data ?? [], settings.milk_density_kg_per_litre);
+    const unitName = String(unit.data?.name ?? '');
+    if (!excel) {
+      res.json({ title: `${unionName(unitName)} - ${PROCUREMENT_REPORT}`, ...report });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Daily_Milk_Procurement_${from}_to_${to}.xlsx"`);
+    res.send(await buildProcurementWorkbook(report, unitName));
   } catch (err) {
     fail(res, req, err);
   }

@@ -58,6 +58,7 @@ const adminNav: NavItem[] = [
       { to: '/admin/milk-ack', labelKey: 'navMilkAckReport', fallbackLabel: 'Tanker Milk Acknowledgement' },
       { to: '/admin/dmr-report', labelKey: 'navDmrReport', fallbackLabel: 'DMR Report' },
       { to: '/admin/qq-report', labelKey: 'navQqReport', fallbackLabel: 'Q & Q Report' },
+      { to: '/admin/procurement-report', labelKey: 'navProcurementReport', fallbackLabel: 'Daily Milk Procurement – Average' },
       { to: '/admin/reports/ack', labelKey: 'navMilkAckAnalytical', fallbackLabel: 'Milk ACK (Analytical) Report' },
       { to: '/admin/reports/recon', labelKey: 'navReconReport', fallbackLabel: 'Reconciliation Report' },
     ],
