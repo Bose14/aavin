@@ -427,7 +427,7 @@ test('3. QC Lab implements the tests for FC and BC, manual entry, and gross weig
   assert.ok(qcSrc.includes('Dispatch Quality'), '3.2 Dispatch Quality');
   assert.ok(qcSrc.includes('Received Quality'), '3.3 Received Quality');
   assert.ok(qcSrc.includes('Purchase') && qcSrc.includes('Inter Unit Transfer') && qcSrc.includes('Conversion'), '3.3 Purpose options');
-  assert.ok(qcSrc.includes('Chilled') && qcSrc.includes('Pasteurized') && qcSrc.includes('Skim Separated Milk') && qcSrc.includes('Condensed Skim Milk'), '3.3 C/P/S options');
+  assert.ok(qcSrc.includes('Chilled') && qcSrc.includes('Pasteurized') && qcSrc.includes('Separated Skimmed Milk') && qcSrc.includes('Condensed Skim Milk'), '3.3 C/P/S options');
   // 3.4
   assert.ok(qcSrc.includes('Qc Manual Entry Reason'), '3.4 QC Manual Entry Reason');
   // 3.5 Tests: text boxes, only what has a value

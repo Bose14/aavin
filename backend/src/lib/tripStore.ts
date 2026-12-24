@@ -35,15 +35,15 @@ export function normalizeVehicle(value: string | null | undefined): string {
 /** Form value -> stored milk type code. */
 export function milkTypeToCode(label: string | null | undefined): string {
   const v = String(label ?? '').trim();
-  if (!v || /raw\s*cow/i.test(v) || v.toUpperCase() === 'RCM') return 'RCM';
-  if (/skim\s*separated/i.test(v) || v.toUpperCase() === 'SSM') return 'SSM';
+  if (!v || /raw\s*(cow|chilled)/i.test(v) || v.toUpperCase() === 'RCM') return 'RCM';
+  if (/skim\s*separated|separated\s*skim/i.test(v) || v.toUpperCase() === 'SSM') return 'SSM';
   return v;
 }
 
 /** Stored milk type code -> label shown in the forms. */
 export function milkTypeToLabel(code: string | null | undefined): string {
-  if (!code || code === 'RCM') return 'Raw Cow Milk';
-  return code === 'SSM' ? 'Skim Separated Milk' : code;
+  if (!code || code === 'RCM') return 'Raw Chilled Milk';
+  return code === 'SSM' ? 'Separated Skimmed Milk' : code;
 }
 
 /** "10:30 PM" on a calendar date, as an IST timestamp. Falls back to `now`. */
@@ -1360,7 +1360,7 @@ export function buildTankerAvailability(tanker: TankerRecord, openTrip: LegacyTr
         fat_pct: matched?.fat_pct ?? null,
         snf_pct: matched?.snf_pct ?? null,
         seal_number: matched?.seal_number ?? null,
-        milk_type: matched?.milk_type ?? 'Raw Cow Milk',
+        milk_type: matched?.milk_type ?? 'Raw Chilled Milk',
         temperature: matched?.temperature != null ? String(matched.temperature) : '4.0',
       };
     });

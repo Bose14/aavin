@@ -62,10 +62,12 @@ test('shapeTanker carries the destination of the tanker', () => {
 });
 
 test('helpers: milk type, shift, IST timestamp, vehicle normalisation', () => {
-  assert.equal(store.milkTypeToCode('Raw Cow Milk'), 'RCM');
-  assert.equal(store.milkTypeToLabel('RCM'), 'Raw Cow Milk');
+  assert.equal(store.milkTypeToCode('Raw Cow Milk'), 'RCM'); // the earlier names are still understood
+  assert.equal(store.milkTypeToCode('Raw Chilled Milk'), 'RCM');
+  assert.equal(store.milkTypeToCode('Separated Skimmed Milk'), 'SSM');
+  assert.equal(store.milkTypeToLabel('RCM'), 'Raw Chilled Milk');
   assert.equal(store.milkTypeToCode('Skim Separated Milk'), 'SSM');
-  assert.equal(store.milkTypeToLabel('SSM'), 'Skim Separated Milk');
+  assert.equal(store.milkTypeToLabel('SSM'), 'Separated Skimmed Milk');
   assert.equal(store.shiftFromTime('09:30 AM'), 'MOR');
   assert.equal(store.shiftFromTime('04:15 PM'), 'EVE');
   assert.equal(store.shiftFromTime('16:15'), null);
@@ -93,7 +95,7 @@ test('two BMCs on one tanker: compartments, DC numbers and totals are merged per
     ['Kalipatti [KAL]', 'DC-2', 1500, 5],
   ]);
   assert.equal(fcs[0].cell, 'FC');
-  assert.equal(fcs[0].milk_type, 'Raw Cow Milk');
+  assert.equal(fcs[0].milk_type, 'Raw Chilled Milk');
   assert.equal(row.stage_data.bmc_dispatches.length, 2);
   assert.deepEqual(row.stage_data.bmc_dispatches.map((d) => d.quantity_dispatched).sort(), [3000, 5500].sort());
 });
