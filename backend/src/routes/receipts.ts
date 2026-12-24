@@ -10,6 +10,7 @@ import { buildDmr, buildDmrWorkbook } from '../lib/bmcDmr';
 import { listNorms } from '../lib/normStore';
 import { validateNorm } from '../lib/norms';
 import { ackFilterOptions, ackFilters, filterAckDays } from '../lib/milkAck';
+import { buildQqRows, buildQqWorkbook, qqTitle } from '../lib/qqReport';
 import { periodSheetName } from '../lib/sheetName';
 import { fail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
@@ -87,6 +88,32 @@ router.get('/ack/xlsx', async (req, res) => {
     const file = await buildAckWorkbook(filtered, title, sheet);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="Milk_Ack_${from}_to_${to}.xlsx"`);
+    res.send(file);
+  } catch (err) {
+    fail(res, req, err);
+  }
+});
+
+// GET /receipts/qq?date=YYYY-MM-DD — Q & Q report: invoice vs acknowledgement of each BMC for one dispatch date
+// GET /receipts/qq/xlsx?date=&name=&dest=&tanker= — the same report as an Excel file
+router.get(['/qq', '/qq/xlsx'], async (req, res) => {
+  const { date } = req.query as Record<string, string | undefined>;
+  const bad = validateRange(date, date);
+  if (bad) { res.status(400).json({ error: bad }); return; }
+  try {
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const [days, unit] = await Promise.all([
+      loadAckDays(dairyUnitId, date!, date!, 'dispatch'),
+      supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
+    ]);
+    const unitName = String(unit.data?.name ?? '');
+    if (req.path !== '/qq/xlsx') {
+      res.json({ title: qqTitle(unitName), rows: buildQqRows(days) });
+      return;
+    }
+    const file = await buildQqWorkbook(buildQqRows(filterAckDays(days, ackFilters(req.query))), unitName, date!);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Q_and_Q_Report_${date}.xlsx"`);
     res.send(file);
   } catch (err) {
     fail(res, req, err);

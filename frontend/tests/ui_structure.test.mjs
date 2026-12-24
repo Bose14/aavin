@@ -28,7 +28,7 @@ test('tables use DataTable (lists) or className="data-grid" (entry grids), never
 
 // Report and statement screens show their table through DataTable (paginate={false} for a one-page statement, headerGroups for grouped headers).
 const DATATABLE_REPORTS = [
-  'components/SheetReportPage.tsx', 'pages/admin/AdminMilkAck.tsx', 'pages/production/ProductionStatement.tsx',
+  'components/SheetReportPage.tsx', 'pages/admin/AdminMilkAck.tsx', 'pages/admin/AdminQqReport.tsx', 'pages/production/ProductionStatement.tsx',
   'pages/production/ProductionReceiptRegister.tsx', 'pages/production/ProductionBmcLoss.tsx', 'pages/production/MfgDailyLedger.tsx',
 ];
 test('report and statement screens use DataTable, not a hand-built <table>', () => {
