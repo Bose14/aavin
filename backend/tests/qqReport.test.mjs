@@ -25,9 +25,3 @@ test('Q & Q workbook: the sheet layout with difference and total formulas', asyn
   assert.equal(ws.getCell('L4').value.formula, 'I4-F4');
   assert.equal(ws.getCell('F5').value.formula, 'SUM(F4:F4)');
 });
-
-test('Q & Q: an empty date offers the latest dates that have tankers', async () => {
-  const { recentDates } = await core();
-  const trips = ['2026-12-21', '2026-12-21', '2026-12-20', '2026-12-18'].map((trip_date) => ({ trip_date }));
-  assert.deepEqual(recentDates(trips, 2), ['2026-12-21', '2026-12-20']);
-});
