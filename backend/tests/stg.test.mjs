@@ -14,7 +14,7 @@ const input = {
   },
   skim: { ob: { l: 51847, fat: 0.02977737680222154, snf: 8.192287915995918 }, receipts: [], despatch: [{ label: 'SNR-SSM', l: 19844 }] },
   cream: { ob: { l: 1957, fat: 39.76103023070308 }, disposals: [] },
-  sep: { milk_l: 21000, cream_l: 2182, cream_fat: 41, skim_l: 18818, skim_fat: 0.03, skim_snf: 8.3, adj_fat: 8.5, adj_snf: 3 },
+  sep: { milk_l: 21000, cream_l: 2182, cream_fat: 41, skim_l: 18818, skim_fat: 0.03, skim_snf: 8.3 },
   delite: product({ ob_l: 4990.5, wm_l: 17099, wm_snf: 8.18, skim_l: 2850, smp_kg: 78, filled_l: 18980 }),
   fcm: product({ ob_l: 10712, wm_l: 40761, wm_snf: 8.21, smp_kg: 487, cream_l: 2430, filled_l: 42780 }),
   std: product({ ob_l: 3916, wm_l: 24630, wm_snf: 8.2, smp_kg: 107, cream_l: 300, filled_l: 24492 }),

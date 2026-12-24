@@ -7,8 +7,8 @@
 import ExcelJS from 'exceljs';
 import { ddmmyyyy } from './common';
 
-export const STG_ADJ_FAT = 8.5;
-export const STG_ADJ_SNF = 3;
+const STG_ADJ_FAT = 8.5;
+const STG_ADJ_SNF = 3;
 const CURD_FAT = 1.5, CURD_SNF = 11.5, SMP_FAT = 0.65, SMP_SNF = 96.21;
 
 export interface Quality { l: number; fat: number; snf: number }
@@ -23,7 +23,7 @@ export interface StgInput {
   skim: { ob: Quality; receipts: Named[]; despatch: Sale[] };
   cream: { ob: { l: number; fat: number }; disposals: Sale[] };
   /** The separation of the day: whole milk used, and the cream and skim milk that came out. */
-  sep: { milk_l: number; cream_l: number; cream_fat: number; skim_l: number; skim_fat: number; skim_snf: number; adj_fat: number; adj_snf: number };
+  sep: { milk_l: number; cream_l: number; cream_fat: number; skim_l: number; skim_fat: number; skim_snf: number };
   delite: MilkIn; fcm: MilkIn; std: MilkIn;
   curd: { ob_l: number; milk_l: number; milk_fat: number; milk_snf: number; skim_l: number; smp_kg: number; water_l: number };
   /** Delite milk that went into pouch curd and cup curd (a disposal of Delite). */
@@ -179,13 +179,11 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
 
   // ---- separation (no opening or closing balance: what goes in comes out)
   const sepIn = wmAt('WHOLE MILK', i.sep.milk_l);
-  if (i.sep.milk_l) { sepIn.kg_fat = sepIn.kg_fat! + i.sep.adj_fat; sepIn.kg_snf = sepIn.kg_snf! + i.sep.adj_snf; }
+  if (i.sep.milk_l) { sepIn.kg_fat = sepIn.kg_fat! + STG_ADJ_FAT; sepIn.kg_snf = sepIn.kg_snf! + STG_ADJ_SNF; }
   const sep = section('sep', 'SEPARATION', [sepIn], blank('OB'), [
     { ...skimRec, label: 'SKIMMILK' }, { ...creamRec, label: 'CREAM' },
   ], { cb: () => milk('CB', 0, 3.85, 7.97), norm: normPct });
-  if (i.sep.milk_l && (i.sep.adj_fat || i.sep.adj_snf)) {
-    sep.receipts[0].label = `WHOLE MILK (incl. adjustment +${i.sep.adj_fat} fat, +${i.sep.adj_snf} SNF kg)`;
-  }
+  if (i.sep.milk_l) sep.receipts[0].label = `WHOLE MILK (incl. adjustment +${STG_ADJ_FAT} fat, +${STG_ADJ_SNF} SNF kg)`;
 
   // ---- SMP (kg only)
   const smpIn = [powder('SMP FOR SNF BOOSTING', i.smp.received_kg)];

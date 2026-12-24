@@ -1,10 +1,10 @@
 /** Gathers the day's STG figures from the Delite stock ledger and the production batches. */
 import { supabase } from '../supabase';
 import { getDaily } from './mfgCloseStore';
-import { MfgError, getSettings } from './mfgStore';
+import { getSettings } from './mfgStore';
 import type { DailyRow, Qty } from './mfgClose';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
-import { STG_ADJ_FAT, STG_ADJ_SNF, buildStg, type MilkIn, type Named, type Quality, type Sale, type StgInput } from './stg';
+import { buildStg, type MilkIn, type Named, type Quality, type Sale, type StgInput } from './stg';
 import { unionName } from './procurementReport';
 
 type Product = DailyRow & { id: number; code: string; name: string };
@@ -20,14 +20,7 @@ const LABELS: Record<string, string> = { DAIRY_TRANSFER: 'TO METRO / UNION', DIS
 const isDisposal = (type: string) => type in LABELS || STOCK_ENTRY_TYPES[type]?.direction === 'out';
 const labelOf = (type: string) => LABELS[type] ?? (STOCK_ENTRY_TYPES[type]?.label ?? type).toUpperCase();
 
-export async function getStg(unit: string, date: string, adj: { fat?: unknown; snf?: unknown } = {}) {
-  const adjustment = (v: unknown, standard: number) => {
-    const n = v === undefined || v === '' ? standard : Number(v);
-    if (!Number.isFinite(n) || Math.abs(n) > 10000) throw new MfgError('Enter the adjustment as a number.');
-    return n;
-  };
-  const adj_fat = adjustment(adj.fat, STG_ADJ_FAT);
-  const adj_snf = adjustment(adj.snf, STG_ADJ_SNF);
+export async function getStg(unit: string, date: string) {
   const [daily, settings, names] = await Promise.all([
     getDaily(unit, date),
     getSettings(unit),
@@ -97,7 +90,6 @@ export async function getStg(unit: string, date: string, adj: { fat?: unknown; s
       milk_l: Math.abs(move('WHOLE_MILK', 'SEPARATION_MILK_OUT').l),
       cream_l: creamOut.l, cream_fat: pct(creamOut.fat, creamOut.kg),
       skim_l: skimOut.l, skim_fat: pct(skimOut.fat, skimOut.kg), skim_snf: pct(skimOut.snf, skimOut.kg),
-      adj_fat, adj_snf,
     },
     delite: milkIn('DELITE'), fcm: milkIn('FCM'), std: milkIn('STD'),
     curd: {
@@ -114,7 +106,7 @@ export async function getStg(unit: string, date: string, adj: { fat?: unknown; s
   };
 
   return {
-    date, closed: daily.closed, adj_fat, adj_snf,
+    date, closed: daily.closed,
     union_name: unionName(String(names.data?.name ?? '')),
     sections: buildStg(input, settings.cmpdd_loss_norm_pct),
   };

@@ -10,7 +10,7 @@ import { Field, FormBar } from '../../components/FormKit';
 
 interface Line { label: string; l: number | null; kg: number | null; fat: number | null; snf: number | null; sg: number | null; kg_fat: number | null; kg_snf: number | null }
 interface Section { key: string; title: string; receipts: Line[]; disposals: Line[] }
-interface Report { union_name: string; adj_fat: number; adj_snf: number; sections: Section[] }
+interface Report { union_name: string; sections: Section[] }
 interface Pair { n: number; r?: Line; d?: Line }
 
 const FIELDS: Array<[keyof Line, string, number]> = [
@@ -28,20 +28,18 @@ const COLUMNS = [...side('r', 'Receipt'), ...side('d', 'Disposal')];
 /** The plant's STG sheet for one day: each product's receipt against its disposal. */
 export default function StgReport() {
   const [date, setDate] = useState(getLocalTodayIso());
-  const [adj, setAdj] = useState({ fat: '8.5', snf: '3' });
   const [rep, setRep] = useState<Report | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const params = useCallback(() => ({ date, adj_fat: adj.fat, adj_snf: adj.snf }), [date, adj]);
   const load = useCallback(async () => {
     setRep(null);
-    try { setRep((await api.get<Report>('/mfg/stg', { params: params() })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the report.')); }
-  }, [params]);
+    try { setRep((await api.get<Report>('/mfg/stg', { params: { date } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the report.')); }
+  }, [date]);
   useEffect(() => { const t = setTimeout(() => void load(), 300); return () => clearTimeout(t); }, [load]);
 
   const excel = async () => {
     setBusy(true); setError('');
-    try { await triggerBlobDownload('/mfg/stg/xlsx', params(), `STG_${date}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); } finally { setBusy(false); }
+    try { await triggerBlobDownload('/mfg/stg/xlsx', { date }, `STG_${date}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); } finally { setBusy(false); }
   };
   const pdf = () => {
     if (!rep) return;
@@ -68,8 +66,6 @@ export default function StgReport() {
       {error && <ErrorBanner message={error} />}
       <FormBar onSubmit={(e) => { e.preventDefault(); void load(); }}>
         <Field label="Date" size="sm"><input type="date" className="field-input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
-        <Field label="Separation adjustment, Kg Fat" size="sm"><input type="number" step="any" className="field-input" value={adj.fat} onChange={(e) => setAdj((x) => ({ ...x, fat: e.target.value }))} /></Field>
-        <Field label="Separation adjustment, Kg SNF" size="sm"><input type="number" step="any" className="field-input" value={adj.snf} onChange={(e) => setAdj((x) => ({ ...x, snf: e.target.value }))} /></Field>
       </FormBar>
       {rep && <div style={{ textAlign: 'center', fontWeight: 700, margin: '14px 0 0' }}>{rep.union_name}</div>}
       {rep?.sections.map((s) => (

@@ -162,7 +162,7 @@ router.get('/solid-balance/xlsx', async (req, res) => {
 });
 
 // ---- STG sheet (receipt and disposal statement of each product) ----
-const stgFor = (req: import('express').Request) => getStg(who(req).unit, String(req.query.date ?? ''), { fat: req.query.adj_fat, snf: req.query.adj_snf });
+const stgFor = (req: import('express').Request) => getStg(who(req).unit, String(req.query.date ?? ''));
 router.get('/stg', async (req, res) => { try { res.json(await stgFor(req)); } catch (err) { fail(res, req, err); } });
 router.get('/stg/xlsx', async (req, res) => {
   try {
