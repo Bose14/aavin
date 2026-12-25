@@ -11,6 +11,8 @@ import { buildSolidBalanceWorkbook } from '../lib/solidBalance';
 import { getStmt } from '../lib/stmtStore';
 import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
+import { getSolids, saveSolidsClosing } from '../lib/solidsStore';
+import { buildSolidsWorkbook } from '../lib/solids';
 import { getStg } from '../lib/stgStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
@@ -203,6 +205,20 @@ router.get('/ts/xlsx', async (req, res) => {
     res.send(buf);
   } catch (err) { fail(res, req, err); }
 });
+
+// ---- total solids summary ----
+const solidsFor = (req: import('express').Request) => getSolids(who(req).unit, String(req.query.date ?? ''), String(req.query.period ?? 'day'));
+router.get('/solids', async (req, res) => { try { res.json(await solidsFor(req)); } catch (err) { fail(res, req, err); } });
+router.get('/solids/xlsx', async (req, res) => {
+  try {
+    const r = await solidsFor(req);
+    const buf = await buildSolidsWorkbook(r, r.from, r.date, r.union_name);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Total_Solids_${r.date}.xlsx"`);
+    res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
+router.put('/solids/closing/:date', async (req, res) => { try { const w = who(req); res.json(await saveSolidsClosing(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 
 // ---- separation (whole milk -> skim milk and cream) ----
 router.get('/separation/defaults', async (req, res) => { try { res.json(await separationDefaults(who(req).unit)); } catch (err) { fail(res, req, err); } });
