@@ -23,6 +23,9 @@ Whole Milk in the Delite stock is not typed. From the date of its opening (the o
 - Posting is atomic (`mfg_post_batch`, `mfg_post_doc`) and safe to repeat.
 - Production postings are also copied into the older quantity-only Daily Statement and Product Ledgers.
 
+## STMT report
+`/production/stmt` (`lib/stmt.ts`, figures from `lib/stmtStore.ts`) is the plant's milk and cream stock statement for one day, laid out as the STMT sheet. Every ledger movement lands on a row of the sheet, so the closing balance follows the sheet's total less disposals. Rows the app has no entry for (re-processing, to HMST, tank, shift) stay 0 or blank; physical and difference come from the Day Close count and stay blank when nothing was counted. `tests/stmt.test.mjs` checks the sheet of 01-09-2026.
+
 ## STG report
 `/production/stg` (`lib/stg.ts`, figures from `lib/stgStore.ts`) is the plant's STG sheet for one day: receipt and disposal of each product, worked with the sheet's own formulas. It keeps the sheet's hand-written parts on purpose: the separation adjustment (always +8.5 fat, +3 SNF kg, fixed in the formula and named on the line), +1 / -1 kg on the product totals, 1.0275 for the BMC fat and SNF %, and the Delite and STD whole milk rows taking each other's SNF. `tests/stg.test.mjs` checks the sheet of 01-09-2026. Lines the app has no entry for (butter, CBM) show as zero; water is what the batches used, with no stock.
 

@@ -8,6 +8,8 @@ import {
 import { suggestMix, specificGravity } from '../lib/prepChart';
 import { getDaily, getClose, saveClose, confirmClose, getSolidBalance } from '../lib/mfgCloseStore';
 import { buildSolidBalanceWorkbook } from '../lib/solidBalance';
+import { getStmt } from '../lib/stmtStore';
+import { buildStmtWorkbook } from '../lib/stmt';
 import { getStg } from '../lib/stgStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
@@ -171,6 +173,17 @@ router.get('/stg/xlsx', async (req, res) => {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="STG_${r.date}.xlsx"`);
     res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
+
+// ---- STMT sheet (milk and cream stock statement) ----
+router.get('/stmt', async (req, res) => { try { res.json(await getStmt(who(req).unit, String(req.query.date ?? ''))); } catch (err) { fail(res, req, err); } });
+router.get('/stmt/xlsx', async (req, res) => {
+  try {
+    const r = await getStmt(who(req).unit, String(req.query.date ?? ''));
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="STMT_${r.date}.xlsx"`);
+    res.send(await buildStmtWorkbook(r, r.date));
   } catch (err) { fail(res, req, err); }
 });
 
