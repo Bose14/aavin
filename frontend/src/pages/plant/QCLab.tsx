@@ -40,7 +40,7 @@ export default function QCLab({ activeView = 'qc', embedded }: QCLabProps & { em
       {/* DIALOG BOX MODAL 2: CIP DETAILS (Requirement 5) */}
       <CipModal s={s} />
 
-      {/* DIALOG BOX MODAL 3: GATE PASS (Authentic Yellow Voucher Slip) */}
+      {/* DIALOG BOX MODAL 3: GATE PASS (Voucher Slip) */}
       <GatePassModal s={s} />
 
       {/* REJECTION CONFIRMATION MODAL */}

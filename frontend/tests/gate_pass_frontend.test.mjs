@@ -28,7 +28,7 @@ test('2. Gate Pass translations in English and Tamil', () => {
   assert.ok(transContent.includes("navGatePass: 'வாயில் அனுமதிச் சீட்டு'"), 'Tamil translation must define Gate Pass translation');
 });
 
-test('3. QCLab Gate Pass sub-tab, queue conditions and authentic yellow modal slip', () => {
+test('3. QCLab Gate Pass sub-tab, queue conditions and white modal slip', () => {
   const qcPath = path.join(frontendDir, 'src', 'pages', 'plant', 'QCLab.tsx');
   const qcContent = readPlant('QCLab');
 
@@ -47,7 +47,8 @@ test('3. QCLab Gate Pass sub-tab, queue conditions and authentic yellow modal sl
   assert.ok(qcContent.includes('/export/gate-pass/'), 'QCLab must call /export/gate-pass/:id for PDF export');
 
   // Modal voucher slip layout matching user photo
-  assert.ok(qcContent.includes('#fef9c3'), 'Modal voucher must use Canary yellow background matching photo');
+  const voucher = fs.readFileSync(path.join(frontendDir, 'src', 'pages', 'plant', 'qc', 'GatePassModal.tsx'), 'utf8') + fs.readFileSync(path.join(frontendDir, 'src', 'lib', 'gatePassPrint.ts'), 'utf8');
+  assert.ok(!/#(fef9c3|fef08a|fffbeb|fde047)/i.test(voucher), 'Gate pass background stays white: the plant prints in black and white');
   assert.ok(qcContent.includes('NAMAKKAL MILK UNION'), 'Modal voucher must contain union title from photo');
   assert.ok(qcContent.includes('GATE PASS'), 'Modal voucher must contain GATE PASS header from photo');
   assert.ok(qcContent.includes('Whether returnable'), 'Modal voucher must have Whether returnable column');

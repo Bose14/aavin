@@ -142,8 +142,8 @@ export function gatePassHtml(passData: any, depts: readonly string[], aavinLogo:
       overflow: hidden;
       max-width: 195mm;
       margin: 0 auto;
-      background: #fef9c3 !important;
-      border: 2px solid #ca8a04;
+      background: #ffffff !important;
+      border: 2px solid #0f172a;
       border-radius: 6px;
       padding: 7px 16px 6px 16px;
     }
@@ -174,7 +174,7 @@ export function gatePassHtml(passData: any, depts: readonly string[], aavinLogo:
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 2px solid #ca8a04;
+      border-bottom: 2px solid #0f172a;
       padding-bottom: 4px;
       margin-bottom: 5px;
     }
@@ -242,7 +242,7 @@ export function gatePassHtml(passData: any, depts: readonly string[], aavinLogo:
       color: #0f172a;
     }
     .meta-val {
-      border-bottom: 1.5px dashed #b45309;
+      border-bottom: 1.5px dashed #334155;
       padding: 0 4px;
     }
     .voucher-table {
@@ -253,7 +253,7 @@ export function gatePassHtml(passData: any, depts: readonly string[], aavinLogo:
       font-size: 12px;
     }
     .voucher-table th {
-      background: #fef08a !important;
+      background: #ffffff !important;
       border: 1.5px solid #0f172a;
       padding: 3px 6px;
       font-weight: 800;
@@ -295,7 +295,7 @@ export function gatePassHtml(passData: any, depts: readonly string[], aavinLogo:
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 12px;
-      border-top: 1.5px dashed #b45309;
+      border-top: 1.5px dashed #334155;
       padding-top: 5px;
       font-size: 11px;
     }
