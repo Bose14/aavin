@@ -47,6 +47,7 @@ import MfgDayClose from './pages/production/MfgDayClose';
 import SolidBalance from './pages/production/SolidBalance';
 import StgReport from './pages/production/StgReport';
 import TsReport from './pages/production/TsReport';
+import SolidsSummary from './pages/production/SolidsSummary';
 import StmtReport from './pages/production/StmtReport';
 import MfgStock from './pages/production/MfgStock';
 import ProductionProducts from './pages/production/ProductionProducts';
@@ -113,6 +114,7 @@ export default function App() {
             <Route path="/production/stmt" element={<ProtectedRoute role="production"><Layout><StmtReport /></Layout></ProtectedRoute>} />
             <Route path="/production/stg" element={<ProtectedRoute role="production"><Layout><StgReport /></Layout></ProtectedRoute>} />
             <Route path="/production/ts" element={<ProtectedRoute role="production"><Layout><TsReport /></Layout></ProtectedRoute>} />
+            <Route path="/production/solids" element={<ProtectedRoute role="production"><Layout><SolidsSummary /></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/report" element={<ProtectedRoute role="production"><Layout><VehicleReport /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles" element={<ProtectedRoute role="production"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
