@@ -156,6 +156,7 @@ export default function AdminBmcReceipts() {
   type FlatRow = ReceiptRow;
   const flat: FlatRow[] = useMemo(() => days.slice().reverse().flatMap((d) => d.rows), [days]);
   const sum = (k: 'am' | 'pm' | 'loaded') => flat.reduce((t, r) => t + (r[k] ?? 0), 0);
+  const last = days[days.length - 1]?.total;
   const columns: DataColumn<FlatRow>[] = [
     { key: 'date', header: 'Date', sortValue: (r) => r.date, render: (r) => ddmmyyyy(r.date) },
     { key: 'team', header: 'Team', sortValue: (r) => r.team, searchValue: (r) => r.team, render: (r) => r.team },
@@ -206,12 +207,14 @@ export default function AdminBmcReceipts() {
       {loading && <PageLoader />}
       {!loading && !error && !invalid && !tooLongToView && days.length === 0 && <p style={{ color: 'var(--text-muted)' }}>{ta ? 'அறிக்கைக்கான பி.எம்.சி தகவல்கள் இல்லை.' : 'No BMCs with a CC code to report.'}</p>}
 
-      {!loading && !invalid && !tooLongToView && days.length > 0 && (
+      {!loading && !invalid && !tooLongToView && last && (
         <>
           <div className="stats-grid">
             <StatCard label={ta ? 'காலை சேகரிப்பு' : 'Collected AM'} value={`${nf(sum('am'))} L`} sub={ta ? 'காலை, போர்டல் தகவல்' : 'Morning, from the portal'} />
             <StatCard label={ta ? 'மாலை சேகரிப்பு' : 'Collected PM'} value={`${nf(sum('pm'))} L`} sub={ta ? 'மாலை, போர்டல் தகவல்' : 'Evening, from the portal'} />
             <StatCard label={ta ? 'டேங்கரில் ஏற்றப்பட்டது' : 'Loaded on tankers'} value={`${nf(sum('loaded'))} L`} />
+            {/* a balance is a point in time: the last day of the range, never the days added up */}
+            <StatCard label={ta ? 'இறுதி இருப்பு' : 'Closing balance'} value={`${nf(last.act_cb)} L`} sub={ta ? `${ddmmyyyy(last.date)} அன்று (ACT-CB) · புத்தக இருப்பு ${nf(last.cb)} L` : `ACT-CB as on ${ddmmyyyy(last.date)} · Book C/B ${nf(last.cb)} L`} />
           </div>
           <DataTable<FlatRow>
             rows={flat}
