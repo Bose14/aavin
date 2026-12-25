@@ -10,6 +10,7 @@ import { getDaily, getClose, saveClose, confirmClose, getSolidBalance } from '..
 import { buildSolidBalanceWorkbook } from '../lib/solidBalance';
 import { getStmt } from '../lib/stmtStore';
 import { buildStmtWorkbook } from '../lib/stmt';
+import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { getStg } from '../lib/stgStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
@@ -184,6 +185,22 @@ router.get('/stmt/xlsx', async (req, res) => {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="STMT_${r.date}.xlsx"`);
     res.send(await buildStmtWorkbook(r, r.date));
+  } catch (err) { fail(res, req, err); }
+});
+
+// ---- TS sheet (daily milk solid balance, a summary of STG) ----
+const tsFor = async (req: import('express').Request) => {
+  const r = await getStg(who(req).unit, String(req.query.date ?? ''));
+  return { date: r.date, union_name: r.union_name, rows: buildTs(r.sections, r.norm_pct) };
+};
+router.get('/ts', async (req, res) => { try { res.json(await tsFor(req)); } catch (err) { fail(res, req, err); } });
+router.get('/ts/xlsx', async (req, res) => {
+  try {
+    const r = await tsFor(req);
+    const buf = await buildTsWorkbook(r.rows, r.date, r.union_name);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="TS_${r.date}.xlsx"`);
+    res.send(buf);
   } catch (err) { fail(res, req, err); }
 });
 

@@ -121,6 +121,7 @@ const productionNav: NavItem[] = [
       { to: '/production/solid-balance', labelKey: 'navSolidBalance', fallbackLabel: 'Solid Balance' },
       { to: '/production/stmt', labelKey: 'navStmt', fallbackLabel: 'STMT Report' },
       { to: '/production/stg', labelKey: 'navStg', fallbackLabel: 'STG Report' },
+      { to: '/production/ts', labelKey: 'navTs', fallbackLabel: 'TS Report' },
     ],
   },
   {

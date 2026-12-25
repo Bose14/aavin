@@ -108,6 +108,7 @@ export async function getStg(unit: string, date: string) {
   return {
     date, closed: daily.closed,
     union_name: unionName(String(names.data?.name ?? '')),
+    norm_pct: settings.cmpdd_loss_norm_pct,
     sections: buildStg(input, settings.cmpdd_loss_norm_pct),
   };
 }
