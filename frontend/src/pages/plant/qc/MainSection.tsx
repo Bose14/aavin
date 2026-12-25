@@ -497,7 +497,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                     Issued Gate Passes Register ({filteredIssuedGatePasses.length})
                   </h4>
                   <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>
-                    Official Gate Pass vouchers stored for tankers. Click "Print" to print the yellow receipt voucher.
+                    Official Gate Pass vouchers stored for tankers. Click "Print" to print the gate pass.
                   </p>
                 </div>
               </div>
@@ -612,7 +612,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                                     alignItems: 'center',
                                     gap: '4px',
                                   }}
-                                  title="Print authentic yellow receipt voucher"
+                                  title="Print gate pass"
                                 >
                                   Print
                                 </button>

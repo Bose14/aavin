@@ -28,8 +28,8 @@ export function GatePassModal({ s }: { s: QCLabState }) {
         >
           <div
             style={{
-              backgroundColor: '#fef9c3',
-              border: '2px solid #ca8a04',
+              backgroundColor: '#ffffff',
+              border: '2px solid #0f172a',
               borderRadius: 8,
               width: '100%',
               maxWidth: 780,
@@ -44,8 +44,9 @@ export function GatePassModal({ s }: { s: QCLabState }) {
             {/* Top Bar with Close button */}
             <div
               style={{
-                backgroundColor: '#ca8a04',
-                color: '#ffffff',
+                backgroundColor: '#ffffff',
+                color: '#0f172a',
+                borderBottom: '1px solid #cbd5e1',
                 padding: '0.45rem 1rem',
                 fontSize: '0.85rem',
                 fontWeight: 700,
@@ -58,7 +59,7 @@ export function GatePassModal({ s }: { s: QCLabState }) {
               <button
                 type="button"
                 onClick={() => setShowGatePassModal(false)}
-                style={{ background: 'none', border: 'none', color: '#ffffff', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 800 }}
+                style={{ background: 'none', border: 'none', color: '#0f172a', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 800 }}
               >
                 ✕
               </button>
@@ -101,7 +102,7 @@ export function GatePassModal({ s }: { s: QCLabState }) {
               >
                 <TripDestination trip={gatePassTanker || activeTanker} />
                 {/* 1. Header: Aavin logo, Union title, Gate Pass, Serial Number */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1.5px solid #ca8a04', paddingBottom: '0.75rem', marginBottom: '0.75rem', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1.5px solid #0f172a', paddingBottom: '0.75rem', marginBottom: '0.75rem', gap: '8px' }}>
                   {/* Left: Aavin Logo */}
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                     <img
@@ -174,9 +175,9 @@ export function GatePassModal({ s }: { s: QCLabState }) {
                       onChange={(e) => setGatePassTime(e.target.value)}
                       placeholder="e.g. 3.08 PM"
                       style={{
-                        backgroundColor: '#fffbeb',
+                        backgroundColor: '#ffffff',
                         border: 'none',
-                        borderBottom: '1.5px dashed #b45309',
+                        borderBottom: '1.5px dashed #334155',
                         padding: '2px 6px',
                         fontWeight: 700,
                         fontSize: '0.88rem',
@@ -194,9 +195,9 @@ export function GatePassModal({ s }: { s: QCLabState }) {
                       onChange={(e) => setGatePassDate(e.target.value)}
                       placeholder="e.g. 23.11.26"
                       style={{
-                        backgroundColor: '#fffbeb',
+                        backgroundColor: '#ffffff',
                         border: 'none',
-                        borderBottom: '1.5px dashed #b45309',
+                        borderBottom: '1.5px dashed #334155',
                         padding: '2px 6px',
                         fontWeight: 700,
                         fontSize: '0.88rem',
@@ -211,7 +212,7 @@ export function GatePassModal({ s }: { s: QCLabState }) {
                 <div style={{ marginBottom: '1rem', border: '1.5px solid #1e293b', borderRadius: 4, overflow: 'hidden' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                     <thead>
-                      <tr style={{ backgroundColor: '#fef08a', borderBottom: '1.5px solid #1e293b', textAlign: 'center', fontWeight: 800, color: '#0f172a' }}>
+                      <tr style={{ backgroundColor: '#ffffff', borderBottom: '1.5px solid #1e293b', textAlign: 'center', fontWeight: 800, color: '#0f172a' }}>
                         <th style={{ width: '60px', padding: '6px 8px', borderRight: '1.5px solid #1e293b' }}>Sl. No.</th>
                         <th style={{ padding: '6px 8px', borderRight: '1.5px solid #1e293b' }}>Item</th>
                         <th style={{ width: '60px', padding: '6px 8px', borderRight: '1.5px solid #1e293b' }}>Qty.</th>
@@ -390,7 +391,7 @@ export function GatePassModal({ s }: { s: QCLabState }) {
                     gridTemplateColumns: 'repeat(3, 1fr)',
                     gap: '12px',
                     paddingTop: '0.75rem',
-                    borderTop: '1px dashed #b45309',
+                    borderTop: '1px dashed #334155',
                     marginBottom: '1.25rem',
                   }}
                 >
@@ -468,7 +469,7 @@ export function GatePassModal({ s }: { s: QCLabState }) {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     paddingTop: '0.75rem',
-                    borderTop: '1.5px solid #ca8a04',
+                    borderTop: '1.5px solid #0f172a',
                     flexWrap: 'wrap',
                     gap: '8px',
                   }}
@@ -480,9 +481,9 @@ export function GatePassModal({ s }: { s: QCLabState }) {
                         onClick={() => handlePrintGatePass(gatePassTanker?.id || activeTanker.id, gatePassVehicleNo)}
                         disabled={printingPass}
                         style={{
-                          backgroundColor: '#fde047',
-                          color: '#713f12',
-                          border: '1.5px solid #ca8a04',
+                          backgroundColor: '#ffffff',
+                          color: '#0f172a',
+                          border: '1.5px solid #0f172a',
                           borderRadius: 4,
                           padding: '6px 14px',
                           fontWeight: 700,
@@ -492,7 +493,7 @@ export function GatePassModal({ s }: { s: QCLabState }) {
                           alignItems: 'center',
                           gap: '6px',
                         }}
-                        title="Print authentic yellow receipt voucher"
+                        title="Print gate pass"
                       >
                         <span>Print</span>
                         {printingPass && <span style={{ fontSize: '11px' }}>(Opening...)</span>}

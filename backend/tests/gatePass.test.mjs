@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGatePassPdf } from '../dist/lib/gatePassPdf.js';
 
-test('1. buildGatePassPdf generates valid PDF with Canary yellow voucher and serial number', async () => {
+test('1. buildGatePassPdf generates valid PDF voucher with serial number', async () => {
   const pdfBuffer = await buildGatePassPdf({
     gate_pass_no: '005616',
     date: '23.11.26',

@@ -150,7 +150,7 @@ export function useQCLab({ activeView = 'qc', embedded }: QCLabProps & { embedde
   const [showGatePassModal, setShowGatePassModal] = useState(false);
   const [gatePassTanker, setGatePassTanker] = useState<any>(null);
 
-  // Gate Pass Form States (Matching authentic Aavin yellow voucher slip)
+  // Gate Pass Form States (Matching the Aavin gate pass voucher slip)
   const [gatePassNo, setGatePassNo] = useState('000001');
   const [gatePassDate, setGatePassDate] = useState(() => {
     const d = new Date();

@@ -38,8 +38,8 @@ export function buildGatePassPdf(input: GatePassPdfInput): Promise<Buffer> {
 
     doc.addPage();
 
-    // 1. Canary yellow receipt background
-    doc.rect(0, 0, PAGE_W, PAGE_H).fill('#fef9c3');
+    // 1. White background: the plant prints in black and white
+    doc.rect(0, 0, PAGE_W, PAGE_H).fill('#ffffff');
 
     // 2. Outer border
     const margin = 16;

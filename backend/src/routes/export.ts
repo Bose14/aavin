@@ -354,7 +354,7 @@ router.get('/milk-ack', requireRole('admin'), async (req, res) => {
   }
 });
 
-// GET /export/gate-pass/:id — Export Gate Pass as authentic yellow receipt PDF
+// GET /export/gate-pass/:id — Export Gate Pass as a PDF voucher
 router.get('/gate-pass/:id', async (req, res) => {
   const dairyUnitId = req.profile.dairy_unit_id;
   const tripIdParam = req.params.id;
