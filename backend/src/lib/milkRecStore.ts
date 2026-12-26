@@ -6,8 +6,8 @@ import { getClose, getDaily } from './mfgCloseStore';
 import { loadAckDays } from './milkAckData';
 import { loadReceiptDays } from './bmcReceiptsData';
 import { listTransfers } from './transferStore';
+import { getEntries } from './milkRecEntries';
 import { countedQty, type DailyRow } from './mfgClose';
-import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
 import { unionName } from './procurementReport';
 import type { AckDay, AckRow } from './milkAck';
 import { BULK_LINES, GROUPS, VARIANTS, buildMilkRec, type Group, type MilkRecInput, type Part, type Sale, type Tanker } from './milkRec';
@@ -82,7 +82,7 @@ async function loads(unit: string, date: string, products: Product[]) {
 
 export async function getMilkRec(unit: string, date: string) {
   if (!DATE_RE.test(date)) throw new MfgError('Choose the date.');
-  const [daily, close, days, withDirect, receiptDays, transfers, names] = await Promise.all([
+  const [daily, close, days, withDirect, receiptDays, transfers, names, typed] = await Promise.all([
     getDaily(unit, date),
     getClose(unit, date),
     loadAckDays(unit, date, date),
@@ -90,6 +90,7 @@ export async function getMilkRec(unit: string, date: string) {
     loadReceiptDays(unit, date, date),
     listTransfers(unit, { from: date, to: date }),
     supabase.from('dairy_units').select('name').eq('id', unit).maybeSingle(),
+    getEntries(unit, date),
   ]);
   const products = daily.products as unknown as Product[];
   const byCode = new Map(products.map((p) => [p.code, p]));
@@ -131,12 +132,13 @@ export async function getMilkRec(unit: string, date: string) {
     .reduce((a, r) => a + Math.abs(Number(r.qty_l ?? 0)), 0);
 
   const account = Object.fromEntries(GROUPS.map((g: Group) => {
-    const codes = BULK_LINES.find((b) => b.group === g)!.codes;
-    const returns = Object.keys(STOCK_ENTRY_TYPES).filter((t) => t === `RETURN_SACHET_${g === 'DLT' ? 'DELITE' : g}`);
+    const line = BULK_LINES.findIndex((b) => b.group === g);
+    const codes = BULK_LINES[line].codes;
     return [g, {
-      drawn: -moved(codes, ['PACKING_MILK_OUT', 'DISPATCH']),
+      silo_ob: bulk[line].opening,
       to_curd: used('SACHET_CURD', codes) + used('TONED_MILK', codes),
-      returned: moved(codes, returns),
+      leaky: moved(codes, ['RETURN_LEAKY_MILK']),
+      returned: moved(codes, [`RETURN_SACHET_${g === 'DLT' ? 'DELITE' : g}`]),
     }];
   })) as MilkRecInput['account'];
 
@@ -161,11 +163,12 @@ export async function getMilkRec(unit: string, date: string) {
     packed,
     sales: await loads(unit, date, products),
     account,
+    entries: typed.entries,
     used: { curd: used('SACHET_CURD'), khoa: -moved(BULK_LINES.flatMap((b) => b.codes), ['TO_KHOA']), cup_curd: used('TONED_MILK') },
     curd_kg: byCode.get('SACHET_CURD')?.moves.PRODUCTION_OUTPUT?.kg ?? 0,
     butter_kg: kg('BUTTER', 'BUTTER_RECON'),
     smp_kg: kg('SMP'),
     separation: { milk: part('WHOLE_MILK', 'SEPARATION_MILK_OUT'), cream: part('CREAM', 'SEPARATION_OUTPUT'), skim: part('SKIM_MILK', 'SEPARATION_OUTPUT') },
   };
-  return buildMilkRec(input);
+  return { ...buildMilkRec(input), entries: typed.entries, entries_ready: typed.ready };
 }

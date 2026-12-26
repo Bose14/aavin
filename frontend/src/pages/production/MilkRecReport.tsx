@@ -7,10 +7,12 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { Field, FormBar } from '../../components/FormKit';
+import MilkRecEntriesForm from '../../components/MilkRecEntriesForm';
+import type { Entries } from '../../components/MilkRecEntriesForm';
 
 interface Cell { v: string | number | null; bold?: boolean }
 interface Block { title: string; from: number; to: number; cols: string[] }
-interface Report { title: string; date: string; rows: number; cells: Record<string, Cell>; blocks: Block[]; counted: boolean }
+interface Report { title: string; date: string; rows: number; cells: Record<string, Cell>; blocks: Block[]; counted: boolean; entries: Entries; entries_ready: boolean }
 
 const COLS = Array.from({ length: 32 }, (_, i) => (i < 26 ? String.fromCharCode(65 + i) : `A${String.fromCharCode(39 + i)}`));
 const show = (c?: Cell) => {
@@ -83,6 +85,7 @@ export default function MilkRecReport() {
           {rep.blocks.map((b) => <BlockTable key={b.title} rep={rep} block={b} />)}
         </div>
       )}
+      {rep && <MilkRecEntriesForm key={rep.date} date={rep.date} saved={rep.entries} ready={rep.entries_ready} onSaved={() => void load()} />}
     </Page>
   );
 }

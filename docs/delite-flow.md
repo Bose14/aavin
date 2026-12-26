@@ -73,7 +73,8 @@ The plant's daily MILK-REC-DIS sheet, laid out cell for cell (`backend/src/lib/m
 - Tanker receipts, BMCs-to-other-union tankers and DMR quantity: Milk ACK. Tanker despatch: Transfer to Other Dairy. BMC closing balance: BMC Receipts.
 - Sales by shift: marketing vehicle loads and pouch despatches (entered before noon IST = morning). One crate = 12 L.
 - Stock, curd, butter, SMP and separation: the stock ledger. The silo column is the day-close count, else the book balance; gain / loss is shown only against a count.
-- Not recorded in the app, so blank or 0: tank-wise silo position, waiting tankers, LKY, sachet curd pouch counts, "BMCs to ND/SNR-RCM" lines of the summary.
+- O/B-SILO is the silo tank's opening stock. LKY (milk leaked at sachet filling and pumped back) is typed on the Stock page as "Leaky milk return (LKY)"; enter the packing run's milk as the whole quantity taken, so the return is not counted twice.
+- Typed on the report page (table `milk_rec_entries`): tank-wise silo stock, waiting tankers, curd 100g / 500g pouches, "BMCs to ND/SNR-RCM".
 
 ## STG sheet, format of 01-05-2026
 

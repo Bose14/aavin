@@ -49,10 +49,12 @@ export async function stockLedger(unit: string, productId: number) {
 }
 
 const MANUAL_TYPES = ['OPENING', 'RECEIPT', 'PHYSICAL_ADJUSTMENT'];
+/** Fat and SNF of the sachet milks, used for leaked milk when they are not typed. */
+const SACHET_STANDARD: Record<string, [number, number]> = { DELITE: [3.5, 8.5], FCM: [6, 9], STD: [4.5, 8.5] };
 
 export async function addStockEntry(unit: string, userId: string, userName: string, body: Record<string, unknown>) {
   const productId = Number(body.product_id);
-  const { data: p } = await supabase.from('production_products').select('id, name, unit, kind').eq('dairy_unit_id', unit).eq('id', productId).maybeSingle();
+  const { data: p } = await supabase.from('production_products').select('id, name, code, unit, kind').eq('dairy_unit_id', unit).eq('id', productId).maybeSingle();
   if (!p || !p.kind) throw new MfgError('Choose a product that is tracked in stock.');
   const type = String(body.movement_type ?? '');
   const entryType = STOCK_ENTRY_TYPES[type];
@@ -62,7 +64,10 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   // An opening of 0 is allowed: it only sets the date the Whole Milk count from Milk ACK starts on
   if (!(qty > 0) && !(type === 'OPENING' && qty === 0 && String(body.qty ?? '').trim() !== '')) throw new MfgError('Enter the quantity.');
   await assertDayOpen(unit, String(body.entry_date));
-  const fat = num(body.fat_pct); const snf = num(body.snf_pct);
+  const leaky = type === 'RETURN_LEAKY_MILK';
+  const standard = leaky ? SACHET_STANDARD[String(p.code)] : undefined;
+  if (leaky && !standard) throw new MfgError('Leaky milk returns to the Delite, FCM or STD milk. Choose one of them.');
+  const fat = num(body.fat_pct) || (standard?.[0] ?? 0); const snf = num(body.snf_pct) || (standard?.[1] ?? 0);
   if (fat < 0 || fat > 100 || snf < 0 || snf > 100) throw new MfgError('Fat and SNF must be between 0 and 100.');
   // a disposal or return fixes its own direction
   const direction = entryType?.direction ?? (body.direction === 'out' ? 'out' : 'in');

@@ -46,7 +46,7 @@ function rowOf(m: StmtMove): string {
   if (m.type === 'ISSUE_TO_PRODUCTION') return BATCH_ROW[m.made ?? ''] ?? 'To Convension';
   if (m.type === 'RECEIPT') return ['SMP', 'BUTTER', 'BUTTER_RECON', 'BUTTER_OIL'].includes(m.code) ? 'Receipts:BMCs' : 'Other Union';
   if (m.type.startsWith('DESPATCH_') || m.type === 'DAIRY_TRANSFER') return 'To Other Union';
-  if (m.type.startsWith('RETURN_SACHET_')) return 'Prepac RTN';
+  if (m.type.startsWith('RETURN_SACHET_') || m.type === 'RETURN_LEAKY_MILK') return 'Prepac RTN';
   const named: Record<string, string> = {
     RETURN_LAB_SAMPLE: 'Lab Sample RTN', RETURN_WATER_FLUSH: 'Water Flushing', RETURN_RINSE_MILK: 'Rince Milk',
     SEPARATION_MILK_OUT: 'To Separation', PACKING_MILK_OUT: 'To MKT', DISPATCH: 'To MKT', LOCAL_SALE: 'To MKT',
