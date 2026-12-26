@@ -26,6 +26,9 @@ Whole Milk in the Delite stock is not typed. From the date of its opening (the o
 - Posting is atomic (`mfg_post_batch`, `mfg_post_doc`) and safe to repeat.
 - Production postings are also copied into the older quantity-only Daily Statement and Product Ledgers.
 
+## Product register and period statement
+Two views on the **Daily Ledger** page (`/production/delite-ledger`), laid out like a dairy's product ledger and year-wise receipt and disposal statement (`lib/productRegister.ts`; `GET /mfg/product-register`, `/mfg/period-statement` and their `/xlsx`). They only read `mfg_stock_ledger`: nothing is typed for them. Receipts are listed by source and disposals by destination (a batch issue is named after the product it made); a typed opening is part of the opening stock and a physical count difference is the gain or loss, so opening + receipts - disposals + gain/loss = closing. A period is at most one year. Every dairy unit gets the columns it actually uses.
+
 ## STMT report
 `/production/stmt` (`lib/stmt.ts`, figures from `lib/stmtStore.ts`) is the plant's milk and cream stock statement for one day, laid out as the STMT sheet. Every ledger movement lands on a row of the sheet, so the closing balance follows the sheet's total less disposals. Rows the app has no entry for (re-processing, to HMST, tank, shift) stay 0 or blank; physical and difference come from the Day Close count and stay blank when nothing was counted. `tests/stmt.test.mjs` checks the sheet of 01-09-2026.
 

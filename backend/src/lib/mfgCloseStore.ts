@@ -8,7 +8,7 @@ import { syncWholeMilkStock } from './mfgAckStock';
 import type { Row } from './json';
 
 
-async function trackedProducts(unit: string) {
+export async function trackedProducts(unit: string) {
   const [{ data, error }, { data: used, error: ue }] = await Promise.all([
     supabase.from('production_products').select('id, code, name, unit, kind, sort_order, is_active').eq('dairy_unit_id', unit).not('kind', 'is', null).order('sort_order'),
     supabase.from('v_mfg_stock').select('product_id').eq('dairy_unit_id', unit),
