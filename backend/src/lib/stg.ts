@@ -8,10 +8,8 @@
  */
 import ExcelJS from 'exceljs';
 import { ddmmyyyy } from './common';
+import { DEFAULT_NORMS, type StgNorms } from './normDefs';
 
-const STG_ADJ_FAT = 8.5;
-const STG_ADJ_SNF = 3;
-const CURD_FAT = 4.1, CURD_SNF = 8.1, SMP_FAT = 0.65, SMP_SNF = 96.15;
 
 export interface Quality { l: number; fat: number; snf: number }
 export interface Named extends Quality { label: string }
@@ -65,7 +63,7 @@ function milk(label: string, l: number, fat: number, snf: number): StgLine {
   return { label, l, kg: l * g, fat, snf, sg: g, kg_fat: round((g * fat * l) / 100, 3), kg_snf: round((g * snf * l) / 100, 3) };
 }
 /** Powder: weighed in kg; kg fat = kg x fat %. */
-const powder = (label: string, kg: number): StgLine => ({ ...blank(label), kg, fat: SMP_FAT, snf: SMP_SNF, sg: sg(SMP_FAT, SMP_SNF), kg_fat: (kg * SMP_FAT) / 100, kg_snf: (kg * SMP_SNF) / 100 });
+const powderOf = (label: string, kg: number, k: StgNorms): StgLine => ({ ...blank(label), kg, fat: k.stg_smp_fat, snf: k.stg_smp_snf, sg: sg(k.stg_smp_fat, k.stg_smp_snf), kg_fat: (kg * k.stg_smp_fat) / 100, kg_snf: (kg * k.stg_smp_snf) / 100 });
 const water = (label: string, l: number): StgLine => ({ ...blank(label), l, kg: l, fat: 0, snf: 0, sg: 1, kg_fat: 0, kg_snf: 0 });
 const totals = (label: string, l: number | null, kg: number, kgFat: number, kgSnf: number): StgLine => ({ ...blank(label), l, kg, kg_fat: kgFat, kg_snf: kgSnf });
 
@@ -103,10 +101,11 @@ function section(key: string, title: string, receipts: StgLine[], ob: StgLine, d
   };
 }
 
-export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
+export function buildStg(i: StgInput, normPct = 0.5, k: StgNorms = DEFAULT_NORMS): StgSection[] {
+  const powder = (label: string, kg: number) => powderOf(label, kg, k);
   const bmc = i.wm.bmc;
-  const bmcFat = bmc.l ? (bmc.kg_fat / bmc.l / 1.0275) * 100 : 0;
-  const bmcSnf = bmc.l ? (bmc.kg_snf / bmc.l / 1.0275) * 100 : 0;
+  const bmcFat = bmc.l ? (bmc.kg_fat / bmc.l / k.stg_bmc_density) * 100 : 0;
+  const bmcSnf = bmc.l ? (bmc.kg_snf / bmc.l / k.stg_bmc_density) * 100 : 0;
   // whole milk average of the day (receipts from the BMCs and the opening balance)
   const wmAvg = average([{ l: bmc.l, fat: bmcFat, snf: bmcSnf }, i.wm.ob]);
 
@@ -141,9 +140,9 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
   ];
   const curdKg = sum(curdRec, 'kg');
   const curdL = round(sum(curdRec, 'l'), 0);
-  const curd = section('curd', 'CURD', curdRec, milk('OB', i.curd.ob_l, CURD_FAT, CURD_SNF), [
-    { ...totals('SACHET FILLING/SALE', curdL, curdKg, sum(curdRec, 'kg_fat'), sum(curdRec, 'kg_snf')), fat: CURD_FAT, snf: CURD_SNF, sg: sg(CURD_FAT, CURD_SNF) },
-  ], { cb: (l) => milk('CB', l, CURD_FAT, CURD_SNF), norm: normPct });
+  const curd = section('curd', 'CURD', curdRec, milk('OB', i.curd.ob_l, k.stg_curd_fat, k.stg_curd_snf), [
+    { ...totals('SACHET FILLING/SALE', curdL, curdKg, sum(curdRec, 'kg_fat'), sum(curdRec, 'kg_snf')), fat: k.stg_curd_fat, snf: k.stg_curd_snf, sg: sg(k.stg_curd_fat, k.stg_curd_snf) },
+  ], { cb: (l) => milk('CB', l, k.stg_curd_fat, k.stg_curd_snf), norm: normPct });
 
   const product = (key: string, title: string, m: MilkIn, wmSnf: number, fat: number, snf: number, adjust: number, stdSg: number, extra: StgLine[]) => {
     const rec = productReceipts(m, wmSnf);
@@ -155,9 +154,10 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
   const curdMilk = curdRec[0];
   const deliteCurd = i.delite_curd.map((c) => milk(c.label, c.l, i.curd.milk_fat, i.curd.milk_snf));
   if (deliteCurd[0] && curdMilk.l === deliteCurd[0].l) deliteCurd[0] = { ...curdMilk, label: deliteCurd[0].label };
-  const delite = product('delite', 'DELITE', i.delite, i.delite.wm_snf, 3.5, 8.5, 1, sg(3.5, 8.5), deliteCurd);
-  const fcm = product('fcm', 'FCM', i.fcm, i.fcm.wm_snf, 6, 9, 0, 1.02976, []);
-  const std = product('std', 'STD', i.std, i.std.wm_snf, 4.5, 8.5, 0, 1.02896, []);
+  // the standard specific gravity of each product follows from its standard fat and SNF (unrounded: 1.02976 for FCM 6 / 9, 1.02896 for STD 4.5 / 8.5; Delite's is rounded to 4 places as on the sheet)
+  const delite = product('delite', 'DELITE', i.delite, i.delite.wm_snf, k.stg_delite_fat, k.stg_delite_snf, k.stg_delite_adjust_kg, sg(k.stg_delite_fat, k.stg_delite_snf), deliteCurd);
+  const fcm = product('fcm', 'FCM', i.fcm, i.fcm.wm_snf, k.stg_fcm_fat, k.stg_fcm_snf, 0, sgRaw(k.stg_fcm_fat, k.stg_fcm_snf), []);
+  const std = product('std', 'STD', i.std, i.std.wm_snf, k.stg_std_fat, k.stg_std_snf, 0, sgRaw(k.stg_std_fat, k.stg_std_snf), []);
 
   // ---- whole milk
   const wmRec: StgLine[] = [
@@ -198,11 +198,11 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
 
   // ---- separation (no opening or closing balance: what goes in comes out)
   const sepIn = wmAt('WHOLE MILK', i.sep.milk_l);
-  if (i.sep.milk_l) { sepIn.kg_fat = sepIn.kg_fat! + STG_ADJ_FAT; sepIn.kg_snf = sepIn.kg_snf! + STG_ADJ_SNF; }
+  if (i.sep.milk_l) { sepIn.kg_fat = sepIn.kg_fat! + k.stg_sep_adj_fat_kg; sepIn.kg_snf = sepIn.kg_snf! + k.stg_sep_adj_snf_kg; }
   const sep = section('sep', 'SEPARATION', [sepIn], blank('OB'), [
     { ...skimRec, label: 'SKIMMILK' }, { ...creamRec, label: 'CREAM' },
   ], { cb: () => milk('CB', 0, 3.85, 7.97), norm: normPct });
-  if (i.sep.milk_l) sep.receipts[0].label = `WHOLE MILK (incl. adjustment +${STG_ADJ_FAT} fat, +${STG_ADJ_SNF} SNF kg)`;
+  if (i.sep.milk_l) sep.receipts[0].label = `WHOLE MILK (incl. adjustment +${k.stg_sep_adj_fat_kg} fat, +${k.stg_sep_adj_snf_kg} SNF kg)`;
 
   // ---- SMP (kg only)
   const smpIn = [powder('SMP FOR SNF BOOSTING', i.smp.received_kg)];

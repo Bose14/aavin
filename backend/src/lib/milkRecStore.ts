@@ -1,5 +1,6 @@
 /** Gathers the day's figures of the Milk Details & Disposal Account from the entries already made in the app. */
 import { supabase } from '../supabase';
+import { getNorms } from './unitNorms';
 import { DATE_RE, num } from './common';
 import { MfgError } from './mfgStore';
 import { getClose, getDaily } from './mfgCloseStore';
@@ -168,6 +169,7 @@ export async function getMilkRec(unit: string, date: string) {
     curd_kg: byCode.get('SACHET_CURD')?.moves.PRODUCTION_OUTPUT?.kg ?? 0,
     butter_kg: kg('BUTTER', 'BUTTER_RECON'),
     smp_kg: kg('SMP'),
+    curd_density: (await getNorms(unit)).milkrec_curd_density,
     separation: { milk: part('WHOLE_MILK', 'SEPARATION_MILK_OUT'), cream: part('CREAM', 'SEPARATION_OUTPUT'), skim: part('SKIM_MILK', 'SEPARATION_OUTPUT') },
   };
   return { ...buildMilkRec(input), entries: typed.entries, entries_ready: typed.ready };

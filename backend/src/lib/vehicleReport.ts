@@ -3,8 +3,9 @@ import { supabase } from '../supabase';
 import { chunk, fetchAllPages } from './paging';
 import { num, r3 } from './common';
 import type { Row } from './json';
-import { DEFAULT_NORMS, getNorms } from './unitNorms';
-import type { Norms } from './unitNorms';
+import { DEFAULT_NORMS } from './normDefs';
+import { getNorms } from './unitNorms';
+import type { Norms } from './normDefs';
 
 /** The marketing sheet's figures come from the dairy's norms: empty tray weight (CRT.WT), full tray weight (milk qty per crate) and where the day shift ends. */
 export type SheetNorms = Pick<Norms, 'vehicle_crate_kg' | 'vehicle_tray_kg' | 'vehicle_day_shift_end_hour'>;

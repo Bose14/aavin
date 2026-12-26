@@ -62,3 +62,14 @@ test('WMP, butter and butter oil have their own blocks and feed the product bloc
   assert.equal(out.fcm.receipts.find((x) => x.label === 'BUTTER').kg_fat, 82);
   assert.ok(out.wmp && out.oil);
 });
+
+test('a dairy with its own STG norms: the standards, the separation adjustment and the BMC density follow them', () => {
+  const { DEFAULT_NORMS } = createRequire(import.meta.url)('../dist/lib/normDefs.js');
+  const own = buildStg(input, 0.5, { ...DEFAULT_NORMS, stg_sep_adj_fat_kg: 9, stg_sep_adj_snf_kg: 4, stg_bmc_density: 1.03, stg_smp_fat: 1, stg_curd_fat: 4.2 });
+  const get = (s, side, label) => s.find((x) => x.key === 'sep')[side].find((x) => x.label.startsWith(label));
+  assert.match(get(own, 'receipts', 'WHOLE MILK').label, /\+9 fat, \+4 SNF kg/);
+  assert.notEqual(own.find((x) => x.key === 'wm').receipts[0].fat, sections.wm.receipts[0].fat, "BMC's fat % uses the density of the dairy");
+  assert.equal(own.find((x) => x.key === 'smp').receipts[0].fat, 1);
+  const same = buildStg(input, 0.5, DEFAULT_NORMS);
+  assert.deepEqual(same.find((x) => x.key === 'delite').disposals.map((x) => x.kg_fat), sections.delite.disposals.map((x) => x.kg_fat), 'the standard norms give today\'s output');
+});

@@ -2,6 +2,7 @@
 import { supabase } from '../supabase';
 import { getDaily } from './mfgCloseStore';
 import { getSettings } from './mfgStore';
+import { getNorms } from './unitNorms';
 import type { DailyRow, Qty } from './mfgClose';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
 import { SOLIDS, buildStg, type MilkIn, type Named, type Quality, type Sale, type Solid, type SolidCode, type SolidStock, type StgInput } from './stg';
@@ -131,6 +132,6 @@ export async function getStg(unit: string, date: string) {
     date, closed: daily.closed,
     union_name: unionName(String(names.data?.name ?? '')),
     norm_pct: settings.cmpdd_loss_norm_pct,
-    sections: buildStg(input, settings.cmpdd_loss_norm_pct),
+    sections: buildStg(input, settings.cmpdd_loss_norm_pct, await getNorms(unit)),
   };
 }

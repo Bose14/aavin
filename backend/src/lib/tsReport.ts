@@ -7,6 +7,7 @@ import ExcelJS from 'exceljs';
 import { ddmmyyyy, r3 } from './common';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
 import type { StgLine, StgSection } from './stg';
+import { DEFAULT_NORMS, type StgNorms } from './normDefs';
 
 export interface TsCells { l: number | null; kg: number | null; fat: number | null; snf: number | null; sg: number | null; kg_fat: number | null; kg_snf: number | null }
 export type TsKind = 'line' | 'head' | 'total' | 'grand' | 'loss' | 'pct' | 'norm' | 'blank';
@@ -49,7 +50,7 @@ const total = (label: string, rows: TsSide[], kind: TsKind = 'total'): TsSide =>
 };
 const numbered = (rows: Array<[string, Partial<TsCells>]>) => rows.map(([label, cells], n) => side('line', label, cells, n + 1));
 
-export function buildTs(sections: StgSection[], normPct: number): TsRow[] {
+export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = DEFAULT_NORMS): TsRow[] {
   const by = new Map(sections.map((s) => [s.key, s]));
   const find = (key: string, where: 'receipts' | 'disposals', label: string) => by.get(key)![where].find((x) => x.label === label);
   const stock = (where: 'receipts' | 'disposals', label: string): Array<[string, Partial<TsCells>]> => [
@@ -85,7 +86,7 @@ export function buildTs(sections: StgSection[], normPct: number): TsRow[] {
   ]);
   const sold = (key: string, fat: number, snf: number) => sale(
     (find(key, 'disposals', 'SACHET FILLING/SALE')?.l ?? 0) + out.filter((o) => o.key === key && isSale(o)).reduce((a, o) => a + (o.x.l ?? 0), 0), fat, snf);
-  const local = numbered([['DLT MILK', sold('delite', 3.5, 8.5)], ['FC.MILK', sold('fcm', 6, 9)], ['STD.Milk', sold('std', 4.5, 8.5)]]);
+  const local = numbered([['DLT MILK', sold('delite', k.stg_delite_fat, k.stg_delite_snf)], ['FC.MILK', sold('fcm', k.stg_fcm_fat, k.stg_fcm_snf)], ['STD.Milk', sold('std', k.stg_std_fat, k.stg_std_snf)]]);
   const other = numbered([
     ...OTHER.map(([key, label]): [string, Partial<TsCells>] => [label, key ? labelled(key) : zero]),
     ...extra.filter((l) => !isDespatch(l)).map((label): [string, Partial<TsCells>] => [label, labelled(label)]),
