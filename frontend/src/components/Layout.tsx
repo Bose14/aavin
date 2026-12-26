@@ -113,7 +113,7 @@ const productionNav: NavItem[] = [
   {
     to: 'register:receipt',
     labelKey: 'navRegReceipt',
-    fallbackLabel: 'Milk Receipt Quantity',
+    fallbackLabel: '1. Milk Receipt Quantity',
     children: [
       { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
       { to: '/production/bmc-loss', labelKey: 'navBmcLoss', fallbackLabel: 'BMC-wise Receipt & Loss' },
@@ -122,7 +122,7 @@ const productionNav: NavItem[] = [
   {
     to: 'register:batch',
     labelKey: 'navRegBatch',
-    fallbackLabel: 'Batch Preparation Chart',
+    fallbackLabel: '2. Batch Preparation Chart',
     children: [
       { to: '/production/chain', labelKey: 'navProductionChain', fallbackLabel: 'Production Chain' },
       { to: '/production/separation', labelKey: 'navSeparation', fallbackLabel: 'Separation' },
@@ -138,8 +138,13 @@ const productionNav: NavItem[] = [
   {
     to: 'register:stock',
     labelKey: 'navRegStock',
-    fallbackLabel: 'Stock Statement',
+    fallbackLabel: '3. Stock Statement',
     children: [
+      { to: '/production/stock-statement/bulk', labelKey: 'navSecBulk', fallbackLabel: 'Bulk Milk Sale' },
+      { to: '/production/stock-statement/sachet', labelKey: 'navSecSachet', fallbackLabel: 'Sachet Sale' },
+      { to: '/production/stock-statement/conversion', labelKey: 'navSecConversion', fallbackLabel: 'Conversion' },
+      { to: '/production/stock-statement/receipt', labelKey: 'navSecReceipt', fallbackLabel: 'Conversion Receipt' },
+      { to: '/production/stock-statement/all', labelKey: 'navSecCombined', fallbackLabel: 'Combined Statement' },
       { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
       { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },
       { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Daily Ledger' },
@@ -150,15 +155,24 @@ const productionNav: NavItem[] = [
   {
     to: 'register:products',
     labelKey: 'navRegProducts',
-    fallbackLabel: 'Products Stock Statement',
+    fallbackLabel: '4. Products Stock Statement',
     children: [
+      { to: '/production/product-statement/curd', labelKey: 'navSecCurd', fallbackLabel: 'Curd Production and Sale' },
+      { to: '/production/product-statement/cup_curd', labelKey: 'navSecCupCurd', fallbackLabel: 'Cup Curd Production and Sale' },
+      { to: '/production/product-statement/curd_packing', labelKey: 'navSecCurdPack', fallbackLabel: 'Curd Packing Material' },
+      { to: '/production/product-statement/khoa', labelKey: 'navSecKhoa', fallbackLabel: 'Khoa Production and Sale' },
+      { to: '/production/product-statement/khoa_packing', labelKey: 'navSecKhoaPack', fallbackLabel: 'Khoa Packing Material' },
+      { to: '/production/product-statement/butter', labelKey: 'navSecButter', fallbackLabel: 'Butter Production and Sale' },
+      { to: '/production/product-statement/butter_packing', labelKey: 'navSecButterPack', fallbackLabel: 'Butter Packing Material' },
       { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
       { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
     ],
   },
-  { to: '/production/registers/consumables', labelKey: 'navRegConsumables', fallbackLabel: 'Daily Consumables' },
-  { to: '/production/unit-setup', labelKey: 'navRegNorms', fallbackLabel: 'Loss Norms & Unit Setup' },
-  { to: '/production/registers/crates', labelKey: 'navRegCrates', fallbackLabel: 'Curd Crate Account & Penalty' },
+  { to: '/production/registers/consumables', labelKey: 'navRegConsumables', fallbackLabel: '5. Daily Consumables' },
+  { to: '/production/unit-setup', labelKey: 'navRegNorms', fallbackLabel: '6. Loss Norms & Unit Setup' },
+  { to: '/production/registers/crates', labelKey: 'navRegCrates', fallbackLabel: '7. Curd Crate Account & Penalty' },
+  { to: '/production/audit', labelKey: 'navRegFinalAudit', fallbackLabel: '8. Final Audit Report' },
+  { to: '/production/registers/attendance', labelKey: 'navRegAttendance', fallbackLabel: '9. Employee Attendance' },
   {
     to: '/production/vehicles',
     labelKey: 'navVehicleTrips',
@@ -172,8 +186,6 @@ const productionNav: NavItem[] = [
       { to: '/production/vehicles/report', labelKey: 'navVehicleReport', fallbackLabel: 'Vehicle Weighment Report' },
     ],
   },
-  { to: '/production/audit', labelKey: 'navRegFinalAudit', fallbackLabel: 'Final Audit Report' },
-  { to: '/production/registers/attendance', labelKey: 'navRegAttendance', fallbackLabel: 'Employee Attendance' },
 ];
 
 const unloadingNav: NavItem[] = [

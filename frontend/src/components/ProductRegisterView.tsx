@@ -11,7 +11,7 @@ interface Line { date: string; opening: Amount; values: Record<string, Amount>; 
 interface Register { product: { id: number; code: string; unit: string }; products: Array<{ id: number; name: string }>; heads: Head[]; days: Line[]; total: Line }
 
 /** One product's ledger: a line per date, receipts by source and disposals by destination. */
-export function ProductRegisterView() {
+export function ProductRegisterView({ section }: { section?: string } = {}) {
   const [from, setFrom] = useState(`${getLocalTodayIso().slice(0, 8)}01`);
   const [to, setTo] = useState(getLocalTodayIso());
   const [productId, setProductId] = useState('');
@@ -19,7 +19,7 @@ export function ProductRegisterView() {
   const [data, setData] = useState<Register | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const params = useCallback(() => ({ from, to, ...(productId ? { product_id: productId } : {}) }), [from, to, productId]);
+  const params = useCallback(() => ({ from, to, ...(section ? { section } : {}), ...(productId ? { product_id: productId } : {}) }), [from, to, productId, section]);
   useEffect(() => {
     let live = true;
     setData(null); setError('');

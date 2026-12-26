@@ -98,3 +98,6 @@ One form for every process that has no screen of its own (churning, ghee, powder
 
 ## Daily registers (`/production/registers/:kind`)
 Consumables used, curd crate account with the vehicle penalty (typed amount), and employee attendance. One page and one table (`mfg_register_entries`); fields are defined in `backend/src/lib/registers.ts`. They are records only and never move stock. A wrong line is cancelled, not edited.
+
+## Stock statement and product statement sections
+`/production/stock-statement/:part` (bulk milk sale, sachet sale, conversion, conversion receipt, combined) and `/production/product-statement/:section` (curd, cup curd, khoa, butter and their packing material) are views of what is already recorded. Conversion Receipt is the one entry: a stock `RECEIPT` with `doc_type = conversion_receipt`, cancelled by a reversing row. Products are matched to a section by name (`PRODUCT_SECTIONS`).

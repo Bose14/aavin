@@ -25,6 +25,8 @@ import { buildProcessWorkbook } from '../lib/processEntry';
 import { financialYear } from '../lib/auditReports';
 import { addRegisterRows, cancelRegisterEntry, getRegisterPage, registerEntries } from '../lib/registerStore';
 import { buildRegisterWorkbook } from '../lib/registers';
+import { addConversionReceipt, cancelConversionReceipt, getStockSections } from '../lib/stockSectionStore';
+import { buildSectionsWorkbook } from '../lib/stockSections';
 import { getStg } from '../lib/stgStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
@@ -208,7 +210,7 @@ router.get('/solid-balance/xlsx', async (req, res) => {
 });
 
 // ---- product register and period statement (read the stock ledger only) ----
-const registerFor = (req: import('express').Request) => getRegister(who(req).unit, Number(req.query.product_id ?? 0), String(req.query.from ?? ''), String(req.query.to ?? ''));
+const registerFor = (req: import('express').Request) => getRegister(who(req).unit, Number(req.query.product_id ?? 0), String(req.query.from ?? ''), String(req.query.to ?? ''), String(req.query.section ?? ''));
 const statementFor = (req: import('express').Request) => getStatement(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''));
 const sendXlsx = (res: import('express').Response, name: string, buf: Buffer) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -264,6 +266,16 @@ router.get('/registers/:kind/xlsx', async (req, res) => {
 });
 router.post('/registers/:kind', async (req, res) => { try { const w = who(req); res.status(201).json(await addRegisterRows(w.unit, w.id, w.name, req.params.kind, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/registers/:kind/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelRegisterEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+// the parts of the stock statement as their own reports
+router.get('/stock-sections', async (req, res) => { try { res.json(await getStockSections(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''))); } catch (err) { fail(res, req, err); } });
+router.get('/stock-sections/xlsx', async (req, res) => {
+  try {
+    const s = await getStockSections(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''));
+    sendXlsx(res, `Stock_statement_${s.from}_${s.to}`, await buildSectionsWorkbook(s));
+  } catch (err) { fail(res, req, err); }
+});
+router.post('/stock-sections/conversion-receipt', async (req, res) => { try { const w = who(req); res.status(201).json(await addConversionReceipt(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/stock-sections/conversion-receipt/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelConversionReceipt(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.get('/audit/process', async (req, res) => {
   try { const y = financialYear(Number(req.query.year), todayIst()); res.json(await processAudit(who(req).unit, y.from, y.to)); } catch (err) { fail(res, req, err); }
 });
