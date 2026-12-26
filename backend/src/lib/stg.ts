@@ -1,22 +1,36 @@
 /**
- * The plant's STG sheet (statement of each product: receipt and disposal), worked with the sheet's own formulas,
- * including its hand-written parts: the +8.5 / +3 kg separation adjustment, the +1 / -1 kg on the product totals,
- * the 1.0275 used for the BMC fat and SNF %, and the whole milk rows that take each other's SNF (Delite <-> STD).
- * Pure functions; the figures come from `stgStore.ts`.
+ * The plant's STG sheet (statement of each product: receipt and disposal), in the format of 01-05-2026 and worked
+ * with the sheet's formulas, including its hand-written parts: the +8.5 / +3 kg separation adjustment, the +1 kg on
+ * the Delite total, the 1.0275 used for the BMC fat and SNF % and the fixed fat / SNF of the closing balances.
+ * Where the sheet links a wrong cell (Delite and STD reading each other's SNF, a CBE skim row left out of the
+ * total, a different SMP fat on the STD row) the right figure is used. The sheet's fixed 0.05 / 8 for the skim closing
+ * balance is not used either: it shows a loss that did not happen, so the day's average stays. Pure functions; figures come from `stgStore.ts`.
  */
 import ExcelJS from 'exceljs';
 import { ddmmyyyy } from './common';
 
 const STG_ADJ_FAT = 8.5;
 const STG_ADJ_SNF = 3;
-const CURD_FAT = 1.5, CURD_SNF = 11.5, SMP_FAT = 0.65, SMP_SNF = 96.21;
+const CURD_FAT = 4.1, CURD_SNF = 8.1, SMP_FAT = 0.65, SMP_SNF = 96.15;
 
 export interface Quality { l: number; fat: number; snf: number }
 export interface Named extends Quality { label: string }
 export interface Sale { label: string; l: number }
+/** A solid ingredient or stock: weighed in kg, with its own fat and SNF in kg. */
+export interface Solid { kg: number; kg_fat: number; kg_snf: number }
+export const SOLIDS = [
+  { code: 'WMP', key: 'wmp', label: 'WMP', title: 'WMP FOR RSM' },
+  { code: 'BUTTER', key: 'butter', label: 'BUTTER', title: 'BUTTER FOR RSM' },
+  { code: 'BUTTER_OIL', key: 'oil', label: 'BUTTER OIL', title: 'BUTTER OIL FOR RSM' },
+] as const;
+export type SolidCode = (typeof SOLIDS)[number]['code'];
+export interface SolidStock { ob: Solid; received: Solid; used: Array<Solid & { label: string }> }
+
 export interface MilkIn {
   ob_l: number; wm_l: number; wm_snf: number; skim_l: number; smp_kg: number; cream_l: number; water_l: number;
   filled_l: number; others: Sale[];
+  /** WMP, butter and butter oil that went into the batches. */
+  solids?: Partial<Record<SolidCode, Solid>>;
 }
 export interface StgInput {
   wm: { ob: Quality; bmc: { l: number; kg: number; kg_fat: number; kg_snf: number }; receipts: Named[]; disposals: Sale[] };
@@ -25,7 +39,10 @@ export interface StgInput {
   /** The separation of the day: whole milk used, and the cream and skim milk that came out. */
   sep: { milk_l: number; cream_l: number; cream_fat: number; skim_l: number; skim_fat: number; skim_snf: number };
   delite: MilkIn; fcm: MilkIn; std: MilkIn;
-  curd: { ob_l: number; milk_l: number; milk_fat: number; milk_snf: number; skim_l: number; smp_kg: number; water_l: number };
+  curd: { ob_l: number; milk_l: number; milk_fat: number; milk_snf: number; skim_l: number; smp_kg: number; cup_smp_kg?: number; water_l: number };
+  /** Cream churned into butter. */
+  churn_l?: number;
+  solids?: Partial<Record<SolidCode, SolidStock>>;
   /** Delite milk that went into pouch curd and cup curd (a disposal of Delite). */
   delite_curd: Sale[];
   smp: { ob_kg: number; received_kg: number };
@@ -51,6 +68,11 @@ function milk(label: string, l: number, fat: number, snf: number): StgLine {
 const powder = (label: string, kg: number): StgLine => ({ ...blank(label), kg, fat: SMP_FAT, snf: SMP_SNF, sg: sg(SMP_FAT, SMP_SNF), kg_fat: (kg * SMP_FAT) / 100, kg_snf: (kg * SMP_SNF) / 100 });
 const water = (label: string, l: number): StgLine => ({ ...blank(label), l, kg: l, fat: 0, snf: 0, sg: 1, kg_fat: 0, kg_snf: 0 });
 const totals = (label: string, l: number | null, kg: number, kgFat: number, kgSnf: number): StgLine => ({ ...blank(label), l, kg, kg_fat: kgFat, kg_snf: kgSnf });
+
+const NO_SOLID: Solid = { kg: 0, kg_fat: 0, kg_snf: 0 };
+const solid = (label: string, x: Solid = NO_SOLID): StgLine => ({
+  ...blank(label), kg: x.kg, fat: x.kg ? (x.kg_fat / x.kg) * 100 : null, snf: x.kg ? (x.kg_snf / x.kg) * 100 : null, kg_fat: x.kg_fat, kg_snf: x.kg_snf,
+});
 
 /** Weighted fat and SNF of several lots, with the unrounded SG, as the sheet's side calculation does. */
 function average(lots: Quality[]): { fat: number; snf: number } {
@@ -108,7 +130,7 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
     milk('SKIMMED MILK', m.skim_l, skimAvg.fat, skimAvg.snf),
     powder('SMP', m.smp_kg),
     creamAt('CREAM', m.cream_l),
-    blank('BUTTER/BUTTER OIL'),
+    ...SOLIDS.map((x) => solid(x.label, m.solids?.[x.code])),
     water('WATER', m.water_l),
   ];
   const curdRec = [
@@ -118,16 +140,15 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
     water('WATER', i.curd.water_l),
   ];
   const curdKg = sum(curdRec, 'kg');
-  const curdAdjust = curdKg ? -1 : 0;
-  const curdL = round((curdKg + curdAdjust) / 1.02896, 0);
+  const curdL = round(sum(curdRec, 'l'), 0);
   const curd = section('curd', 'CURD', curdRec, milk('OB', i.curd.ob_l, CURD_FAT, CURD_SNF), [
-    { ...totals('SACHET FILLING', curdL, curdKg + curdAdjust, sum(curdRec, 'kg_fat'), sum(curdRec, 'kg_snf')), fat: CURD_FAT, snf: CURD_SNF, sg: sg(CURD_FAT, CURD_SNF) },
-  ], { cb: (l) => milk('CB', l, CURD_FAT, CURD_SNF), adjust: curdAdjust, stdSg: 1.02896, norm: normPct });
+    { ...totals('SACHET FILLING/SALE', curdL, curdKg, sum(curdRec, 'kg_fat'), sum(curdRec, 'kg_snf')), fat: CURD_FAT, snf: CURD_SNF, sg: sg(CURD_FAT, CURD_SNF) },
+  ], { cb: (l) => milk('CB', l, CURD_FAT, CURD_SNF), norm: normPct });
 
   const product = (key: string, title: string, m: MilkIn, wmSnf: number, fat: number, snf: number, adjust: number, stdSg: number, extra: StgLine[]) => {
     const rec = productReceipts(m, wmSnf);
     return section(key, title, rec, milk('OB', m.ob_l, fat, snf), [
-      milk('SACHET FILLING', m.filled_l, fat, snf), ...extra, ...m.others.filter((o) => o.l).map((o) => milk(o.label, o.l, fat, snf)),
+      milk('SACHET FILLING/SALE', m.filled_l, fat, snf), ...extra, ...m.others.filter((o) => o.l).map((o) => milk(o.label, o.l, fat, snf)),
     ], { cb: (l) => milk('CB', l, fat, snf), adjust: sum(rec, 'kg') ? adjust : 0, stdSg, norm: normPct });
   };
   // the curd rows carry the curd block's own whole milk figures
@@ -135,8 +156,8 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
   const deliteCurd = i.delite_curd.map((c) => milk(c.label, c.l, i.curd.milk_fat, i.curd.milk_snf));
   if (deliteCurd[0] && curdMilk.l === deliteCurd[0].l) deliteCurd[0] = { ...curdMilk, label: deliteCurd[0].label };
   const delite = product('delite', 'DELITE', i.delite, i.delite.wm_snf, 3.5, 8.5, 1, sg(3.5, 8.5), deliteCurd);
-  const fcm = product('fcm', 'FCM', i.fcm, i.fcm.wm_snf, 6, 9, 1, 1.02976, []);
-  const std = product('std', 'STD', i.std, i.std.wm_snf, 4.5, 8.5, -1, 1.02896, []);
+  const fcm = product('fcm', 'FCM', i.fcm, i.fcm.wm_snf, 6, 9, 0, 1.02976, []);
+  const std = product('std', 'STD', i.std, i.std.wm_snf, 4.5, 8.5, 0, 1.02896, []);
 
   // ---- whole milk
   const wmRec: StgLine[] = [
@@ -148,15 +169,13 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
   const wmAt = (label: string, l: number, snf = wmAvg.snf) => milk(label, l, wmAvg.fat, snf);
   const wmOut: StgLine[] = [
     wmAt('SEPERATION', i.sep.milk_l),
-    // as on the sheet: the Delite and STD rows read each other's SNF
-    // (a product not made that day has no SNF to lend, so the row keeps its own)
-    wmAt('DLT MILK', i.delite.wm_l, i.std.wm_snf || i.delite.wm_snf),
+    wmAt('DLT MILK', i.delite.wm_l, i.delite.wm_snf),
     wmAt('FC.MILK', i.fcm.wm_l, i.fcm.wm_snf),
-    wmAt('STD.Milk', i.std.wm_l, i.delite.wm_snf || i.std.wm_snf),
+    wmAt('STD.Milk', i.std.wm_l, i.std.wm_snf),
     ...i.wm.disposals.map((d) => wmAt(d.label, d.l)),
   ];
   if (waterUsed) wmOut.push(water('WF/WATER', waterUsed));
-  const wm = section('wm', 'WHOLE MILK', wmRec, milk('OB', i.wm.ob.l, i.wm.ob.fat, i.wm.ob.snf), wmOut,
+  const wm = section('wm', 'TENTATIVE WHOLE MILK', wmRec, milk('OB', i.wm.ob.l, i.wm.ob.fat, i.wm.ob.snf), wmOut,
     { cb: (l) => milk('CB', l, wmAvg.fat, wmAvg.snf), norm: normPct });
 
   // ---- skim milk
@@ -173,7 +192,7 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
     milk('OB', i.cream.ob.l, i.cream.ob.fat, creamSnf(i.cream.ob.fat)), [
       creamAt('FCM', i.fcm.cream_l), creamAt('STD', i.std.cream_l),
       ...(i.delite.cream_l ? [creamAt('DELITE', i.delite.cream_l)] : []),
-      creamAt('CBM', 0),
+      creamAt('CHURNING', i.churn_l ?? 0),
       ...i.cream.disposals.map((d) => creamAt(d.label, d.l)),
     ], { cb: (l) => creamAt('CB', l), norm: normPct });
 
@@ -189,13 +208,23 @@ export function buildStg(i: StgInput, normPct = 0.5): StgSection[] {
   const smpIn = [powder('SMP FOR SNF BOOSTING', i.smp.received_kg)];
   const smpOut = [
     powder('DLT MILK', i.delite.smp_kg), powder('FC.MILK', i.fcm.smp_kg), powder('STD.Milk', i.std.smp_kg),
-    powder('TM MILK(CURD)', i.curd.smp_kg),
+    powder('TM MILK(CURD)', i.curd.smp_kg), powder('CUP CURD', i.curd.cup_smp_kg ?? 0),
   ];
   const smp = section('smp', 'SMP FOR RSM', smpIn.map((x) => ({ ...x, l: 0 })), { ...powder('OB', i.smp.ob_kg), l: 0 }, smpOut.map((x) => ({ ...x, l: 0 })), {
     cb: () => ({ ...powder('CB', i.smp.ob_kg + i.smp.received_kg - sum(smpOut, 'kg')), l: 0 }), norm: normPct,
   });
 
-  return [wm, skim, cream, sep, delite, fcm, std, curd, smp];
+  // ---- WMP, butter and butter oil (kg only): what was in stock and came in, against what was used
+  const solidBlocks = SOLIDS.map(({ code, key, label, title }) => {
+    const x = i.solids?.[code] ?? { ob: NO_SOLID, received: NO_SOLID, used: [] };
+    const used = x.used.map((u) => ({ ...solid(u.label, u), l: 0 }));
+    const left = (k: keyof Solid) => x.ob[k] + x.received[k] - x.used.reduce((t, u) => t + u[k], 0);
+    return section(key, title, [{ ...solid(label, x.received), l: 0 }], { ...solid('OB', x.ob), l: 0 }, used, {
+      cb: () => ({ ...solid('CB', { kg: left('kg'), kg_fat: left('kg_fat'), kg_snf: left('kg_snf') }), l: 0 }), norm: normPct,
+    });
+  });
+
+  return [wm, skim, cream, sep, delite, fcm, std, curd, smp, ...solidBlocks];
 }
 
 export const STG_HEADS = ['Lit', 'Kg', 'Fat %', 'SNF %', 'SP.G', 'Kg Fat', 'Kg SNF'];

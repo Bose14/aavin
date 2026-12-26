@@ -74,3 +74,7 @@ The plant's daily MILK-REC-DIS sheet, laid out cell for cell (`backend/src/lib/m
 - Sales by shift: marketing vehicle loads and pouch despatches (entered before noon IST = morning). One crate = 12 L.
 - Stock, curd, butter, SMP and separation: the stock ledger. The silo column is the day-close count, else the book balance; gain / loss is shown only against a count.
 - Not recorded in the app, so blank or 0: tank-wise silo position, waiting tankers, LKY, sachet curd pouch counts, "BMCs to ND/SNR-RCM" lines of the summary.
+
+## STG sheet, format of 01-05-2026
+
+`backend/src/lib/stg.ts` follows the newer sheet: only the Delite total has +1 kg, the curd closing balance 4.1 / 8.1, SMP SNF 96.15, a Churning line on cream (cream used by butter batches) and blocks for WMP, butter and butter oil. Wrong cell links of the sheet are not copied, and the skim closing balance keeps the day's average fat / SNF instead of the sheet's fixed 0.05 / 8. The TS report is worked from these figures.
