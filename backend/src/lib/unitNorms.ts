@@ -1,22 +1,10 @@
 import { supabase } from '../supabase';
 import { MfgError, audit } from './mfgStore';
 import { num } from './common';
+import { NORMS, DEFAULT_NORMS, type NormKey, type Norms } from './normDefs';
 
-/**
- * Norms: the numbers a dairy unit may set for itself (Unit Setup). Each has a standard value used until the unit changes it
- * (stored in `mfg_unit_norms`; no row = standard). A new norm is added here only: the Unit Setup screen is built from this list.
- */
-export const NORMS = [
-  { key: 'vehicle_tray_litres', group: 'Marketing vehicles', label: 'Milk in one tray', unit: 'L', def: 12, min: 1, max: 100 },
-  { key: 'vehicle_tray_kg', group: 'Marketing vehicles', label: 'Full tray weight (milk + tray)', unit: 'kg', def: 13.872, min: 1, max: 200 },
-  { key: 'vehicle_crate_kg', group: 'Marketing vehicles', label: 'Empty tray weight (report CRT.WT)', unit: 'kg', def: 1.5, min: 0, max: 50 },
-  { key: 'vehicle_gross_tolerance_kg', group: 'Marketing vehicles', label: 'Gross weight difference allowed (green up to)', unit: 'kg', def: 10, min: 0, max: 1000 },
-  { key: 'vehicle_day_shift_end_hour', group: 'Marketing vehicles', label: 'Day shift ends at (hour, 24-hour clock)', unit: 'hour', def: 12, min: 1, max: 23 },
-] as const;
-export type NormKey = (typeof NORMS)[number]['key'];
-export type Norms = Record<NormKey, number>;
-
-export const DEFAULT_NORMS = Object.fromEntries(NORMS.map((n) => [n.key, n.def])) as Norms;
+export { NORMS, DEFAULT_NORMS };
+export type { NormKey, Norms, StgNorms } from './normDefs';
 
 /** The unit's norms: its own value where it set one, the standard value otherwise. */
 export async function getNorms(unit: string): Promise<Norms> {

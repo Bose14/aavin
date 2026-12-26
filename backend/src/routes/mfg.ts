@@ -26,7 +26,7 @@ import {
 } from '../lib/mfgBatchStore';
 import { separationDefaults, previewSeparation, listSeparations, saveSeparation, confirmSeparation } from '../lib/mfgSepStore';
 import { listProducts, createProduct, updateProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
-import { listNormConfig, setNorm } from '../lib/unitNorms';
+import { getNorms, listNormConfig, setNorm } from '../lib/unitNorms';
 import { REPORTS, assertReportOn, canConfigure, listReportConfig, setReportEnabled } from '../lib/unitConfig';
 import { fail as sendFail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
@@ -224,7 +224,7 @@ router.get('/stmt/xlsx', async (req, res) => {
 // ---- TS sheet (daily milk solid balance, a summary of STG) ----
 const tsFor = async (req: import('express').Request) => {
   const r = await getStg(who(req).unit, String(req.query.date ?? ''));
-  return { date: r.date, union_name: r.union_name, rows: buildTs(r.sections, r.norm_pct) };
+  return { date: r.date, union_name: r.union_name, rows: buildTs(r.sections, r.norm_pct, await getNorms(who(req).unit)) };
 };
 router.get('/ts', async (req, res) => { try { res.json(await tsFor(req)); } catch (err) { fail(res, req, err); } });
 router.get('/ts/xlsx', async (req, res) => {

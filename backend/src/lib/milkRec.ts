@@ -5,6 +5,7 @@
  */
 import ExcelJS from 'exceljs';
 import { num, r2, r3 } from './common';
+import { DEFAULT_NORMS } from './normDefs';
 
 export type Group = 'DLT' | 'FCM' | 'STD';
 export const GROUPS: Group[] = ['DLT', 'FCM', 'STD'];
@@ -70,6 +71,8 @@ export interface Sale { pouches: number; l: number }
 export interface Part { l: number; fat: number; snf: number }
 export interface MilkRecInput {
   date: string;
+  /** kg per litre of curd milk for the back-calculation (a norm of the dairy; 1.03 as standard) */
+  curd_density?: number;
   union: string;
   receipts: Tanker[];
   despatch: Tanker[];
@@ -211,7 +214,8 @@ export function buildMilkRec(i: MilkRecInput): MilkRec {
   const cRow = cHead + 2;
   set(`R${cRow}`, c100); set(`S${cRow}`, c500); set(`T${cRow}`, c100 + c500, `R${cRow}+S${cRow}`);
   set(`U${cRow}`, pouchKg, `R${cRow}*0.1+S${cRow}*0.5`);
-  set(`V${cRow}`, curdKg); set(`W${cRow}`, r3(curdKg / 1.03), `V${cRow}/1.03`);
+  set(`V${cRow}`, curdKg); const curdDensity = i.curd_density ?? DEFAULT_NORMS.milkrec_curd_density;
+  set(`W${cRow}`, r3(curdKg / curdDensity), `V${cRow}/${curdDensity}`);
 
   // ---- disposal account of the pouch milks ----
   head(5, 'AA', ['PARTICULARS', 'DLT MILK (L)', 'FC MILK (L)', 'STD MILK (L)', 'TOTAL (L)']);

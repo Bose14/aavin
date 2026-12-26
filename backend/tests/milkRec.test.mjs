@@ -104,3 +104,11 @@ test('typed entries are cleaned and negatives are refused', () => {
   assert.equal(e.curd_100, 3);
   assert.throws(() => parseEntries({ to_nd: -1 }), /negative/);
 });
+
+test('the curd back-calculation uses the dairy\'s kg per litre (1.03 as standard)', () => {
+  const cell = (r) => Object.entries(r.cells).find(([k, c]) => /^W\d+$/.test(k) && typeof c.f === 'string' && c.f.startsWith('V') && c.f.includes('/'));
+  const std = cell(buildMilkRec(input()));
+  const own = cell(buildMilkRec(input({ curd_density: 1.05 })));
+  assert.equal(std[1].f.split('/')[1], '1.03'); assert.equal(own[1].f.split('/')[1], '1.05');
+  assert.equal(own[1].v, Math.round((103 / 1.05) * 1000) / 1000);
+});
