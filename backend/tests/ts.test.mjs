@@ -32,10 +32,11 @@ const near = (actual, expected, what, within = 0.5) => assert.ok(Math.abs(actual
 test('TS totals and loss/gain match the sheet of 01-09-2026', () => {
   near(pick('left', 'G.TOTAL').l, 377634.5, 'arrival litres');
   near(pick('left', 'G.TOTAL').kg_fat, 14646.666, 'arrival fat');
-  near(pick('left', 'G.TOTAL').kg_snf, 34192.798, 'arrival SNF');
+  // the STG now takes SMP at 96.15 SNF (format of 01-05-2026), not the 96.21 of this older sheet
+  near(pick('left', 'G.TOTAL').kg_snf, 34192.798, 'arrival SNF', 2);
   near(pick('right', 'G.TOTAL').l, 376812.5, 'disposal litres');
   near(pick('right', 'G.TOTAL').kg_fat, 14625.166, 'disposal fat');
-  near(pick('right', 'G.TOTAL').kg_snf, 34203.893, 'disposal SNF');
+  near(pick('right', 'G.TOTAL').kg_snf, 34203.893, 'disposal SNF', 2);
   near(pick('right', 'LOSS/GAIN').kg_fat, -21.5, 'loss fat');
   near(pick('right', 'LOSS/GAIN').kg_snf, 11.095, 'loss SNF');
 });

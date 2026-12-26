@@ -84,7 +84,7 @@ export function buildTs(sections: StgSection[], normPct: number): TsRow[] {
     ...extra.filter(isDespatch).map((label): [string, Partial<TsCells>] => [label, labelled(label)]),
   ]);
   const sold = (key: string, fat: number, snf: number) => sale(
-    (find(key, 'disposals', 'SACHET FILLING')?.l ?? 0) + out.filter((o) => o.key === key && isSale(o)).reduce((a, o) => a + (o.x.l ?? 0), 0), fat, snf);
+    (find(key, 'disposals', 'SACHET FILLING/SALE')?.l ?? 0) + out.filter((o) => o.key === key && isSale(o)).reduce((a, o) => a + (o.x.l ?? 0), 0), fat, snf);
   const local = numbered([['DLT MILK', sold('delite', 3.5, 8.5)], ['FC.MILK', sold('fcm', 6, 9)], ['STD.Milk', sold('std', 4.5, 8.5)]]);
   const other = numbered([
     ...OTHER.map(([key, label]): [string, Partial<TsCells>] => [label, key ? labelled(key) : zero]),

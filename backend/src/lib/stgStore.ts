@@ -4,7 +4,7 @@ import { getDaily } from './mfgCloseStore';
 import { getSettings } from './mfgStore';
 import type { DailyRow, Qty } from './mfgClose';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
-import { buildStg, type MilkIn, type Named, type Quality, type Sale, type StgInput } from './stg';
+import { SOLIDS, buildStg, type MilkIn, type Named, type Quality, type Sale, type Solid, type SolidCode, type SolidStock, type StgInput } from './stg';
 import { unionName } from './procurementReport';
 
 type Product = DailyRow & { id: number; code: string; name: string };
@@ -61,12 +61,31 @@ export async function getStg(unit: string, date: string) {
     .filter((l) => madeIn.get(Number(l.batch_id)) === made && Number(l.product_id) === Number(waterProduct?.id))
     .reduce((a, l) => a + Number(l.actual_l ?? 0), 0);
 
+  // reconstituted butter is kept as its own product but is butter on the sheet
+  const codesOf = (code: SolidCode) => (code === 'BUTTER' ? ['BUTTER', 'BUTTER_RECON'] : [code]);
+  const solidOf = (q: Qty): Solid => ({ kg: Math.abs(q.kg), kg_fat: Math.abs(q.fat), kg_snf: Math.abs(q.snf) });
+  const PRODUCT_LINES: Array<[string, string]> = [['DELITE', 'DLT MILK'], ['FCM', 'FC.MILK'], ['STD', 'STD.Milk']];
+  const solidStock = (code: SolidCode): SolidStock => {
+    const codes = codesOf(code);
+    const moves = codes.flatMap((c) => Object.entries(byCode(c)?.moves ?? {}));
+    return {
+      ob: solidOf(opening(...codes)),
+      received: solidOf(codes.reduce((a, c) => plus(a, move(c, 'RECEIPT')), NONE)),
+      used: [
+        ...PRODUCT_LINES.map(([made, label]) => ({ label, ...solidOf(used(made, ...codes)) })),
+        ...moves.filter(([type]) => isDisposal(type)).map(([type, q]) => ({ label: labelOf(type), ...solidOf(q) })),
+      ],
+    };
+  };
+  const solidsIn = (made: string) => Object.fromEntries(SOLIDS.map((x) => [x.code, solidOf(used(made, ...codesOf(x.code)))]));
+
   const WHOLE = ['WHOLE_MILK', 'MILK_2', 'MILK_3'];
   const milkIn = (code: string): MilkIn => {
     const wm = used(code, ...WHOLE);
     return {
       ob_l: opening(code).l, wm_l: wm.l, wm_snf: pct(wm.snf, wm.kg), skim_l: used(code, 'SKIM_MILK').l, smp_kg: used(code, 'SMP').kg,
       cream_l: used(code, 'CREAM').l, water_l: waterIn(code), filled_l: -move(code, 'PACKING_MILK_OUT').l, others: disposals(code),
+      solids: solidsIn(code),
     };
   };
 
@@ -95,9 +114,12 @@ export async function getStg(unit: string, date: string) {
     curd: {
       ob_l: opening(...CURDS).l, milk_l: curdMilk.l, milk_fat: pct(curdMilk.fat, curdMilk.kg), milk_snf: pct(curdMilk.snf, curdMilk.kg),
       skim_l: CURDS.reduce((a, c) => a + used(c, 'SKIM_MILK').l, 0),
-      smp_kg: CURDS.reduce((a, c) => a + used(c, 'SMP').kg, 0),
+      smp_kg: used('SACHET_CURD', 'SMP').kg,
+      cup_smp_kg: used('TONED_MILK', 'SMP').kg,
       water_l: CURDS.reduce((a, c) => a + waterIn(c), 0),
     },
+    churn_l: used('BUTTER', 'CREAM').l,
+    solids: Object.fromEntries(SOLIDS.map((x) => [x.code, solidStock(x.code)])),
     delite_curd: [
       { label: 'DT.MILK(POUCH CURD)', l: used('SACHET_CURD', 'DELITE').l },
       { label: 'DT.MILK(CUP CURD)', l: used('TONED_MILK', 'DELITE').l },
