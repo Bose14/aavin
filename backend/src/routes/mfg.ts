@@ -26,6 +26,7 @@ import {
 } from '../lib/mfgBatchStore';
 import { separationDefaults, previewSeparation, listSeparations, saveSeparation, confirmSeparation } from '../lib/mfgSepStore';
 import { listProducts, createProduct, updateProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
+import { REPORTS, assertReportOn, canConfigure, listReportConfig, setReportEnabled } from '../lib/unitConfig';
 import { fail as sendFail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
 
@@ -36,6 +37,23 @@ router.use(requireRole('admin', 'production'));
 
 const fail = (res: import('express').Response, req: import('express').Request, err: unknown) => sendFail(res, req, err, MfgError);
 const who = (req: import('express').Request) => ({ unit: req.profile.dairy_unit_id as string, id: String(req.profile.id), name: String(req.profile.full_name ?? req.user.email ?? 'Staff') });
+
+// a report the dairy switched off in Unit Setup is closed for its screen and its API
+router.use(async (req, res, next) => {
+  const seg = `/${req.path.split('/')[1] ?? ''}`;
+  const rep = REPORTS.find((r) => r.api === seg);
+  if (!rep) { next(); return; }
+  try { await assertReportOn(who(req).unit, rep.key); next(); } catch (err) { fail(res, req, err); }
+});
+
+// ---- Unit Setup: which reports this dairy shows (admin and the production head change it; production reads it for its menu) ----
+router.get('/config/reports', async (req, res) => { try { res.json({ reports: await listReportConfig(who(req).unit), can_edit: canConfigure(req.profile) }); } catch (err) { fail(res, req, err); } });
+router.put('/config/reports/:key', async (req, res) => {
+  try {
+    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
+    const w = who(req); res.json(await setReportEnabled(w.unit, w.id, w.name, String(req.params.key), req.body?.enabled));
+  } catch (err) { fail(res, req, err); }
+});
 
 // GET /mfg/templates — products that can be produced, with their allowed ingredients
 router.get('/templates', async (req, res) => {

@@ -55,6 +55,8 @@ import ProductionProducts from './pages/production/ProductionProducts';
 import ProductionChain from './pages/production/ProductionChain';
 import VehicleReport from './pages/production/VehicleReport';
 import VehicleTrips from './pages/production/VehicleTrips';
+import UnitSetup from './pages/production/UnitSetup';
+import ReportGate from './components/ReportGate';
 import ProductionBatch from './pages/production/ProductionBatch';
 import AdminNorms from './pages/admin/AdminNorms';
 import UnitDashboard from './pages/unit/UnitDashboard';
@@ -111,14 +113,14 @@ export default function App() {
             <Route path="/production/separation" element={<ProtectedRoute role="production"><Layout><MfgSeparation /></Layout></ProtectedRoute>} />
             <Route path="/production/dispatch" element={<Navigate to="/production/vehicles" replace />} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
-            <Route path="/production/solid-balance" element={<ProtectedRoute role="production"><Layout><SolidBalance /></Layout></ProtectedRoute>} />
-            <Route path="/production/stmt" element={<ProtectedRoute role="production"><Layout><StmtReport /></Layout></ProtectedRoute>} />
-            <Route path="/production/milk-rec" element={<ProtectedRoute role="production"><Layout><MilkRecReport /></Layout></ProtectedRoute>} />
-            <Route path="/production/stg" element={<ProtectedRoute role="production"><Layout><StgReport /></Layout></ProtectedRoute>} />
-            <Route path="/production/ts" element={<ProtectedRoute role="production"><Layout><TsReport /></Layout></ProtectedRoute>} />
-            <Route path="/production/solids" element={<ProtectedRoute role="production"><Layout><SolidsSummary /></Layout></ProtectedRoute>} />
+            <Route path="/production/solid-balance" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/solid-balance"><SolidBalance /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/stmt" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stmt"><StmtReport /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/milk-rec" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/milk-rec"><MilkRecReport /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/stg" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stg"><StgReport /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/ts" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/ts"><TsReport /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/solids" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/solids"><SolidsSummary /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
-            <Route path="/production/vehicles/report" element={<ProtectedRoute role="production"><Layout><VehicleReport /></Layout></ProtectedRoute>} />
+            <Route path="/production/vehicles/report" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/vehicles/report"><VehicleReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles" element={<ProtectedRoute role="production"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/entry" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="entry" /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/weighment" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="weighment" /></Layout></ProtectedRoute>} />
@@ -128,6 +130,7 @@ export default function App() {
             <Route path="/gate/vehicles/entry" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="entry" /></Layout></ProtectedRoute>} />
             <Route path="/gate/vehicles/weighment" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="weighment" /></Layout></ProtectedRoute>} />
             <Route path="/gate/vehicles/out" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="out" /></Layout></ProtectedRoute>} />
+            <Route path="/production/unit-setup" element={<ProtectedRoute role={['production', 'admin']}><Layout><UnitSetup /></Layout></ProtectedRoute>} />
             <Route path="/production/chain" element={<ProtectedRoute role="production"><Layout><ProductionChain /></Layout></ProtectedRoute>} />
             <Route path="/production/products" element={<ProtectedRoute role="production"><Layout><ProductionProducts /></Layout></ProtectedRoute>} />
             <Route path="/production/stock" element={<ProtectedRoute role="production"><Layout><MfgStock /></Layout></ProtectedRoute>} />

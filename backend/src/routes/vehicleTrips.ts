@@ -4,6 +4,7 @@ import { requireRole } from '../middleware/requireRole';
 import { MfgError } from '../lib/mfgStore';
 import { cancelTrip, completeProduction, enterVehicle, issueGatePass, listRoutes, listTrips, loadableProducts, recordWeight, vehicleOut, type ItemBody } from '../lib/vehicleTripStore';
 import { buildVehicleReportWorkbook, loadVehicleReport } from '../lib/vehicleReport';
+import { assertReportOn } from '../lib/unitConfig';
 import { DATE_RE } from '../lib/common';
 import { fail as sendFail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
@@ -31,9 +32,10 @@ router.get('/products', production, async (req, res) => {
 });
 // weighment report of a day: marketing (sachet) vehicles by shift and the raw milk tankers weighed in; Production only
 const reportDate = (req: import('express').Request) => { const d = String(req.query.date ?? ''); if (!DATE_RE.test(d)) throw new MfgError('Choose the date.'); return d; };
-router.get('/report', production, async (req, res) => { try { res.json(await loadVehicleReport(who(req).unit, reportDate(req))); } catch (err) { fail(res, req, err); } });
+router.get('/report', production, async (req, res) => { try { await assertReportOn(who(req).unit, 'vehicle_report'); res.json(await loadVehicleReport(who(req).unit, reportDate(req))); } catch (err) { fail(res, req, err); } });
 router.get('/report/xlsx', production, async (req, res) => {
   try {
+    await assertReportOn(who(req).unit, 'vehicle_report');
     const date = reportDate(req);
     const file = await buildVehicleReportWorkbook(await loadVehicleReport(who(req).unit, date));
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

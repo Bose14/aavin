@@ -574,3 +574,13 @@ test('vehicle trips: a dispatch vehicle gets a gate pass (the tanker voucher, on
   const voucher = fs.readFileSync(new URL('../src/lib/gatePassPrint.ts', import.meta.url), 'utf8');
   assert.match(voucher, /passData\.rows/);
 });
+
+test('Unit Setup: a dairy switches production reports on or off; a report that is off leaves the menu and its page is closed', () => {
+  const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const app = rd('../src/App.tsx');
+  assert.match(app, /path="\/production\/unit-setup" element=\{<ProtectedRoute role=\{\['production', 'admin'\]\}>/);
+  for (const p of ['solid-balance', 'stmt', 'milk-rec', 'stg', 'ts', 'solids', 'vehicles/report']) assert.ok(app.includes(`<ReportGate path="/production/${p}">`), p);
+  const lay = rd('../src/components/Layout.tsx');
+  assert.match(lay, /useReportConfig\(/); assert.match(lay, /offReports\.has\(c\.to\)/);
+  assert.match(rd('../src/pages/production/UnitSetup.tsx'), /\/mfg\/config\/reports/);
+});
