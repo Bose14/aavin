@@ -108,28 +108,55 @@ const qcNav: NavItem[] = [
   { to: '/qc/records', labelKey: 'navMyRecords', fallbackLabel: 'My Records' },
 ];
 
+// in the order of the dairy's audit register
 const productionNav: NavItem[] = [
   {
-    to: '/production/delite',
-    labelKey: 'navDeliteOps',
-    fallbackLabel: 'Operations',
+    to: 'register:receipt',
+    labelKey: 'navRegReceipt',
+    fallbackLabel: 'Milk Receipt Quantity',
+    children: [
+      { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
+      { to: '/production/bmc-loss', labelKey: 'navBmcLoss', fallbackLabel: 'BMC-wise Receipt & Loss' },
+    ],
+  },
+  {
+    to: 'register:batch',
+    labelKey: 'navRegBatch',
+    fallbackLabel: 'Batch Preparation Chart',
     children: [
       { to: '/production/chain', labelKey: 'navProductionChain', fallbackLabel: 'Production Chain' },
-      { to: '/production/packing', labelKey: 'navPacking', fallbackLabel: 'Packing' },
       { to: '/production/separation', labelKey: 'navSeparation', fallbackLabel: 'Separation' },
       { to: '/production/process', labelKey: 'navProcessEntry', fallbackLabel: 'Process Entry' },
-      { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },
-      { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Daily Ledger' },
-      { to: '/production/day-close', labelKey: 'navDayClose', fallbackLabel: 'Day Close' },
-      { to: '/production/solid-balance', labelKey: 'navSolidBalance', fallbackLabel: 'Solid Balance' },
-      { to: '/production/milk-rec', labelKey: 'navMilkRec', fallbackLabel: 'Milk Disposal Account' },
+      { to: '/production/packing', labelKey: 'navPacking', fallbackLabel: 'Packing' },
       { to: '/production/stmt', labelKey: 'navStmt', fallbackLabel: 'STMT Report' },
       { to: '/production/stg', labelKey: 'navStg', fallbackLabel: 'STG Report' },
       { to: '/production/ts', labelKey: 'navTs', fallbackLabel: 'TS Report' },
       { to: '/production/solids', labelKey: 'navSolids', fallbackLabel: 'Total Solids Summary' },
-      { to: '/production/audit', labelKey: 'navAudit', fallbackLabel: 'Audit Reports' },
+      { to: '/production/solid-balance', labelKey: 'navSolidBalance', fallbackLabel: 'Solid Balance' },
     ],
   },
+  {
+    to: 'register:stock',
+    labelKey: 'navRegStock',
+    fallbackLabel: 'Stock Statement',
+    children: [
+      { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
+      { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },
+      { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Daily Ledger' },
+      { to: '/production/milk-rec', labelKey: 'navMilkRec', fallbackLabel: 'Milk Disposal Account' },
+      { to: '/production/day-close', labelKey: 'navDayClose', fallbackLabel: 'Day Close' },
+    ],
+  },
+  {
+    to: 'register:products',
+    labelKey: 'navRegProducts',
+    fallbackLabel: 'Products Stock Statement',
+    children: [
+      { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
+      { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
+    ],
+  },
+  { to: '/production/unit-setup', labelKey: 'navRegNorms', fallbackLabel: 'Loss Norms & Unit Setup' },
   {
     to: '/production/vehicles',
     labelKey: 'navVehicleTrips',
@@ -143,12 +170,7 @@ const productionNav: NavItem[] = [
       { to: '/production/vehicles/report', labelKey: 'navVehicleReport', fallbackLabel: 'Vehicle Weighment Report' },
     ],
   },
-  { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
-  { to: '/production/unit-setup', labelKey: 'navUnitSetup', fallbackLabel: 'Unit Setup' },
-  { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
-  { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
-  { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
-  { to: '/production/bmc-loss', labelKey: 'navBmcLoss', fallbackLabel: 'BMC-wise Receipt & Loss' },
+  { to: '/production/audit', labelKey: 'navRegFinalAudit', fallbackLabel: 'Final Audit Report' },
 ];
 
 const unloadingNav: NavItem[] = [
@@ -192,7 +214,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     : userRole === 'unloading' ? unloadingNav
     : userRole === 'production' ? productionNav
     : unitNav;
-  const nav = baseNav.map((item) => (item.children ? { ...item, children: item.children.filter((c) => !offReports.has(c.to)) } : item));
+  const nav = baseNav.filter((item) => !offReports.has(item.to)).map((item) => (item.children ? { ...item, children: item.children.filter((c) => !offReports.has(c.to)) } : item));
 
   const handleSignOut = async () => {
     await signOut();
