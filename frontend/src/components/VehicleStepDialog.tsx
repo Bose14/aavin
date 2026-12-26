@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import api, { getApiErrorMessage } from '../lib/api';
 import { clock12Now, clock24, getLocalTodayIso, mobile10 } from '../lib/format';
 import { ErrorBanner } from './UiPrimitives';
@@ -27,6 +28,8 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
   const [wDate, setWDate] = useState(getLocalTodayIso());
   const [wClock, setWClock] = useState(() => clock12Now());
   const [prods, setProds] = useState<Prod[]>([]);
+  const { profile } = useAuth();
+  const isProduction = String(profile?.role ?? '').toLowerCase() === 'production';
   const [lines, setLines] = useState<Array<{ product_id: string; qty: string; trays: string }>>([{ product_id: '', qty: '', trays: '' }]);
   const [date, setDate] = useState(getLocalTodayIso());
   useEffect(() => {
@@ -47,7 +50,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
       else if (mode.kind === 'weight') {
         const time = clock24(wClock.time, wClock.ampm);
         if (!time) { setError('Enter the time as HH:MM (12 hour) and choose AM or PM.'); setBusy(false); return; }
-        if (!(Number(kg) > 0)) { setError('Click Get weight to read the weight from the weighbridge.'); setBusy(false); return; }
+        if (!(Number(kg) > 0)) { setError(isProduction ? 'Enter the weight, or click Get weight.' : 'Click Get weight to read the weight from the weighbridge.'); setBusy(false); return; }
         await api.post(`/vehicle-trips/${mode.trip.id}/weight`, { kg: Number(kg), reason, date: wDate, time });
       }
       else await api.post(`/vehicle-trips/${mode.trip.id}/production`, { date, items: lines.filter((l) => l.product_id).map((l) => (prods.find((x) => String(x.id) === l.product_id)?.mode === 'tray' ? { product_id: Number(l.product_id), trays: Number(l.trays) } : { product_id: Number(l.product_id), qty: Number(l.qty) })) });
@@ -91,7 +94,8 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
           const expectedGross = check ? t.tare_kg! + t.loaded_kg! : null;
           const diff = check && Number(kg) > 0 ? Number(kg) - expectedGross! : null;
           const off = diff != null && Math.abs(diff) > t.tolerance_kg;
-          const readOnlyWeight = serialApi() != null; // typed only where the browser cannot read the weighbridge; otherwise Get weight fills it
+          // Production can type the weight; other logins only where the browser cannot read the weighbridge (else Get weight fills it)
+          const readOnlyWeight = !isProduction && serialApi() != null;
           return (
             <div className="card" style={{ padding: 16 }}>
               <FormRow label="Vehicle No"><input className="field-input" value={t.vehicle_no} readOnly style={{ width: 170 }} /></FormRow>
@@ -109,7 +113,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
                 <select className="field-input" style={{ width: 80 }} value={wClock.ampm} onChange={(e) => setWClock({ ...wClock, ampm: e.target.value as 'AM' | 'PM' })}><option>AM</option><option>PM</option></select>
               </FormRow>
               <FormRow label={`${label} Weight(Kgs)`} required>
-                <input className="field-input" style={{ width: 170, fontWeight: 700 }} inputMode="decimal" value={kg} readOnly={readOnlyWeight} placeholder={readOnlyWeight ? 'Click Get weight' : ''} onChange={(e) => setKg(e.target.value)} />
+                <input className="field-input" style={{ width: 170, fontWeight: 700 }} inputMode="decimal" value={kg} readOnly={readOnlyWeight} placeholder={readOnlyWeight ? 'Click Get weight' : 'Type or Get weight'} onChange={(e) => setKg(e.target.value)} />
                 <GetWeight onTake={(w) => setKg(String(w))} />
                 {diff != null && (
                   <span style={{ fontWeight: 700, color: off ? '#b91c1c' : '#166534' }}>
