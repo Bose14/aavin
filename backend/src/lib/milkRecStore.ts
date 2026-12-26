@@ -165,7 +165,7 @@ export async function getMilkRec(unit: string, date: string) {
     sales: await loads(unit, date, products),
     account,
     entries: typed.entries,
-    used: { curd: used('SACHET_CURD'), khoa: -moved(BULK_LINES.flatMap((b) => b.codes), ['TO_KHOA']), cup_curd: used('TONED_MILK') },
+    used: { curd: used('SACHET_CURD'), khoa: -moved(BULK_LINES.flatMap((b) => b.codes), ['TO_KHOA', 'CONVERSION_OUT']), process: -moved(BULK_LINES.flatMap((b) => b.codes), ['CONVERSION_OUT']), cup_curd: used('TONED_MILK') },
     curd_kg: byCode.get('SACHET_CURD')?.moves.PRODUCTION_OUTPUT?.kg ?? 0,
     butter_kg: kg('BUTTER', 'BUTTER_RECON'),
     smp_kg: kg('SMP'),

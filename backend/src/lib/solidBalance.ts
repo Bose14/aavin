@@ -17,7 +17,7 @@ export interface SolidBalance {
 }
 
 /** Movements that stay inside the dairy (or correct the count): they only show up in the loss or gain. */
-const INTERNAL = new Set(['SEPARATION_MILK_OUT', 'SEPARATION_OUTPUT', 'ISSUE_TO_PRODUCTION', 'PRODUCTION_OUTPUT', 'PHYSICAL_ADJUSTMENT', 'PACKING_OUTPUT', 'CONSUMABLE_USED']);
+const INTERNAL = new Set(['SEPARATION_MILK_OUT', 'SEPARATION_OUTPUT', 'ISSUE_TO_PRODUCTION', 'PRODUCTION_OUTPUT', 'PHYSICAL_ADJUSTMENT', 'PACKING_OUTPUT', 'CONSUMABLE_USED', 'CONVERSION_OUT', 'CONVERSION_IN']);
 
 function line(section: string, label: string, q: { l: number; kg: number; fat: number; snf: number }): BalanceLine {
   return {

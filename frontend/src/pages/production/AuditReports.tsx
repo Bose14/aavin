@@ -5,6 +5,8 @@ import { ErrorBanner } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { ProcessAuditView } from '../../components/ProcessAuditView';
+import type { ProcessAuditKind } from '../../components/ProcessAuditView';
 import { PeriodStatementView } from '../../components/PeriodStatementView';
 
 interface Milk { l: number; kg_fat: number; kg_snf: number }
@@ -19,7 +21,8 @@ interface Audit {
   despatch: { rows: DespatchRow[]; total: Despatch };
 }
 
-const VIEWS = [['receipts', 'Milk receipt abstract'], ['separation', 'Milk to cream'], ['despatch', 'Despatch and acknowledgement'], ['statement', 'Receipt and disposal statement']] as const;
+const VIEWS = [['receipts', 'Milk receipt abstract'], ['separation', 'Milk to cream'], ['despatch', 'Despatch and acknowledgement'], ['statement', 'Receipt and disposal statement'], ['loss', 'Process loss'], ['capacity', 'Capacity use'], ['parties', 'Other union stock']] as const;
+const PROCESS_VIEWS: readonly string[] = ['loss', 'capacity', 'parties'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 /** The financial year (April to March) today falls in, by the year it starts. */
@@ -102,6 +105,7 @@ export default function AuditReports() {
         <DataTable {...common} rows={data?.despatch.rows ?? []} columns={despatchColumns} getRowKey={(r) => `${r.month}-${r.destination}-${r.product}`}
           headerGroups={[{ label: '', span: 3 }, { label: 'Sent', span: 4 }, { label: 'Acknowledged', span: 4 }, { label: 'Difference (acknowledged loads)', span: 3 }, { label: '', span: 2 }]} />
       )}
+      {PROCESS_VIEWS.includes(view) && <ProcessAuditView year={year} kind={view as ProcessAuditKind} />}
       {view === 'statement' && data && <PeriodStatementView period={{ from: data.from, to: data.to }} />}
     </Page>
   );
