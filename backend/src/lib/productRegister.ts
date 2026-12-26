@@ -139,8 +139,7 @@ export async function buildRegisterSheets(product: string, reg: Register, from: 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
-export async function buildStatementWorkbook(rows: StatementRow[], from: string, to: string): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+export function addStatementSheet(wb: ExcelJS.Workbook, rows: StatementRow[], from: string, to: string): void {
   const ws = wb.addWorksheet('Statement');
   bold(ws.addRow([`Receipt and disposal statement - ${ddmmyyyy(from)} to ${ddmmyyyy(to)}`]));
   bold(ws.addRow(['Particulars', 'Quantity', 'Fat KG', 'SNF KG']));
@@ -149,5 +148,10 @@ export async function buildStatementWorkbook(rows: StatementRow[], from: string,
     if (r.kind !== 'line') bold(row);
   }
   ws.columns.forEach((c, i) => { c.width = i ? 16 : 42; if (i) c.numFmt = '#,##0.00'; });
+}
+
+export async function buildStatementWorkbook(rows: StatementRow[], from: string, to: string): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  addStatementSheet(wb, rows, from, to);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

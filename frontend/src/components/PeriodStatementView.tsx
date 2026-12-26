@@ -8,9 +8,12 @@ import type { DataColumn } from './DataTable';
 interface Row { key: string; particulars: string; kind: 'product' | 'line' | 'total'; amount: { qty: number; fat: number; snf: number } | null }
 
 /** Receipt and disposal statement of every product for a month, a year or any period up to a year. */
-export function PeriodStatementView() {
-  const [from, setFrom] = useState(`${getLocalTodayIso().slice(0, 8)}01`);
-  const [to, setTo] = useState(getLocalTodayIso());
+export function PeriodStatementView({ period }: { period?: { from: string; to: string } } = {}) {
+  const [ownFrom, setFrom] = useState(`${getLocalTodayIso().slice(0, 8)}01`);
+  const [ownTo, setTo] = useState(getLocalTodayIso());
+  // a period given by the page (the audit's financial year) replaces the date filters
+  const from = period?.from ?? ownFrom;
+  const to = period?.to ?? ownTo;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +44,7 @@ export function PeriodStatementView() {
       <DataTable
         rows={rows ?? []} columns={columns} getRowKey={(r) => r.key} loading={!rows && !error}
         searchable={false} paginate={false} dense emptyMessage="No stock or movement in this period."
-        filters={[
+        filters={period ? undefined : [
           { key: 'from', label: 'From', type: 'date', value: from, onChange: (v) => v && setFrom(v) },
           { key: 'to', label: 'To', type: 'date', value: to, onChange: (v) => v && setTo(v) },
         ]}

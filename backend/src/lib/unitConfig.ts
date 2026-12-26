@@ -12,6 +12,7 @@ export const REPORTS = [
   { key: 'stg', title: 'STG Report', path: '/production/stg', api: '/stg' },
   { key: 'ts', title: 'TS Report', path: '/production/ts', api: '/ts' },
   { key: 'solids', title: 'Total Solids Summary', path: '/production/solids', api: '/solids' },
+  { key: 'audit', title: 'Audit Reports', path: '/production/audit', api: '/audit' },
   { key: 'vehicle_report', title: 'Vehicle Weighment Report', path: '/production/vehicles/report', api: '/vehicle-trips/report' },
 ] as const;
 export type ReportKey = (typeof REPORTS)[number]['key'];
