@@ -434,14 +434,14 @@ test('vehicle trip records filter with the DataTable filter bar (dates and statu
   assert.doesNotMatch(chain, /type="checkbox"/);
 });
 
-test('vehicle weighment report: a Production page with an Excel download; the slip number is generated', () => {
+test('vehicle weighment report: a Production page with an Excel download; the report shows the trip id', () => {
   const page = fs.readFileSync(new URL('../src/pages/production/VehicleReport.tsx', import.meta.url), 'utf8');
   assert.match(page, /\/vehicle-trips\/report/); assert.match(page, /Download Excel/);
   const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /path="\/production\/vehicles\/report" element=\{<ProtectedRoute role="production">/);
   assert.ok(!/\/gate\/vehicles\/report|\/admin\/vehicles\/report/.test(app));
   const dlg = fs.readFileSync(new URL('../src/components/VehicleStepDialog.tsx', import.meta.url), 'utf8');
-  assert.match(dlg, /Weighbridge Slip No/);
+  assert.match(dlg, /Trip ID/); assert.doesNotMatch(dlg, /Slip No/); assert.match(dlg, /vehicle-routes/);
 });
 
 test('RS232 Connect: an admin page using the browser Web Serial API (no backend), with port settings and a response log', () => {
@@ -525,7 +525,7 @@ test('vehicle trips: Marketing Vehicle Entry and the weighment form follow the t
   assert.match(rd('../src/components/Layout.tsx'), /fallbackLabel: 'Marketing Vehicle Entry',\n    children/);
 });
 
-test('vehicle weighment: the slip number is generated (not typed) and the Entry page lists the day\'s entries', () => {
+test('vehicle weighment: the trip id is the reference (no slip number) and the Entry page lists the day\'s entries', () => {
   const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
   const d = rd('../src/components/VehicleStepDialog.tsx');
   assert.doesNotMatch(d, /ticket_no: ticket/); assert.match(d, /readOnly/);

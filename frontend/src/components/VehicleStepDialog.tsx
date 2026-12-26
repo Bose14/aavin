@@ -22,6 +22,7 @@ export type StepMode = { kind: 'entry' } | { kind: 'weight'; trip: Trip } | { ki
 export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: StepMode; onClose: () => void; onDone: () => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [routes, setRoutes] = useState<string[]>([]);
   const [f, setF] = useState({ direction: 'dispatch', vehicle_no: '', driver: '', driver_phone: '', party: '', purpose: '', entry_date: getLocalTodayIso() });
   const [kg, setKg] = useState('');
   const [reason, setReason] = useState('');
@@ -32,6 +33,10 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
   const isProduction = String(profile?.role ?? '').toLowerCase() === 'production';
   const [lines, setLines] = useState<Array<{ product_id: string; qty: string; trays: string }>>([{ product_id: '', qty: '', trays: '' }]);
   const [date, setDate] = useState(getLocalTodayIso());
+  useEffect(() => {
+    if (mode.kind !== 'entry') return;
+    api.get<string[]>('/vehicle-trips/routes', { params: { direction: f.direction } }).then((r) => setRoutes(r.data)).catch(() => setRoutes([]));
+  }, [mode.kind, f.direction]);
   useEffect(() => {
     if (mode.kind !== 'production') return;
     api.get<Prod[]>('/vehicle-trips/products', { params: { direction: mode.trip.direction } }).then((r) => setProds(r.data)).catch((err) => setError(getApiErrorMessage(err, 'Could not load the products.')));
@@ -79,7 +84,8 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
             <FormRow label="Vehicle No" required><input className="field-input" style={{ width: 170 }} value={f.vehicle_no} onChange={(e) => setF({ ...f, vehicle_no: e.target.value.toUpperCase() })} required maxLength={20} /></FormRow>
             <FormRow label="Driver"><input className="field-input" style={{ width: 260 }} value={f.driver} onChange={(e) => setF({ ...f, driver: e.target.value })} maxLength={60} /></FormRow>
             <FormRow label="Driver Mobile"><input className="field-input" style={{ width: 170 }} inputMode="numeric" value={f.driver_phone} onChange={(e) => setF({ ...f, driver_phone: mobile10(e.target.value) })} maxLength={10} /></FormRow>
-            <FormRow label={f.direction === 'dispatch' ? 'Going to (party / route) :' : 'Received From (supplier) :'}><input className="field-input" style={{ width: 320 }} value={f.party} onChange={(e) => setF({ ...f, party: e.target.value })} maxLength={100} /></FormRow>
+            <FormRow label={f.direction === 'dispatch' ? 'Going to (party / route) :' : 'Received From (supplier) :'}><input className="field-input" style={{ width: 320 }} list="vehicle-routes" placeholder="Choose, or type a new one" value={f.party} onChange={(e) => setF({ ...f, party: e.target.value })} maxLength={100} />
+              <datalist id="vehicle-routes">{routes.map((r) => <option key={r} value={r} />)}</datalist></FormRow>
             <FormRow label="Purpose / Remarks"><input className="field-input" style={{ width: 320 }} value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} maxLength={200} /></FormRow>
           </div>
         )}
@@ -101,7 +107,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
               <FormRow label="Vehicle No"><input className="field-input" value={t.vehicle_no} readOnly style={{ width: 170 }} /></FormRow>
               <FormRow label="Driver"><input className="field-input" value={[t.driver, t.driver_phone].filter(Boolean).join(' · ')} readOnly style={{ width: 260 }} /></FormRow>
               <FormRow label={t.direction === 'dispatch' ? 'Going to :' : 'Received From :'}><input className="field-input" value={t.party ?? ''} readOnly style={{ width: 260 }} /></FormRow>
-              <FormRow label="Weighbridge Slip No"><input className="field-input" style={{ width: 170 }} value={t.ticket_no ?? ''} placeholder="Made when you save" readOnly /></FormRow>
+              <FormRow label="Trip ID"><input className="field-input" style={{ width: 170, fontWeight: 700 }} value={t.trip_no} readOnly /></FormRow>
               {second && firstKg != null && <FormRow label={`${t.first_weight === 'tare' ? 'Tare' : 'Gross'} Weight(Kgs)`}><input className="field-input" value={firstKg} readOnly style={{ width: 170 }} /></FormRow>}
               {check && <FormRow label="Loaded Trays"><input className="field-input" value={t.trays_total} readOnly style={{ width: 170 }} /></FormRow>}
               {check && <FormRow label="Product Weight(Kgs)"><input className="field-input" value={t.loaded_kg!.toFixed(1)} readOnly style={{ width: 170 }} title="Milk and trays of what was loaded" /></FormRow>}
