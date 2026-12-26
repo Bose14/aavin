@@ -156,7 +156,9 @@ const productionNav: NavItem[] = [
       { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
     ],
   },
+  { to: '/production/registers/consumables', labelKey: 'navRegConsumables', fallbackLabel: 'Daily Consumables' },
   { to: '/production/unit-setup', labelKey: 'navRegNorms', fallbackLabel: 'Loss Norms & Unit Setup' },
+  { to: '/production/registers/crates', labelKey: 'navRegCrates', fallbackLabel: 'Curd Crate Account & Penalty' },
   {
     to: '/production/vehicles',
     labelKey: 'navVehicleTrips',
@@ -171,6 +173,7 @@ const productionNav: NavItem[] = [
     ],
   },
   { to: '/production/audit', labelKey: 'navRegFinalAudit', fallbackLabel: 'Final Audit Report' },
+  { to: '/production/registers/attendance', labelKey: 'navRegAttendance', fallbackLabel: 'Employee Attendance' },
 ];
 
 const unloadingNav: NavItem[] = [

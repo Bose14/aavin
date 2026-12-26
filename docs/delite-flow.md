@@ -95,3 +95,6 @@ One form for every process that has no screen of its own (churning, ghee, powder
 - Whole/skim milk, cream and curd can be used; the milks, cream and curd are not outputs here (Preparation / Separation make them).
 - STG shows them as PROCESS USE / PROCESS OUTPUT, Statement as conversion / receipts, the Disposal Account under "Products - KHOA & OTHERS", the Product Ledger under the process name.
 - Audit Reports adds process loss against the dairy's own norm, capacity use, and other unions' stock (`mfg_party_entries`, a separate account that never touches the plant stock).
+
+## Daily registers (`/production/registers/:kind`)
+Consumables used, curd crate account with the vehicle penalty (typed amount), and employee attendance. One page and one table (`mfg_register_entries`); fields are defined in `backend/src/lib/registers.ts`. They are records only and never move stock. A wrong line is cancelled, not edited.

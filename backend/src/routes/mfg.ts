@@ -23,6 +23,8 @@ import { buildAuditWorkbook } from '../lib/auditReports';
 import { addPartyEntry, cancelPartyEntry, cancelProcess, postProcess, processAudit, processScreen, saveCapacity, saveProcessType } from '../lib/processStore';
 import { buildProcessWorkbook } from '../lib/processEntry';
 import { financialYear } from '../lib/auditReports';
+import { addRegisterRows, cancelRegisterEntry, getRegisterPage, registerEntries } from '../lib/registerStore';
+import { buildRegisterWorkbook } from '../lib/registers';
 import { getStg } from '../lib/stgStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
@@ -249,6 +251,19 @@ router.put('/process/capacity', async (req, res) => {
 });
 router.post('/process/party', async (req, res) => { try { const w = who(req); res.status(201).json(await addPartyEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/process/party/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelPartyEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+// daily registers: consumables, curd crates and vehicle penalty, attendance
+router.get('/registers/:kind', async (req, res) => {
+  try { res.json(await getRegisterPage(who(req).unit, req.params.kind, String(req.query.from ?? ''), String(req.query.to ?? ''))); } catch (err) { fail(res, req, err); }
+});
+router.get('/registers/:kind/xlsx', async (req, res) => {
+  try {
+    const [from, to] = [String(req.query.from ?? ''), String(req.query.to ?? '')];
+    const r = await registerEntries(who(req).unit, req.params.kind, from, to);
+    sendXlsx(res, `${r.kind}_${from}_${to}`, await buildRegisterWorkbook(r.kind, r.entries));
+  } catch (err) { fail(res, req, err); }
+});
+router.post('/registers/:kind', async (req, res) => { try { const w = who(req); res.status(201).json(await addRegisterRows(w.unit, w.id, w.name, req.params.kind, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/registers/:kind/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelRegisterEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.get('/audit/process', async (req, res) => {
   try { const y = financialYear(Number(req.query.year), todayIst()); res.json(await processAudit(who(req).unit, y.from, y.to)); } catch (err) { fail(res, req, err); }
 });
