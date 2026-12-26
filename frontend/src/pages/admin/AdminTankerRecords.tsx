@@ -3,9 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import TankerDetailsModal from '../../components/TankerDetailsModal';
 import api from '../../lib/api';
 import { cachedGet, STALE } from '../../lib/cachedGet';
-import {
-  triggerBlobDownload,
-} from '../../lib/format';
+import { triggerBlobDownload, formatTime12 } from '../../lib/format';
 import { DataTable } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { useAuth } from '../../context/AuthContext';
@@ -348,7 +346,7 @@ export default function AdminTankerRecords() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '12px', color: '#64748b' }}>
-            {ta ? 'கடைசியாக புதுப்பிக்கப்பட்டது:' : 'Last updated:'} <strong>{lastUpdated.toLocaleTimeString()}</strong>
+            {ta ? 'கடைசியாக புதுப்பிக்கப்பட்டது:' : 'Last updated:'} <strong>{formatTime12(lastUpdated)}</strong>
           </span>
         </div></PageHeader>
 
@@ -460,6 +458,7 @@ export default function AdminTankerRecords() {
 
       {activeTab === 'cc' ? <CcToCcRecords /> : (
       <DataTable
+        tableOnMobile
         singleLine
         filters={[
           { key: 'search', label: ta ? 'தேடு' : 'Search', type: 'text', value: searchQuery, onChange: setSearchQuery, placeholder: ta ? 'டேங்கர், சீல், ஓட்டுநர், வாயில் சீட்டு…' : 'Tanker, seal, driver, gate pass…' },

@@ -1,4 +1,4 @@
-import { formatDateDDMMYYYY } from './format';
+import { formatDateDDMMYYYY, formatTime12 } from './format';
 import type { DataColumn } from '../components/DataTable';
 import { TankerTimeline } from '../components/TankerTimeline';
 
@@ -19,9 +19,9 @@ export function buildTankerColumns(opts: { unionName: string; serialById: Map<st
       if (!at) return r.date ? formatDateDDMMYYYY(r.date) : '—';
       const d = new Date(at);
       if (Number.isNaN(d.getTime())) return formatDateDDMMYYYY(r.date);
-      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(d);
       const g = (t: string) => parts.find((x) => x.type === t)?.value ?? '';
-      return `${g('day')}/${g('month')}/${g('year')} ${g('hour')}:${g('minute')}`;
+      return `${g('day')}/${g('month')}/${g('year')} ${formatTime12(d)}`;
     };
     // From: every BMC that loaded the tanker (the union itself for a transfer sent out). To: the union, or the other dairy for a transfer.
     const fromText = (r: any): string => {

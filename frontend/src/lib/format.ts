@@ -299,3 +299,8 @@ export function clock24(time: string, ampm: string): string {
   if (h < 1 || h > 12 || min > 59) return '';
   return `${String((h % 12) + (ampm === 'PM' ? 12 : 0)).padStart(2, '0')}:${m[2]}`;
 }
+
+/** Clock time in India, always 12-hour, whatever the phone's own clock setting is. */
+export function formatTime12(at: Date | string): string {
+  return new Date(at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
+}
