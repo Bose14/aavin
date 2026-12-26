@@ -19,7 +19,7 @@ const db = {
   ],
   mfg_pack_templates: [{ dairy_unit_id: '6', pack_product_id: 5, pouches_per_crate: 24 }, { dairy_unit_id: '6', pack_product_id: 6, pouches_per_crate: 60 }],
   v_mfg_stock: [{ dairy_unit_id: '6', product_id: 5, qty_kg: 0, kg_fat: 0, kg_snf: 0, qty_l: 0, qty_nos: 1000 }, { dairy_unit_id: '6', product_id: 7, qty_kg: 2060, kg_fat: 80, kg_snf: 170, qty_l: 2000, qty_nos: 0 }],
-  mfg_vehicle_trips: [], mfg_vehicle_trip_items: [], mfg_stock_ledger: [], mfg_audit_log: [], mfg_day_close: [], mfg_settings: [{ dairy_unit_id: '6', weighment_tolerance_kg: 5, allow_negative_stock: true }],
+  mfg_unit_norms: [], mfg_vehicle_trips: [], mfg_vehicle_trip_items: [], mfg_stock_ledger: [], mfg_audit_log: [], mfg_day_close: [], mfg_settings: [{ dairy_unit_id: '6', weighment_tolerance_kg: 5, allow_negative_stock: true }],
 };
 let seq = 100;
 const builder = (table) => {
@@ -164,6 +164,9 @@ test('the report lines follow the marketing sheet: crate weight, nett, milk quan
   const rep = req('../dist/lib/vehicleReport.js');
   const m = rep.marketingRow({ shift: 'DAY', vehicle_no: 'TN19AQ9160', route: 'NAMAKKAL DAY', crates: 211, empty_kg: 3895, load_kg: 6835, ticket_no: '6361', signed_by: 'DHIVAKARAN. R' });
   assert.equal(m.crate_kg, 316.5); assert.equal(m.nett_kg, 2940); assert.equal(m.milk_kg, 2926.992); assert.equal(m.diff_kg, 13.008);
+  assert.equal(rep.shiftOf('2026-12-14T12:30:00+05:30', 13), 'DAY', 'the day shift end is a norm');
+  const own = rep.marketingRow({ shift: 'DAY', vehicle_no: 'X', route: 'R', crates: 10, empty_kg: 100, load_kg: 260, ticket_no: 'VT-1', signed_by: 'S' }, { vehicle_crate_kg: 2, vehicle_tray_kg: 14, vehicle_day_shift_end_hour: 12 });
+  assert.deepEqual([own.crate_kg, own.milk_kg, own.diff_kg], [20, 140, 20], 'tray weights come from the dairy norms');
   assert.equal(rep.shiftOf('2026-12-14T05:29:00+05:30'), 'DAY'); assert.equal(rep.shiftOf('2026-12-14T11:59:00+05:30'), 'DAY'); assert.equal(rep.shiftOf('2026-12-14T12:01:00+05:30'), 'NIGHT');
   assert.equal(rep.clock('2026-12-14T14:35:00+05:30'), '02.35PM'); assert.equal(rep.clock('2026-12-14T09:05:00+05:30'), '09.05AM');
   const book = await rep.buildVehicleReportWorkbook({ date: '2026-12-14', title: 'NDCMPU LTD-NAMAKKAL', marketing: [m], tankers: [{ time: '02.35PM', tanker_no: 'TN33BM0642', direction: 'REC', milk_type: 'RAW MILK', bmc: 'THIMMANAIKENPATTY', invoice_no: '12302', invoice_qty: 7081, load_kg: 15835, empty_kg: 8565, nett_kg: 7270, ticket_no: '6368', signed_by: 'NATHIYA' }] });
@@ -218,4 +221,22 @@ test('gross more than 10 KG away from tare + tray weight may carry a reason; it 
   await store.completeProduction(U, '1', 'P', ok.id, { items: [{ product_id: 6, trays: 10 }] });
   await store.recordWeight(U, '1', 'Gate', ok.id, { kg: 3140 }); // 1.28 kg over: inside 10, no reason needed
   assert.equal(trip(ok.id).stage, 'second_weighed');
+});
+
+test('a dairy with its own tray norms: litres per tray, tray weight and tolerance follow Unit Setup', async () => {
+  db.mfg_unit_norms.push({ dairy_unit_id: '6', norm_key: 'vehicle_tray_litres', value: 10 }, { dairy_unit_id: '6', norm_key: 'vehicle_tray_kg', value: 11 }, { dairy_unit_id: '6', norm_key: 'vehicle_gross_tolerance_kg', value: 3 });
+  try {
+    const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 8001' });
+    await store.recordWeight(U, '1', 'Gate', id, { kg: 3000 });
+    const prods = await store.loadableProducts(U, 'dispatch');
+    const curd = prods.find((p) => p.name === 'Sachet Curd Milk');
+    assert.deepEqual([curd.per_tray, curd.tray_kg], [10, 11]);
+    const before = ledger().length;
+    await store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 7, trays: 5 }] });
+    assert.equal(ledger().slice(before)[0].qty_l, -50, '5 trays x 10 L');
+    await store.recordWeight(U, '1', 'Gate', id, { kg: 3057 });
+    assert.equal(trip(id).expected_kg, 55); assert.equal(trip(id).diff_kg, 2);
+    const shaped = (await store.listTrips(U, {})).find((r) => r.id === id);
+    assert.equal(shaped.tolerance_kg, 3); assert.equal(shaped.loaded_kg, 55);
+  } finally { db.mfg_unit_norms.length = 0; }
 });

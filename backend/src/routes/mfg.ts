@@ -26,6 +26,7 @@ import {
 } from '../lib/mfgBatchStore';
 import { separationDefaults, previewSeparation, listSeparations, saveSeparation, confirmSeparation } from '../lib/mfgSepStore';
 import { listProducts, createProduct, updateProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
+import { listNormConfig, setNorm } from '../lib/unitNorms';
 import { REPORTS, assertReportOn, canConfigure, listReportConfig, setReportEnabled } from '../lib/unitConfig';
 import { fail as sendFail } from '../lib/http';
 import { numericParams } from '../middleware/idParams';
@@ -52,6 +53,15 @@ router.put('/config/reports/:key', async (req, res) => {
   try {
     if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
     const w = who(req); res.json(await setReportEnabled(w.unit, w.id, w.name, String(req.params.key), req.body?.enabled));
+  } catch (err) { fail(res, req, err); }
+});
+
+router.get('/config/norms', async (req, res) => { try { res.json({ norms: await listNormConfig(who(req).unit), can_edit: canConfigure(req.profile) }); } catch (err) { fail(res, req, err); } });
+// body { value: number } sets the dairy's own value, { value: null } goes back to the standard value
+router.put('/config/norms/:key', async (req, res) => {
+  try {
+    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
+    const w = who(req); res.json(await setNorm(w.unit, w.id, w.name, String(req.params.key), req.body && 'value' in req.body ? req.body.value : undefined));
   } catch (err) { fail(res, req, err); }
 });
 

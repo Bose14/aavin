@@ -5,7 +5,8 @@ import { stockEntry } from './mfgBatch';
 import { weighmentTolerance } from './mfgPackStore';
 import { DATE_RE, num, r3, todayIst } from './common';
 import { getNextGatePassNo } from './gatePassStore';
-import { GROSS_TOLERANCE_KG, TRAY_LITRES, firstWeight, netWeight, nextStep, secondWeight, stageAfter, stageBefore, trayWeightKg, type Direction, type Stage, type Step } from './vehicleTrip';
+import { getNorms, type Norms } from './unitNorms';
+import { firstWeight, netWeight, nextStep, secondWeight, stageAfter, stageBefore, trayWeightKg, type Direction, type Stage, type Step } from './vehicleTrip';
 import type { Row } from './json';
 
 const DIRECTIONS: Direction[] = ['dispatch', 'purchase'];
@@ -13,17 +14,17 @@ const text = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max) |
 
 export interface TripItem { product_id: number; product: string; qty: number; uom: string; trays: number | null }
 /** What the loaded products weigh (trays of milk and pouches, products by KG): null when something loaded has no known weight. */
-export function loadedKg(items: TripItem[]): number | null {
+export function loadedKg(items: TripItem[], trayKg: number): number | null {
   if (items.length === 0 || !items.every((i) => i.trays != null || i.uom === 'kg')) return null;
-  return r3(trayWeightKg(items.reduce((a, i) => a + (i.trays ?? 0), 0)) + items.filter((i) => i.trays == null).reduce((a, i) => a + i.qty, 0));
+  return r3(trayWeightKg(items.reduce((a, i) => a + (i.trays ?? 0), 0), trayKg) + items.filter((i) => i.trays == null).reduce((a, i) => a + i.qty, 0));
 }
 const tripCtx = (t: Row) => ({ direction: String(t.direction) as Direction, gatePassNo: (t.gate_pass_no as string) ?? null });
-const shape = (t: Row, items: TripItem[]) => ({
+const shape = (t: Row, items: TripItem[], norms: Norms) => ({
   id: Number(t.id), trip_no: String(t.trip_no), direction: String(t.direction), entry_date: String(t.entry_date), vehicle_no: String(t.vehicle_no), driver: (t.driver as string) ?? null,
   driver_phone: (t.driver_phone as string) ?? null, party: (t.party as string) ?? null, purpose: (t.purpose as string) ?? null, stage: String(t.stage),
   entered_at: t.entered_at as string, tare_kg: t.tare_kg == null ? null : num(t.tare_kg), tare_at: (t.tare_at as string) ?? null, gross_kg: t.gross_kg == null ? null : num(t.gross_kg), gross_at: (t.gross_at as string) ?? null,
   crates: t.crates == null ? null : Number(t.crates), ticket_no: (t.ticket_no as string) ?? null, signed_by: (t.signed_by as string) ?? null,
-  loaded_kg: String(t.direction) === 'dispatch' ? loadedKg(items) : null, tolerance_kg: GROSS_TOLERANCE_KG, trays_total: items.reduce((a, i) => a + (i.trays ?? 0), 0), net_kg: t.net_kg == null ? null : num(t.net_kg), expected_kg: t.expected_kg == null ? null : num(t.expected_kg), diff_kg: t.diff_kg == null ? null : num(t.diff_kg), reason: (t.reason as string) ?? null,
+  loaded_kg: String(t.direction) === 'dispatch' ? loadedKg(items, norms.vehicle_tray_kg) : null, tolerance_kg: norms.vehicle_gross_tolerance_kg, trays_total: items.reduce((a, i) => a + (i.trays ?? 0), 0), net_kg: t.net_kg == null ? null : num(t.net_kg), expected_kg: t.expected_kg == null ? null : num(t.expected_kg), diff_kg: t.diff_kg == null ? null : num(t.diff_kg), reason: (t.reason as string) ?? null,
   production_at: (t.production_at as string) ?? null, out_at: (t.out_at as string) ?? null, remarks: (t.remarks as string) ?? null,
   first_weight: firstWeight(String(t.direction) as Direction), next: nextStep(String(t.stage) as Stage, tripCtx(t)), gate_pass_no: (t.gate_pass_no as string) ?? null, gate_pass_at: (t.gate_pass_at as string) ?? null, gate_pass_by: (t.gate_pass_by as string) ?? null, items,
 });
@@ -48,7 +49,8 @@ export async function listTrips(unit: string, q: { from?: string; to?: string; o
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   const items = await itemsOf((data ?? []).map((t) => Number(t.id)));
-  return (data ?? []).map((t) => shape(t, items.get(Number(t.id)) ?? []));
+  const norms = await getNorms(unit);
+  return (data ?? []).map((t) => shape(t, items.get(Number(t.id)) ?? [], norms));
 }
 
 async function own(unit: string, id: number): Promise<Row> {
@@ -116,7 +118,7 @@ export async function recordWeight(unit: string, userId: string, userName: strin
     const reason = text(body.reason, 200);
     if (direction === 'dispatch') {
       // tare + what is loaded (trays of milk or pouches, products by KG) should come to the gross weight; the form shows the difference (green within 10 KG), a reason may be typed but is not required
-      const expected = loadedKg(items);
+      const expected = loadedKg(items, (await getNorms(unit)).vehicle_tray_kg);
       if (expected != null) {
         patch.expected_kg = expected; patch.diff_kg = r3(num(patch.net_kg) - expected);
         patch.reason = reason;
@@ -158,12 +160,13 @@ export async function loadableProducts(unit: string, direction: Direction): Prom
   const { data: tpls, error: te } = await supabase.from('mfg_pack_templates').select('pack_product_id, pouches_per_crate').eq('dairy_unit_id', unit);
   if (te) throw new Error(te.message);
   const perCrate = new Map((tpls ?? []).map((t) => [Number(t.pack_product_id), Number(t.pouches_per_crate)]));
+  const norms = await getNorms(unit);
   const out: TrayProduct[] = [];
   for (const p of prods ?? []) {
     const unitOf = String(p.unit).toLowerCase();
     const base = { id: Number(p.id), name: String(p.name), unit: String(p.unit) };
-    if (direction === 'dispatch' && perCrate.has(base.id) && perCrate.get(base.id)! > 0) out.push({ ...base, mode: 'tray', per_tray: perCrate.get(base.id)!, per_tray_unit: 'pouches', tray_kg: trayWeightKg(1) });
-    else if (direction === 'dispatch' && unitOf === 'l' && p.kind === 'milk_variant') out.push({ ...base, mode: 'tray', per_tray: TRAY_LITRES, per_tray_unit: 'L', tray_kg: trayWeightKg(1) });
+    if (direction === 'dispatch' && perCrate.has(base.id) && perCrate.get(base.id)! > 0) out.push({ ...base, mode: 'tray', per_tray: perCrate.get(base.id)!, per_tray_unit: 'pouches', tray_kg: trayWeightKg(1, norms.vehicle_tray_kg) });
+    else if (direction === 'dispatch' && unitOf === 'l' && p.kind === 'milk_variant') out.push({ ...base, mode: 'tray', per_tray: norms.vehicle_tray_litres, per_tray_unit: 'L', tray_kg: trayWeightKg(1, norms.vehicle_tray_kg) });
     else if (unitOf !== 'l') out.push({ ...base, mode: 'qty', per_tray: null, per_tray_unit: null, tray_kg: null });
   }
   return out;
