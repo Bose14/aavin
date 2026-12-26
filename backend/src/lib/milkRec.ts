@@ -1,10 +1,10 @@
 /**
  * The plant's daily "Milk Details & Disposal Account" sheet (MILK-REC-DIS), laid out cell for cell (columns A..AF).
- * Blocks the app has no entry for (tank-wise silo stock, waiting tankers, LKY) stay blank or 0. Pure functions;
+ * Tank-wise stock, waiting tankers and curd pouches are typed for the report (`milkRecEntries.ts`). Pure functions;
  * the day's figures come from `milkRecStore.ts`.
  */
 import ExcelJS from 'exceljs';
-import { r2, r3 } from './common';
+import { num, r2, r3 } from './common';
 
 export type Group = 'DLT' | 'FCM' | 'STD';
 export const GROUPS: Group[] = ['DLT', 'FCM', 'STD'];
@@ -32,7 +32,37 @@ export const BULK_LINES: Array<{ label: string; codes: string[]; group?: Group }
   { label: 'PCMST', codes: [] },
   { label: 'WAITING TANKERS', codes: [] },
 ];
-const TANKS = ['RMST-1', 'RMST-2', 'PMST-1', 'PMST-2', 'PMST-3', 'PMST-4', 'HMST-1', 'HMST-2', 'HMST-3', 'CMST', 'PCMST', 'R.CON', 'RINSE', 'PCST'];
+export const TANKS = ['RMST-1', 'RMST-2', 'PMST-1', 'PMST-2', 'PMST-3', 'PMST-4', 'HMST-1', 'HMST-2', 'HMST-3', 'CMST', 'PCMST', 'R.CON', 'RINSE', 'PCST'];
+/** Lines the sheet keeps for tankers still waiting to unload. */
+export const WAITING_SLOTS = 3;
+export interface MilkRecEntries {
+  tanks: Record<string, { qty: number; type: string }>;
+  waiting: Array<{ tanker: string; inv_no: string; qty: number }>;
+  curd_100: number; curd_500: number;
+  to_nd: number; to_snr: number;
+}
+
+const text = (v: unknown) => String(v ?? '').trim().slice(0, 40);
+const amount = (v: unknown, label: string) => {
+  const n = num(v);
+  if (n < 0) throw new RangeError(`${label} cannot be negative.`);
+  return n;
+};
+
+/** The typed figures, cleaned: unknown tanks and empty lines are dropped. */
+export function parseEntries(body: Record<string, unknown>): MilkRecEntries {
+  const tanks = (body.tanks ?? {}) as Record<string, Record<string, unknown>>;
+  const waiting = Array.isArray(body.waiting) ? (body.waiting as Array<Record<string, unknown>>) : [];
+  return {
+    tanks: Object.fromEntries(TANKS.map((t) => [t, { qty: amount(tanks[t]?.qty, t), type: text(tanks[t]?.type) }] as const).filter(([, x]) => x.qty || x.type)),
+    waiting: waiting.map((w) => ({ tanker: text(w.tanker), inv_no: text(w.inv_no), qty: amount(w.qty, 'Waiting tanker quantity') }))
+      .filter((w) => w.tanker || w.inv_no || w.qty).slice(0, WAITING_SLOTS),
+    curd_100: Math.round(amount(body.curd_100, 'Curd 100g')),
+    curd_500: Math.round(amount(body.curd_500, 'Curd 500g')),
+    to_nd: amount(body.to_nd, 'BMCs to ND-RCM'),
+    to_snr: amount(body.to_snr, 'BMCs to SNR-RCM'),
+  };
+}
 
 export interface Tanker { tanker: string; inv_no: string; qty: number; fat: number; snf: number; dest: string }
 /** Pouches and litres: of one variant in one shift. */
@@ -53,8 +83,9 @@ export interface MilkRecInput {
   /** Packed stock in pouches, per variant code. */
   packed: Record<string, { opening: number; closing: number }>;
   sales: Record<string, { morning: Sale; evening: Sale }>;
-  /** Per group: milk taken from the silo for packing and loading, milk used for curd, and sachet returns (litres). */
-  account: Record<Group, { drawn: number; to_curd: number; returned: number }>;
+  /** Per group: silo tank stock at the start of the day, milk used for curd, leaked milk pumped back and sachet returns (litres). */
+  account: Record<Group, { silo_ob: number; to_curd: number; leaky: number; returned: number }>;
+  entries: MilkRecEntries;
   used: { curd: number; khoa: number; cup_curd: number };
   curd_kg: number;
   butter_kg: number;
@@ -173,8 +204,14 @@ export function buildMilkRec(i: MilkRecInput): MilkRec {
   head(cHead, 'R', ['SACHET PRODUCTION (Nos & Kg)']);
   head(cHead, 'V', ['CURD MILK PRODUCTION / BACK-CALCULATION']);
   head(cHead + 1, 'R', ['Prod 100g', 'Prod 500g', 'Total Prod (Nos)', 'Total Prod (Kg)', 'Back-Calc Milk (Kg)', 'Back-Calc Milk (Ltrs)']);
-  set(`V${cHead + 2}`, r3(i.curd_kg));
-  set(`W${cHead + 2}`, r3(i.curd_kg / 1.03), `V${cHead + 2}/1.03`);
+  const { curd_100: c100, curd_500: c500 } = i.entries;
+  const pouchKg = r3(c100 * 0.1 + c500 * 0.5);
+  // the milk used is the curd batches' figure, else the weight of the pouches typed
+  const curdKg = r3(i.curd_kg || pouchKg);
+  const cRow = cHead + 2;
+  set(`R${cRow}`, c100); set(`S${cRow}`, c500); set(`T${cRow}`, c100 + c500, `R${cRow}+S${cRow}`);
+  set(`U${cRow}`, pouchKg, `R${cRow}*0.1+S${cRow}*0.5`);
+  set(`V${cRow}`, curdKg); set(`W${cRow}`, r3(curdKg / 1.03), `V${cRow}/1.03`);
 
   // ---- disposal account of the pouch milks ----
   head(5, 'AA', ['PARTICULARS', 'DLT MILK (L)', 'FC MILK (L)', 'STD MILK (L)', 'TOTAL (L)']);
@@ -189,32 +226,41 @@ export function buildMilkRec(i: MilkRecInput): MilkRec {
   const cbMcr = (g: Group) => ofGroup(g, (c, p) => (i.packed[c]?.closing ?? 0) * p);
   const morning = (g: Group) => ofGroup(g, (c) => i.sales[c]?.morning.l ?? 0);
   const evening = (g: Group) => ofGroup(g, (c) => i.sales[c]?.evening.l ?? 0);
-  const available = (g: Group) => obMcr(g) + i.account[g].drawn;
+  const available = (g: Group) => obMcr(g) + i.account[g].silo_ob;
   const disposed = (g: Group) => morning(g) + evening(g) + i.account[g].to_curd;
-  const closingTotal = (g: Group) => cbMcr(g) + i.account[g].returned;
+  const closingTotal = (g: Group) => cbMcr(g) + i.account[g].leaky + i.account[g].returned;
   line(6, 'O/B-MCR', obMcr);
-  line(7, 'O/B-SILO', (g) => i.account[g].drawn);
+  line(7, 'O/B-SILO', (g) => i.account[g].silo_ob);
   line(8, 'Total Available', available, (c) => `${c}6+${c}7`, true);
   line(9, 'To Marketing-M', morning);
   line(10, 'To Marketing-E', evening);
   line(11, 'To CURD', (g) => i.account[g].to_curd);
   line(12, 'Total Disposed', disposed, (c) => `SUM(${c}9:${c}11)`, true);
   line(13, 'C/B-MCR', cbMcr);
-  line(14, 'LKY', () => 0);
+  line(14, 'LKY', (g) => i.account[g].leaky);
   line(15, 'RETURN', (g) => i.account[g].returned);
   line(16, 'Closing Total', closingTotal, (c) => `${c}13+${c}14+${c}15`, true);
   line(at(17), 'Grand Total Accounted', (g) => disposed(g) + closingTotal(g), (c) => `${c}12+${c}16`, true);
   line(at(18), 'VARIANCE / DIFF', (g) => disposed(g) + closingTotal(g) - available(g), (c) => `${c}${at(17)}-${c}8`, true);
 
-  // ---- tank positions (not recorded tank by tank) ----
+  // ---- tank positions, as typed
   head(5, 'N', ['DAIRY STOCK', 'QTY (L)', 'MILK TYPE']);
-  TANKS.forEach((t, n) => set(`N${6 + n}`, t));
+  const tanks = i.entries.tanks;
+  TANKS.forEach((t, n) => {
+    const r = 6 + n;
+    set(`N${r}`, t);
+    if (tanks[t]) { set(`O${r}`, r3(tanks[t].qty)); set(`P${r}`, tanks[t].type); }
+  });
   set(`N${at(20)}`, 'TOTAL', undefined, true);
-  sum(`O${at(20)}`, 'O', 6, at(20) - 1, []);
+  sum(`O${at(20)}`, 'O', 6, at(20) - 1, TANKS.map((t) => tanks[t]?.qty ?? 0));
   head(at(21), 'N', ['WAITING-TANKERS MILK']);
   head(at(21) + 1, 'N', ['TANKER NO', 'INV. NO', 'QTY (L)']);
+  i.entries.waiting.forEach((w, n) => { const r = at(23) + n; set(`N${r}`, w.tanker); set(`O${r}`, w.inv_no); set(`P${r}`, r3(w.qty)); });
   set(`N${at(26)}`, 'TOTAL', undefined, true);
-  sum(`P${at(26)}`, 'P', at(23), at(25), []);
+  sum(`P${at(26)}`, 'P', at(23), at(25), i.entries.waiting.map((w) => w.qty));
+  const waitingQty = cells[`P${at(26)}`].v as number;
+  /** Stock lines that come from the typed tanks, not from the ledger. */
+  const typed: Record<string, number> = { CMST: tanks.CMST?.qty ?? 0, PCMST: tanks.PCMST?.qty ?? 0, 'WAITING TANKERS': waitingQty };
 
   // ---- stock at the close: silo (counted, else book) and packed ----
   const counted = i.bulk.some((b) => b.counted !== null);
@@ -224,7 +270,7 @@ export function buildMilkRec(i: MilkRecInput): MilkRec {
   const first = at(22);
   BULK_LINES.forEach((b, n) => {
     const r = first + n;
-    const silo = i.bulk[n].counted ?? i.bulk[n].closing;
+    const silo = typed[b.label] ?? i.bulk[n].counted ?? i.bulk[n].closing;
     const mcr = b.group ? cbMcr(b.group) : 0;
     set(`A${r}`, b.label);
     set(`B${r}`, r3(silo)); set(`C${r}`, r3(mcr)); set(`D${r}`, r3(silo + mcr), `B${r}+C${r}`);
@@ -238,15 +284,16 @@ export function buildMilkRec(i: MilkRecInput): MilkRec {
   const opening = r3(i.bulk.reduce((a, b) => a + b.opening, 0) + GROUPS.reduce((a, g) => a + obMcr(g), 0));
   const sales = (g: Group) => morning(g) + evening(g);
   const summary = (row: number, label: string, v: number, f?: string, bold?: boolean) => { set(`A${row}`, label, undefined, bold); set(`B${row}`, r3(v), f, bold); };
-  const disposals = sent + GROUPS.reduce((a, g) => a + sales(g), 0) + i.used.curd + i.used.khoa + i.used.cup_curd;
+  const bmcOut = i.entries.to_nd + i.entries.to_snr + sent;
+  const disposals = bmcOut + GROUPS.reduce((a, g) => a + sales(g), 0) + i.used.curd + i.used.khoa + i.used.cup_curd;
   summary(5, 'OB-QTY', opening);
   summary(6, 'DMR/TANKER Receipt-QTY', received, `I${receiptEnd}`);
   summary(7, 'TOTAL-QTY', opening + received, 'B5+B6', true);
   set('E7', r3(opening + received), 'B7');
-  summary(8, 'BMCs to ND-RCM', 0);
-  summary(9, 'BMCs to-SNR-RCM', 0);
+  summary(8, 'BMCs to ND-RCM', i.entries.to_nd);
+  summary(9, 'BMCs to-SNR-RCM', i.entries.to_snr);
   summary(10, 'ND to SNR/CBE-SSM', sent, `I${dTotal}`);
-  summary(11, 'Total Tanker Disposal', sent, 'SUM(B8:B10)', true);
+  summary(11, 'Total Tanker Disposal', bmcOut, 'SUM(B8:B10)', true);
   summary(12, 'Sales - DLT', sales('DLT'), 'AB9+AB10');
   summary(13, 'Sales - FCM', sales('FCM'), 'AC9+AC10');
   summary(14, 'Sales - STD', sales('STD'), 'AD9+AD10');

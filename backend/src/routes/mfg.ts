@@ -11,6 +11,7 @@ import { buildSolidBalanceWorkbook } from '../lib/solidBalance';
 import { getStmt } from '../lib/stmtStore';
 import { getMilkRec } from '../lib/milkRecStore';
 import { buildMilkRecWorkbook } from '../lib/milkRec';
+import { saveEntries } from '../lib/milkRecEntries';
 import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { getSolids, saveSolidsClosing } from '../lib/solidsStore';
@@ -219,6 +220,8 @@ router.get('/milk-rec/xlsx', async (req, res) => {
     res.send(await buildMilkRecWorkbook(r));
   } catch (err) { fail(res, req, err); }
 });
+
+router.put('/milk-rec/entries/:date', async (req, res) => { try { const w = who(req); res.json(await saveEntries(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 
 // ---- total solids summary ----
 const solidsFor = (req: import('express').Request) => getSolids(who(req).unit, String(req.query.date ?? ''), String(req.query.period ?? 'day'));

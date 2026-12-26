@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { BULK_LINES, COLS, buildMilkRec, buildMilkRecWorkbook } from '../dist/lib/milkRec.js';
+import { BULK_LINES, COLS, buildMilkRec, buildMilkRecWorkbook, parseEntries } from '../dist/lib/milkRec.js';
 
 const tanker = (qty, dest = 'ND') => ({ tanker: 'TN1', inv_no: '1', qty, fat: 4.3, snf: 8.1, dest });
 const sale = (l) => ({ pouches: 0, l });
@@ -13,7 +13,8 @@ const input = (over = {}) => ({
   bulk: BULK_LINES.map((_, n) => ({ opening: n === 0 ? 1000 : 0, closing: n === 0 ? 500 : 0, counted: null })),
   packed: { DELITE_500: { opening: 100, closing: 60 } },
   sales: { DELITE_500: { morning: sale(6036), evening: sale(11825.5) } },
-  account: { DLT: { drawn: 19030, to_curd: 0, returned: 0 }, FCM: { drawn: 0, to_curd: 0, returned: 0 }, STD: { drawn: 0, to_curd: 0, returned: 0 } },
+  account: { DLT: { silo_ob: 19030, to_curd: 0, leaky: 1220, returned: 0 }, FCM: { silo_ob: 0, to_curd: 0, leaky: 0, returned: 0 }, STD: { silo_ob: 0, to_curd: 0, leaky: 0, returned: 0 } },
+  entries: { tanks: {}, waiting: [], curd_100: 0, curd_500: 0, to_nd: 0, to_snr: 0 },
   used: { curd: 0, khoa: 0, cup_curd: 0 }, curd_kg: 103, butter_kg: 40, smp_kg: 525,
   separation: { milk: { l: 23500, fat: 4.37, snf: 8.11 }, cream: { l: 2550, fat: 40, snf: 5.07 }, skim: { l: 21654, fat: 0.02, snf: 8.45 } },
   ...over,
@@ -72,4 +73,34 @@ test('the workbook keeps the cells and formulas', async () => {
   assert.equal(ws.getCell('A1').value, 'NAMAKKAL UNION MILK DETAILS & DISPOSAL ACCOUNT');
   assert.equal(ws.getCell('B7').value.formula, 'B5+B6');
   assert.equal(ws.getCell('B7').value.result, 33028);
+});
+
+test('tank opening stock and leaked milk go into the disposal account', () => {
+  const r = buildMilkRec(input());
+  assert.equal(v(r, 'AB7'), 19030);
+  assert.equal(v(r, 'AB14'), 1220);
+  assert.equal(r.cells.AB16.f, 'AB13+AB14+AB15');
+});
+
+test('the typed tanks, waiting tankers and curd pouches fill their blocks', () => {
+  const r = buildMilkRec(input({ curd_kg: 0, entries: {
+    tanks: { 'RMST-1': { qty: 5000, type: 'WM' }, CMST: { qty: 290, type: 'CREAM' } }, waiting: [{ tanker: 'TN2', inv_no: '9', qty: 700 }],
+    curd_100: 1000, curd_500: 24, to_nd: 100, to_snr: 0,
+  } }));
+  assert.equal(v(r, 'O6'), 5000);
+  assert.equal(v(r, 'O20'), 5290);
+  assert.equal(v(r, 'P26'), 700);
+  assert.equal(v(r, 'B29'), 290); // CMST line of the stock table
+  assert.equal(v(r, 'B31'), 700); // waiting tankers
+  assert.equal(v(r, 'U31'), 112);
+  assert.equal(v(r, 'V31'), 112);
+  assert.equal(v(r, 'B11'), 15290);
+});
+
+test('typed entries are cleaned and negatives are refused', () => {
+  const e = parseEntries({ tanks: { 'RMST-1': { qty: '10', type: 'WM' }, NOPE: { qty: 5 } }, waiting: [{}, { tanker: 'TN1', qty: '2' }], curd_100: '3' });
+  assert.deepEqual(Object.keys(e.tanks), ['RMST-1']);
+  assert.equal(e.waiting.length, 1);
+  assert.equal(e.curd_100, 3);
+  assert.throws(() => parseEntries({ to_nd: -1 }), /negative/);
 });

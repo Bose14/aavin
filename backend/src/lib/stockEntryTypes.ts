@@ -23,6 +23,8 @@ export const STOCK_ENTRY_TYPES: Record<string, StockEntryType> = {
   RETURN_SACHET_DELITE: back('Delite sachet return'),
   RETURN_SACHET_FCM: back('FCM sachet return'),
   RETURN_SACHET_STD: back('STD sachet return'),
+  // milk that leaked while filling sachets and was pumped back to the silo
+  RETURN_LEAKY_MILK: back('Leaky milk return (LKY)'),
   RETURN_LAB_SAMPLE: back('Lab sample return'),
   RETURN_RINSE_MILK: back('Rinse milk'),
   RETURN_BUTTER_MILK: back('Butter milk'),
