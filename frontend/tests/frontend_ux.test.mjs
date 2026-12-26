@@ -584,3 +584,11 @@ test('Unit Setup: a dairy switches production reports on or off; a report that i
   assert.match(lay, /useReportConfig\(/); assert.match(lay, /offReports\.has\(c\.to\)/);
   assert.match(rd('../src/pages/production/UnitSetup.tsx'), /\/mfg\/config\/reports/);
 });
+
+test('Unit Setup norms: built from the server list, saved per dairy; the vehicle form shows tray weights from them (no fixed 12 L / 13.872)', () => {
+  const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const page = rd('../src/pages/production/UnitSetup.tsx');
+  assert.match(page, /\/mfg\/config\/norms/); assert.match(page, /Use standard/);
+  const dlg = rd('../src/components/VehicleStepDialog.tsx');
+  assert.doesNotMatch(dlg, /13\.872|12 L a tray/);
+});

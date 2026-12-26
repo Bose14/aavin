@@ -167,8 +167,8 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
                 </tbody>
               </table>
               <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={() => setLines((x) => [...x, { product_id: '', qty: '', trays: '' }])}>+ Add product</button>
-              {dispatch && totalTrays > 0 && <div style={{ marginTop: 10, fontWeight: 700 }}>Total {totalTrays} trays · product weight {totalKg.toFixed(1)} kg (a full tray of 12 L is 13.872 kg with the tray)</div>}
-              <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 8 }}>{dispatch ? 'Saving takes these out of stock: a tray of 500 ml pouches is 24 pouches, of 200 ml 60 pouches; milk is 12 L a tray.' : 'Saving adds these to stock.'} Milk in litres for another dairy goes through Transfer to Other Dairy.</div>
+              {dispatch && totalTrays > 0 && <div style={{ marginTop: 10, fontWeight: 700 }}>Total {totalTrays} trays · product weight {totalKg.toFixed(1)} kg (each tray with its milk is {(prods.find((x) => x.tray_kg != null)?.tray_kg ?? 0).toFixed(3)} kg)</div>}
+              <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 8 }}>{dispatch ? 'Saving takes these out of stock: pouches by the pouches in a tray (pack template), milk by the litres in a tray (Unit Setup). The Loads column shows the result.' : 'Saving adds these to stock.'} Milk in litres for another dairy goes through Transfer to Other Dairy.</div>
             </div>
           );
         })()}
