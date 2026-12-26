@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../../../components/UiPrimitives';
 import api, { getApiErrorMessage } from '../../../lib/api';
-import { formatLitres } from '../../../lib/format';
+import { formatLitres, formatTime12 } from '../../../lib/format';
 import type { GateOperationsState } from './useGateOperations';
 
 /** The GateOperations list — markup moved as it was; all state and handlers come from useGateOperations. */
@@ -159,7 +159,7 @@ export function MainSection({ s }: { s: GateOperationsState }) {
                             </td>
                             <td style={{ padding: '10px 12px', color: '#475569' }}>{vEntry?.seal_number || t.seal_number || '—'}</td>
                             <td style={{ padding: '10px 12px', color: '#475569' }}>
-                              {vEntry?.entry_time ? `${vEntry.entry_time} ${vEntry.entry_ampm || ''}` : (t.created_at ? new Date(t.created_at).toLocaleTimeString() : '—')}
+                              {vEntry?.entry_time ? `${vEntry.entry_time} ${vEntry.entry_ampm || ''}` : (t.created_at ? formatTime12(t.created_at) : '—')}
                             </td>
                             {isAdmin && (
                               <td style={{ padding: '10px 12px', textAlign: 'right' }}>

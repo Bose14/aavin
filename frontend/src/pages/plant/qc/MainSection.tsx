@@ -1,4 +1,4 @@
-import { formatLitres } from '../../../lib/format';
+import { formatLitres, formatTime12 } from '../../../lib/format';
 import type { QCLabState } from './useQCLab';
 
 /** The QCLab list — markup moved as it was; all state and handlers come from useQCLab. */
@@ -124,7 +124,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                         const isRej = t.journey?.isQcRejected || t.qc_status === 'rejected' || qcData.qc_status === 'rejected';
                         const fat = qcData.received_fat_pct ?? t.received_fat_pct ?? '—';
                         const snf = qcData.received_snf_pct ?? t.received_snf_pct ?? '—';
-                        const qcT = qcData.qc_time ? `${qcData.qc_date || ''} ${qcData.qc_time}` : (t.created_at ? new Date(t.created_at).toLocaleTimeString() : '—');
+                        const qcT = qcData.qc_time ? `${qcData.qc_date || ''} ${qcData.qc_time}` : (t.created_at ? formatTime12(t.created_at) : '—');
                         return (
                           <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                             <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>

@@ -61,6 +61,8 @@ export interface DataTableProps<T> {
   paginate?: boolean;
   /** Grouped header: a top row over the columns, in order (spans add up to the number of columns). An empty label leaves those columns ungrouped (their header spans both rows). */
   headerGroups?: ReadonlyArray<{ label: ReactNode; span: number }>;
+  /** Keep the table (scrolled sideways) on phones instead of turning rows into cards. */
+  tableOnMobile?: boolean;
   /** Tighter rows and a smaller font for wide statements. */
   dense?: boolean;
   /** Extra content shown under a row (e.g. an expanded breakdown). Return null for none. */
@@ -90,6 +92,7 @@ export function DataTable<T>({
   paginate = true,
   headerGroups,
   dense = false,
+  tableOnMobile = false,
   renderDetail,
 }: DataTableProps<T>) {
   const { t, lang } = useTranslation();
@@ -172,7 +175,7 @@ export function DataTable<T>({
   };
 
   return (
-    <div className={`data-table-wrapper${paginate ? '' : ' dt-nopage'}${dense ? ' dt-dense' : ''}`}>
+    <div className={`data-table-wrapper${paginate ? '' : ' dt-nopage'}${dense ? ' dt-dense' : ''}${tableOnMobile ? ' dt-table-mobile' : ''}`}>
       {((filters && filters.some(f => !f.hidden)) || filterActions) && (
         <div className={`dt-filters${singleLine ? ' dt-filters--single' : ''}`}>
           {(filters ?? []).filter(f => !f.hidden).map(f => (
@@ -380,9 +383,9 @@ export function DataTable<T>({
       {paginate && sorted.length > 0 && (
         <div className="table-pagination">
           <div className="pagination-controls">
-            <button type="button" className="pager-btn" disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="First page">«</button>
+            <button type="button" className="pager-btn pager-end" disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="First page">«</button>
             <button type="button" className="pager-btn" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} aria-label="Previous page">‹</button>
-            <span className="pagination-page-num">{ta ? 'பக்கம்:' : 'Go to:'}</span>
+            <span className="pagination-page-num pager-goto">{ta ? 'பக்கம்:' : 'Go to:'}</span>
             <input
               type="number"
               className="pager-input"
@@ -394,7 +397,7 @@ export function DataTable<T>({
             />
             <span className="pagination-page-num">/ {totalPages}</span>
             <button type="button" className="pager-btn" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} aria-label="Next page">›</button>
-            <button type="button" className="pager-btn" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} aria-label="Last page">»</button>
+            <button type="button" className="pager-btn pager-end" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} aria-label="Last page">»</button>
           </div>
           <label className="pager-show">
             <span>{ta ? 'காட்டு' : 'Show'}</span>

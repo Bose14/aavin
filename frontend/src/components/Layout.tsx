@@ -13,6 +13,8 @@ interface NavItem {
   to: string;
   labelKey?: TranslationKey;
   fallbackLabel: string;
+  /** Left out of the phone menu. */
+  desktopOnly?: boolean;
   children?: NavItem[];
 }
 
@@ -68,7 +70,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/rs232', labelKey: 'navRs232', fallbackLabel: 'RS232 Connect' },
   { to: '/admin/plant-agent', labelKey: 'navPlantAgent', fallbackLabel: 'Plant Agent' },
   { to: '/admin/norms', labelKey: 'navNorms', fallbackLabel: 'Norms' },
-  { to: '/production/unit-setup', labelKey: 'navUnitSetup', fallbackLabel: 'Unit Setup' },
+  { to: '/production/unit-setup', labelKey: 'navUnitSetup', fallbackLabel: 'Unit Setup', desktopOnly: true },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
   { to: '/admin/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
@@ -300,7 +302,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                   to={item.to}
                   end
                   onClick={() => setDrawerOpen(false)}
-                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}${item.desktopOnly ? ' nav-desktop-only' : ''}`}
                 >
                   {label}
                 </NavLink>
