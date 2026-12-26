@@ -52,7 +52,7 @@ const MANUAL_TYPES = ['OPENING', 'RECEIPT', 'PHYSICAL_ADJUSTMENT'];
 /** Fat and SNF of the sachet milks, used for leaked milk when they are not typed. */
 const SACHET_STANDARD: Record<string, [number, number]> = { DELITE: [3.5, 8.5], FCM: [6, 9], STD: [4.5, 8.5] };
 
-export async function addStockEntry(unit: string, userId: string, userName: string, body: Record<string, unknown>) {
+export async function addStockEntry(unit: string, userId: string, userName: string, body: Record<string, unknown>, docType = 'manual') {
   const productId = Number(body.product_id);
   const { data: p } = await supabase.from('production_products').select('id, name, code, unit, kind').eq('dairy_unit_id', unit).eq('id', productId).maybeSingle();
   if (!p || !p.kind) throw new MfgError('Choose a product that is tracked in stock.');
@@ -93,7 +93,7 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   }
   const { data, error } = await supabase.from('mfg_stock_ledger').insert({
     dairy_unit_id: unit, entry_date: body.entry_date, product_id: productId, qty_kg: e.qty_kg, kg_fat: e.kg_fat, kg_snf: e.kg_snf, qty_l: e.qty_l, qty_nos: e.qty_nos,
-    movement_type: type, doc_type: 'manual', note: String(body.note ?? '').trim().slice(0, 200) || null, created_by: Number(userId),
+    movement_type: type, doc_type: docType, note: String(body.note ?? '').trim().slice(0, 200) || null, created_by: Number(userId),
   }).select('id').single();
   if (error) throw new Error(error.message);
   await audit(unit, 'stock', data.id, 'entry', null, null, userId, userName, { product: p.name, type, direction, qty, uom: counted ? 'nos' : uom });

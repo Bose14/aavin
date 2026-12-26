@@ -1,3 +1,4 @@
+import { PRODUCT_SECTIONS } from './stockSections';
 import { supabase } from '../supabase';
 import { MfgError } from './mfgStore';
 import { trackedProducts } from './mfgCloseStore';
@@ -45,12 +46,13 @@ async function batchProducts(unit: string, rows: RegisterRaw[], from: string): P
   return made;
 }
 
-export async function getRegister(unit: string, productId: number, fromRaw: string, toRaw: string) {
+export async function getRegister(unit: string, productId: number, fromRaw: string, toRaw: string, section = '') {
   const { from, to } = period(fromRaw, toRaw);
   await syncWholeMilkStock(unit);
-  const products = await trackedProducts(unit);
+  const inSection = Object.prototype.hasOwnProperty.call(PRODUCT_SECTIONS, section) ? PRODUCT_SECTIONS[section] : undefined;
+  const products = (await trackedProducts(unit)).filter((p) => !inSection || inSection(p));
   const product = productId ? products.find((p) => p.id === productId) : products.find((p) => p.code === 'WHOLE_MILK') ?? products[0];
-  if (!product) throw new MfgError('Choose a product that is tracked in stock.');
+  if (!product) throw new MfgError(inSection ? 'No product of this kind yet. Add it on the Products screen (and choose its kind).' : 'Choose a product that is tracked in stock.');
   const rows = await ledger(unit, to, product.id);
   const made = await batchProducts(unit, rows, from);
   return { from, to, product, products, ...productRegister(rows, product.unit, from, to, made) };
