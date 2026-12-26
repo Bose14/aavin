@@ -18,8 +18,9 @@ const quality = (q: Qty): Quality => ({ l: Math.abs(q.l), fat: pct(q.fat, q.kg),
 
 const LABELS: Record<string, string> = { DAIRY_TRANSFER: 'TO METRO / UNION', DISPATCH: 'DESPATCH', LAB_SAMPLE: 'LAB SAMPLE' };
 /** Movements out of stock that are a line of the sheet (despatches, sales, samples, transfers). */
-const isDisposal = (type: string) => type in LABELS || STOCK_ENTRY_TYPES[type]?.direction === 'out';
-const labelOf = (type: string) => LABELS[type] ?? (STOCK_ENTRY_TYPES[type]?.label ?? type).toUpperCase();
+const PROCESS_LABELS: Record<string, string> = { CONVERSION_OUT: 'PROCESS USE', CONVERSION_IN: 'PROCESS OUTPUT' };
+const isDisposal = (type: string) => type === 'CONVERSION_OUT' || type in LABELS || STOCK_ENTRY_TYPES[type]?.direction === 'out';
+const labelOf = (type: string) => PROCESS_LABELS[type] ?? LABELS[type] ?? (STOCK_ENTRY_TYPES[type]?.label ?? type).toUpperCase();
 
 export async function getStg(unit: string, date: string) {
   const [daily, settings, names] = await Promise.all([
@@ -34,7 +35,7 @@ export async function getStg(unit: string, date: string) {
   const disposals = (code: string): Sale[] => Object.entries(byCode(code)?.moves ?? {})
     .filter(([type]) => isDisposal(type)).map(([type, q]) => ({ label: labelOf(type), l: -q.l }));
   const returns = (codes: string[]): Named[] => codes.flatMap((code) => Object.entries(byCode(code)?.moves ?? {})
-    .filter(([type]) => STOCK_ENTRY_TYPES[type]?.group === 'return')
+    .filter(([type]) => STOCK_ENTRY_TYPES[type]?.group === 'return' || type === 'CONVERSION_IN')
     .map(([type, q]) => ({ label: labelOf(type), ...quality(q) })));
 
   // what each milk product's batches of the day took
@@ -71,7 +72,7 @@ export async function getStg(unit: string, date: string) {
     const moves = codes.flatMap((c) => Object.entries(byCode(c)?.moves ?? {}));
     return {
       ob: solidOf(opening(...codes)),
-      received: solidOf(codes.reduce((a, c) => plus(a, move(c, 'RECEIPT')), NONE)),
+      received: solidOf(codes.reduce((a, c) => plus(plus(a, move(c, 'RECEIPT')), move(c, 'CONVERSION_IN')), NONE)),
       used: [
         ...PRODUCT_LINES.map(([made, label]) => ({ label, ...solidOf(used(made, ...codes)) })),
         ...moves.filter(([type]) => isDisposal(type)).map(([type, q]) => ({ label: labelOf(type), ...solidOf(q) })),
@@ -125,7 +126,7 @@ export async function getStg(unit: string, date: string) {
       { label: 'DT.MILK(POUCH CURD)', l: used('SACHET_CURD', 'DELITE').l },
       { label: 'DT.MILK(CUP CURD)', l: used('TONED_MILK', 'DELITE').l },
     ],
-    smp: { ob_kg: opening('SMP').kg, received_kg: move('SMP', 'RECEIPT').kg },
+    smp: { ob_kg: opening('SMP').kg, received_kg: move('SMP', 'RECEIPT').kg + move('SMP', 'CONVERSION_IN').kg, process_kg: -move('SMP', 'CONVERSION_OUT').kg },
   };
 
   return {

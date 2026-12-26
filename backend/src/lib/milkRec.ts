@@ -89,7 +89,7 @@ export interface MilkRecInput {
   /** Per group: silo tank stock at the start of the day, milk used for curd, leaked milk pumped back and sachet returns (litres). */
   account: Record<Group, { silo_ob: number; to_curd: number; leaky: number; returned: number }>;
   entries: MilkRecEntries;
-  used: { curd: number; khoa: number; cup_curd: number };
+  used: { curd: number; khoa: number; cup_curd: number; process?: number };
   curd_kg: number;
   butter_kg: number;
   smp_kg: number;
@@ -303,7 +303,7 @@ export function buildMilkRec(i: MilkRecInput): MilkRec {
   summary(14, 'Sales - STD', sales('STD'), 'AD9+AD10');
   summary(15, 'Total Sales-QTY', GROUPS.reduce((a, g) => a + sales(g), 0), 'SUM(B12:B14)', true);
   summary(16, 'Products - CURD', i.used.curd);
-  summary(at(17), 'Products - KHOA', i.used.khoa);
+  summary(at(17), i.used.process ? 'Products - KHOA & OTHERS' : 'Products - KHOA', i.used.khoa);
   summary(at(18), 'Products - CUP CURD', i.used.cup_curd);
   summary(at(19), 'Total Other Disposals', disposals, `B11+B15+B16+B${at(17)}+B${at(18)}`, true);
   summary(at(20), 'CB-QTY', opening + received - disposals, `B7-B${at(19)}`, true);

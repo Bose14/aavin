@@ -20,6 +20,9 @@ import { getRegister, getStatement } from '../lib/productRegisterStore';
 import { buildRegisterSheets, buildStatementWorkbook } from '../lib/productRegister';
 import { getAudit } from '../lib/auditStore';
 import { buildAuditWorkbook } from '../lib/auditReports';
+import { addPartyEntry, cancelPartyEntry, cancelProcess, postProcess, processAudit, processScreen, saveCapacity, saveProcessType } from '../lib/processStore';
+import { buildProcessWorkbook } from '../lib/processEntry';
+import { financialYear } from '../lib/auditReports';
 import { getStg } from '../lib/stgStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
@@ -33,6 +36,7 @@ import { listProducts, createProduct, updateProduct, getProductTemplate, savePro
 import { getNorms, listNormConfig, setNorm } from '../lib/unitNorms';
 import { REPORTS, assertReportOn, canConfigure, listReportConfig, setReportEnabled } from '../lib/unitConfig';
 import { fail as sendFail } from '../lib/http';
+import { todayIst } from '../lib/common';
 import { numericParams } from '../middleware/idParams';
 
 const router = Router();
@@ -225,6 +229,35 @@ router.get('/period-statement/xlsx', async (req, res) => {
 });
 
 // ---- year-end audit abstracts (financial year) ----
+// process entry: one form for churning, ghee, powder, khoa, paneer, ice cream and tin packing; capacity and other unions' stock
+router.get('/process', async (req, res) => {
+  try { res.json({ ...await processScreen(who(req).unit), can_edit: canConfigure(req.profile) }); } catch (err) { fail(res, req, err); }
+});
+router.post('/process', async (req, res) => { try { const w = who(req); res.status(201).json(await postProcess(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/process/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelProcess(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.put('/process/types', async (req, res) => {
+  try {
+    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
+    res.json(await saveProcessType(who(req).unit, req.body ?? {}));
+  } catch (err) { fail(res, req, err); }
+});
+router.put('/process/capacity', async (req, res) => {
+  try {
+    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
+    const w = who(req); res.json(await saveCapacity(w.unit, w.name, req.body ?? {}));
+  } catch (err) { fail(res, req, err); }
+});
+router.post('/process/party', async (req, res) => { try { const w = who(req); res.status(201).json(await addPartyEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/process/party/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelPartyEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.get('/audit/process', async (req, res) => {
+  try { const y = financialYear(Number(req.query.year), todayIst()); res.json(await processAudit(who(req).unit, y.from, y.to)); } catch (err) { fail(res, req, err); }
+});
+router.get('/audit/process/xlsx', async (req, res) => {
+  try {
+    const y = financialYear(Number(req.query.year), todayIst());
+    sendXlsx(res, `Process_register_${y.from}_${y.to}`, await buildProcessWorkbook(await processAudit(who(req).unit, y.from, y.to)));
+  } catch (err) { fail(res, req, err); }
+});
 router.get('/audit', async (req, res) => { try { res.json(await getAudit(who(req).unit, Number(req.query.year))); } catch (err) { fail(res, req, err); } });
 router.get('/audit/xlsx', async (req, res) => {
   try {

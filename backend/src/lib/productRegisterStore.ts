@@ -18,7 +18,7 @@ function period(from: string, to: string) {
 async function ledger(unit: string, to: string, productId?: number): Promise<RegisterRaw[]> {
   const out: RegisterRaw[] = [];
   for (let at = 0; ; at += 1000) {
-    let q = supabase.from('mfg_stock_ledger').select('product_id, entry_date, movement_type, doc_id, qty_kg, qty_l, qty_nos, kg_fat, kg_snf')
+    let q = supabase.from('mfg_stock_ledger').select('product_id, entry_date, movement_type, doc_id, qty_kg, qty_l, qty_nos, kg_fat, kg_snf, note')
       .eq('dairy_unit_id', unit).lte('entry_date', to);
     if (productId) q = q.eq('product_id', productId);
     const { data, error } = await q.order('id').range(at, at + 999);

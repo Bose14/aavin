@@ -43,7 +43,7 @@ export interface StgInput {
   solids?: Partial<Record<SolidCode, SolidStock>>;
   /** Delite milk that went into pouch curd and cup curd (a disposal of Delite). */
   delite_curd: Sale[];
-  smp: { ob_kg: number; received_kg: number };
+  smp: { ob_kg: number; received_kg: number; process_kg?: number };
 }
 
 export interface StgLine { label: string; l: number | null; kg: number | null; fat: number | null; snf: number | null; sg: number | null; kg_fat: number | null; kg_snf: number | null }
@@ -209,6 +209,7 @@ export function buildStg(i: StgInput, normPct = 0.5, k: StgNorms = DEFAULT_NORMS
   const smpOut = [
     powder('DLT MILK', i.delite.smp_kg), powder('FC.MILK', i.fcm.smp_kg), powder('STD.Milk', i.std.smp_kg),
     powder('TM MILK(CURD)', i.curd.smp_kg), powder('CUP CURD', i.curd.cup_smp_kg ?? 0),
+    ...(i.smp.process_kg ? [powder('PROCESS USE', i.smp.process_kg)] : []),
   ];
   const smp = section('smp', 'SMP FOR RSM', smpIn.map((x) => ({ ...x, l: 0 })), { ...powder('OB', i.smp.ob_kg), l: 0 }, smpOut.map((x) => ({ ...x, l: 0 })), {
     cb: () => ({ ...powder('CB', i.smp.ob_kg + i.smp.received_kg - sum(smpOut, 'kg')), l: 0 }), norm: normPct,

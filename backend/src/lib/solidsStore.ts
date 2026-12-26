@@ -17,7 +17,7 @@ const missingTable = (e: { code?: string } | null) => e?.code === '42P01' || e?.
 const NOT_SET_UP = 'Closing stock entry is not set up yet. The database change for it has to be run first.';
 
 /** Movements inside the plant: they change what is where, not what came in or went out. */
-const INTERNAL = ['ISSUE_TO_PRODUCTION', 'PRODUCTION_OUTPUT', 'PACKING_OUTPUT', 'SEPARATION_MILK_OUT', 'SEPARATION_OUTPUT', 'PHYSICAL_ADJUSTMENT', 'DAIRY_TRANSFER', 'CONSUMABLE_USED', 'OPENING'];
+const INTERNAL = ['ISSUE_TO_PRODUCTION', 'PRODUCTION_OUTPUT', 'PACKING_OUTPUT', 'SEPARATION_MILK_OUT', 'SEPARATION_OUTPUT', 'PHYSICAL_ADJUSTMENT', 'DAIRY_TRANSFER', 'CONSUMABLE_USED', 'OPENING', 'CONVERSION_OUT', 'CONVERSION_IN'];
 const CURDS: Record<string, string> = { SACHET_CURD: 'Curd', TONED_MILK: 'CUP Curd', BUTTER_MILK: 'Butter Milk', KHOA: 'Khoa' };
 
 const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);

@@ -10,6 +10,8 @@ import { addDays, ddmmyyyy, r3 } from './common';
 export interface RegisterRaw {
   product_id: number; entry_date: string; movement_type: string; doc_id: number | null;
   qty_kg: number; qty_l: number | null; qty_nos: number | null; kg_fat: number; kg_snf: number;
+  /** A process entry keeps the process name here. */
+  note?: string | null;
 }
 export interface Amount { qty: number; fat: number; snf: number }
 export interface Head { key: string; label: string; side: 'receipt' | 'disposal'; rank: number }
@@ -36,6 +38,9 @@ const DISPOSALS: Record<string, [string, number]> = {
 export function headOf(type: string, made: string | undefined, signedQty: number): Head {
   const head = (side: Head['side'], label: string, rank: number): Head => ({ key: `${side}:${label}`, label, side, rank });
   if (type === 'ISSUE_TO_PRODUCTION') return head('disposal', `To ${made || 'production'}`, 10);
+  // process entries pass the process name as `made`
+  if (type === 'CONVERSION_OUT') return head('disposal', `To ${made || 'process'}`, 15);
+  if (type === 'CONVERSION_IN') return head('receipt', `${made || 'Process'} output`, 45);
   if (RECEIPTS[type]) return head('receipt', ...RECEIPTS[type]);
   if (DISPOSALS[type]) return head('disposal', ...DISPOSALS[type]);
   const entry = STOCK_ENTRY_TYPES[type];
@@ -75,7 +80,7 @@ export function productRegister(rows: RegisterRaw[], unit: string, from: string,
       const a = amountOf(unit, r);
       if (r.movement_type === 'OPENING') { line.opening = add(line.opening, a); total.opening = add(total.opening, a); continue; }
       if (r.movement_type === 'PHYSICAL_ADJUSTMENT') { line.gain = add(line.gain, a); total.gain = add(total.gain, a); continue; }
-      const head = headOf(r.movement_type, made.get(Number(r.doc_id)), a.qty || Number(r.qty_kg));
+      const head = headOf(r.movement_type, r.movement_type.startsWith('CONVERSION_') ? r.note ?? undefined : made.get(Number(r.doc_id)), a.qty || Number(r.qty_kg));
       heads.set(head.key, head);
       const sign = head.side === 'receipt' ? 1 : -1;
       line.values[head.key] = add(line.values[head.key] ?? zero(), a, sign);
