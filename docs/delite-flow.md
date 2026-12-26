@@ -65,3 +65,12 @@ When the basis changed from the acknowledged to the invoice quantity, the next s
 
 ## Total Solids Summary
 `/production/solids` (`lib/solids.ts`, figures from `lib/solidsStore.ts`) is the union's total solids sheet for a day or the month up to that day. Closing stock (quantity, fat, SNF per line, Whole Milk - 2 as its own silo) is typed on the page and kept in `solids_closing`; it is the next day's opening. Without it no gain or loss is shown, and the opening falls back to the stock ledger. Sales are the milk filled into pouches; batch inputs to curd are the curd lines. Totals are matched by line name, so a month keeps each destination apart. Direct BMC despatches are not plant stock and are left out. Typed values outside the line's fat/SNF range are refused.
+
+## Milk Disposal Account (`/production/milk-rec`)
+
+The plant's daily MILK-REC-DIS sheet, laid out cell for cell (`backend/src/lib/milkRec.ts`; figures gathered by `milkRecStore.ts`; `GET /mfg/milk-rec` and `/xlsx`). Nothing new is typed for it:
+
+- Tanker receipts, BMCs-to-other-union tankers and DMR quantity: Milk ACK. Tanker despatch: Transfer to Other Dairy. BMC closing balance: BMC Receipts.
+- Sales by shift: marketing vehicle loads and pouch despatches (entered before noon IST = morning). One crate = 12 L.
+- Stock, curd, butter, SMP and separation: the stock ledger. The silo column is the day-close count, else the book balance; gain / loss is shown only against a count.
+- Not recorded in the app, so blank or 0: tank-wise silo position, waiting tankers, LKY, sachet curd pouch counts, "BMCs to ND/SNR-RCM" lines of the summary.

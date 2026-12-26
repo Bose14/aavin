@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import ExcelJS from 'exceljs';
+import { BULK_LINES, COLS, buildMilkRec, buildMilkRecWorkbook } from '../dist/lib/milkRec.js';
+
+const tanker = (qty, dest = 'ND') => ({ tanker: 'TN1', inv_no: '1', qty, fat: 4.3, snf: 8.1, dest });
+const sale = (l) => ({ pouches: 0, l });
+const zero = { l: 0, fat: 0, snf: 0 };
+const input = (over = {}) => ({
+  date: '2026-12-24', union: 'NAMAKKAL',
+  receipts: [tanker(12774), tanker(19204)], despatch: [tanker(15190, 'SNR')], direct: [tanker(17782, 'SNR')],
+  dmr_qty: 49760, bmc_cb: 55000,
+  bulk: BULK_LINES.map((_, n) => ({ opening: n === 0 ? 1000 : 0, closing: n === 0 ? 500 : 0, counted: null })),
+  packed: { DELITE_500: { opening: 100, closing: 60 } },
+  sales: { DELITE_500: { morning: sale(6036), evening: sale(11825.5) } },
+  account: { DLT: { drawn: 19030, to_curd: 0, returned: 0 }, FCM: { drawn: 0, to_curd: 0, returned: 0 }, STD: { drawn: 0, to_curd: 0, returned: 0 } },
+  used: { curd: 0, khoa: 0, cup_curd: 0 }, curd_kg: 103, butter_kg: 40, smp_kg: 525,
+  separation: { milk: { l: 23500, fat: 4.37, snf: 8.11 }, cream: { l: 2550, fat: 40, snf: 5.07 }, skim: { l: 21654, fat: 0.02, snf: 8.45 } },
+  ...over,
+});
+const v = (r, at) => r.cells[at]?.v;
+
+test('the columns run A to AF', () => {
+  assert.equal(COLS.length, 32);
+  assert.deepEqual([COLS[25], COLS[26], COLS[31]], ['Z', 'AA', 'AF']);
+});
+
+test('summary, sales and separation follow the sheet', () => {
+  const r = buildMilkRec(input());
+  assert.equal(v(r, 'I17'), 31978);
+  assert.equal(v(r, 'B5'), 1050); // silo 1000 + 100 pouches of 500 ml
+  assert.equal(v(r, 'B7'), 33028);
+  assert.equal(v(r, 'B10'), 15190);
+  assert.equal(v(r, 'S6'), 503);
+  assert.equal(v(r, 'T6'), 985);
+  assert.equal(v(r, 'Y6'), 17861.5);
+  assert.equal(v(r, 'B12'), 17861.5);
+  assert.equal(v(r, 'AE30'), 1026.95);
+  assert.equal(v(r, 'AB35'), 704);
+  assert.equal(v(r, 'AE35'), -2.62);
+});
+
+test('gain or loss is shown only against a physical count', () => {
+  assert.equal(v(buildMilkRec(input()), 'E22'), undefined);
+  const counted = input();
+  counted.bulk[0].counted = 600;
+  const r = buildMilkRec(counted);
+  assert.equal(r.counted, true);
+  assert.equal(v(r, 'B22'), 600);
+  assert.equal(v(r, 'E22'), Math.round((v(r, 'B19') + v(r, 'B21') - v(r, 'B7')) * 1000) / 1000);
+});
+
+test('direct despatch and the DMR difference sit at the foot', () => {
+  const r = buildMilkRec(input());
+  const at = Object.keys(r.cells).find((k) => r.cells[k].v === 'DIFF').slice(1);
+  assert.equal(v(r, `D${at}`), 0); // 17782 direct + 31978 received - 49760 on the invoices
+});
+
+test('more than eleven tankers push the lower rows down without overwriting them', () => {
+  const r = buildMilkRec(input({ receipts: Array.from({ length: 14 }, () => tanker(1000)) }));
+  assert.equal(v(r, 'I20'), 14000);
+  assert.equal(v(r, 'F19'), 14);
+  assert.equal(r.cells.B6.f, 'I20');
+  assert.equal(v(r, 'A20'), 'Products - KHOA');
+});
+
+test('the workbook keeps the cells and formulas', async () => {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await buildMilkRecWorkbook(buildMilkRec(input())));
+  const ws = wb.worksheets[0];
+  assert.equal(ws.name, '24-12-2026');
+  assert.equal(ws.getCell('A1').value, 'NAMAKKAL UNION MILK DETAILS & DISPOSAL ACCOUNT');
+  assert.equal(ws.getCell('B7').value.formula, 'B5+B6');
+  assert.equal(ws.getCell('B7').value.result, 33028);
+});
