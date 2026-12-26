@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { queryClient } from '../lib/queryClient';
+import { useReportConfig } from '../lib/useReportConfig';
 import { scale } from '../lib/scale';
 import { useTranslation } from '../context/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
@@ -67,6 +68,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/rs232', labelKey: 'navRs232', fallbackLabel: 'RS232 Connect' },
   { to: '/admin/plant-agent', labelKey: 'navPlantAgent', fallbackLabel: 'Plant Agent' },
   { to: '/admin/norms', labelKey: 'navNorms', fallbackLabel: 'Norms' },
+  { to: '/production/unit-setup', labelKey: 'navUnitSetup', fallbackLabel: 'Unit Setup' },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
   { to: '/admin/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
@@ -140,6 +142,7 @@ const productionNav: NavItem[] = [
     ],
   },
   { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
+  { to: '/production/unit-setup', labelKey: 'navUnitSetup', fallbackLabel: 'Unit Setup' },
   { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
   { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
   { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
@@ -179,12 +182,15 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, []);
 
   const userRole = (profile?.role || '').toLowerCase();
-  const nav = userRole === 'admin' ? adminNav
+  // reports the dairy switched off in Unit Setup leave the production menu
+  const { off: offReports } = useReportConfig(userRole === 'production');
+  const baseNav = userRole === 'admin' ? adminNav
     : userRole === 'gate' ? gateNav
     : userRole === 'qc' ? qcNav
     : userRole === 'unloading' ? unloadingNav
     : userRole === 'production' ? productionNav
     : unitNav;
+  const nav = baseNav.map((item) => (item.children ? { ...item, children: item.children.filter((c) => !offReports.has(c.to)) } : item));
 
   const handleSignOut = async () => {
     await signOut();
