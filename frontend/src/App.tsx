@@ -45,6 +45,7 @@ import MfgSeparation from './pages/production/MfgSeparation';
 import MfgDailyLedger from './pages/production/MfgDailyLedger';
 import MfgDayClose from './pages/production/MfgDayClose';
 import SolidBalance from './pages/production/SolidBalance';
+import AuditReports from './pages/production/AuditReports';
 import StgReport from './pages/production/StgReport';
 import TsReport from './pages/production/TsReport';
 import SolidsSummary from './pages/production/SolidsSummary';
@@ -114,6 +115,7 @@ export default function App() {
             <Route path="/production/dispatch" element={<Navigate to="/production/vehicles" replace />} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/solid-balance" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/solid-balance"><SolidBalance /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/audit" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/audit"><AuditReports /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/stmt" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stmt"><StmtReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/milk-rec" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/milk-rec"><MilkRecReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/stg" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stg"><StgReport /></ReportGate></Layout></ProtectedRoute>} />

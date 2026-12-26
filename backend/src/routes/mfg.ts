@@ -18,6 +18,8 @@ import { getSolids, saveSolidsClosing } from '../lib/solidsStore';
 import { buildSolidsWorkbook } from '../lib/solids';
 import { getRegister, getStatement } from '../lib/productRegisterStore';
 import { buildRegisterSheets, buildStatementWorkbook } from '../lib/productRegister';
+import { getAudit } from '../lib/auditStore';
+import { buildAuditWorkbook } from '../lib/auditReports';
 import { getStg } from '../lib/stgStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
@@ -219,6 +221,16 @@ router.get('/period-statement/xlsx', async (req, res) => {
   try {
     const r = await statementFor(req);
     sendXlsx(res, `Statement_${r.from}_${r.to}`, await buildStatementWorkbook(r.rows, r.from, r.to));
+  } catch (err) { fail(res, req, err); }
+});
+
+// ---- year-end audit abstracts (financial year) ----
+router.get('/audit', async (req, res) => { try { res.json(await getAudit(who(req).unit, Number(req.query.year))); } catch (err) { fail(res, req, err); } });
+router.get('/audit/xlsx', async (req, res) => {
+  try {
+    const a = await getAudit(who(req).unit, Number(req.query.year));
+    const statement = await getStatement(who(req).unit, a.from, a.to);
+    sendXlsx(res, `Audit_${a.from}_${a.to}`, await buildAuditWorkbook(a, statement.rows));
   } catch (err) { fail(res, req, err); }
 });
 
