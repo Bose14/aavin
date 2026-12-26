@@ -9,6 +9,8 @@ import { suggestMix, specificGravity } from '../lib/prepChart';
 import { getDaily, getClose, saveClose, confirmClose, getSolidBalance } from '../lib/mfgCloseStore';
 import { buildSolidBalanceWorkbook } from '../lib/solidBalance';
 import { getStmt } from '../lib/stmtStore';
+import { getMilkRec } from '../lib/milkRecStore';
+import { buildMilkRecWorkbook } from '../lib/milkRec';
 import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { getSolids, saveSolidsClosing } from '../lib/solidsStore';
@@ -203,6 +205,18 @@ router.get('/ts/xlsx', async (req, res) => {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="TS_${r.date}.xlsx"`);
     res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
+
+// ---- milk details & disposal account ----
+const milkRecFor = (req: import('express').Request) => getMilkRec(who(req).unit, String(req.query.date ?? ''));
+router.get('/milk-rec', async (req, res) => { try { res.json(await milkRecFor(req)); } catch (err) { fail(res, req, err); } });
+router.get('/milk-rec/xlsx', async (req, res) => {
+  try {
+    const r = await milkRecFor(req);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="MILK_REC_DIS_${r.date}.xlsx"`);
+    res.send(await buildMilkRecWorkbook(r));
   } catch (err) { fail(res, req, err); }
 });
 

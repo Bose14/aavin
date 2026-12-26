@@ -119,6 +119,7 @@ const productionNav: NavItem[] = [
       { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Daily Ledger' },
       { to: '/production/day-close', labelKey: 'navDayClose', fallbackLabel: 'Day Close' },
       { to: '/production/solid-balance', labelKey: 'navSolidBalance', fallbackLabel: 'Solid Balance' },
+      { to: '/production/milk-rec', labelKey: 'navMilkRec', fallbackLabel: 'Milk Disposal Account' },
       { to: '/production/stmt', labelKey: 'navStmt', fallbackLabel: 'STMT Report' },
       { to: '/production/stg', labelKey: 'navStg', fallbackLabel: 'STG Report' },
       { to: '/production/ts', labelKey: 'navTs', fallbackLabel: 'TS Report' },

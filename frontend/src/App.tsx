@@ -49,6 +49,7 @@ import StgReport from './pages/production/StgReport';
 import TsReport from './pages/production/TsReport';
 import SolidsSummary from './pages/production/SolidsSummary';
 import StmtReport from './pages/production/StmtReport';
+import MilkRecReport from './pages/production/MilkRecReport';
 import MfgStock from './pages/production/MfgStock';
 import ProductionProducts from './pages/production/ProductionProducts';
 import ProductionChain from './pages/production/ProductionChain';
@@ -112,6 +113,7 @@ export default function App() {
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/solid-balance" element={<ProtectedRoute role="production"><Layout><SolidBalance /></Layout></ProtectedRoute>} />
             <Route path="/production/stmt" element={<ProtectedRoute role="production"><Layout><StmtReport /></Layout></ProtectedRoute>} />
+            <Route path="/production/milk-rec" element={<ProtectedRoute role="production"><Layout><MilkRecReport /></Layout></ProtectedRoute>} />
             <Route path="/production/stg" element={<ProtectedRoute role="production"><Layout><StgReport /></Layout></ProtectedRoute>} />
             <Route path="/production/ts" element={<ProtectedRoute role="production"><Layout><TsReport /></Layout></ProtectedRoute>} />
             <Route path="/production/solids" element={<ProtectedRoute role="production"><Layout><SolidsSummary /></Layout></ProtectedRoute>} />
