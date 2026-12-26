@@ -16,6 +16,8 @@ import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { getSolids, saveSolidsClosing } from '../lib/solidsStore';
 import { buildSolidsWorkbook } from '../lib/solids';
+import { getRegister, getStatement } from '../lib/productRegisterStore';
+import { buildRegisterSheets, buildStatementWorkbook } from '../lib/productRegister';
 import { getStg } from '../lib/stgStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
@@ -166,6 +168,29 @@ router.get('/solid-balance/xlsx', async (req, res) => {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="Solid_Balance_${r.date}.xlsx"`);
     res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
+
+// ---- product register and period statement (read the stock ledger only) ----
+const registerFor = (req: import('express').Request) => getRegister(who(req).unit, Number(req.query.product_id ?? 0), String(req.query.from ?? ''), String(req.query.to ?? ''));
+const statementFor = (req: import('express').Request) => getStatement(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''));
+const sendXlsx = (res: import('express').Response, name: string, buf: Buffer) => {
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}.xlsx"`);
+  res.send(buf);
+};
+router.get('/product-register', async (req, res) => { try { res.json(await registerFor(req)); } catch (err) { fail(res, req, err); } });
+router.get('/product-register/xlsx', async (req, res) => {
+  try {
+    const r = await registerFor(req);
+    sendXlsx(res, `Register_${r.product.code}_${r.from}_${r.to}`, await buildRegisterSheets(r.product.name, r, r.from, r.to));
+  } catch (err) { fail(res, req, err); }
+});
+router.get('/period-statement', async (req, res) => { try { res.json(await statementFor(req)); } catch (err) { fail(res, req, err); } });
+router.get('/period-statement/xlsx', async (req, res) => {
+  try {
+    const r = await statementFor(req);
+    sendXlsx(res, `Statement_${r.from}_${r.to}`, await buildStatementWorkbook(r.rows, r.from, r.to));
   } catch (err) { fail(res, req, err); }
 });
 
