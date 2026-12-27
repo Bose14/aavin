@@ -6,6 +6,7 @@
  * total, a different SMP fat on the STD row) the right figure is used. The sheet's fixed 0.05 / 8 for the skim closing
  * balance is not used either: it shows a loss that did not happen, so the day's average stays. Pure functions; figures come from `stgStore.ts`.
  */
+import { isShort, redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { ddmmyyyy } from './common';
 import { DEFAULT_NORMS, type StgNorms } from './normDefs';
@@ -260,6 +261,9 @@ export async function buildStgWorkbook(sections: StgSection[], date: string, uni
       const side = (x?: StgLine) => (x ? [x.label, ...KEYS.map((k) => x[k])] : Array(8).fill(null));
       const row = ws.addRow([...side(s.receipts[n]), null, ...side(s.disposals[n])]);
       FORMATS.forEach((f, c) => { row.getCell(2 + c).numFmt = f; row.getCell(11 + c).numFmt = f; });
+      for (const [x, first] of [[s.receipts[n], 2], [s.disposals[n], 11]] as const) {
+        if (x?.label.startsWith('Loss/Gain')) KEYS.forEach((k, c) => { if (isShort(x[k])) redFont(row.getCell(first + c)); });
+      }
       rows.push(row.number);
     }
     for (const n of rows) for (let c = 1; c <= 17; c += 1) if (c !== 9) ws.getRow(n).getCell(c).border = { top: thin, bottom: thin, left: thin, right: thin };

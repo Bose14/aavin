@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
-import { ErrorBanner } from '../../components/UiPrimitives';
+import { ErrorBanner, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -18,9 +18,11 @@ export interface DaySheet { title: string; subtitle: string; endpoint: string; f
 // whole numbers stay whole; other figures show up to three decimals (specific gravity keeps four)
 const show = (v: Cell) => (typeof v !== 'number' ? v ?? '' : formatNumber(v, Number.isInteger(v) ? 0 : v > 0.9 && v < 1.5 ? 4 : 3));
 
+const isLossRow = (cells: unknown[]) => String(cells[0]).startsWith('Fat loss');
+
 const columns = (heads: string[]): DataColumn<Line>[] => heads.map((header, c) => ({
   key: `c${c}`, header, align: c === 0 ? 'left' : 'right',
-  render: (r) => (r.bold ? <strong>{show(r.cells[c])}</strong> : show(r.cells[c])),
+  render: (r) => <Loss on={c > 0 && isLossRow(r.cells)}>{r.bold ? <strong>{show(r.cells[c])}</strong> : show(r.cells[c])}</Loss>,
 }));
 
 /** A day sheet made of several small tables. The preparation chart and separation ACT pages differ only by config. */
@@ -44,6 +46,7 @@ function DaySheetPage({ sheet }: { sheet: DaySheet }) {
     if (!rep?.blocks.length) return;
     const [first, ...rest] = rep.blocks.map((b) => ({ title: b.title, headers: b.heads, rows: b.rows.map((r) => r.cells.map(show)) }));
     downloadTableAsPdf({
+      isRed: (row, c) => c > 0 && isLossRow(row),
       title: `${rep.title} ${formatDateDDMMYYYY(date)}`,
       heading: [rep.union_name, `${rep.title} - ${formatDateDDMMYYYY(date)}`, first.title],
       headers: first.headers,

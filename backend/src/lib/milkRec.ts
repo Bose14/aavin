@@ -3,6 +3,7 @@
  * Tank-wise stock, waiting tankers and curd pouches are typed for the report (`milkRecEntries.ts`). Pure functions;
  * the day's figures come from `milkRecStore.ts`.
  */
+import { isShort, redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { num, r2, r3 } from './common';
 import { DEFAULT_NORMS } from './normDefs';
@@ -97,7 +98,7 @@ export interface MilkRecInput {
 }
 
 export type CellValue = string | number | null;
-export interface Cell { v: CellValue; f?: string; bold?: boolean }
+export interface Cell { v: CellValue; f?: string; bold?: boolean; red?: boolean }
 /** A part of the sheet shown as its own table on screen: the rows and columns it covers. */
 export interface Block { title: string; from: number; to: number; cols: string[] }
 export interface MilkRec { title: string; date: string; rows: number; cells: Record<string, Cell>; blocks: Block[]; counted: boolean }
@@ -311,6 +312,7 @@ export function buildMilkRec(i: MilkRecInput): MilkRec {
   set(`E${sTop}`, r3(disposals + stockTotal), `B${at(19)}+B${sTop}`);
   // gain or loss means something only against a physical count
   if (counted) set(`E${first}`, r3(disposals + stockTotal - opening - received), `E${sTop}-E7`, true);
+  if (counted && isShort(cells[`E${first}`].v)) cells[`E${first}`].red = true;
 
   // ---- separation account ----
   const sep = i.separation;
@@ -331,6 +333,7 @@ export function buildMilkRec(i: MilkRecInput): MilkRec {
   for (const col of ['AB', 'AE', 'AF']) sum(`${col}${out}`, col, sRow + 4, sRow + 5, [Number(cells[`${col}${sRow + 4}`].v), Number(cells[`${col}${sRow + 5}`].v)]);
   set(`AA${out + 1}`, 'Separation Diff / Loss', undefined, true);
   for (const col of ['AB', 'AE', 'AF']) set(`${col}${out + 1}`, r3(Number(cells[`${col}${out}`].v) - Number(cells[`${col}${sRow + 2}`].v)), `${col}${out}-${col}${sRow + 2}`, true);
+  for (const col of ['AB', 'AE', 'AF']) if (isShort(cells[`${col}${out + 1}`].v)) cells[`${col}${out + 1}`].red = true;
 
   // ---- closing balances, direct despatch and the DMR difference ----
   const foot = last + 4;
@@ -384,6 +387,7 @@ export async function buildMilkRecWorkbook(r: MilkRec): Promise<Buffer> {
     cell.value = c.f ? { formula: c.f, result: c.v ?? 0 } : c.v;
     cell.font = { name: 'Calibri', size: at === 'A1' ? 16 : 10, bold: !!c.bold };
     if (typeof c.v === 'number' && !Number.isInteger(c.v)) cell.numFmt = '0.00';
+    if (c.red) redFont(cell);
   }
   for (const m of MERGES) ws.mergeCells(m);
   for (const a of ['A1', 'A4', 'F4', 'N4', 'R4', 'AA4']) ws.getCell(a).alignment = { horizontal: 'center' };

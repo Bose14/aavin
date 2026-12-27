@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso, triggerBlobDownload, formatNumber as n } from '../../lib/format';
-import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
+import { getLocalTodayIso, triggerBlobDownload, formatNumber as n, isShort } from '../../lib/format';
+import { ErrorBanner, StatusBadge, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -62,7 +62,7 @@ export default function SolidBalance() {
       {side('Disposal', rep?.disposals, rep?.disposal_total, false)}
       {rep && (
         <div className="card" style={{ padding: 12, marginTop: 16 }}>
-          <strong>Loss / gain:</strong> fat {n(rep.loss_fat, 2)} KG ({n(rep.loss_fat_pct, 2)}%), SNF {n(rep.loss_snf, 2)} KG ({n(rep.loss_snf_pct, 2)}%).
+          <strong>Loss / gain:</strong> fat <Loss on={isShort(rep.loss_fat)}>{n(rep.loss_fat, 2)} KG ({n(rep.loss_fat_pct, 2)}%)</Loss>, SNF <Loss on={isShort(rep.loss_snf)}>{n(rep.loss_snf, 2)} KG ({n(rep.loss_snf_pct, 2)}%)</Loss>.
           {' '}CMPDD loss norm: {n(rep.norm_pct, 2)}%.
         </div>
       )}
