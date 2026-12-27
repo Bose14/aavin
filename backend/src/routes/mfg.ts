@@ -256,7 +256,7 @@ router.put('/process/capacity', async (req, res) => {
 });
 router.post('/process/party', async (req, res) => { try { const w = who(req); res.status(201).json(await addPartyEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/process/party/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelPartyEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
-// daily registers: consumables, curd crates and vehicle penalty, attendance
+// daily registers: consumables, curd crates and vehicle penalty
 router.get('/registers/:kind', async (req, res) => {
   try { res.json(await getRegisterPage(who(req).unit, req.params.kind, String(req.query.from ?? ''), String(req.query.to ?? ''))); } catch (err) { fail(res, req, err); }
 });

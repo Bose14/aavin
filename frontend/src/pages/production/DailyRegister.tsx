@@ -9,7 +9,7 @@ import type { DataColumn } from '../../components/DataTable';
 import { Field, FormBar, GridCard } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
 
-interface FieldDef { key: string; label: string; type: 'text' | 'number' | 'choice'; required?: boolean; options?: string[] }
+interface FieldDef { key: string; label: string; type: 'text' | 'number'; required?: boolean }
 type Values = Record<string, string | number>;
 interface Entry { id: number; entry_date: string; name: string; data: Values; cancelled: boolean; created_by_name: string | null }
 interface Register {
@@ -21,10 +21,9 @@ type Line = Record<string, string>;
 const SUBTITLES: Record<string, string> = {
   consumables: 'Films, pouches, acids and other items used each day. A record only: it does not change stock.',
   crates: 'Curd crates sent and returned by each market vehicle, with the penalty amount.',
-  attendance: 'Who came, who was absent and who was on leave.',
 };
 /** What is carried from a name's last entry into a new line; figures of the day are typed afresh. */
-const CARRIED = ['unit', 'route', 'designation'];
+const CARRIED = ['unit', 'route'];
 
 /** One page for the daily registers: the fields come from the server. */
 function RegisterPage({ kind }: { kind: string }) {
@@ -44,7 +43,7 @@ function RegisterPage({ kind }: { kind: string }) {
   }, [kind, from, to]);
   useEffect(() => { void load(); }, [load]);
 
-  // attendance and consumables start with the names used before and not yet entered for the date; crates with one blank line
+  // consumables start with the names used before and not yet entered for the date; crates with one blank line
   const done = new Set((data?.entries ?? []).filter((e) => !e.cancelled && e.entry_date === date).map((e) => e.name.toLowerCase()));
   const starting = (): Line[] => {
     const known = kind === 'crates' ? [] : (data?.known ?? []).filter((k) => !done.has(k.name.toLowerCase()))
@@ -104,12 +103,7 @@ function RegisterPage({ kind }: { kind: string }) {
                     <td className="l"><input className="cell-input" list="register-names" value={row.name} aria-label={`${data.name} ${i + 1}`} onChange={(e) => change(i, 'name', e.target.value)} /></td>
                     {data.fields.map((f) => (
                       <td key={f.key}>
-                        {f.type === 'choice' ? (
-                          <select className="cell-input" value={row[f.key] ?? ''} aria-label={`${f.label} ${i + 1}`} onChange={(e) => change(i, f.key, e.target.value)}>
-                            <option value="">-</option>
-                            {f.options!.map((o) => <option key={o} value={o}>{o}</option>)}
-                          </select>
-                        ) : <input className="cell-input" inputMode={f.type === 'number' ? 'decimal' : undefined} value={row[f.key] ?? ''} aria-label={`${f.label} ${i + 1}`} onChange={(e) => change(i, f.key, e.target.value)} />}
+                        <input className="cell-input" inputMode={f.type === 'number' ? 'decimal' : undefined} value={row[f.key] ?? ''} aria-label={`${f.label} ${i + 1}`} onChange={(e) => change(i, f.key, e.target.value)} />
                       </td>
                     ))}
                     <td><button type="button" className="btn" onClick={() => setLines(rows.filter((_, x) => x !== i))}>Remove</button></td>
