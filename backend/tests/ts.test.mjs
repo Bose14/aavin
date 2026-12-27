@@ -30,23 +30,33 @@ const rows = buildTs(buildStg(input), 0.5);
 const pick = (half, label, nth = 0) => rows.map((r) => r[half]).filter((x) => x.label === label)[nth];
 const near = (actual, expected, what, within = 0.5) => assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual} != ${expected}`);
 
-test('TS totals and loss/gain match the sheet of 01-09-2026', () => {
+// the sheet left the curd lines empty: its totals are matched without them
+const curd = buildStg(input).find((s) => s.key === 'curd').disposals[0];
+
+test('TS totals and loss/gain match the sheet of 01-09-2026, plus the curd the sheet left out', () => {
   near(pick('left', 'G.TOTAL').l, 377634.5, 'arrival litres');
   near(pick('left', 'G.TOTAL').kg_fat, 14646.666, 'arrival fat');
   // the STG now takes SMP at 96.15 SNF (format of 01-05-2026), not the 96.21 of this older sheet
   near(pick('left', 'G.TOTAL').kg_snf, 34192.798, 'arrival SNF', 2);
-  near(pick('right', 'G.TOTAL').l, 376812.5, 'disposal litres');
-  near(pick('right', 'G.TOTAL').kg_fat, 14625.166, 'disposal fat');
-  near(pick('right', 'G.TOTAL').kg_snf, 34203.893, 'disposal SNF', 2);
-  near(pick('right', 'LOSS/GAIN').kg_fat, -21.5, 'loss fat');
-  near(pick('right', 'LOSS/GAIN').kg_snf, 11.095, 'loss SNF');
+  near(pick('right', 'G.TOTAL').l, 376812.5 + curd.l, 'disposal litres');
+  near(pick('right', 'G.TOTAL').kg_fat, 14625.166 + curd.kg_fat, 'disposal fat');
+  near(pick('right', 'G.TOTAL').kg_snf, 34203.893 + curd.kg_snf, 'disposal SNF', 2);
+  near(pick('right', 'LOSS/GAIN').kg_fat, -21.5 + curd.kg_fat, 'loss fat');
+  near(pick('right', 'LOSS/GAIN').kg_snf, 11.095 + curd.kg_snf, 'loss SNF', 2);
 });
 
-test('TS keeps the sheet lines: despatch, sales and empty curd lines', () => {
+test('TS keeps the sheet lines: despatch and sales', () => {
   near(pick('right', 'SNR-RCM').l, 19844, 'SNR', 0.001);
   near(pick('right', 'DLT MILK').kg, 19544.845, 'Delite sales kg', 0.01);
-  assert.equal(pick('right', 'DT.MILK(POUCH CURD)').l, 0);
   assert.equal(pick('left', 'RECEIPTS').kind, 'head');
+});
+
+test('TS curd lines: cup curd apart, pouch curd the rest, together the STG curd block', () => {
+  near(pick('right', 'DT.MILK(POUCH CURD)').kg_snf, curd.kg_snf, 'all pouch', 0.001);
+  const split = buildTs(buildStg(input), 0.5, undefined, { l: 100, kg: 103, kg_fat: 2, kg_snf: 9 });
+  const at = (label) => split.map((r) => r.right).find((x) => x.label === label);
+  near(at('DT.MILK (CUP CURD)').l, 100, 'cup', 0.001);
+  near(at('DT.MILK(POUCH CURD)').kg_fat + at('DT.MILK (CUP CURD)').kg_fat, curd.kg_fat, 'both', 0.001);
 });
 
 test('STG: SET CURD block is kept (nil), and whole milk used straight in curd leaves the whole milk block', () => {
