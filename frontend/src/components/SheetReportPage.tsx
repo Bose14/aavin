@@ -13,11 +13,15 @@ import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, currentPeriod, periodRange, 
 import type { PeriodKey } from '../lib/reportPeriods';
 import { useTranslation } from '../context/LanguageContext';
 
+const BY = [['date', 'Date', 'தேதி'], ['month', 'Month', 'மாதம்'], ['year', 'Year', 'ஆண்டு']] as const;
+
 /** A column of numbers read from the row by key, shown with a fixed number of decimals. */
 export type NumKey<R> = [key: Extract<keyof R, string>, decimals: number];
 
 export interface SheetReportConfig<R extends { name: string }> {
   title: { en: string; ta: string };
+  /** No 1-10 / 11-20 / full month buttons: the person picks dates, a month or a year. */
+  customOnly?: boolean;
   subtitle: { en: string; ta: string };
   /** GET endpoint returning { rows, total } for ?from&to. */
   endpoint: string;
@@ -56,15 +60,17 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
   const [period, setPeriod] = useState<PeriodKey>(currentPeriod(today));
   const [customFrom, setCustomFrom] = useState(`${today.slice(0, 7)}-01`);
   const [customTo, setCustomTo] = useState(today);
+  const [by, setBy] = useState<'date' | 'month' | 'year'>('month');
+  const [year, setYear] = useState(() => today.slice(0, 4));
   const [report, setReport] = useState<SheetData<R> | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
-  const range = useMemo(
-    () => (period === 'custom' ? { from: customFrom, to: customTo } : periodRange(month, period)),
-    [period, month, customFrom, customTo],
-  );
+  const range = useMemo(() => {
+    if (cfg.customOnly) return by === 'date' ? { from: customFrom, to: customTo } : periodRange(by === 'month' ? month : `${year}-01`, by);
+    return period === 'custom' ? { from: customFrom, to: customTo } : periodRange(month, period);
+  }, [cfg.customOnly, by, year, period, month, customFrom, customTo]);
   const span = spanDays(range.from, range.to);
   const invalid = !range.from || !range.to || range.from > range.to;
   const tooLongToView = !invalid && span > MAX_VIEW_DAYS;
@@ -127,24 +133,42 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
   const notice = report ? cfg.notice?.(report.total) : null;
   const t = (x: { en: string; ta: string }) => (ta ? x.ta : x.en);
   const hasRows = !loading && report && report.rows.length > 0;
+  const dates = (
+    <>
+      <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} className="rf-input" aria-label={ta ? 'தொடக்கம்' : 'From'} />
+      <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} className="rf-input" aria-label={ta ? 'முடிவு' : 'To'} />
+    </>
+  );
 
   return (
     <Page>
       <PageHeader title={t(cfg.title)} subtitle={t(cfg.subtitle)} />
 
       <div className="rf-bar">
-        <label className="rf-field">
-          {ta ? 'மாதம்' : 'Month'}
-          <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rf-input" />
-        </label>
-        {PERIODS.map((p) => (
-          <button key={p.key} type="button" className={`rp-chip${period === p.key ? ' active' : ''}`} onClick={() => setPeriod(p.key)}>{p.label}</button>
-        ))}
-        <button type="button" className={`rp-chip${period === 'custom' ? ' active' : ''}`} onClick={() => setPeriod('custom')}>{ta ? 'தேதி தேர்வு' : 'Custom'}</button>
-        {period === 'custom' && (
+        {cfg.customOnly ? (
           <>
-            <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} className="rf-input" aria-label={ta ? 'தொடக்கம்' : 'From'} />
-            <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} className="rf-input" aria-label={ta ? 'முடிவு' : 'To'} />
+            {BY.map(([key, en, tamil]) => (
+              <button key={key} type="button" className={`rp-chip${by === key ? ' active' : ''}`} onClick={() => setBy(key)}>{ta ? tamil : en}</button>
+            ))}
+            {by === 'date' && dates}
+            {by === 'month' && <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rf-input" aria-label={ta ? 'மாதம்' : 'Month'} />}
+            {by === 'year' && (
+              <select value={year} onChange={(e) => setYear(e.target.value)} className="rf-input" aria-label={ta ? 'ஆண்டு' : 'Year'}>
+                {Array.from({ length: 6 }, (_, n) => String(Number(today.slice(0, 4)) - n)).map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="rf-field">
+              {ta ? 'மாதம்' : 'Month'}
+              <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rf-input" />
+            </label>
+            {PERIODS.map((p) => (
+              <button key={p.key} type="button" className={`rp-chip${period === p.key ? ' active' : ''}`} onClick={() => setPeriod(p.key)}>{p.label}</button>
+            ))}
+            <button type="button" className={`rp-chip${period === 'custom' ? ' active' : ''}`} onClick={() => setPeriod('custom')}>{ta ? 'தேதி தேர்வு' : 'Custom'}</button>
+            {period === 'custom' && dates}
           </>
         )}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
@@ -157,7 +181,7 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
         </div>
       </div>
       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
-        {ta ? 'பதிவிறக்கங்கள் 1 ஆண்டு வரை இருக்கலாம். கீழே உள்ள அட்டவணை 31 நாட்கள் வரை காண்பிக்கும்.' : 'Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).'}
+        {ta ? 'பதிவிறக்கங்கள் 1 ஆண்டு வரை இருக்கலாம். கீழே உள்ள அட்டவணை 31 நாட்கள் வரை காண்பிக்கும்.' : 'Downloads can cover up to a year. The table below shows up to 31 days (not shown for a whole year).'}
       </p>
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
