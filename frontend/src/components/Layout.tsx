@@ -122,9 +122,22 @@ const productionNav: NavItem[] = [
     ],
   },
   {
+    to: '/production/vehicles',
+    labelKey: 'navRegVehicles',
+    fallbackLabel: '2. Marketing Vehicle Entry',
+    children: [
+      { to: '/production/vehicles/entry', labelKey: 'navVehicleEntry', fallbackLabel: 'Vehicle Entry' },
+      { to: '/production/vehicles/weighment', labelKey: 'navVehicleWeighment', fallbackLabel: 'Weighment (Tare / Gross)' },
+      { to: '/production/vehicles/loading', labelKey: 'navVehicleLoading', fallbackLabel: 'Loading / Receiving' },
+      { to: '/production/vehicles/out', labelKey: 'navVehicleOut', fallbackLabel: 'Vehicle Out' },
+      { to: '/production/vehicles', labelKey: 'navVehicleRecords', fallbackLabel: 'All Vehicle Trips' },
+      { to: '/production/vehicles/report', labelKey: 'navVehicleReport', fallbackLabel: 'Vehicle Weighment Report' },
+    ],
+  },
+  {
     to: 'register:batch',
     labelKey: 'navRegBatch',
-    fallbackLabel: '2. Batch Preparation Chart',
+    fallbackLabel: '3. Batch Preparation Chart',
     children: [
       { to: '/production/chain', labelKey: 'navProductionChain', fallbackLabel: 'Production Chain' },
       { to: '/production/separation', labelKey: 'navSeparation', fallbackLabel: 'Separation' },
@@ -135,7 +148,7 @@ const productionNav: NavItem[] = [
   {
     to: 'register:reports',
     labelKey: 'navRegReports',
-    fallbackLabel: '3. Reports',
+    fallbackLabel: '4. Reports',
     children: [
       { to: '/production/stmt', labelKey: 'navStmt', fallbackLabel: 'STMT Report' },
       { to: '/production/stg', labelKey: 'navStg', fallbackLabel: 'STG Report' },
@@ -150,7 +163,7 @@ const productionNav: NavItem[] = [
   {
     to: 'register:stock',
     labelKey: 'navRegStock',
-    fallbackLabel: '4. Stock Statement',
+    fallbackLabel: '5. Stock Statement',
     children: [
       { to: '/production/stock-statement/bulk', labelKey: 'navSecBulk', fallbackLabel: 'Bulk Milk Sale' },
       { to: '/production/stock-statement/sachet', labelKey: 'navSecSachet', fallbackLabel: 'Sachet Sale' },
@@ -167,7 +180,7 @@ const productionNav: NavItem[] = [
   {
     to: 'register:products',
     labelKey: 'navRegProducts',
-    fallbackLabel: '5. Products Stock Statement',
+    fallbackLabel: '6. Products Stock Statement',
     children: [
       { to: '/production/product-statement/curd', labelKey: 'navSecCurd', fallbackLabel: 'Curd Production and Sale' },
       { to: '/production/product-statement/cup_curd', labelKey: 'navSecCupCurd', fallbackLabel: 'Cup Curd Production and Sale' },
@@ -180,24 +193,10 @@ const productionNav: NavItem[] = [
       { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
     ],
   },
-  { to: '/production/registers/consumables', labelKey: 'navRegConsumables', fallbackLabel: '6. Daily Consumables' },
-  { to: '/production/unit-setup', labelKey: 'navRegNorms', fallbackLabel: '7. Loss Norms & Unit Setup' },
-  { to: '/production/registers/crates', labelKey: 'navRegCrates', fallbackLabel: '8. Curd Crate Account & Penalty' },
-  { to: '/production/audit', labelKey: 'navRegFinalAudit', fallbackLabel: '9. Final Audit Report' },
-  { to: '/production/registers/attendance', labelKey: 'navRegAttendance', fallbackLabel: '10. Employee Attendance' },
-  {
-    to: '/production/vehicles',
-    labelKey: 'navVehicleTrips',
-    fallbackLabel: 'Marketing Vehicle Entry',
-    children: [
-      { to: '/production/vehicles/entry', labelKey: 'navVehicleEntry', fallbackLabel: 'Vehicle Entry' },
-      { to: '/production/vehicles/weighment', labelKey: 'navVehicleWeighment', fallbackLabel: 'Weighment (Tare / Gross)' },
-      { to: '/production/vehicles/loading', labelKey: 'navVehicleLoading', fallbackLabel: 'Loading / Receiving' },
-      { to: '/production/vehicles/out', labelKey: 'navVehicleOut', fallbackLabel: 'Vehicle Out' },
-      { to: '/production/vehicles', labelKey: 'navVehicleRecords', fallbackLabel: 'All Vehicle Trips' },
-      { to: '/production/vehicles/report', labelKey: 'navVehicleReport', fallbackLabel: 'Vehicle Weighment Report' },
-    ],
-  },
+  { to: '/production/registers/consumables', labelKey: 'navRegConsumables', fallbackLabel: '7. Daily Consumables' },
+  { to: '/production/unit-setup', labelKey: 'navRegNorms', fallbackLabel: '8. Loss Norms & Unit Setup' },
+  { to: '/production/registers/crates', labelKey: 'navRegCrates', fallbackLabel: '9. Curd Crate Account & Penalty' },
+  { to: '/production/audit', labelKey: 'navRegFinalAudit', fallbackLabel: '10. Final Audit Report' },
 ];
 
 const unloadingNav: NavItem[] = [

@@ -1,11 +1,9 @@
-/** The daily registers: consumables used, curd crates with the vehicle penalty, and attendance. Records only, no stock movement. */
+/** The daily registers: consumables used, curd crates with the vehicle penalty. Records only, no stock movement. */
 import ExcelJS from 'exceljs';
 import { ddmmyyyy, r3 } from './common';
 
-interface Field { key: string; label: string; type: 'text' | 'number' | 'choice'; required?: boolean; options?: string[]; total?: boolean }
+interface Field { key: string; label: string; type: 'text' | 'number'; required?: boolean; total?: boolean }
 export interface RegisterDef { title: string; name: string; fields: Field[] }
-
-export const ATTENDANCE_STATUS = ['Present', 'Absent', 'Half day', 'Leave', 'Weekly off'];
 
 export const REGISTERS = {
   consumables: {
@@ -22,13 +20,6 @@ export const REGISTERS = {
       { key: 'returned', label: 'Crates returned', type: 'number', required: true, total: true },
       { key: 'penalty', label: 'Penalty (Rs)', type: 'number', total: true },
       { key: 'remarks', label: 'Reason / remarks', type: 'text' },
-    ],
-  },
-  attendance: {
-    title: 'Employee Attendance', name: 'Employee', fields: [
-      { key: 'designation', label: 'Designation', type: 'text' },
-      { key: 'status', label: 'Status', type: 'choice', required: true, options: ATTENDANCE_STATUS },
-      { key: 'remarks', label: 'Leave type / remarks', type: 'text' },
     ],
   },
 } satisfies Record<string, RegisterDef>;
@@ -60,8 +51,7 @@ export function readRows(kind: RegisterKey, rows: unknown[]): { errors: string[]
         const n = Number(v);
         if (!(n >= 0 && n < 1e9)) errors.push(`${where}: ${f.label} must be a number, 0 or more.`);
         else data[f.key] = r3(n);
-      } else if (f.type === 'choice' && !f.options!.includes(v)) errors.push(`${where}: choose the ${f.label.toLowerCase()}.`);
-      else data[f.key] = v.slice(0, 200);
+      } else data[f.key] = v.slice(0, 200);
     }
     out.push({ name, data });
   });
@@ -72,7 +62,7 @@ export function readRows(kind: RegisterKey, rows: unknown[]): { errors: string[]
 export interface Saved { entry_date: string; name: string; data: Record<string, string | number>; cancelled: boolean }
 export type SummaryRow = Record<string, string | number>;
 
-/** Per item, vehicle or person for the period. Cancelled lines are left out. */
+/** Per item or vehicle for the period. Cancelled lines are left out. */
 export function summarise(kind: RegisterKey, entries: Saved[]): SummaryRow[] {
   const by = new Map<string, SummaryRow>();
   for (const e of entries) {
@@ -87,7 +77,6 @@ export function summarise(kind: RegisterKey, entries: Saved[]): SummaryRow[] {
       for (const k of ['sent', 'returned', 'penalty']) add(k, Number(e.data[k] ?? 0));
       row.pending = r3(Number(row.sent) - Number(row.returned));
     }
-    if (kind === 'attendance') for (const s of ATTENDANCE_STATUS) add(s, e.data.status === s ? 1 : 0);
     by.set(key, row);
   }
   return [...by.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -96,8 +85,7 @@ export function summarise(kind: RegisterKey, entries: Saved[]): SummaryRow[] {
 export function summaryColumns(kind: RegisterKey): Array<[string, string]> {
   const name: [string, string] = ['name', REGISTERS[kind].name];
   if (kind === 'consumables') return [name, ['unit', 'Unit'], ['days', 'Days'], ['qty', 'Total used']];
-  if (kind === 'crates') return [name, ['days', 'Entries'], ['sent', 'Crates sent'], ['returned', 'Crates returned'], ['pending', 'Not returned'], ['penalty', 'Penalty (Rs)']];
-  return [name, ['days', 'Days'], ...ATTENDANCE_STATUS.map((s): [string, string] => [s, s])];
+  return [name, ['days', 'Entries'], ['sent', 'Crates sent'], ['returned', 'Crates returned'], ['pending', 'Not returned'], ['penalty', 'Penalty (Rs)']];
 }
 
 export async function buildRegisterWorkbook(kind: RegisterKey, entries: Saved[]): Promise<Buffer> {
