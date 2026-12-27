@@ -12,24 +12,22 @@ export const STMT_COLUMNS = [
   { key: 'delite', label: 'DLT.Milk', codes: ['DELITE'] },
   { key: 'fcm', label: 'FC. Milk', codes: ['FCM'] },
   { key: 'std', label: 'STD.Milk', codes: ['STD'] },
-  { key: 'pouch', label: 'DT.Milk(POUCH)', codes: ['SACHET_CURD'] },
-  { key: 'cup', label: 'DT.Milk(CUP)', codes: ['TONED_MILK'] },
-  { key: 'skim', label: 'SKIM. Milk', codes: ['SKIM_MILK'] },
-  { key: 'cream', label: 'CREAM', codes: ['CREAM'] },
-  { key: 'butter', label: 'BUTTER', codes: ['BUTTER', 'BUTTER_RECON'] },
-  { key: 'oil', label: 'BUTTER- Oil', codes: ['BUTTER_OIL'] },
-  { key: 'bm', label: 'BUTTER. Milk', codes: ['BUTTER_MILK'] },
-  { key: 'rcon', label: 'R.Con.Milk', codes: ['RSM'] },
+  { key: 'curd', label: 'CURD MILK', codes: ['SACHET_CURD'] },
+  { key: 'dtm', label: 'DTM', codes: ['TONED_MILK'] },
+  { key: 'skim', label: 'Skim Milk', codes: ['SKIM_MILK'] },
+  { key: 'cream', label: 'Cream', codes: ['CREAM'] },
+  { key: 'bm', label: 'Butter Milk', codes: ['BUTTER_MILK'] },
+  { key: 'rcon', label: 'R.Con', codes: ['RSM'] },
   { key: 'smp', label: 'SMP', codes: ['SMP'] },
   { key: 'water', label: 'Water', codes: ['WATER'] },
 ];
 
-export const RECEIPT_ROWS = ['Receipts:BMCs', 'Re-Processing', 'Prepac RTN', 'Lab Sample RTN', 'Cream', 'Water Flushing', 'Rince Milk', 'Other Union'];
-export const DISPOSAL_ROWS = ['To Other Union', 'To DLT Milk', 'To FC Milk', 'To STD Milk', 'To R.CON Milk', 'To Separation', 'To HMST', 'To MKT', 'To Convension', 'To Khoa', 'DT.Milk(POUCH)', 'DT.Milk(CUP)', 'To Lab Sampling'];
+export const RECEIPT_ROWS = ['Receipts:', 'Re-Processing', 'Butter Milk', 'Prepac RTN', 'Lab RTN/Lab Sample', 'Cream', 'Water Flushing', 'Rince Milk', 'Others'];
+export const DISPOSAL_ROWS = ['To other Dairies', 'To DLT Milk', 'To FC Milk', 'To STD Milk', 'To R.CON Milk', 'To Separation', 'To HMST', 'To MKT', 'To Convension', 'To Khoa', 'To Curd', 'To CUP Curd', 'To Lab Sampling'];
 
 /** The product a batch made -> the disposal row of what it took. Anything else is a conversion. */
 const BATCH_ROW: Record<string, string> = {
-  DELITE: 'To DLT Milk', FCM: 'To FC Milk', STD: 'To STD Milk', RSM: 'To R.CON Milk', SACHET_CURD: 'DT.Milk(POUCH)', TONED_MILK: 'DT.Milk(CUP)',
+  DELITE: 'To DLT Milk', FCM: 'To FC Milk', STD: 'To STD Milk', RSM: 'To R.CON Milk', SACHET_CURD: 'To Curd', TONED_MILK: 'To CUP Curd',
 };
 
 /** One movement of the day: signed quantity in the product's own unit. `made` is the batch product for an issue. */
@@ -44,16 +42,16 @@ export interface Stmt { rows: StmtRow[]; separation: Array<[string, number | nul
 
 function rowOf(m: StmtMove): string {
   if (m.type === 'ISSUE_TO_PRODUCTION') return BATCH_ROW[m.made ?? ''] ?? 'To Convension';
-  if (m.type === 'RECEIPT') return ['SMP', 'BUTTER', 'BUTTER_RECON', 'BUTTER_OIL'].includes(m.code) ? 'Receipts:BMCs' : 'Other Union';
-  if (m.type.startsWith('DESPATCH_') || m.type === 'DAIRY_TRANSFER') return 'To Other Union';
+  if (m.type === 'RECEIPT') return ['SMP', 'BUTTER', 'BUTTER_RECON', 'BUTTER_OIL'].includes(m.code) ? 'Receipts:' : 'Others';
+  if (m.type.startsWith('DESPATCH_') || m.type === 'DAIRY_TRANSFER') return 'To other Dairies';
   if (m.type.startsWith('RETURN_SACHET_') || m.type === 'RETURN_LEAKY_MILK') return 'Prepac RTN';
   const named: Record<string, string> = {
-    RETURN_LAB_SAMPLE: 'Lab Sample RTN', RETURN_WATER_FLUSH: 'Water Flushing', RETURN_RINSE_MILK: 'Rince Milk',
+    RETURN_LAB_SAMPLE: 'Lab RTN/Lab Sample', RETURN_BUTTER_MILK: 'Butter Milk', RETURN_WATER_FLUSH: 'Water Flushing', RETURN_RINSE_MILK: 'Rince Milk',
     SEPARATION_MILK_OUT: 'To Separation', PACKING_MILK_OUT: 'To MKT', DISPATCH: 'To MKT', LOCAL_SALE: 'To MKT',
     TO_KHOA: 'To Khoa', LAB_SAMPLE: 'To Lab Sampling', LAB_SAMPLE_OUT: 'To Lab Sampling', CREAM_CONVERSION: 'To Convension',
   };
   // BMC receipts, prepared batches, separation output and butter milk returned are receipts; anything else going out is a conversion
-  return named[m.type] ?? (STOCK_ENTRY_TYPES[m.type]?.direction === 'out' || m.qty < 0 ? 'To Convension' : 'Receipts:BMCs');
+  return named[m.type] ?? (STOCK_ENTRY_TYPES[m.type]?.direction === 'out' || m.qty < 0 ? 'To Convension' : 'Receipts:');
 }
 
 export function buildStmt(i: StmtInput): Stmt {
@@ -112,14 +110,14 @@ export async function buildStmtWorkbook(stmt: Stmt, date: string): Promise<Buffe
     cell.border = { top: thin, bottom: thin, left: thin, right: thin };
     cell.font = { name: 'Cambria', size, bold };
   };
-  const cols = STMT_COLUMNS.map((_, n) => String.fromCharCode(66 + n)); // B..O
+  const cols = STMT_COLUMNS.map((_, n) => String.fromCharCode(66 + n)); // B..M
 
-  ws.mergeCells('A1:K1');
+  ws.mergeCells('A1:M1');
   ws.getCell('A1').value = STMT_TITLE;
-  ws.getCell('L1').value = 'DATE';
-  ws.getCell('M1').value = ddmmyyyy(date);
-  ws.getCell('N1').value = 'SHIFT';
-  for (const a of ['A1', 'L1', 'M1', 'N1', 'O1']) box(ws.getCell(a), true, a === 'A1' ? 14 : 11);
+  ws.getCell('N1').value = 'DATE';
+  ws.getCell('O1').value = ddmmyyyy(date);
+  ws.getCell('P1').value = 'SHIFT';
+  for (const a of ['A1', 'N1', 'O1', 'P1', 'Q1']) box(ws.getCell(a), true, a === 'A1' ? 14 : 11);
   ws.getCell('A1').alignment = { horizontal: 'center' };
   ['Particulars', ...STMT_COLUMNS.map((c) => c.label)].forEach((v, n) => {
     const cell = ws.getCell(2, n + 1);
@@ -129,7 +127,7 @@ export async function buildStmtWorkbook(stmt: Stmt, date: string): Promise<Buffe
   });
 
   // rows 3..29 as on the sheet, a blank row, then physical (31) and difference (32)
-  const totalRow = 3 + RECEIPT_ROWS.length + 2; // 13: the sheet keeps one empty receipt row (12)
+  const totalRow = 3 + RECEIPT_ROWS.length + 1; // 13
   const usedRow = totalRow + 2 + DISPOSAL_ROWS.length; // 28
   const at = (r: StmtRow, index: number) => {
     if (r.kind === 'opening') return 3;
@@ -139,7 +137,7 @@ export async function buildStmtWorkbook(stmt: Stmt, date: string): Promise<Buffe
     if (r.kind === 'total') return index === 1 + RECEIPT_ROWS.length ? totalRow : usedRow;
     return r.kind === 'closing' ? usedRow + 1 : r.kind === 'physical' ? usedRow + 3 : usedRow + 4;
   };
-  for (let r = 3; r <= usedRow + 4; r += 1) for (let c = 1; c <= 15; c += 1) box(ws.getCell(r, c), c === 1 || r === totalRow || r === usedRow, c === 1 ? 12 : 11);
+  for (let r = 3; r <= usedRow + 4; r += 1) for (let c = 1; c <= 13; c += 1) box(ws.getCell(r, c), c === 1 || r === totalRow || r === usedRow, c === 1 ? 12 : 11);
   stmt.rows.forEach((r, index) => {
     const n = at(r, index);
     ws.getCell(n, 1).value = r.label;
@@ -155,21 +153,21 @@ export async function buildStmtWorkbook(stmt: Stmt, date: string): Promise<Buffe
     });
   });
 
-  ws.mergeCells('P2:S2');
-  ws.getCell('P2').value = 'Details of Separation';
-  box(ws.getCell('P2'), true);
-  // P3..Q19, with the sheet's gaps between the three groups
+  ws.mergeCells('N2:Q2');
+  ws.getCell('N2').value = 'Details of Separation';
+  box(ws.getCell('N2'), true);
+  // N3..O19, with the sheet's gaps between the three groups
   const places = [3, 5, 6, 8, 10, 11, 12, 16, 18, 19];
   stmt.separation.forEach(([label, v], n) => {
     const r = places[n];
-    ws.getCell(`P${r}`).value = label;
-    ws.getCell(`Q${r}`).value = label === 'SSM (Lts)' ? { formula: 'Q3-Q10', result: v ?? 0 } : v;
-    box(ws.getCell(`P${r}`), true);
-    box(ws.getCell(`Q${r}`), true);
-    if (v !== null) ws.getCell(`Q${r}`).numFmt = '0.##;-0.##;0';
+    ws.getCell(`N${r}`).value = label;
+    ws.getCell(`O${r}`).value = label === 'SSM (Lts)' ? { formula: 'O3-O10', result: v ?? 0 } : v;
+    box(ws.getCell(`N${r}`), true);
+    box(ws.getCell(`O${r}`), true);
+    if (v !== null) ws.getCell(`O${r}`).numFmt = '0.##;-0.##;0';
   });
-  ws.getCell(`L${usedRow + 7}`).value = 'DM (Dg)/M (Dg)';
-  ws.getCell(`L${usedRow + 7}`).font = { name: 'Cambria', size: 12, bold: true };
-  [22.9, 10.7, 10.7, 10.7, 10.7, 16.7, 14.3, 11.9, 10.7, 9.3, 13.9, 15.3, 12, 10.7, 9, 12.7, 10.7].forEach((w, c) => { ws.getColumn(c + 1).width = w; });
+  ws.getCell(`J${usedRow + 7}`).value = 'DM (Dg)/M (Dg)';
+  ws.getCell(`J${usedRow + 7}`).font = { name: 'Cambria', size: 12, bold: true };
+  [22.9, 10.7, 10.7, 10.7, 10.7, 12, 9, 11, 10, 12, 9, 11, 9, 13, 11, 8, 8].forEach((w, c) => { ws.getColumn(c + 1).width = w; });
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

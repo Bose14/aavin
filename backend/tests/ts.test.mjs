@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { buildStg } = require('../dist/lib/stg.js');
 const { buildTs } = require('../dist/lib/tsReport.js');
+const { buildModelTs } = require('../dist/lib/modelTs.js');
+const { prepBlocks, sepActBlocks } = require('../dist/lib/dayBlocks.js');
 
 const product = (p) => ({ ob_l: 0, wm_l: 0, wm_snf: 8.2, skim_l: 0, smp_kg: 0, cream_l: 0, water_l: 0, filled_l: 0, others: [], ...p });
 /** The typed figures of the plant's STG sheet of 01-09-2026. */
@@ -46,4 +48,47 @@ test('TS keeps the sheet lines: despatch, sales and empty curd lines', () => {
   near(pick('right', 'DLT MILK').kg, 19544.845, 'Delite sales kg', 0.01);
   assert.equal(pick('right', 'DT.MILK(POUCH CURD)').l, 0);
   assert.equal(pick('left', 'RECEIPTS').kind, 'head');
+});
+
+const model = buildModelTs(buildStg(input), 0.5, { l: 1000, kg: 1028, kg_fat: 40, kg_snf: 84 });
+const cell = (half, label, nth = 0) => model.map((r) => r[half]).filter((x) => x.label === label)[nth];
+
+test('Model TS: the sheet rows; the tanker receipt is split from the BMC line without changing the total', () => {
+  near(cell('left', 'P.VELUR CC (TANKER)').l, 1000, 'tanker', 0.001);
+  near(cell('left', "BMC's").l, 103160, 'BMC without the tanker', 0.001);
+  near(cell('left', 'G.TOTAL').kg_fat, pick('left', 'G.TOTAL').kg_fat, 'same arrivals as TS', 0.01);
+  near(cell('right', 'SNR-SSM').l, 19844, 'SNR', 0.001);
+  assert.equal(cell('right', 'CBE-SSM', 1), undefined);
+});
+
+test('Model TS counts the curd that went out, and loss is disposal less arrival', () => {
+  const stg = buildStg(input);
+  const curd = stg.find((s) => s.key === 'curd').disposals[0];
+  near(cell('right', 'CURD/ BM').kg_snf, curd.kg_snf, 'curd SNF', 0.001);
+  near(cell('right', 'LOSS').kg_fat, cell('right', 'G.TOTAL').kg_fat - cell('left', 'G.TOTAL').kg_fat, 'loss', 0.001);
+});
+
+test('STG: SET CURD block is kept (nil), and whole milk used straight in curd leaves the whole milk block', () => {
+  const stg = buildStg({ ...input, curd: { ...input.curd, wm_l: 300 } });
+  assert.equal(stg.find((s) => s.key === 'setcurd').disposals[0].l, 0);
+  assert.equal(stg.find((s) => s.key === 'wm').disposals.find((x) => x.label === 'TM CURD').l, 300);
+});
+
+test('Preparation chart sheet: result, target x 100.2 and difference of the plant sheet', () => {
+  const line = (name, l, kg, fat, snf) => ({ name, code: name, l, sg: 1.03, fat, snf, kg, kg_fat: (kg * fat) / 100, kg_snf: (kg * snf) / 100 });
+  const [chart, batch] = prepBlocks([{ chart_no: 'PC-1', product: 'Delite', status: 'approved', batch_l: 17700, batch_sg: 1.0298, target_fat: 3.5, target_snf: 8.5, allowance: 100.2,
+    lines: [line('Whole Milk', 14630, 15048.561, 4.2375, 8.36), line('SSM', 3050, 3147.899, 0.027, 8.39), line('SMP', null, 31, 0.65, 96.18)] }]);
+  near(chart.rows[3].cells[6], 638.744, 'kg fat', 0.01);
+  near(chart.rows[3].cells[7], 1551.984, 'kg SNF', 0.01);
+  assert.equal(chart.rows[5].cells[2], 'DIFF');
+  assert.equal(batch.rows.length, 3);
+});
+
+test('Separation ACT sheet: actual whole milk and SSM', () => {
+  const sg = (fat, snf) => 1 + (snf - 0.2 * fat - 0.36) / 250;
+  const [b] = sepActBlocks([{ no: 'SP-1', status: 'confirmed', milk_l: 28890, milk_fat: 4.2375, milk_snf: 8.21, skim_l: 25790, cream: [{ l: 3100, fat: 41 }] }], sg);
+  const value = (label) => b.rows.find((r) => r.cells[0] === label).cells[1];
+  near(value('Total Fat (Kg)'), 1254.75, 'fat', 0.01);
+  near(value('Actual Whole Milk (Lit)'), 28890.133, 'milk', 0.05);
+  near(value('SSM (Lit)'), 25790.133, 'SSM', 0.05);
 });

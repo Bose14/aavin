@@ -14,6 +14,9 @@ import { buildMilkRecWorkbook } from '../lib/milkRec';
 import { saveEntries } from '../lib/milkRecEntries';
 import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
+import { MODEL_TS_TITLE, buildModelTs } from '../lib/modelTs';
+import { buildBlockWorkbook } from '../lib/dayBlocks';
+import { getPrepReport, getSepAct } from '../lib/dayBlocksStore';
 import { getSolids, saveSolidsClosing } from '../lib/solidsStore';
 import { buildSolidsWorkbook } from '../lib/solids';
 import { getRegister, getStatement } from '../lib/productRegisterStore';
@@ -333,6 +336,34 @@ router.get('/ts/xlsx', async (req, res) => {
     res.send(buf);
   } catch (err) { fail(res, req, err); }
 });
+
+// ---- MODEL TS sheet (total solids details, from STG) ----
+const modelTsFor = async (req: import('express').Request) => {
+  const r = await getStg(who(req).unit, String(req.query.date ?? ''));
+  return { date: r.date, union_name: r.union_name, rows: buildModelTs(r.sections, r.norm_pct, r.tanker) };
+};
+router.get('/model-ts', async (req, res) => { try { res.json(await modelTsFor(req)); } catch (err) { fail(res, req, err); } });
+router.get('/model-ts/xlsx', async (req, res) => {
+  try {
+    const r = await modelTsFor(req);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="MODEL_TS_${r.date}.xlsx"`);
+    res.send(await buildTsWorkbook(r.rows, r.date, r.union_name, MODEL_TS_TITLE, 'MODEL TS'));
+  } catch (err) { fail(res, req, err); }
+});
+
+// ---- preparation charts and separation act of a day, as the sheets ----
+for (const [path, load, file] of [['/prep-report', getPrepReport, 'STD_CALCULATION'], ['/sep-act', getSepAct, 'SEPARATION_ACT']] as const) {
+  router.get(path, async (req, res) => { try { res.json(await load(who(req).unit, String(req.query.date ?? ''))); } catch (err) { fail(res, req, err); } });
+  router.get(`${path}/xlsx`, async (req, res) => {
+    try {
+      const r = await load(who(req).unit, String(req.query.date ?? ''));
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${file}_${r.date}.xlsx"`);
+      res.send(await buildBlockWorkbook(r, file));
+    } catch (err) { fail(res, req, err); }
+  });
+}
 
 // ---- milk details & disposal account ----
 const milkRecFor = (req: import('express').Request) => getMilkRec(who(req).unit, String(req.query.date ?? ''));

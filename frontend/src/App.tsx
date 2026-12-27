@@ -51,7 +51,8 @@ import StockSection from './pages/production/StockSection';
 import ProductSection from './pages/production/ProductSection';
 import ProcessEntry from './pages/production/ProcessEntry';
 import StgReport from './pages/production/StgReport';
-import TsReport from './pages/production/TsReport';
+import TsReport, { ModelTsReport } from './pages/production/TsReport';
+import { PrepReport, SepActReport } from './pages/production/DaySheets';
 import SolidsSummary from './pages/production/SolidsSummary';
 import StmtReport from './pages/production/StmtReport';
 import MilkRecReport from './pages/production/MilkRecReport';
@@ -128,6 +129,9 @@ export default function App() {
             <Route path="/production/milk-rec" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/milk-rec"><MilkRecReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/stg" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stg"><StgReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/ts" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/ts"><TsReport /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/model-ts" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/model-ts"><ModelTsReport /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/prep-report" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/prep-report"><PrepReport /></ReportGate></Layout></ProtectedRoute>} />
+            <Route path="/production/sep-act" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/sep-act"><SepActReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/solids" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/solids"><SolidsSummary /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/report" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/vehicles/report"><VehicleReport /></ReportGate></Layout></ProtectedRoute>} />
