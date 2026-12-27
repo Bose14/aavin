@@ -3,6 +3,7 @@
  * separation box beside them. Quantities are litres (SMP, butter and butter oil in kg). Lines the app has no entry
  * for stay 0. Pure functions; the figures come from `stmtStore.ts`.
  */
+import { redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { ddmmyyyy, r3 } from './common';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
@@ -150,6 +151,8 @@ export async function buildStmtWorkbook(stmt: Stmt, date: string): Promise<Buffe
           : r.kind === 'difference' ? `${letter}${usedRow + 1}-${letter}${usedRow + 3}` : null;
       cell.value = formula ? { formula, result: v } : v;
       cell.numFmt = '0.##;-0.##;0';
+      // book less counted: above zero is a shortage
+      if (r.kind === 'difference' && v > 0.0005) redFont(cell);
     });
   });
 

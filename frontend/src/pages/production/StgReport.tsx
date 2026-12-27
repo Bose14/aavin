@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload, isShort } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
-import { ErrorBanner } from '../../components/UiPrimitives';
+import { ErrorBanner, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -17,11 +17,12 @@ const FIELDS: Array<[keyof Line, string, number]> = [
   ['l', 'Lit', 0], ['kg', 'Kg', 0], ['fat', 'Fat %', 2], ['snf', 'SNF %', 2], ['sg', 'SP.G', 4], ['kg_fat', 'Kg Fat', 3], ['kg_snf', 'Kg SNF', 3],
 ];
 const text = (x: Line | undefined, key: keyof Line, dp: number) => (x?.[key] == null ? '' : formatNumber(Number(x[key]), dp));
+const short = (x: Line | undefined, key: keyof Line) => !!x && x.label.startsWith('Loss/Gain') && isShort(x[key]);
 const pairs = (s: Section): Pair[] => Array.from({ length: Math.max(s.receipts.length, s.disposals.length) }, (_, n) => ({ n, r: s.receipts[n], d: s.disposals[n] }));
 
 const side = (prefix: 'r' | 'd', header: string): DataColumn<Pair>[] => [
   { key: `${prefix}-label`, header, render: (p) => p[prefix]?.label ?? '' },
-  ...FIELDS.map(([key, title, dp]): DataColumn<Pair> => ({ key: `${prefix}-${key}`, header: title, align: 'right', render: (p) => text(p[prefix], key, dp) })),
+  ...FIELDS.map(([key, title, dp]): DataColumn<Pair> => ({ key: `${prefix}-${key}`, header: title, align: 'right', render: (p) => <Loss on={short(p[prefix], key)}>{text(p[prefix], key, dp)}</Loss> })),
 ];
 const COLUMNS = [...side('r', 'Receipt'), ...side('d', 'Disposal')];
 
@@ -45,7 +46,12 @@ export default function StgReport() {
     if (!rep) return;
     const headers = ['Receipt', ...FIELDS.map((f) => f[1]), 'Disposal', ...FIELDS.map((f) => f[1])];
     const cells = (x: Line | undefined) => [x?.label ?? '', ...FIELDS.map(([key, , dp]) => text(x, key, dp))];
+    const red = (row: Array<string | number | null | undefined>, c: number) => {
+      const label = String(row[c > FIELDS.length ? FIELDS.length + 1 : 0]);
+      return label.startsWith('Loss/Gain') && String(row[c]).startsWith('-');
+    };
     downloadTableAsPdf({
+      isRed: red,
       title: `STG ${formatDateDDMMYYYY(date)}`,
       heading: [rep.union_name, `SOLID BALANCE DETAILS - ${formatDateDDMMYYYY(date)}`],
       headers,

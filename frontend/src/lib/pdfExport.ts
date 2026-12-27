@@ -31,6 +31,8 @@ export interface PdfTableInput {
   footer?: string[];
   /** Column numbers (from 0) whose negative figures are printed in red. */
   redNegativeCols?: number[];
+  /** True for any other figure to print in red; gets the row passed in `rows` and the column number. */
+  isRed?: (row: (string | number | null | undefined)[], col: number) => boolean;
   filename: string;
   /** Centred heading lines printed above the table in place of the one-line title. */
   heading?: string[];
@@ -228,7 +230,7 @@ export function buildTablePdfBuffer(input: Omit<PdfTableInput, 'filename'>): Uin
             if (!dateRow && isNumericCell(val)) {
               const tw = approxWidth(val, fontSize, bold);
               const rx = Math.max(colLefts[c] + 2, colLefts[c] + colWidths[c] - 2 - tw);
-              const red = val.startsWith('-') && input.redNegativeCols?.includes(c);
+              const red = (val.startsWith('-') && input.redNegativeCols?.includes(c)) || input.isRed?.(row, c);
               if (red) cmds.push('0.75 0.05 0.05 rg');
               drawText(rx, y + 5, fontSize, bold, val);
               if (red) cmds.push('0.10 0.13 0.18 rg');

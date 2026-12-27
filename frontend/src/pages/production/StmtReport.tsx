@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
-import { ErrorBanner } from '../../components/UiPrimitives';
+import { ErrorBanner, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -16,6 +16,9 @@ interface Line { n: number; row: Row; sep?: [string, number | null] }
 const num = (v: number | null | undefined) => (v == null ? '' : formatNumber(v, Number.isInteger(v) ? 0 : 2));
 const strong = (row: Row) => ['opening', 'total', 'closing', 'head'].includes(row.kind);
 const cell = (row: Row, text: string) => (strong(row) ? <strong>{text}</strong> : text);
+
+// difference is the book closing less the counted stock: above zero is a shortage
+const short = (row: Row, c: number) => row.kind === 'difference' && (row.values[c] ?? 0) > 0.0005;
 
 /** The plant's STMT sheet for one day: each product's stock, receipts and disposals, with the separation details. */
 export default function StmtReport() {
@@ -32,7 +35,7 @@ export default function StmtReport() {
   const lines: Line[] = rep ? rep.rows.map((row, n) => ({ n, row, sep: rep.separation[n] })) : [];
   const columns: DataColumn<Line>[] = [
     { key: 'label', header: 'Particulars', render: (l) => cell(l.row, l.row.label) },
-    ...PRODUCTS.map((header, c): DataColumn<Line> => ({ key: `p${c}`, header, align: 'right', render: (l) => cell(l.row, num(l.row.values[c])) })),
+    ...PRODUCTS.map((header, c): DataColumn<Line> => ({ key: `p${c}`, header, align: 'right', render: (l) => <Loss on={short(l.row, c)}>{cell(l.row, num(l.row.values[c]))}</Loss> })),
     { key: 'sep', header: 'Details of Separation', render: (l) => l.sep?.[0] ?? '' },
     { key: 'sepv', header: '', align: 'right', render: (l) => num(l.sep?.[1]) },
   ];
@@ -43,11 +46,13 @@ export default function StmtReport() {
   };
   const pdf = () => {
     if (!rep) return;
+    const table = lines.map((l) => [l.row.label, ...l.row.values.map(num), l.sep?.[0] ?? '', num(l.sep?.[1])]);
     downloadTableAsPdf({
+      isRed: (row, c) => { const l = lines[table.indexOf(row as string[])]; return !!l && c >= 1 && c <= PRODUCTS.length && short(l.row, c - 1); },
       title: `STMT ${formatDateDDMMYYYY(date)}`,
       heading: [rep.title, `DATE: ${formatDateDDMMYYYY(date)}    SHIFT:`],
       headers: ['Particulars', ...PRODUCTS, 'Details of Separation', ''],
-      rows: lines.map((l) => [l.row.label, ...l.row.values.map(num), l.sep?.[0] ?? '', num(l.sep?.[1])]),
+      rows: table,
       filename: `STMT_${date}.pdf`,
     });
   };

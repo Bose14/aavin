@@ -2,6 +2,7 @@
  * Milk Total Solids Summary (the union's sheet): opening stock and receipts against sales, disposals and closing stock.
  * Every total is matched by line name, never by row position, so a month adds each despatch to its own destination.
  */
+import { isShort, redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { ddmmyyyy, r3 } from './common';
 
@@ -159,10 +160,12 @@ export async function buildSolidsWorkbook(s: Solids, from: string, to: string, u
   line('Total Inflow', s.summary.inflow);
   line('Total Outflow', s.summary.outflow);
   line('Variance / Gain (Outflow - Inflow)', s.summary.variance);
+  for (let c = 2; c <= 5; c += 1) if (isShort(ws.getCell(r, c).value)) redFont(ws.getCell(r, c));
   r += 1;
   put(r, 1, 'Variance %');
   put(r, 4, s.summary.fat_pct, false, '0.000');
   put(r, 5, s.summary.snf_pct, false, '0.000');
+  for (const c of [4, 5]) if (isShort(ws.getCell(r, c).value)) redFont(ws.getCell(r, c));
   [34, 11, 11, 9, 9, 8, 11, 11, 40, 11, 11, 9, 9, 8, 11, 11].forEach((w, c) => { ws.getColumn(c + 1).width = w; });
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

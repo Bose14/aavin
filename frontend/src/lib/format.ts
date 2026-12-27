@@ -304,3 +304,6 @@ export function clock24(time: string, ampm: string): string {
 export function formatTime12(at: Date | string): string {
   return new Date(at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
 }
+
+/** True for a figure that is below zero once rounded to three decimals: a loss on the reports. */
+export const isShort = (v: unknown) => typeof v === 'number' && v < -0.0005;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
-import { ErrorBanner } from '../../components/UiPrimitives';
+import { ErrorBanner, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -71,11 +71,14 @@ export default function SolidsSummary() {
     .map(([label, a]) => ({ label: label as string, cells: a ? [formatNumber(a.l, 0), formatNumber(a.kg, 0), formatNumber(a.fat, 3), formatNumber(a.snf, 3)] : ['', '', '', ''] })) : [];
   if (rep) reconciliation.push({ label: 'Variance %', cells: ['', '', rep.summary.fat_pct == null ? '' : formatNumber(rep.summary.fat_pct, 3), rep.summary.snf_pct == null ? '' : formatNumber(rep.summary.snf_pct, 3)] });
 
+  // gain or loss is outflow less inflow, so a figure below zero is a loss
+  const isLoss = (label: unknown) => String(label).startsWith('Variance');
   const pdf = () => {
     if (!rep) return;
     const heads = FIELDS.map((f) => f[1]);
     const cells = (x?: Row) => [x?.label ?? '', ...FIELDS.map(([key, , dp]) => text(x, key, dp))];
     downloadTableAsPdf({
+      isRed: (row, c) => isLoss(row[0]) && String(row[c]).startsWith('-'),
       title: `Total Solids ${formatDateDDMMYYYY(rep.date)}`,
       heading: [rep.union_name, `${TITLE} - ${dates}`],
       headers: ['Inflow', ...heads, 'Outflow', ...heads],
@@ -107,7 +110,7 @@ export default function SolidsSummary() {
       {rep && <DataTable rows={lines} columns={COLUMNS} getRowKey={(r) => String(r.n)} searchable={false} paginate={false} dense />}
       {rep && (
         <DataTable rows={reconciliation} getRowKey={(r) => r.label} searchable={false} paginate={false} dense
-          columns={[{ key: 'label', header: 'Reconciliation', render: (r) => r.label }, ...['Milk (Lit)', 'Milk (Kg)', 'Kg Fat', 'Kg SNF'].map((h, i) => ({ key: h, header: h, align: 'right' as const, render: (r: (typeof reconciliation)[number]) => r.cells[i] }))]} />
+          columns={[{ key: 'label', header: 'Reconciliation', render: (r) => r.label }, ...['Milk (Lit)', 'Milk (Kg)', 'Kg Fat', 'Kg SNF'].map((h, i) => ({ key: h, header: h, align: 'right' as const, render: (r: (typeof reconciliation)[number]) => <Loss on={isLoss(r.label) && r.cells[i].startsWith('-')}>{r.cells[i]}</Loss> }))]} />
       )}
       {rep && (
         <>

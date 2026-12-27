@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
+import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload, isShort } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
-import { ErrorBanner } from '../../components/UiPrimitives';
+import { ErrorBanner, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -19,10 +19,11 @@ const FIELDS: Array<[keyof Side, string, number]> = [
 const text = (x: Side, key: keyof Side, dp: number) => (x[key] == null ? '' : formatNumber(Number(x[key]), dp));
 const show = (x: Side, value: string) => (x.kind === 'line' ? value : <strong>{value}</strong>);
 
+const short = (x: Side, key: keyof Side) => (x.kind === 'loss' || x.kind === 'pct') && isShort(x[key]);
 const columns = (half: 'left' | 'right', header: string): DataColumn<Line>[] => [
   { key: `${half}-sno`, header: 'S.no', render: (r) => r[half].sno ?? '' },
   { key: `${half}-label`, header, render: (r) => show(r[half], r[half].label) },
-  ...FIELDS.map(([key, title, dp]): DataColumn<Line> => ({ key: `${half}-${key}`, header: title, align: 'right', render: (r) => show(r[half], text(r[half], key, dp)) })),
+  ...FIELDS.map(([key, title, dp]): DataColumn<Line> => ({ key: `${half}-${key}`, header: title, align: 'right', render: (r) => <Loss on={short(r[half], key)}>{show(r[half], text(r[half], key, dp))}</Loss> })),
 ];
 const COLUMNS = [...columns('left', 'Arrival'), ...columns('right', 'Disposal')];
 
@@ -48,7 +49,9 @@ export default function TsReport() {
     if (!rep) return;
     const heads = FIELDS.map((f) => f[1]);
     const cells = (x: Side) => [x.sno ?? '', x.label, ...FIELDS.map(([key, , dp]) => text(x, key, dp))];
+    const width = FIELDS.length + 2;
     downloadTableAsPdf({
+      isRed: (row, c) => String(row[c >= width ? width + 1 : 1]).startsWith('LOSS/GAIN') && String(row[c]).startsWith('-'),
       title: `TS ${formatDateDDMMYYYY(date)}`,
       heading: [rep.union_name, `${TITLE} - ${formatDateDDMMYYYY(date)}`],
       headers: ['S.no', 'Arrival', ...heads, 'S.no', 'Disposal', ...heads],

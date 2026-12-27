@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
-import { ErrorBanner } from '../../components/UiPrimitives';
+import { ErrorBanner, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -10,7 +10,7 @@ import { Field, FormBar } from '../../components/FormKit';
 import MilkRecEntriesForm from '../../components/MilkRecEntriesForm';
 import type { Entries } from '../../components/MilkRecEntriesForm';
 
-interface Cell { v: string | number | null; bold?: boolean }
+interface Cell { v: string | number | null; bold?: boolean; red?: boolean }
 interface Block { title: string; from: number; to: number; cols: string[] }
 interface Report { title: string; date: string; rows: number; cells: Record<string, Cell>; blocks: Block[]; counted: boolean; entries: Entries; entries_ready: boolean }
 
@@ -30,7 +30,7 @@ function BlockTable({ rep, block }: { rep: Report; block: Block }) {
     key: col,
     header: headed ? show(cell(col, block.from)) : '',
     align: rows.some((r) => typeof cell(col, r)?.v === 'number') ? 'right' : undefined,
-    render: (r) => (cell(col, r)?.bold ? <strong>{show(cell(col, r))}</strong> : show(cell(col, r))),
+    render: (r) => <Loss on={!!cell(col, r)?.red}>{cell(col, r)?.bold ? <strong>{show(cell(col, r))}</strong> : show(cell(col, r))}</Loss>,
   }));
   return (
     <section style={{ minWidth: 0 }}>
@@ -59,11 +59,13 @@ export default function MilkRecReport() {
   // the whole sheet as one grid, so the blocks keep their places
   const pdf = () => {
     if (!rep) return;
+    const table = Array.from({ length: rep.rows - 5 }, (_, i) => COLS.map((c) => show(rep.cells[`${c}${i + 6}`])));
     downloadTableAsPdf({
+      isRed: (row, c) => !!rep.cells[`${COLS[c]}${table.indexOf(row as string[]) + 6}`]?.red,
       title: `Milk Disposal Account ${formatDateDDMMYYYY(date)}`,
       heading: [rep.title, `DATE: ${formatDateDDMMYYYY(date)}`],
       headers: COLS.map((c) => show(rep.cells[`${c}5`])),
-      rows: Array.from({ length: rep.rows - 5 }, (_, i) => COLS.map((c) => show(rep.cells[`${c}${i + 6}`]))),
+      rows: table,
       filename: `MILK_REC_DIS_${date}.pdf`,
     });
   };

@@ -3,6 +3,7 @@
  * disposals are what left and the closing stock. Separation, batches and physical adjustments are not lines of their
  * own: their effect is the loss or gain, which is disposals side less arrivals side. Pure functions.
  */
+import { isShort, redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { ddmmyyyy, r2, r3 } from './common';
 import type { DailyRow, Qty } from './mfgClose';
@@ -95,9 +96,10 @@ export async function buildSolidBalanceWorkbook(r: SolidBalance, date: string, u
   for (let i = 0; i < Math.max(left.length, right.length); i += 1) box(ws.addRow([...(left[i] ?? cells(undefined)), ...(right[i] ?? cells(undefined))]));
   const t = ws.addRow([...cells(r.arrival_total), ...cells(r.disposal_total)]);
   t.font = { bold: true }; box(t);
-  const foot = (label: string, fat: number, snf: number) => { const row = ws.addRow([...Array(8).fill(null), label, null, null, null, null, null, fat, snf]); row.font = { bold: true }; box(row); };
-  foot('LOSS / GAIN (kg)', r.loss_fat, r.loss_snf);
-  foot('LOSS / GAIN %', r.loss_fat_pct, r.loss_snf_pct);
+  const foot = (label: string, fat: number, snf: number) => { const row = ws.addRow([...Array(8).fill(null), label, null, null, null, null, null, fat, snf]); row.font = { bold: true }; box(row); return row; };
+  for (const row of [foot('LOSS / GAIN (kg)', r.loss_fat, r.loss_snf), foot('LOSS / GAIN %', r.loss_fat_pct, r.loss_snf_pct)]) {
+    for (const c of [15, 16]) if (isShort(row.getCell(c).value)) redFont(row.getCell(c));
+  }
   foot('CMPDD LOSS NORM %', r.norm_pct, r.norm_pct);
   [30, 11, 11, 8, 8, 8, 10, 10, 34, 11, 11, 8, 8, 8, 10, 10].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   return Buffer.from(await wb.xlsx.writeBuffer());

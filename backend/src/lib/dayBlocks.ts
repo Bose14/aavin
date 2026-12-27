@@ -2,6 +2,7 @@
  * Two of the plant's day sheets as plain tables: the preparation charts (STD CALCULATION) and the SEPARATION ACT.
  * Every table is worked from the saved charts and separations, so nothing is typed a second time. Pure functions.
  */
+import { redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { ddmmyyyy, r3 } from './common';
 
@@ -107,6 +108,7 @@ export async function buildBlockWorkbook(day: DayBlocks, sheet: string): Promise
         const cell = row.getCell(c + 1);
         cell.border = { top: thin, bottom: thin, left: thin, right: thin };
         cell.font = { bold: x.bold === true };
+        if (c > 0 && String(x.cells[0]).startsWith('Fat loss')) redFont(cell);
       });
     }
   }

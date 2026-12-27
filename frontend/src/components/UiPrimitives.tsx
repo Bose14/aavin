@@ -132,3 +132,8 @@ export function ConfirmDialog({
   );
 }
 
+
+/** A figure that is a loss or shortage is shown in red. */
+export function Loss({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <span className="profit-neg">{children}</span> : <>{children}</>;
+}

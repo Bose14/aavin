@@ -3,6 +3,7 @@
  * from the STG blocks; the sales lines are worked again at their fixed fat and SNF with the unrounded SP.G.
  * The sheet left the curd lines empty, which showed the curd as loss: here they take the curd that was made. Pure functions.
  */
+import { isShort, redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { ddmmyyyy, r3 } from './common';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
@@ -164,6 +165,7 @@ export async function buildTsWorkbook(rows: TsRow[], date: string, unionName: st
         cell.value = v;
         box(cell, bold);
         if (c >= 2) cell.numFmt = FORMATS[c - 2];
+        if ((x.kind === 'loss' || x.kind === 'pct') && isShort(v)) redFont(cell);
       });
     });
   });
