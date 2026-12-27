@@ -11,7 +11,6 @@ export const REPORTS = [
   { key: 'stmt', title: 'STMT Report', path: '/production/stmt', api: '/stmt' },
   { key: 'stg', title: 'STG Report', path: '/production/stg', api: '/stg' },
   { key: 'ts', title: 'TS Report', path: '/production/ts', api: '/ts' },
-  { key: 'model_ts', title: 'Model TS', path: '/production/model-ts', api: '/model-ts' },
   { key: 'prep_report', title: 'Preparation Chart Report', path: '/production/prep-report', api: '/prep-report' },
   { key: 'sep_act', title: 'Separation ACT', path: '/production/sep-act', api: '/sep-act' },
   { key: 'solids', title: 'Total Solids Summary', path: '/production/solids', api: '/solids' },
