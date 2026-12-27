@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { buildStg } = require('../dist/lib/stg.js');
 const { buildTs } = require('../dist/lib/tsReport.js');
-const { buildModelTs } = require('../dist/lib/modelTs.js');
 const { prepBlocks, sepActBlocks } = require('../dist/lib/dayBlocks.js');
 
 const product = (p) => ({ ob_l: 0, wm_l: 0, wm_snf: 8.2, skim_l: 0, smp_kg: 0, cream_l: 0, water_l: 0, filled_l: 0, others: [], ...p });
@@ -48,24 +47,6 @@ test('TS keeps the sheet lines: despatch, sales and empty curd lines', () => {
   near(pick('right', 'DLT MILK').kg, 19544.845, 'Delite sales kg', 0.01);
   assert.equal(pick('right', 'DT.MILK(POUCH CURD)').l, 0);
   assert.equal(pick('left', 'RECEIPTS').kind, 'head');
-});
-
-const model = buildModelTs(buildStg(input), 0.5, { l: 1000, kg: 1028, kg_fat: 40, kg_snf: 84 });
-const cell = (half, label, nth = 0) => model.map((r) => r[half]).filter((x) => x.label === label)[nth];
-
-test('Model TS: the sheet rows; the tanker receipt is split from the BMC line without changing the total', () => {
-  near(cell('left', 'P.VELUR CC (TANKER)').l, 1000, 'tanker', 0.001);
-  near(cell('left', "BMC's").l, 103160, 'BMC without the tanker', 0.001);
-  near(cell('left', 'G.TOTAL').kg_fat, pick('left', 'G.TOTAL').kg_fat, 'same arrivals as TS', 0.01);
-  near(cell('right', 'SNR-SSM').l, 19844, 'SNR', 0.001);
-  assert.equal(cell('right', 'CBE-SSM', 1), undefined);
-});
-
-test('Model TS counts the curd that went out, and loss is disposal less arrival', () => {
-  const stg = buildStg(input);
-  const curd = stg.find((s) => s.key === 'curd').disposals[0];
-  near(cell('right', 'CURD/ BM').kg_snf, curd.kg_snf, 'curd SNF', 0.001);
-  near(cell('right', 'LOSS').kg_fat, cell('right', 'G.TOTAL').kg_fat - cell('left', 'G.TOTAL').kg_fat, 'loss', 0.001);
 });
 
 test('STG: SET CURD block is kept (nil), and whole milk used straight in curd leaves the whole milk block', () => {

@@ -133,7 +133,6 @@ export async function getStg(unit: string, date: string) {
     date, closed: daily.closed,
     union_name: unionName(String(names.data?.name ?? '')),
     norm_pct: settings.cmpdd_loss_norm_pct,
-    tanker: ((t) => ({ l: t.l, kg: t.kg, kg_fat: t.fat, kg_snf: t.snf }))(move('WHOLE_MILK', 'RECEIPT')),
     sections: buildStg(input, settings.cmpdd_loss_norm_pct, await getNorms(unit)),
   };
 }
