@@ -133,6 +133,8 @@ export async function getStg(unit: string, date: string) {
     date, closed: daily.closed,
     union_name: unionName(String(names.data?.name ?? '')),
     norm_pct: settings.cmpdd_loss_norm_pct,
+    // cup curd's own ingredients, so the TS sheet can show it apart from pouch curd
+    cup_curd: ((q, w) => ({ l: q.l + w, kg: q.kg + w, kg_fat: q.fat, kg_snf: q.snf }))(used('TONED_MILK', ...products.map((p) => p.code)), waterIn('TONED_MILK')),
     sections: buildStg(input, settings.cmpdd_loss_norm_pct, await getNorms(unit)),
   };
 }

@@ -1,7 +1,7 @@
 /**
  * The plant's TS sheet (daily milk solid balance), in the sheet's own layout. As on the sheet, every figure comes
  * from the STG blocks; the sales lines are worked again at their fixed fat and SNF with the unrounded SP.G.
- * The curd lines stay 0, as on the sheet. Pure functions.
+ * The sheet left the curd lines empty, which showed the curd as loss: here they take the curd that was made. Pure functions.
  */
 import ExcelJS from 'exceljs';
 import { ddmmyyyy, r3 } from './common';
@@ -26,7 +26,16 @@ const RETURNS: Array<[string, string]> = [
   ['LAB SAMPLE RETURN', 'LAB SAMPLE RTN'], ['WATER FLUSH', 'WF'], ['WATER', 'WATER'], ['SMP', 'SMP'], ['BUTTER', 'BUTTER'], ['RINSE MILK', 'RINSE MILK'],
   ['BUTTER MILK', 'BUTTER MILK'], ['DELITE SACHET RETURN', 'DLT SACHET RTN'], ['FCM SACHET RETURN', 'FCM SACHET RTN'], ['STD SACHET RETURN', 'STD SACHET RTN'],
 ];
-const OTHER: Array<[string | null, string]> = [[null, 'DT.MILK(POUCH CURD)'], [null, 'DT.MILK (CUP CURD)'], ['TO KHOA', 'TO KHOA'], ['LAB SAMPLE', 'LAB SAMPLE'], ['CREAM CONVERSION', 'CREAM-CONVERSION']];
+const OTHER: Array<[string, string]> = [['TO KHOA', 'TO KHOA'], ['LAB SAMPLE', 'LAB SAMPLE'], ['CREAM CONVERSION', 'CREAM-CONVERSION']];
+
+/** What went into cup curd; the rest of the STG curd block is pouch curd. */
+export interface CurdPart { l: number; kg: number; kg_fat: number; kg_snf: number }
+const NO_CURD: CurdPart = { l: 0, kg: 0, kg_fat: 0, kg_snf: 0 };
+
+function curdPart({ l, kg, kg_fat, kg_snf }: CurdPart): Partial<TsCells> {
+  if (!l && !kg) return zero;
+  return { l, kg, fat: kg ? (kg_fat / kg) * 100 : 0, snf: kg ? (kg_snf / kg) * 100 : 0, sg: l ? kg / l : null, kg_fat, kg_snf };
+}
 
 /** Several STG lines as one: quantities added, fat and SNF % from the totals. */
 function add(lines: Array<StgLine | undefined>): Partial<TsCells> {
@@ -50,7 +59,7 @@ const total = (label: string, rows: TsSide[], kind: TsKind = 'total'): TsSide =>
 };
 const numbered = (rows: Array<[string, Partial<TsCells>]>) => rows.map(([label, cells], n) => side('line', label, cells, n + 1));
 
-export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = DEFAULT_NORMS): TsRow[] {
+export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = DEFAULT_NORMS, cup: CurdPart = NO_CURD): TsRow[] {
   const by = new Map(sections.map((s) => [s.key, s]));
   const find = (key: string, where: 'receipts' | 'disposals', label: string) => by.get(key)![where].find((x) => x.label === label);
   const stock = (where: 'receipts' | 'disposals', label: string): Array<[string, Partial<TsCells>]> => [
@@ -78,6 +87,8 @@ export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = D
   const rest = out.filter((o) => !isSale(o));
   const labelled = (label: string) => add(rest.filter((o) => o.x.label === label).map((o) => o.x));
   const listed = new Set([...DESPATCH.map(([k]) => k), ...OTHER.map(([k]) => k)]);
+  const made = find('curd', 'disposals', 'SACHET FILLING/SALE');
+  const pouch: CurdPart = { l: (made?.l ?? 0) - cup.l, kg: (made?.kg ?? 0) - cup.kg, kg_fat: (made?.kg_fat ?? 0) - cup.kg_fat, kg_snf: (made?.kg_snf ?? 0) - cup.kg_snf };
   const extra = [...new Set(rest.filter((o) => !listed.has(o.x.label) && o.x.l).map((o) => o.x.label))];
   const isDespatch = (label: string) => label !== 'LOCAL SALE';
   const despatch: TsSide[] = numbered([
@@ -88,7 +99,8 @@ export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = D
     (find(key, 'disposals', 'SACHET FILLING/SALE')?.l ?? 0) + out.filter((o) => o.key === key && isSale(o)).reduce((a, o) => a + (o.x.l ?? 0), 0), fat, snf);
   const local = numbered([['DLT MILK', sold('delite', k.stg_delite_fat, k.stg_delite_snf)], ['FC.MILK', sold('fcm', k.stg_fcm_fat, k.stg_fcm_snf)], ['STD.Milk', sold('std', k.stg_std_fat, k.stg_std_snf)]]);
   const other = numbered([
-    ...OTHER.map(([key, label]): [string, Partial<TsCells>] => [label, key ? labelled(key) : zero]),
+    ['DT.MILK(POUCH CURD)', curdPart(pouch)], ['DT.MILK (CUP CURD)', curdPart(cup)],
+    ...OTHER.map(([key, label]): [string, Partial<TsCells>] => [label, labelled(key)]),
     ...extra.filter((l) => !isDespatch(l)).map((label): [string, Partial<TsCells>] => [label, labelled(label)]),
   ]);
   const closing = numbered(stock('disposals', 'CB'));
