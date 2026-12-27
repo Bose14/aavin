@@ -20,6 +20,7 @@ const KEYS: Array<NumKey<DmrRow>> = [
 const HEAD = ['QTY (L)', 'LIT FAT', 'LIT SNF', 'QTY (L)', 'LIT FAT', 'LIT SNF', 'QTY (L)', 'LIT FAT', 'LIT SNF', 'MILK KG', 'MILK LIT', 'LIT FAT', 'LIT SNF', '0.032 FAT', '0.032 SNF', 'TOTAL FAT', 'TOTAL SNF', 'LIT FAT', 'LIT SNF'];
 
 const CONFIG: SheetReportConfig<DmrRow> = {
+  customOnly: true,
   title: { en: 'BMC DMR Loss Report', ta: 'பி.எம்.சி DMR இழப்பு அறிக்கை' },
   subtitle: {
     en: "Each BMC's sent and acknowledged milk for the period, the difference, the tender norms and the excess or short against them.",
