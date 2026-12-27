@@ -30,7 +30,7 @@ const stmt = buildStmt(input);
 const at = (label, key, nth = 0) => stmt.rows.filter((r) => r.label === label)[nth].values[STMT_COLUMNS.findIndex((c) => c.key === key)];
 
 test('STMT totals and closing balances match the sheet', () => {
-  const sheet = { wm: [304212, 103490, 200722], delite: [24990, 19522, 5468], fcm: [54212, 42780, 11432], std: [28916, 24492, 4424], pouch: [1300, 1300, 0], skim: [70665, 23404, 47261], cream: [4139, 2730, 1409], smp: [3028, 720, 2308] };
+  const sheet = { wm: [304212, 103490, 200722], delite: [24990, 19522, 5468], fcm: [54212, 42780, 11432], std: [28916, 24492, 4424], curd: [1300, 1300, 0], skim: [70665, 23404, 47261], cream: [4139, 2730, 1409], smp: [3028, 720, 2308] };
   for (const [key, [total, used, closing]] of Object.entries(sheet)) {
     assert.deepEqual([at('TOTAL', key), at('TOTAL', key, 1), at('Closing Balance', key)], [total, used, closing], key);
   }
@@ -52,6 +52,6 @@ test('STMT workbook keeps the sheet cells and formulas', async () => {
   assert.equal(ws.getCell('B13').value.formula, 'SUM(B3:B12)');
   assert.equal(ws.getCell('B29').value.formula, 'B13-B28');
   assert.equal(ws.getCell('B32').value.formula, 'B29-B31');
-  assert.equal(ws.getCell('Q16').value.formula, 'Q3-Q10');
-  assert.equal(ws.getCell('A15').value, 'To Other Union');
+  assert.equal(ws.getCell('O16').value.formula, 'O3-O10');
+  assert.equal(ws.getCell('A15').value, 'To other Dairies');
 });

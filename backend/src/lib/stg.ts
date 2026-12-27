@@ -37,7 +37,7 @@ export interface StgInput {
   /** The separation of the day: whole milk used, and the cream and skim milk that came out. */
   sep: { milk_l: number; cream_l: number; cream_fat: number; skim_l: number; skim_fat: number; skim_snf: number };
   delite: MilkIn; fcm: MilkIn; std: MilkIn;
-  curd: { ob_l: number; milk_l: number; milk_fat: number; milk_snf: number; skim_l: number; smp_kg: number; cup_smp_kg?: number; water_l: number };
+  curd: { ob_l: number; milk_l: number; /** whole milk (not Delite) inside milk_l */ wm_l?: number; milk_fat: number; milk_snf: number; skim_l: number; smp_kg: number; cup_smp_kg?: number; water_l: number };
   /** Cream churned into butter. */
   churn_l?: number;
   solids?: Partial<Record<SolidCode, SolidStock>>;
@@ -144,6 +144,11 @@ export function buildStg(i: StgInput, normPct = 0.5, k: StgNorms = DEFAULT_NORMS
     { ...totals('SACHET FILLING/SALE', curdL, curdKg, sum(curdRec, 'kg_fat'), sum(curdRec, 'kg_snf')), fat: k.stg_curd_fat, snf: k.stg_curd_snf, sg: sg(k.stg_curd_fat, k.stg_curd_snf) },
   ], { cb: (l) => milk('CB', l, k.stg_curd_fat, k.stg_curd_snf), norm: normPct });
 
+  // set curd: the sheet keeps the block; the app has no set curd product yet, so it is nil
+  const setCurd = section('setcurd', 'SET CURD', [
+    milk('WHOLE MILK/DELITE MILK', 0, k.stg_delite_fat, k.stg_delite_snf), milk('SKIMMED MILK', 0, 0.03, 8.4), powder('SMP', 0), water('WF', 0), water('WATER', 0),
+  ], milk('OB', 0, k.stg_curd_fat, k.stg_curd_snf), [milk('SACHET FILLING/SALE', 0, k.stg_curd_fat, k.stg_curd_snf)], { cb: (l) => milk('CB', l, k.stg_curd_fat, k.stg_curd_snf), norm: normPct });
+
   const product = (key: string, title: string, m: MilkIn, wmSnf: number, fat: number, snf: number, adjust: number, stdSg: number, extra: StgLine[]) => {
     const rec = productReceipts(m, wmSnf);
     return section(key, title, rec, milk('OB', m.ob_l, fat, snf), [
@@ -172,6 +177,7 @@ export function buildStg(i: StgInput, normPct = 0.5, k: StgNorms = DEFAULT_NORMS
     wmAt('DLT MILK', i.delite.wm_l, i.delite.wm_snf),
     wmAt('FC.MILK', i.fcm.wm_l, i.fcm.wm_snf),
     wmAt('STD.Milk', i.std.wm_l, i.std.wm_snf),
+    ...(i.curd.wm_l ? [wmAt('TM CURD', i.curd.wm_l)] : []),
     ...i.wm.disposals.map((d) => wmAt(d.label, d.l)),
   ];
   if (waterUsed) wmOut.push(water('WF/WATER', waterUsed));
@@ -225,7 +231,7 @@ export function buildStg(i: StgInput, normPct = 0.5, k: StgNorms = DEFAULT_NORMS
     });
   });
 
-  return [wm, skim, cream, sep, delite, fcm, std, curd, smp, ...solidBlocks];
+  return [wm, skim, cream, sep, delite, fcm, std, curd, setCurd, smp, ...solidBlocks];
 }
 
 export const STG_HEADS = ['Lit', 'Kg', 'Fat %', 'SNF %', 'SP.G', 'Kg Fat', 'Kg SNF'];

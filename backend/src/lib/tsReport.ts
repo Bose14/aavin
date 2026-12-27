@@ -16,11 +16,11 @@ export interface TsRow { left: TsSide; right: TsSide }
 
 const KEYS = ['l', 'kg', 'fat', 'snf', 'sg', 'kg_fat', 'kg_snf'] as const;
 const EMPTY: TsCells = { l: null, kg: null, fat: null, snf: null, sg: null, kg_fat: null, kg_snf: null };
-const side = (kind: TsKind, label = '', cells: Partial<TsCells> = {}, sno: number | null = null): TsSide => ({ ...EMPTY, ...cells, kind, label, sno });
+export const side = (kind: TsKind, label = '', cells: Partial<TsCells> = {}, sno: number | null = null): TsSide => ({ ...EMPTY, ...cells, kind, label, sno });
 const zero: Partial<TsCells> = { l: 0, kg: 0, kg_fat: 0, kg_snf: 0 };
 
 /** Stock entries that take milk out, by the label STG gives them. */
-const OUT = new Set([...Object.values(STOCK_ENTRY_TYPES).filter((t) => t.direction === 'out').map((t) => t.label.toUpperCase()), 'TO METRO / UNION', 'DESPATCH', 'LAB SAMPLE']);
+export const OUT_LABELS = new Set([...Object.values(STOCK_ENTRY_TYPES).filter((t) => t.direction === 'out').map((t) => t.label.toUpperCase()), 'TO METRO / UNION', 'DESPATCH', 'LAB SAMPLE']);
 const DESPATCH: Array<[string, string]> = [['AMBATTUR', 'AMBATTUR-RCM'], ['SNR', 'SNR-RCM'], ['DCPP', 'DCPP-SSM'], ['ERODE', 'ERODE -SSM'], ['COIMBATORE', 'CBE-SSM']];
 const RETURNS: Array<[string, string]> = [
   ['LAB SAMPLE RETURN', 'LAB SAMPLE RTN'], ['WATER FLUSH', 'WF'], ['WATER', 'WATER'], ['SMP', 'SMP'], ['BUTTER', 'BUTTER'], ['RINSE MILK', 'RINSE MILK'],
@@ -29,7 +29,7 @@ const RETURNS: Array<[string, string]> = [
 const OTHER: Array<[string | null, string]> = [[null, 'DT.MILK(POUCH CURD)'], [null, 'DT.MILK (CUP CURD)'], ['TO KHOA', 'TO KHOA'], ['LAB SAMPLE', 'LAB SAMPLE'], ['CREAM CONVERSION', 'CREAM-CONVERSION']];
 
 /** Several STG lines as one: quantities added, fat and SNF % from the totals. */
-function add(lines: Array<StgLine | undefined>): Partial<TsCells> {
+export function add(lines: Array<StgLine | undefined>): Partial<TsCells> {
   const found = lines.filter((x): x is StgLine => !!x && !!(x.l || x.kg));
   if (!found.length) return zero;
   if (found.length === 1) { const [x] = found; return Object.fromEntries(KEYS.map((k) => [k, x[k]])) as unknown as TsCells; }
@@ -44,11 +44,11 @@ function sale(l: number, fat: number, snf: number): Partial<TsCells> {
   return { l, kg: l * sg, fat, snf, sg, kg_fat: (l * sg * fat) / 100, kg_snf: (l * sg * snf) / 100 };
 }
 
-const total = (label: string, rows: TsSide[], kind: TsKind = 'total'): TsSide => {
+export const total = (label: string, rows: TsSide[], kind: TsKind = 'total'): TsSide => {
   const sum = (k: 'l' | 'kg' | 'kg_fat' | 'kg_snf') => rows.reduce((a, x) => a + (x[k] ?? 0), 0);
   return side(kind, label, { l: sum('l'), kg: sum('kg'), kg_fat: sum('kg_fat'), kg_snf: sum('kg_snf') });
 };
-const numbered = (rows: Array<[string, Partial<TsCells>]>) => rows.map(([label, cells], n) => side('line', label, cells, n + 1));
+export const numbered = (rows: Array<[string, Partial<TsCells>]>) => rows.map(([label, cells], n) => side('line', label, cells, n + 1));
 
 export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = DEFAULT_NORMS): TsRow[] {
   const by = new Map(sections.map((s) => [s.key, s]));
@@ -73,7 +73,7 @@ export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = D
   ]);
 
   // ---- disposals
-  const out = ['wm', 'skim', 'cream', 'delite', 'fcm', 'std'].flatMap((key) => by.get(key)!.disposals.filter((x) => OUT.has(x.label)).map((x) => ({ key, x })));
+  const out = ['wm', 'skim', 'cream', 'delite', 'fcm', 'std'].flatMap((key) => by.get(key)!.disposals.filter((x) => OUT_LABELS.has(x.label)).map((x) => ({ key, x })));
   const isSale = (o: { key: string; x: StgLine }) => ['delite', 'fcm', 'std'].includes(o.key) && ['DESPATCH', 'LOCAL SALE'].includes(o.x.label);
   const rest = out.filter((o) => !isSale(o));
   const labelled = (label: string) => add(rest.filter((o) => o.x.label === label).map((o) => o.x));
@@ -125,9 +125,9 @@ export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = D
 export const TS_TITLE = 'DAILY-MILK SOLID BALANCE';
 const FORMATS = ['0', '0', '0.00', '0.00', '0.000', '0.000', '0.000'];
 
-export async function buildTsWorkbook(rows: TsRow[], date: string, unionName: string): Promise<Buffer> {
+export async function buildTsWorkbook(rows: TsRow[], date: string, unionName: string, title = TS_TITLE, sheet = 'TS'): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('TS', { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
+  const ws = wb.addWorksheet(sheet, { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
   const thin = { style: 'thin' as const };
   const box = (cell: ExcelJS.Cell, bold = false, size = 11) => {
     cell.border = { top: thin, bottom: thin, left: thin, right: thin };
@@ -136,7 +136,7 @@ export async function buildTsWorkbook(rows: TsRow[], date: string, unionName: st
   ws.mergeCells('A1:R1');
   ws.getCell('A1').value = unionName;
   ws.mergeCells('A2:P2');
-  ws.getCell('A2').value = TS_TITLE;
+  ws.getCell('A2').value = title;
   ws.mergeCells('Q2:R2');
   ws.getCell('Q2').value = ddmmyyyy(date);
   for (const a of ['A1', 'A2', 'Q2']) { box(ws.getCell(a), true, 13); ws.getCell(a).alignment = { horizontal: 'center' }; }

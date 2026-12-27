@@ -114,7 +114,7 @@ export async function getStg(unit: string, date: string) {
     },
     delite: milkIn('DELITE'), fcm: milkIn('FCM'), std: milkIn('STD'),
     curd: {
-      ob_l: opening(...CURDS).l, milk_l: curdMilk.l, milk_fat: pct(curdMilk.fat, curdMilk.kg), milk_snf: pct(curdMilk.snf, curdMilk.kg),
+      ob_l: opening(...CURDS).l, milk_l: curdMilk.l, wm_l: CURDS.reduce((a, c) => a + used(c, ...WHOLE).l, 0), milk_fat: pct(curdMilk.fat, curdMilk.kg), milk_snf: pct(curdMilk.snf, curdMilk.kg),
       skim_l: CURDS.reduce((a, c) => a + used(c, 'SKIM_MILK').l, 0),
       smp_kg: used('SACHET_CURD', 'SMP').kg,
       cup_smp_kg: used('TONED_MILK', 'SMP').kg,
@@ -133,6 +133,7 @@ export async function getStg(unit: string, date: string) {
     date, closed: daily.closed,
     union_name: unionName(String(names.data?.name ?? '')),
     norm_pct: settings.cmpdd_loss_norm_pct,
+    tanker: ((t) => ({ l: t.l, kg: t.kg, kg_fat: t.fat, kg_snf: t.snf }))(move('WHOLE_MILK', 'RECEIPT')),
     sections: buildStg(input, settings.cmpdd_loss_norm_pct, await getNorms(unit)),
   };
 }
