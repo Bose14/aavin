@@ -1,27 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cachedGet } from '../lib/cachedGet';
 import { getApiErrorMessage } from '../lib/api';
-import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy, formatNumber } from '../lib/format';
+import { triggerBlobDownload, ddmmyyyy, formatNumber } from '../lib/format';
 import { downloadTableAsPdf } from '../lib/pdfExport';
 import { ErrorBanner } from './UiPrimitives';
 import { PageLoader } from './LoadingSpinner';
 import { DataTable } from './DataTable';
 import type { DataColumn } from './DataTable';
 import { Page, PageHeader } from './PageLayout';
-import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, currentPeriod, periodRange, spanDays } from '../lib/reportPeriods';
-import type { PeriodKey } from '../lib/reportPeriods';
+import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, spanDays } from '../lib/reportPeriods';
+import { DateRangeFields } from './DateRange';
+import { useDateRange } from '../lib/useDateRange';
 import { useTranslation } from '../context/LanguageContext';
-
-const BY = [['date', 'Date', 'தேதி'], ['month', 'Month', 'மாதம்'], ['year', 'Year', 'ஆண்டு']] as const;
 
 /** A column of numbers read from the row by key, shown with a fixed number of decimals. */
 export type NumKey<R> = [key: Extract<keyof R, string>, decimals: number];
 
 export interface SheetReportConfig<R extends { name: string }> {
   title: { en: string; ta: string };
-  /** No 1-10 / 11-20 / full month buttons: the person picks dates, a month or a year. */
-  customOnly?: boolean;
   subtitle: { en: string; ta: string };
   /** GET endpoint returning { rows, total } for ?from&to. */
   endpoint: string;
@@ -49,28 +46,19 @@ export interface SheetReportConfig<R extends { name: string }> {
 type SheetData<R> = { rows: R[]; total: R; heading?: string[] };
 
 /**
- * Period report laid out like the Excel sheet: a month / week / custom period bar, Excel and PDF downloads,
+ * Period report laid out like the Excel sheet: a date / month / year bar, Excel and PDF downloads,
  * a two-row grouped header, a totals row. The two DMR reports differ only by the config they pass in.
  */
 export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: SheetReportConfig<R> }) {
   const { lang } = useTranslation();
   const ta = lang === 'ta';
-  const today = getLocalTodayIso();
-  const [month, setMonth] = useState(() => today.slice(0, 7));
-  const [period, setPeriod] = useState<PeriodKey>(currentPeriod(today));
-  const [customFrom, setCustomFrom] = useState(`${today.slice(0, 7)}-01`);
-  const [customTo, setCustomTo] = useState(today);
-  const [by, setBy] = useState<'date' | 'month' | 'year'>('month');
-  const [year, setYear] = useState(() => today.slice(0, 4));
   const [report, setReport] = useState<SheetData<R> | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
-  const range = useMemo(() => {
-    if (cfg.customOnly) return by === 'date' ? { from: customFrom, to: customTo } : periodRange(by === 'month' ? month : `${year}-01`, by);
-    return period === 'custom' ? { from: customFrom, to: customTo } : periodRange(month, period);
-  }, [cfg.customOnly, by, year, period, month, customFrom, customTo]);
+  const dateRange = useDateRange({ by: 'month' });
+  const { range } = dateRange;
   const span = spanDays(range.from, range.to);
   const invalid = !range.from || !range.to || range.from > range.to;
   const tooLongToView = !invalid && span > MAX_VIEW_DAYS;
@@ -133,44 +121,12 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
   const notice = report ? cfg.notice?.(report.total) : null;
   const t = (x: { en: string; ta: string }) => (ta ? x.ta : x.en);
   const hasRows = !loading && report && report.rows.length > 0;
-  const dates = (
-    <>
-      <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} className="rf-input" aria-label={ta ? 'தொடக்கம்' : 'From'} />
-      <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} className="rf-input" aria-label={ta ? 'முடிவு' : 'To'} />
-    </>
-  );
-
   return (
     <Page>
       <PageHeader title={t(cfg.title)} subtitle={t(cfg.subtitle)} />
 
       <div className="rf-bar">
-        {cfg.customOnly ? (
-          <>
-            {BY.map(([key, en, tamil]) => (
-              <button key={key} type="button" className={`rp-chip${by === key ? ' active' : ''}`} onClick={() => setBy(key)}>{ta ? tamil : en}</button>
-            ))}
-            {by === 'date' && dates}
-            {by === 'month' && <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rf-input" aria-label={ta ? 'மாதம்' : 'Month'} />}
-            {by === 'year' && (
-              <select value={year} onChange={(e) => setYear(e.target.value)} className="rf-input" aria-label={ta ? 'ஆண்டு' : 'Year'}>
-                {Array.from({ length: 6 }, (_, n) => String(Number(today.slice(0, 4)) - n)).map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
-            )}
-          </>
-        ) : (
-          <>
-            <label className="rf-field">
-              {ta ? 'மாதம்' : 'Month'}
-              <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rf-input" />
-            </label>
-            {PERIODS.map((p) => (
-              <button key={p.key} type="button" className={`rp-chip${period === p.key ? ' active' : ''}`} onClick={() => setPeriod(p.key)}>{p.label}</button>
-            ))}
-            <button type="button" className={`rp-chip${period === 'custom' ? ' active' : ''}`} onClick={() => setPeriod('custom')}>{ta ? 'தேதி தேர்வு' : 'Custom'}</button>
-            {period === 'custom' && dates}
-          </>
-        )}
+        <DateRangeFields value={dateRange} />
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <button type="button" className="rp-pdf" disabled={!!busy || invalid || tooLongToDownload} onClick={() => void downloadExcel()}>
             {busy === 'current' ? (ta ? 'தயாராகிறது…' : 'Preparing…') : (ta ? 'Excel பதிவிறக்கம்' : 'Download Excel')}

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { cachedGet } from '../../lib/cachedGet';
 import { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso, triggerBlobDownload, ddmmyyyy } from '../../lib/format';
+import { triggerBlobDownload, ddmmyyyy } from '../../lib/format';
 import { useTranslation } from '../../context/LanguageContext';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner } from '../../components/UiPrimitives';
@@ -10,12 +10,9 @@ import { PageLoader } from '../../components/LoadingSpinner';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, PERIODS, currentPeriod, periodRange, spanDays } from '../../lib/reportPeriods';
-import type { PeriodKey } from '../../lib/reportPeriods';
-
-type Selection =
-  | { mode: 'period'; period: Exclude<PeriodKey, 'custom'> }
-  | { mode: 'custom' };
+import { MAX_DOWNLOAD_DAYS, MAX_VIEW_DAYS, spanDays } from '../../lib/reportPeriods';
+import { DateRangeFields } from '../../components/DateRange';
+import { useDateRange } from '../../lib/useDateRange';
 
 /** Every descriptive column can be filtered; the keys are the API's query parameters. */
 const FILTERS = [
@@ -73,15 +70,12 @@ const ACK_COLUMNS: DataColumn<AckRow>[] = [
 
 export default function AdminMilkAck() {
   const { t, lang } = useTranslation();
-  const today = getLocalTodayIso();
   // ?from=&to= (the View button on Tanker Records) opens that range
   const [params] = useSearchParams();
   const linkFrom = params.get('from');
   const linkTo = params.get('to');
-  const [month, setMonth] = useState(() => today.slice(0, 7));
-  const [selection, setSelection] = useState<Selection>(linkFrom && linkTo ? { mode: 'custom' } : { mode: 'period', period: currentPeriod(today) });
-  const [customFrom, setCustomFrom] = useState(linkFrom || `${today.slice(0, 7)}-01`);
-  const [customTo, setCustomTo] = useState(linkTo || today);
+  const dateRange = useDateRange({ by: linkFrom && linkTo ? 'date' : 'month', from: linkFrom ?? undefined, to: linkTo ?? undefined });
+  const { range } = dateRange;
   const [filters, setFilters] = useState<Filters>({});
   const [options, setOptions] = useState<Record<string, string[]>>({});
   const [days, setDays] = useState<AckDay[]>([]);
@@ -89,10 +83,6 @@ export default function AdminMilkAck() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
-  const range = useMemo(() => {
-    if (selection.mode === 'custom') return { from: customFrom, to: customTo };
-    return periodRange(month, selection.period);
-  }, [selection, month, customFrom, customTo]);
   const span = spanDays(range.from, range.to);
   const invalid = !range.from || !range.to || range.from > range.to;
   const tooLongToView = !invalid && span > MAX_VIEW_DAYS;
@@ -184,32 +174,7 @@ export default function AdminMilkAck() {
       <PageHeader title={t('navMilkAckReport')} subtitle={lang === 'ta' ? 'ஒவ்வொரு பி.எம்.சி-யும் டேங்கரில் அனுப்பிய பால், பண்ணை ஒப்புதல் அளித்தது மற்றும் விதிமுறைகளின்படி இழப்பு.' : 'What each BMC sent on the tanker, what the union acknowledged, and the loss against the allowed norms.'} />
 
       <div className="rf-bar">
-        <label className="rf-field">
-          {lang === 'ta' ? 'மாதம்' : 'Month'}
-          <input
-            type="month"
-            value={month}
-            max={today.slice(0, 7)}
-            onChange={(e) => {
-              if (!e.target.value) return;
-              setMonth(e.target.value);
-              if (selection.mode !== 'period') setSelection({ mode: 'period', period: '1-10' });
-            }} className="rf-input"
-          />
-        </label>
-        {PERIODS.map((p) => {
-          const active = selection.mode === 'period' && selection.period === p.key;
-          return (
-            <button
-              key={p.key}
-              type="button"
-              className={`rp-chip${active ? ' active' : ''}`}
-              onClick={() => setSelection({ mode: 'period', period: p.key as Exclude<PeriodKey, 'custom'> })}
-            >
-              {p.label}
-            </button>
-          );
-        })}
+        <DateRangeFields value={dateRange} />
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <button
             type="button"
@@ -230,28 +195,8 @@ export default function AdminMilkAck() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gap: 6, margin: '4px 0 8px' }}>
-        <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-          {lang === 'ta' ? 'தேதி வரம்பு' : 'DATE RANGE'}
-        </span>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className={`rp-chip${selection.mode === 'custom' ? ' active' : ''}`}
-            onClick={() => setSelection({ mode: 'custom' })}
-          >
-            {lang === 'ta' ? 'தேதி தேர்வு' : 'Custom'}
-          </button>
-          {selection.mode === 'custom' && (
-            <>
-              <input type="date" value={customFrom} max={customTo || today} onChange={(e) => setCustomFrom(e.target.value)} className="rf-input" aria-label={lang === 'ta' ? 'தொடக்கம்' : 'From'} />
-              <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} className="rf-input" aria-label={lang === 'ta' ? 'முடிவு' : 'To'} />
-            </>
-          )}
-        </div>
-      </div>
       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
-        {lang === 'ta' ? 'பதிவிறக்கங்கள் 1 ஆண்டு வரை இருக்கலாம். கீழே உள்ள அட்டவணை 31 நாட்கள் வரை காண்பிக்கும்.' : 'Downloads can cover up to a year. The table below shows up to 31 days (not shown for Full year).'}
+        {lang === 'ta' ? 'பதிவிறக்கங்கள் 1 ஆண்டு வரை இருக்கலாம். கீழே உள்ள அட்டவணை 31 நாட்கள் வரை காண்பிக்கும்.' : 'Downloads can cover up to a year. The table below shows up to 31 days (not shown for a whole year).'}
       </p>
 
       <div className="rf-bar">
