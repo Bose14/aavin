@@ -49,7 +49,6 @@ import MfgPacking from './pages/production/MfgPacking';
 import MfgSeparation from './pages/production/MfgSeparation';
 import MfgDailyLedger from './pages/production/MfgDailyLedger';
 import MfgDayClose from './pages/production/MfgDayClose';
-import SolidBalance from './pages/production/SolidBalance';
 import AuditReports from './pages/production/AuditReports';
 import DailyRegister from './pages/production/DailyRegister';
 import StockSection from './pages/production/StockSection';
@@ -58,7 +57,6 @@ import ProcessEntry from './pages/production/ProcessEntry';
 import StgReport from './pages/production/StgReport';
 import TsReport from './pages/production/TsReport';
 import { PrepReport, SepActReport } from './pages/production/DaySheets';
-import SolidsSummary from './pages/production/SolidsSummary';
 import StmtReport from './pages/production/StmtReport';
 import MilkRecReport from './pages/production/MilkRecReport';
 import MfgStock from './pages/production/MfgStock';
@@ -124,7 +122,6 @@ export default function App() {
             <Route path="/production/separation" element={<ProtectedRoute role="production"><Layout><MfgSeparation /></Layout></ProtectedRoute>} />
             <Route path="/production/dispatch" element={<Navigate to="/production/vehicles" replace />} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
-            <Route path="/production/solid-balance" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/solid-balance"><SolidBalance /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/registers/:kind" element={<ProtectedRoute role="production"><Layout><DailyRegister /></Layout></ProtectedRoute>} />
             <Route path="/production/stock-statement/:part" element={<ProtectedRoute role="production"><Layout><StockSection /></Layout></ProtectedRoute>} />
             <Route path="/production/product-statement/:section" element={<ProtectedRoute role="production"><Layout><ProductSection /></Layout></ProtectedRoute>} />
@@ -136,7 +133,6 @@ export default function App() {
             <Route path="/production/ts" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/ts"><TsReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/prep-report" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/prep-report"><PrepReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/sep-act" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/sep-act"><SepActReport /></ReportGate></Layout></ProtectedRoute>} />
-            <Route path="/production/solids" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/solids"><SolidsSummary /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/report" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/vehicles/report"><VehicleReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles" element={<ProtectedRoute role="production"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />

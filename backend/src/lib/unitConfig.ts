@@ -6,14 +6,12 @@ import { MfgError, audit } from './mfgStore';
  * `path` is the screen, `api` the first part of its API route under /mfg (or the full route when it is elsewhere).
  */
 export const REPORTS = [
-  { key: 'solid_balance', title: 'Solid Balance', path: '/production/solid-balance', api: '/solid-balance' },
   { key: 'milk_rec', title: 'Milk Disposal Account', path: '/production/milk-rec', api: '/milk-rec' },
   { key: 'stmt', title: 'STMT Report', path: '/production/stmt', api: '/stmt' },
   { key: 'stg', title: 'STG Report', path: '/production/stg', api: '/stg' },
   { key: 'ts', title: 'TS Report', path: '/production/ts', api: '/ts' },
   { key: 'prep_report', title: 'Preparation Chart Report', path: '/production/prep-report', api: '/prep-report' },
   { key: 'sep_act', title: 'Separation ACT', path: '/production/sep-act', api: '/sep-act' },
-  { key: 'solids', title: 'Total Solids Summary', path: '/production/solids', api: '/solids' },
   { key: 'audit', title: 'Audit Reports', path: '/production/audit', api: '/audit' },
   { key: 'vehicle_report', title: 'Vehicle Weighment Report', path: '/production/vehicles/report', api: '/vehicle-trips/report' },
 ] as const;
