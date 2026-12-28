@@ -247,7 +247,6 @@ export default function Layout({ children }: { children: ReactNode }) {
   // a super admin runs no dairy: its own menu is the overview and its log; a dairy's menus appear only while one is open
   const superNavs: NavItem[] = [
     { to: '/admin/super', fallbackLabel: 'Super Admin' },
-    { to: '/admin/super/compare', fallbackLabel: 'Compare' },
     { to: '/admin/super/users', fallbackLabel: 'Logins' },
     { to: '/admin/super/audit', fallbackLabel: 'Audit Log' },
   ];
