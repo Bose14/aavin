@@ -10,7 +10,7 @@ import type { DmrHistoryRow, PortalEntryRow } from './rows';
 /** Loads the DMR statement for a date range: Milk Ack rows plus the BMC fat/SNF (imported periods or the portal's milk data). */
 export async function loadDmrSheet(dairyUnitId: string, from: string, to: string): Promise<DmrSheet> {
   const [days, history, entries] = await Promise.all([
-    loadAckDays(dairyUnitId, from, to),
+    loadAckDays(dairyUnitId, from, to, 'dispatch', { direct: true }),
     supabase
       .from('dmr_history')
       .select('period_from, period_to, bmc_code, qty, fat_lit, snf_lit')
