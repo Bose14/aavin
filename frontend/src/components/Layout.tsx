@@ -160,8 +160,6 @@ const productionNav: NavItem[] = [
       { to: '/production/ts', labelKey: 'navTs', fallbackLabel: 'TS Report' },
       { to: '/production/prep-report', labelKey: 'navPrepReport', fallbackLabel: 'Preparation Chart Report' },
       { to: '/production/sep-act', labelKey: 'navSepAct', fallbackLabel: 'Separation ACT' },
-      { to: '/production/solids', labelKey: 'navSolids', fallbackLabel: 'Total Solids Summary' },
-      { to: '/production/solid-balance', labelKey: 'navSolidBalance', fallbackLabel: 'Solid Balance' },
     ],
   },
   {

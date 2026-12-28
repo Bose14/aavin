@@ -6,8 +6,7 @@ import {
   saveChart, setRequestStatus, buildInputs, type ChartBody,
 } from '../lib/mfgStore';
 import { suggestMix, specificGravity } from '../lib/prepChart';
-import { getDaily, getClose, saveClose, confirmClose, getSolidBalance } from '../lib/mfgCloseStore';
-import { buildSolidBalanceWorkbook } from '../lib/solidBalance';
+import { getDaily, getClose, saveClose, confirmClose } from '../lib/mfgCloseStore';
 import { getStmt } from '../lib/stmtStore';
 import { getMilkRec } from '../lib/milkRecStore';
 import { buildMilkRecWorkbook } from '../lib/milkRec';
@@ -16,8 +15,6 @@ import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { buildBlockWorkbook } from '../lib/dayBlocks';
 import { getPrepReport, getSepAct } from '../lib/dayBlocksStore';
-import { getSolids, saveSolidsClosing } from '../lib/solidsStore';
-import { buildSolidsWorkbook } from '../lib/solids';
 import { getRegister, getStatement } from '../lib/productRegisterStore';
 import { buildRegisterSheets, buildStatementWorkbook } from '../lib/productRegister';
 import { getAudit } from '../lib/auditStore';
@@ -198,19 +195,8 @@ router.get('/day-close/:date', async (req, res) => { try { res.json(await getClo
 router.put('/day-close/:date', async (req, res) => { try { const w = who(req); res.json(await saveClose(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/day-close/:date/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmClose(w.unit, w.id, w.name, req.params.date)); } catch (err) { fail(res, req, err); } });
 
-// ---- solid balance (the plant's TS sheet) ----
+// ---- typed stock entry types ----
 router.get('/stock-entry-types', (_req, res) => { res.json(Object.entries(STOCK_ENTRY_TYPES).map(([code, t]) => ({ code, ...t }))); });
-router.get('/solid-balance', async (req, res) => { try { res.json(await getSolidBalance(who(req).unit, String(req.query.date ?? ''))); } catch (err) { fail(res, req, err); } });
-router.get('/solid-balance/xlsx', async (req, res) => {
-  try {
-    const r = await getSolidBalance(who(req).unit, String(req.query.date ?? ''));
-    const buf = await buildSolidBalanceWorkbook(r, r.date, r.unit_name);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="Solid_Balance_${r.date}.xlsx"`);
-    res.send(buf);
-  } catch (err) { fail(res, req, err); }
-});
-
 // ---- product register and period statement (read the stock ledger only) ----
 const registerFor = (req: import('express').Request) => getRegister(who(req).unit, Number(req.query.product_id ?? 0), String(req.query.from ?? ''), String(req.query.to ?? ''), String(req.query.section ?? ''));
 const statementFor = (req: import('express').Request) => getStatement(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''));
@@ -362,20 +348,6 @@ router.get('/milk-rec/xlsx', async (req, res) => {
 });
 
 router.put('/milk-rec/entries/:date', async (req, res) => { try { const w = who(req); res.json(await saveEntries(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
-
-// ---- total solids summary ----
-const solidsFor = (req: import('express').Request) => getSolids(who(req).unit, String(req.query.date ?? ''), String(req.query.period ?? 'day'));
-router.get('/solids', async (req, res) => { try { res.json(await solidsFor(req)); } catch (err) { fail(res, req, err); } });
-router.get('/solids/xlsx', async (req, res) => {
-  try {
-    const r = await solidsFor(req);
-    const buf = await buildSolidsWorkbook(r, r.from, r.date, r.union_name);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="Total_Solids_${r.date}.xlsx"`);
-    res.send(buf);
-  } catch (err) { fail(res, req, err); }
-});
-router.put('/solids/closing/:date', async (req, res) => { try { const w = who(req); res.json(await saveSolidsClosing(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 
 // ---- separation (whole milk -> skim milk and cream) ----
 router.get('/separation/defaults', async (req, res) => { try { res.json(await separationDefaults(who(req).unit)); } catch (err) { fail(res, req, err); } });
