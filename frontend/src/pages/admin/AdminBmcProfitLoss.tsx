@@ -1,6 +1,7 @@
 import { SheetReportPage } from '../../components/SheetReportPage';
 import type { NumKey, SheetReportConfig } from '../../components/SheetReportPage';
 import { formatNumber as fmt } from '../../lib/format';
+import { ProfitLossDashboard } from '../../components/ProfitLossDashboard';
 
 interface Row {
   code: number | null; name: string; result: '' | 'PROFIT' | 'LOSS'; pending_qty: number;
@@ -22,6 +23,7 @@ const CONFIG: SheetReportConfig<Row> = {
     en: "Each BMC's invoice quantity, fat and SNF against what the union acknowledged, with the biggest loss first.",
     ta: 'ஒவ்வொரு பி.எம்.சி-யின் இன்வாய்ஸ் அளவு, FAT, SNF மற்றும் ஒப்புக்கொள்ளப்பட்ட அளவு. அதிக நஷ்டம் முதலில்.',
   },
+  dashboard: (rows, total) => <ProfitLossDashboard rows={rows} total={total} />,
   endpoint: '/receipts/profit-loss',
   xlsxEndpoint: '/receipts/profit-loss/xlsx',
   xlsxFilename: (from, to) => `BMC_Profit_Loss_${from}_to_${to}.xlsx`,
