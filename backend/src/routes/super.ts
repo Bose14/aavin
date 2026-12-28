@@ -11,7 +11,7 @@ import { superAdminAuthIds } from '../lib/platformAdmins';
 import loginsRouter from './superLogins';
 import { normalizeUnitFeatures, unionCode, unitControlPatch, isPaused, liveAnnouncement, type UnitState } from '../lib/unitFeatures';
 import { unitRows } from '../lib/unitRows';
-import { compareDairies, diagnostics } from '../lib/superDetail';
+import { diagnostics } from '../lib/superDetail';
 
 const router = Router();
 numericParams(router, 'id');
@@ -111,14 +111,6 @@ router.get('/controls', async (req, res) => {
 // GET /super/dairies/:id/diagnostics — recent portal syncs, plant agents and team switches
 router.get('/dairies/:id/diagnostics', async (req, res) => {
   try { res.json(await diagnostics(String(req.params.id))); } catch (err) { fail(res, req, err); }
-});
-
-// GET /super/compare?from=&to= — dairies side by side (31 days at most: it reads every acknowledgement)
-router.get('/compare', async (req, res) => {
-  const { from, to } = req.query as Record<string, string | undefined>;
-  const bad = validateRange(from, to, 31);
-  if (bad) { res.status(400).json({ error: bad }); return; }
-  try { res.json(await compareDairies(from!, to!)); } catch (err) { fail(res, req, err); }
 });
 
 router.patch('/controls/:id', async (req, res) => {

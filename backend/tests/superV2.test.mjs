@@ -7,7 +7,6 @@ process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
 const require = createRequire(import.meta.url);
 const { isPaused, liveAnnouncement, unionCode, unitControlPatch } = require('../dist/lib/unitFeatures');
 const { healthAlerts, readiness } = require('../dist/lib/superHealth');
-const { monthStart, monthlyLitres } = require('../dist/lib/superDetail');
 
 const now = new Date('2026-12-29T00:00:00Z');
 
@@ -41,10 +40,4 @@ test('alerts name what is wrong; a new dairy is judged by readiness, not by miss
   assert.deepEqual(healthAlerts(fresh).map((a) => a.text), ['No active admin login']);
   assert.deepEqual([readiness(fresh).done, readiness(fresh).total], [0, 5]);
   assert.equal(readiness(healthy).done, 5);
-});
-
-test('monthly milk is split by dairy and month', () => {
-  assert.equal(monthStart('2026-02-15', 3), '2025-11-01');
-  const rows = [{ dairy_unit_id: 6, collection_date: '2026-12-01', litres: '10' }, { dairy_unit_id: 6, collection_date: '2026-11-30', litres: 5 }, { dairy_unit_id: 8, collection_date: '2026-12-02', litres: 7 }];
-  assert.deepEqual(monthlyLitres(rows, ['6', '8'], ['2026-11', '2026-12']).map((m) => m.litres), [{ 6: 5, 8: 0 }, { 6: 10, 8: 7 }]);
 });
