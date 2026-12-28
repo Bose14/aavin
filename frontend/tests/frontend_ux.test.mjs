@@ -261,20 +261,18 @@ test('analytics periods: weeks start on Monday, months run to today, and days li
   assert.equal(p.changeLabel(5, 0, 'x'), null);
 });
 
-test('report pages open on the current month and the 10-day period that holds today', () => {
+test('report filters offer a date range, a month or a year, with no preset periods', () => {
   const p = loadTsModule('lib/reportPeriods.ts');
-  assert.equal(p.currentPeriod('2026-12-07'), '1-10');
-  assert.equal(p.currentPeriod('2026-12-10'), '1-10');
-  assert.equal(p.currentPeriod('2026-12-11'), '11-20');
-  assert.equal(p.currentPeriod('2026-12-31'), '21-end');
-  // the two DMR reports share SheetReportPage, which holds the period bar
-  for (const f of ['pages/admin/AdminDmrReport', 'pages/admin/AdminBmcDmr']) {
-    assert.ok(fs.readFileSync(path.resolve(__dirname, `../src/${f}.tsx`), 'utf8').includes('<SheetReportPage'), `${f} uses the shared report page`);
+  assert.deepEqual({ ...p.monthRange('2028-02') }, { from: '2028-02-01', to: '2028-02-29' });
+  assert.deepEqual({ ...p.yearRange('2026') }, { from: '2026-01-01', to: '2026-12-31' });
+  const read = (f) => fs.readFileSync(path.resolve(__dirname, `../src/${f}.tsx`), 'utf8');
+  // the DMR, BMC DMR Loss and procurement reports share SheetReportPage, which holds the filter
+  for (const f of ['pages/admin/AdminDmrReport', 'pages/admin/AdminBmcDmr', 'pages/admin/AdminProcurementReport']) {
+    assert.ok(read(f).includes('<SheetReportPage'), `${f} uses the shared report page`);
   }
-  for (const f of ['pages/admin/AdminMilkAck', 'components/SheetReportPage']) {
-    const src = fs.readFileSync(path.resolve(__dirname, `../src/${f}.tsx`), 'utf8');
-    assert.ok(!src.includes('previousMonth'), `${f} no longer opens on the previous month`);
-    assert.ok(src.includes('currentPeriod(today)'), `${f} opens on the current period`);
+  for (const f of ['pages/admin/AdminMilkAck', 'pages/admin/AdminTankerRecords', 'components/SheetReportPage']) {
+    assert.ok(read(f).includes('useDateRange('), `${f} uses the shared date filter`);
+    assert.doesNotMatch(read(f), /PERIODS|currentPeriod|Full month|Yesterday|Last Week|Last Month/, `${f} has no preset periods`);
   }
 });
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import TankerDetailsModal from '../../components/TankerDetailsModal';
 import api from '../../lib/api';
 import { cachedGet, STALE } from '../../lib/cachedGet';
-import { triggerBlobDownload, formatTime12 } from '../../lib/format';
+import { triggerBlobDownload, formatTime12, getLocalTodayIso } from '../../lib/format';
 import { DataTable } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { useAuth } from '../../context/AuthContext';
@@ -13,6 +13,8 @@ import { TankerDetailDrawer } from '../../components/TankerDetailDrawer';
 import { TankerFlowAnimation } from '../../components/TankerFlowAnimation';
 import { Page, PageHeader } from '../../components/PageLayout';
 import CcToCcRecords from '../../components/CcToCcRecords';
+import { BY_OPTIONS, useDateRange, yearOptions } from '../../lib/useDateRange';
+import type { DateBy } from '../../lib/reportPeriods';
 
 interface Unit {
   id: string;
@@ -42,32 +44,6 @@ interface StatsResponse {
 }
 
 const LOCAL_STORAGE_KEY_FILTERS = 'aavin_admin_tanker_filters_v2';
-type DatePreset = 'all' | 'today' | 'yesterday' | 'this_week' | 'last_week' | 'last_month' | 'custom';
-const ymd = (d: Date) => d.toLocaleDateString('en-CA'); // local yyyy-mm-dd
-
-// Date ranges for the quick report filters (local time). This week = Monday to today; last week = previous Mon–Sun; last month = previous calendar month.
-function ackRange(preset: Exclude<DatePreset, 'custom'>): { from: string; to: string } {
-  if (preset === 'all') return { from: '', to: '' };
-  const now = new Date();
-  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const shift = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-  if (preset === 'today') return { from: ymd(day), to: ymd(day) };
-  if (preset === 'yesterday') return { from: ymd(shift(day, -1)), to: ymd(shift(day, -1)) };
-  if (preset === 'this_week') {
-    const sinceMonday = (day.getDay() + 6) % 7;
-    return { from: ymd(shift(day, -sinceMonday)), to: ymd(day) };
-  }
-  if (preset === 'last_week') {
-    const sinceMonday = (day.getDay() + 6) % 7;
-    const thisMonday = shift(day, -sinceMonday);
-    return { from: ymd(shift(thisMonday, -7)), to: ymd(shift(thisMonday, -1)) };
-  }
-  return {
-    from: ymd(new Date(day.getFullYear(), day.getMonth() - 1, 1)),
-    to: ymd(new Date(day.getFullYear(), day.getMonth(), 0)),
-  };
-}
-
 export default function AdminTankerRecords() {
   const navigate = useNavigate();
   const [detailTripId, setDetailTripId] = useState<string | null>(null);
@@ -120,22 +96,16 @@ export default function AdminTankerRecords() {
     }
   });
 
-  // One date filter drives both the table and the Milk ACK report. Default is today; only a custom range is remembered.
-  const [datePreset, setDatePreset] = useState<DatePreset>(() => {
+  // One date filter drives both the table and the Milk ACK report. Default is today; a different pick is remembered.
+  const [savedDates] = useState<{ from?: string; to?: string }>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY_FILTERS) || '{}');
-      if (saved.preset === 'custom' && saved.from && saved.to) return 'custom';
-      if (['all', 'yesterday', 'this_week', 'last_week', 'last_month'].includes(saved.preset)) return saved.preset;
+      if (saved.preset === 'custom' && saved.from && saved.to) return { from: saved.from, to: saved.to };
     } catch {}
-    return 'today';
+    return { from: getLocalTodayIso(), to: getLocalTodayIso() };
   });
-  const [customFrom, setCustomFrom] = useState<string>(() => {
-    try { return JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY_FILTERS) || '{}').from || ymd(new Date()); } catch { return ymd(new Date()); }
-  });
-  const [customTo, setCustomTo] = useState<string>(() => {
-    try { return JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY_FILTERS) || '{}').to || ymd(new Date()); } catch { return ymd(new Date()); }
-  });
-  const { from: fromDate, to: toDate } = datePreset === 'custom' ? { from: customFrom, to: customTo } : ackRange(datePreset);
+  const dates = useDateRange({ by: 'date', ...savedDates });
+  const { from: fromDate, to: toDate } = dates.range;
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -150,9 +120,9 @@ export default function AdminTankerRecords() {
       stage: selectedStageChip,
       unitId: selectedUnitId,
       waitingTeam: waitingTeamFilter,
-      preset: datePreset,
-      from: customFrom,
-      to: customTo,
+      preset: fromDate === getLocalTodayIso() && toDate === fromDate ? 'today' : 'custom',
+      from: fromDate,
+      to: toDate,
     };
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY_FILTERS, JSON.stringify(filters));
@@ -467,12 +437,12 @@ export default function AdminTankerRecords() {
           { key: 'team', label: ta ? 'குழு' : 'Team', type: 'select', value: waitingTeamFilter, onChange: setWaitingTeamFilter, options: [
             { value: '', label: ta ? 'அனைத்து குழுக்கள்' : 'All Teams' }, { value: 'gate', label: ta ? 'நுழைவாயில்' : 'Gate' }, { value: 'qc', label: ta ? 'தரக்கட்டுப்பாடு (QC)' : 'QC' },
             { value: 'unloading', label: ta ? 'பால் இறக்குதல்' : 'Unloading' }, { value: 'transit', label: ta ? 'பயணம்' : 'Transit' } ] },
-          { key: 'period', label: ta ? 'காலம்' : 'Period', type: 'select', value: datePreset, onChange: (v) => setDatePreset(v as DatePreset), options: [
-            { value: 'today', label: ta ? 'இன்று' : 'Today' }, { value: 'yesterday', label: ta ? 'நேற்று' : 'Yesterday' }, { value: 'this_week', label: ta ? 'இந்த வாரம்' : 'This Week' },
-            { value: 'last_week', label: ta ? 'கடந்த வாரம்' : 'Last Week' }, { value: 'last_month', label: ta ? 'கடந்த மாதம்' : 'Last Month' }, { value: 'all', label: ta ? 'அனைத்து தேதிகள்' : 'All Dates' },
-            { value: 'custom', label: ta ? 'தேதி தேர்வு…' : 'Custom…' } ] },
-          { key: 'from', label: ta ? 'தொடக்கம்' : 'From', type: 'date', value: customFrom, onChange: setCustomFrom, max: customTo || undefined, hidden: datePreset !== 'custom' },
-          { key: 'to', label: ta ? 'முடிவு' : 'To', type: 'date', value: customTo, onChange: setCustomTo, min: customFrom || undefined, hidden: datePreset !== 'custom' },
+          { key: 'period', label: ta ? 'காலம்' : 'Period', type: 'select', value: dates.by, onChange: (v) => dates.setBy(v as DateBy),
+            options: BY_OPTIONS.map(([value, en, tamil]) => ({ value, label: ta ? tamil : en })) },
+          { key: 'from', label: ta ? 'தொடக்கம்' : 'From', type: 'date', value: dates.from, onChange: dates.setFrom, max: dates.to || undefined, hidden: dates.by !== 'date' },
+          { key: 'to', label: ta ? 'முடிவு' : 'To', type: 'date', value: dates.to, onChange: dates.setTo, min: dates.from || undefined, hidden: dates.by !== 'date' },
+          { key: 'month', label: ta ? 'மாதம்' : 'Month', type: 'month', value: dates.month, onChange: (v) => { if (v) dates.setMonth(v); }, hidden: dates.by !== 'month' },
+          { key: 'year', label: ta ? 'ஆண்டு' : 'Year', type: 'select', value: dates.year, onChange: dates.setYear, hidden: dates.by !== 'year', options: yearOptions().map((y) => ({ value: y, label: y })) },
         ]}
         filterActions={(<>
           <button
