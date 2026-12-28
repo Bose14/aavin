@@ -37,6 +37,8 @@ export interface SheetReportConfig<R extends { name: string }> {
   /** Line under the period bar when the report has something to flag (e.g. milk not acknowledged yet). */
   notice?: (total: R) => string | null;
   footnote: string;
+  /** Cards and charts shown above the table, built from the same rows. */
+  dashboard?: (rows: R[], total: R) => ReactNode;
   /** Search box hint when the rows are not BMCs. */
   searchPlaceholder?: { en: string; ta: string };
   noRows: { en: (from: string, to: string) => string; ta: (from: string, to: string) => string };
@@ -155,6 +157,8 @@ export function SheetReportPage<R extends { name: string }>({ cfg }: { cfg: Shee
           {report.heading.map((line) => <div key={line}>{line}</div>)}
         </div>
       )}
+
+      {hasRows && report && cfg.dashboard?.(report.rows, report.total)}
 
       {hasRows && report && (
         <DataTable
