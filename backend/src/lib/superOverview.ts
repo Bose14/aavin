@@ -1,6 +1,7 @@
 import { supabase } from '../supabase';
 import { fetchAllPages } from './paging';
 import { r2 } from './common';
+import { superAdminAuthIds } from './platformAdmins';
 import type { Row } from './json';
 
 /** One dairy's line on the super admin page: what it holds, what it did in the period, and who is using it. */
@@ -28,6 +29,7 @@ export interface OverviewInput {
   bmcs: Row[];
   users: Row[];
   signIns: Map<string, string>;
+  superAdmins?: Set<string>;
   shifts: Row[];
   trips: Row[];
   vehicles: Row[];
@@ -45,7 +47,8 @@ export function buildOverview(d: OverviewInput): DairyOverview[] {
   return d.units.map((u) => {
     const id = String(u.id);
     const bmcs = of(d.bmcs, id).filter((b) => b.is_active !== false);
-    const users = of(d.users, id).filter((x) => x.is_active !== false);
+    // the super admin is not one of a dairy's users
+    const users = of(d.users, id).filter((x) => x.is_active !== false && !d.superAdmins?.has(String(x.auth_user_id)));
     const signIns = users.map((x) => d.signIns.get(String(x.auth_user_id))).filter((x): x is string => !!x);
     const litres = of(d.shifts, id).reduce((t, r) => t + (Number(r.litres) || 0), 0);
     const capacity = bmcs.reduce((t, r) => t + (Number(r.capacity_litres) || 0), 0);
@@ -96,7 +99,7 @@ async function lastSignIns(): Promise<Map<string, string>> {
 }
 
 export async function loadOverview(from: string, to: string): Promise<DairyOverview[]> {
-  const [units, bmcs, users, signIns, shifts, trips, vehicles, stock] = await Promise.all([
+  const [units, bmcs, users, signIns, shifts, trips, vehicles, stock, superAdmins] = await Promise.all([
     all('dairy_units', 'id, name, short_code, report_title, report_address'),
     all('bmcs', 'id, dairy_unit_id, capacity_litres, is_active'),
     all('users', 'id, dairy_unit_id, auth_user_id, is_active, teams(code)'),
@@ -105,7 +108,8 @@ export async function loadOverview(from: string, to: string): Promise<DairyOverv
     all('tanker_trips', 'id, dairy_unit_id, created_at', 'trip_date', from, to),
     all('mfg_vehicle_trips', 'id, dairy_unit_id, created_at', 'entry_date', from, to),
     all('mfg_stock_ledger', 'id, dairy_unit_id, created_at', 'entry_date', from, to),
+    superAdminAuthIds(),
   ]);
-  return buildOverview({ units, bmcs, users, signIns, shifts, trips, vehicles, stock, from, to, now: Date.now() })
+  return buildOverview({ superAdmins, units, bmcs, users, signIns, shifts, trips, vehicles, stock, from, to, now: Date.now() })
     .sort((a, b) => a.name.localeCompare(b.name));
 }

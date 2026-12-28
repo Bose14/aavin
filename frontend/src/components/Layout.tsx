@@ -244,10 +244,17 @@ export default function Layout({ children }: { children: ReactNode }) {
     : unitNav;
   const { me: superAdmin, dairies } = useSuperAdmin(userRole === 'admin');
   const viewed = userRole === 'admin' ? getViewedDairy() : null;
-  const fullNav: NavItem[] = superAdmin ? [{ to: '/admin/super', fallbackLabel: 'Super Admin' }, ...baseNav] : baseNav;
+  // a super admin runs no dairy: its own menu is the overview; a dairy's menus appear only while one is open
+  const superNav: NavItem = { to: '/admin/super', fallbackLabel: 'Super Admin' };
+  const fullNav: NavItem[] = superAdmin ? [superNav, ...(viewed ? baseNav : [])] : baseNav;
+  const atHome = !!superAdmin && !viewed;
+  useEffect(() => {
+    if (atHome && location.pathname !== superNav.to) navigate(superNav.to, { replace: true });
+  }, [atHome, location.pathname, navigate, superNav.to]);
   const chooseDairy = (id: string) => {
     const dairy = dairies.find((d) => String(d.id) === id);
-    openDairy(!dairy || id === superAdmin?.dairy_unit_id ? null : { id, name: dairy.name });
+    if (dairy) openDairy({ id, name: dairy.name });
+    else openDairy(null, '/admin/super');
   };
   const nav = fullNav.filter((item) => !offReports.has(item.to)).map((item) => (item.children ? { ...item, children: item.children.filter((c) => !offReports.has(c.to)) } : item));
 
@@ -313,7 +320,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         {superAdmin && (
           <label className="rf-field sidebar-dairy">
             Dairy
-            <select className="rf-input" value={viewed?.id ?? superAdmin.dairy_unit_id} onChange={(e) => chooseDairy(e.target.value)}>
+            <select className="rf-input" value={viewed?.id ?? ''} onChange={(e) => chooseDairy(e.target.value)}>
+              <option value="">All dairies</option>
               {dairies.map((d) => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
             </select>
           </label>
@@ -376,7 +384,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <div className="user-pill">
             <span className="user-name">{profile?.full_name ?? 'User'}</span>
             <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.2rem' }}>
-              <span className={`role-badge ${profile?.role}`}>{profile?.role}</span>
+              <span className={`role-badge ${profile?.role}`}>{superAdmin ? 'super admin' : profile?.role}</span>
               {profile?.sub_role && (
                 <span className="status-pill indigo" style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem' }}>
                   {profile.sub_role}
@@ -384,7 +392,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               )}
             </div>
             {unitLabel && <span className="user-dairy-unit">{unitLabel}</span>}
-            {profile?.dairy_units?.name && (
+            {!atHome && profile?.dairy_units?.name && (
               <span className="user-dairy-unit">{profile.dairy_units.name} {lang === 'ta' ? 'பால் பண்ணை' : 'Dairy Unit'}</span>
             )}
           </div>
@@ -399,7 +407,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {viewed && (
           <div className="alert view-banner" role="status">
             <span>Viewing <strong>{viewed.name}</strong> — view only. Changes are not saved.</span>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>Back to my dairy</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>All dairies</button>
           </div>
         )}
         <div className="main-content-body"><Fragment key={refreshCount}>{children}</Fragment></div>

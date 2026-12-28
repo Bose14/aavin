@@ -12,6 +12,7 @@ import { fail } from '../lib/http';
 import {
   SHIFTS, USER_SELECT, resolveTeam, resolveBmcInDairyUnit, generateTempPassword, createUserAccount,
 } from '../lib/userAccounts';
+import { superAdminAuthIds } from '../lib/platformAdmins';
 import type { TeamCode } from '../lib/userAccounts';
 
 const router = Router();
@@ -70,21 +71,21 @@ async function findUserInDairyUnit(idOrToken: string, dairyUnitId: string): Prom
     .eq(lookup.column, lookup.value)
     .eq('dairy_unit_id', dairyUnitId)
     .maybeSingle();
-  return (data as unknown as UserRow | null) ?? null;
+  const row = (data as unknown as UserRow | null) ?? null;
+  // a super admin is out of a dairy admin's reach (no edit, no password reset)
+  return row && !(await superAdminAuthIds()).has(String(row.auth_user_id)) ? row : null;
 }
 
 /** True when the dairy unit would still have an active admin after `excludeUserId` stops being one. */
 async function hasAnotherActiveAdmin(dairyUnitId: string, excludeUserId: string): Promise<boolean> {
   const { data: adminTeam } = await supabase.from('teams').select('id').eq('code', 'ADMIN').maybeSingle();
   if (!adminTeam) return false;
-  const { count } = await supabase
-    .from('users')
-    .select('id', { count: 'exact', head: true })
-    .eq('dairy_unit_id', dairyUnitId)
-    .eq('team_id', adminTeam.id)
-    .eq('is_active', true)
-    .neq('id', excludeUserId);
-  return (count ?? 0) > 0;
+  const [{ data }, superAdmins] = await Promise.all([
+    supabase.from('users').select('auth_user_id').eq('dairy_unit_id', dairyUnitId).eq('team_id', adminTeam.id).eq('is_active', true).neq('id', excludeUserId),
+    superAdminAuthIds(),
+  ]);
+  // the super admin cannot run a dairy, so does not count
+  return (data ?? []).some((r) => !superAdmins.has(String(r.auth_user_id)));
 }
 
 function uniqueViolationMessage(err: { code?: string; message?: string }): string | null {
@@ -168,7 +169,12 @@ router.get('/', requireRole('admin'), async (req, res) => {
     return;
   }
 
-  res.json(((data ?? []) as unknown as UserRow[]).map(shapeUser));
+  try {
+    const superAdmins = await superAdminAuthIds();
+    res.json(((data ?? []) as unknown as UserRow[]).filter((u) => !superAdmins.has(String(u.auth_user_id))).map(shapeUser));
+  } catch (err) {
+    fail(res, req, err);
+  }
 });
 
 // POST /users — the ONE way to create a user (any team; BMC users also need a BMC)

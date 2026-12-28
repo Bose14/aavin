@@ -111,7 +111,7 @@ invent them.
 - In-memory auth cache and rate limits are per process; correct only while Render runs one instance.
 
 ## Super admin (added 2026-12)
-- A super admin is a login listed in `platform_admins` (service key only). It is an ordinary admin in its own dairy.
+- A super admin is a login listed in `platform_admins` (service key only). It runs no dairy: outside `/super` it can only read, in every dairy (own password and name excepted). Dairy admins cannot list, edit or reset it (`lib/platformAdmins.ts`).
 - With the `X-View-Dairy` header it is scoped to another dairy as its admin, **GET/HEAD only** (`lib/viewDairy.ts`, applied in `authMiddleware`). The header is ignored for everyone else and by `/super`.
 - `/super/*` is super admin only: dairy overview and usage, create/edit a dairy, create a dairy admin login.
 - Team on/off is per dairy (`dairy_team_status`); `teams.active` is only the platform default.

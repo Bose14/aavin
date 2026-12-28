@@ -4,7 +4,6 @@ import api, { getApiErrorMessage } from '../../lib/api';
 import { cachedGet } from '../../lib/cachedGet';
 import { formatDateTimeDDMMYYYY, formatNumber } from '../../lib/format';
 import { openDairy } from '../../lib/viewDairy';
-import { useSuperAdmin } from '../../lib/useSuperAdmin';
 import { useDateRange } from '../../lib/useDateRange';
 import { DateRangeFields } from '../../components/DateRange';
 import { DataTable } from '../../components/DataTable';
@@ -30,7 +29,6 @@ const DAIRY_FIELDS = [['name', 'Dairy name *'], ['short_code', 'Short code'], ['
 const ADMIN_FIELDS = [['full_name', 'Full name *'], ['email', 'Email *'], ['phone', 'Mobile number']] as const;
 
 export default function AdminSuper() {
-  const { me } = useSuperAdmin(true);
   const dateRange = useDateRange({ by: 'month' });
   const { from, to } = dateRange.range;
   const [rows, setRows] = useState<Dairy[]>([]);
@@ -77,7 +75,7 @@ export default function AdminSuper() {
     }
   };
 
-  const open = (d: Dairy) => openDairy(String(d.id) === me?.dairy_unit_id ? null : { id: String(d.id), name: d.name });
+  const open = (d: Dairy) => openDairy({ id: String(d.id), name: d.name });
   const sum = (k: 'bmcs' | 'users' | 'milk_litres' | 'tanker_trips') => rows.reduce((t, r) => t + r[k], 0);
   const num = (key: keyof Dairy, header: string, digits = 0): DataColumn<Dairy> => ({
     key, header, align: 'right', sortValue: (r) => Number(r[key]), render: (r) => formatNumber(Number(r[key]), digits),
