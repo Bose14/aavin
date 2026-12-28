@@ -4,7 +4,6 @@ import cors from 'cors';
 import compression from 'compression';
 import dairyUnitsRouter from './routes/dairyUnits';
 import superRouter from './routes/super';
-import superAdminRouter from './routes/superAdmin';
 import bmcsRouter from './routes/bmcs';
 import milkRouter from './routes/milk';
 import tankerRouter from './routes/tanker';
@@ -106,7 +105,7 @@ app.use(pinoHttp({
 
 // Rate limits per client address (one-minute window): general, account changes, and heavy work
 app.use(rateLimit({ max: 600, skip: (req) => req.path === '/health' }));
-app.use(['/users', '/teams', '/super', '/super-admin'], rateLimit({ max: 60, skip: (req) => req.method === 'GET' }));
+app.use(['/users', '/teams', '/super'], rateLimit({ max: 60, skip: (req) => req.method === 'GET' }));
 app.use(['/export', '/analytics'], rateLimit({ max: 120 }));
 app.use('/portal-sync', rateLimit({ max: 30, skip: (req) => req.method === 'GET' }));
 
@@ -122,14 +121,13 @@ app.use(express.json({ limit: '1mb' }));
 app.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
 
 // Anything that can change who a user is or what they may do invalidates the cached sessions
-app.use(['/users', '/teams', '/bmcs', '/super-admin'], (req, res, next) => {
+app.use(['/users', '/teams', '/bmcs'], (req, res, next) => {
   if (req.method !== 'GET') res.on('finish', clearAuthCache);
   next();
 });
 
 app.use('/dairy-units', dairyUnitsRouter);
 app.use('/super', superRouter);
-app.use('/super-admin', superAdminRouter);
 app.use('/bmcs', bmcsRouter);
 app.use('/milk', milkRouter);
 app.use('/tanker', tankerRouter);

@@ -9,24 +9,22 @@ import { useTranslation } from '../context/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
 import { useSuperAdmin } from '../lib/useSuperAdmin';
 import { getViewedDairy, openDairy } from '../lib/viewDairy';
-import { isFeatureEnabled } from '../lib/unitFeatures';
-import type { UnitFeatureKey } from '../lib/unitFeatures';
+import { isScreenOff } from '../lib/unitFeatures';
 import aavinLogo from '../assets/aavin-logo.png';
 
 interface NavItem {
   to: string;
   labelKey?: TranslationKey;
   fallbackLabel: string;
-  feature?: UnitFeatureKey;
   /** Left out of the phone menu. */
   desktopOnly?: boolean;
   children?: NavItem[];
 }
 
 const adminNav: NavItem[] = [
-  { to: '/admin/tanker', labelKey: 'navTankerRecords', fallbackLabel: 'Tanker Records', feature: 'tanker_flow' },
+  { to: '/admin/tanker', labelKey: 'navTankerRecords', fallbackLabel: 'Tanker Records' },
   {
-    to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC', feature: 'bmc_portal',
+    to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMC',
     children: [
       { to: '/admin/bmcs', labelKey: 'navUnits', fallbackLabel: 'BMCs' },
       { to: '/admin/bmc-abstract', labelKey: 'navBmcAbstract', fallbackLabel: 'BMC Abstract Report' },
@@ -40,7 +38,6 @@ const adminNav: NavItem[] = [
     to: '/admin/operations',
     labelKey: 'navPlantOperations',
     fallbackLabel: 'Plant Operations',
-    feature: 'tanker_flow',
     children: [
       { to: '/gate', labelKey: 'navMilkReceiptEntry', fallbackLabel: 'BMC Tanker Loading & Seal Entry' },
       { to: '/gate/gross-weight', labelKey: 'navGrossWeightEntry', fallbackLabel: 'Gross Weighment' },
@@ -53,7 +50,7 @@ const adminNav: NavItem[] = [
     ],
   },
   {
-    to: '/admin/transfers', labelKey: 'navTransfers', fallbackLabel: 'Transfer to Other Dairy', feature: 'cc_transfers',
+    to: '/admin/transfers', labelKey: 'navTransfers', fallbackLabel: 'Transfer to Other Dairy',
     children: [
       { to: '/admin/transfers', labelKey: 'navDairyDispatch', fallbackLabel: 'Dairy to Metro / Union Dispatch' },
       { to: '/admin/transfers/bmc-direct', labelKey: 'navBmcDirect', fallbackLabel: 'BMCs to Other Union Dispatch' },
@@ -64,7 +61,6 @@ const adminNav: NavItem[] = [
     to: '/admin/reports',
     labelKey: 'navReports',
     fallbackLabel: 'REPORTS',
-    feature: 'milk_ack_reports',
     children: [
       { to: '/admin/milk-ack', labelKey: 'navMilkAckReport', fallbackLabel: 'Tanker Milk Acknowledgement' },
       { to: '/admin/dmr-report', labelKey: 'navDmrReport', fallbackLabel: 'DMR Report' },
@@ -74,14 +70,14 @@ const adminNav: NavItem[] = [
       { to: '/admin/reports/recon', labelKey: 'navReconReport', fallbackLabel: 'Reconciliation Report' },
     ],
   },
-  { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers', feature: 'tanker_flow' },
-  { to: '/admin/rs232', labelKey: 'navRs232', fallbackLabel: 'RS232 Connect', feature: 'rs232_scale' },
-  { to: '/admin/plant-agent', labelKey: 'navPlantAgent', fallbackLabel: 'Plant Agent', feature: 'plant_agent' },
+  { to: '/admin/tankers', labelKey: 'navTankers', fallbackLabel: 'Tankers' },
+  { to: '/admin/rs232', labelKey: 'navRs232', fallbackLabel: 'RS232 Connect' },
+  { to: '/admin/plant-agent', labelKey: 'navPlantAgent', fallbackLabel: 'Plant Agent' },
   { to: '/admin/norms', labelKey: 'navNorms', fallbackLabel: 'Norms' },
-  { to: '/production/unit-setup', labelKey: 'navUnitSetup', fallbackLabel: 'Unit Setup', feature: 'production', desktopOnly: true },
+  { to: '/production/unit-setup', labelKey: 'navUnitSetup', fallbackLabel: 'Unit Setup', desktopOnly: true },
   { to: '/admin/users', labelKey: 'navTeamsAndUsers', fallbackLabel: 'Teams & Users' },
   { to: '/admin/rates', labelKey: 'navRateChart', fallbackLabel: 'Rate Chart' },
-  { to: '/admin/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics', feature: 'analytics' },
+  { to: '/admin/analytics', labelKey: 'navAnalytics', fallbackLabel: 'Analytics' },
   { to: '/admin/settings', labelKey: 'navSettings', fallbackLabel: 'Settings' },
 ];
 
@@ -249,27 +245,28 @@ export default function Layout({ children }: { children: ReactNode }) {
     : unitNav;
   const { me: superAdmin, dairies } = useSuperAdmin(userRole === 'admin');
   const viewed = userRole === 'admin' ? getViewedDairy() : null;
-  // a super admin runs no dairy: its own menu is the overview + controls; a dairy's menus appear only while one is open
+  // a super admin runs no dairy: its own menu is the overview and its log; a dairy's menus appear only while one is open
   const superNavs: NavItem[] = [
     { to: '/admin/super', fallbackLabel: 'Super Admin' },
-    { to: '/admin/super/units', fallbackLabel: 'Unit Controls' },
-    { to: '/admin/super/users', fallbackLabel: 'Login Directory' },
     { to: '/admin/super/audit', fallbackLabel: 'Audit Log' },
   ];
-  const superRoutes = superNavs.map((s) => s.to);
   const fullNav: NavItem[] = superAdmin ? [...superNavs, ...(viewed ? baseNav : [])] : baseNav;
   const atHome = !!superAdmin && !viewed;
   useEffect(() => {
-    if (atHome && !superRoutes.includes(location.pathname)) navigate('/admin/super', { replace: true });
+    if (atHome && !location.pathname.startsWith('/admin/super')) navigate('/admin/super', { replace: true });
   }, [atHome, location.pathname, navigate]);
   const chooseDairy = (id: string) => {
     const dairy = dairies.find((d) => String(d.id) === id);
     if (dairy) openDairy({ id, name: dairy.name });
     else openDairy(null, '/admin/super');
   };
-  const nav = fullNav
-    .filter((item) => !offReports.has(item.to) && (superAdmin || !item.feature || isFeatureEnabled(profile?.unit_features, item.feature)))
-    .map((item) => (item.children ? { ...item, children: item.children.filter((c) => !offReports.has(c.to) && (superAdmin || !c.feature || isFeatureEnabled(profile?.unit_features, c.feature))) } : item));
+  // screens the dairy may not use: reports off in Unit Setup, and modules the super admin switched off
+  const moduleOff = (to: string) => !superAdmin && isScreenOff(to, profile?.unit_features);
+  const nav = fullNav.flatMap((item) => {
+    if (!item.children) return offReports.has(item.to) || moduleOff(item.to) ? [] : [item];
+    const children = item.children.filter((c) => !offReports.has(c.to) && !moduleOff(c.to));
+    return children.length ? [{ ...item, children }] : [];
+  });
 
   const handleSignOut = async () => {
     await signOut();
@@ -418,7 +415,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <button type="button" className="btn-secondary btn-sm" onClick={refreshPage}>↻ {lang === 'ta' ? 'புதுப்பி' : 'Refresh'}</button>
         </div>
         {profile?.unit_announcement && (
-          <div className="alert" style={{ background: '#eff6ff', borderColor: '#bfdbfe', color: '#1e3a8a', marginBottom: '0.75rem' }} role="status">
+          <div className="alert view-banner" role="status">
             <span><strong>Announcement:</strong> {profile.unit_announcement}</span>
           </div>
         )}
@@ -428,7 +425,11 @@ export default function Layout({ children }: { children: ReactNode }) {
             <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>All dairies</button>
           </div>
         )}
-        <div className="main-content-body"><Fragment key={refreshCount}>{children}</Fragment></div>
+        <div className="main-content-body"><Fragment key={refreshCount}>
+          {!superAdmin && isScreenOff(location.pathname, profile?.unit_features)
+            ? <div className="alert alert-error" role="alert">This screen is switched off for your dairy unit. Contact Azhizen.</div>
+            : children}
+        </Fragment></div>
         <footer className="app-footer">
           Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
         </footer>

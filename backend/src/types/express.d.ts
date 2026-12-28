@@ -26,10 +26,7 @@ export interface UserProfile {
   must_change_password: boolean;
   /** Listed in platform_admins: may look into every dairy and add dairies */
   is_super_admin?: boolean;
-  unit_is_active?: boolean;
-  unit_paused_reason?: string | null;
   unit_features?: Record<UnitFeatureKey, boolean>;
-  unit_announcement?: string | null;
   shift: 'Morning' | 'Evening' | 'General' | null;
 }
 

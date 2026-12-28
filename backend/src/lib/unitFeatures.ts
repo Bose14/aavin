@@ -1,42 +1,37 @@
-export type UnitFeatureKey =
-  | 'tanker_flow'
-  | 'bmc_portal'
-  | 'milk_ack_reports'
-  | 'cc_transfers'
-  | 'production'
-  | 'vehicle_trips'
-  | 'rs232_scale'
-  | 'plant_agent'
-  | 'analytics';
+/** What the super admin controls per dairy: pause, switched-off modules and a banner message. */
+export const UNIT_FEATURE_KEYS = [
+  'tanker_flow', 'bmc_portal', 'milk_ack_reports', 'cc_transfers', 'production',
+  'vehicle_trips', 'rs232_scale', 'plant_agent', 'analytics',
+] as const;
 
-export interface UnitFeatureDef {
-  key: UnitFeatureKey;
-  label: string;
-  description: string;
-}
+export type UnitFeatureKey = (typeof UNIT_FEATURE_KEYS)[number];
 
-export const UNIT_FEATURES: readonly UnitFeatureDef[] = [
-  { key: 'tanker_flow', label: 'Tanker Operations', description: 'Gate Entry, Gross/Tare Weighment, QC, CIP, Unloading, Gate Pass & Tanker Records' },
-  { key: 'bmc_portal', label: 'BMC & Portal Reports', description: 'BMC Receipts, BMC Abstract, Detailed BMC Report & Portal Sync' },
-  { key: 'milk_ack_reports', label: 'Union Reports', description: 'Tanker Milk Ack, DMR, Milk ACK (Analytical), Reconciliation, Procurement & QQ Reports' },
-  { key: 'cc_transfers', label: 'Other Dairy Transfers', description: 'CC-to-CC & Direct Dispatch / Acknowledgement' },
-  { key: 'production', label: 'Production', description: 'Operations, Production Chain, Packing, Separation, Stock, Solid Balance, Day Close & Registers' },
-  { key: 'vehicle_trips', label: 'Marketing Vehicle Trips', description: 'Vehicle Entry, Weighment, Loading/Receiving, Out & Weighment Report' },
-  { key: 'rs232_scale', label: 'RS232 Weighbridge', description: 'Serial port weighbridge scale integration' },
-  { key: 'plant_agent', label: 'Plant Agent & Analyzer', description: 'Plant Agent & Auto-QC Analyzer integration' },
-  { key: 'analytics', label: 'Analytics', description: 'Admin & BMC Analytics dashboards' },
-];
+const asRecord = (raw: unknown) => (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
 
-/** All features default to enabled unless explicitly set to false. */
+/** All features are on unless explicitly set to false. Unknown keys are dropped. */
 export function normalizeUnitFeatures(raw: unknown): Record<UnitFeatureKey, boolean> {
-  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const out = {} as Record<UnitFeatureKey, boolean>;
-  for (const f of UNIT_FEATURES) {
-    out[f.key] = obj[f.key] !== false;
-  }
-  return out;
+  const obj = asRecord(raw);
+  return Object.fromEntries(UNIT_FEATURE_KEYS.map((k) => [k, obj[k] !== false])) as Record<UnitFeatureKey, boolean>;
 }
 
-export function isFeatureEnabled(features: Record<string, boolean> | null | undefined, key: UnitFeatureKey): boolean {
-  return !features || features[key] !== false;
+export function pausedMessage(reason: string | null | undefined): string {
+  return reason ? `Your dairy unit is currently paused: ${reason}` : 'Your dairy unit is currently paused by Azhizen Super Admin.';
+}
+
+const note = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : null);
+
+/** The columns to change for a pause/resume, feature or announcement request; null when it asks for nothing. */
+export function unitControlPatch(body: unknown, currentFeatures: unknown, now = new Date()) {
+  const b = asRecord(body);
+  const patch: Record<string, unknown> = {};
+  if (typeof b.is_active === 'boolean') {
+    patch.is_active = b.is_active;
+    patch.paused_at = b.is_active ? null : now.toISOString();
+    patch.paused_reason = b.is_active ? null : note(b.paused_reason);
+  }
+  if (b.features && typeof b.features === 'object') patch.features = normalizeUnitFeatures({ ...asRecord(currentFeatures), ...asRecord(b.features) });
+  if (b.announcement !== undefined) patch.announcement = note(b.announcement);
+  if (Object.keys(patch).length === 0) return null;
+  const action = typeof b.is_active === 'boolean' ? (b.is_active ? 'resume' : 'pause') : patch.features ? 'features' : 'announcement';
+  return { patch, action };
 }

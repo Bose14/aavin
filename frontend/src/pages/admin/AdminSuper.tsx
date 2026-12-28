@@ -12,6 +12,7 @@ import { StatCard } from '../../components/StatCard';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import DairyControls from '../../components/DairyControls';
 
 interface Dairy {
   id: string; name: string; short_code: string | null; report_title: string | null; report_address: string | null;
@@ -37,6 +38,9 @@ export default function AdminSuper() {
   const [modal, setModal] = useState<Modal | null>(null);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [controls, setControls] = useState<Dairy | null>(null);
+  const [notice, setNotice] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!from || !to || from > to) return;
@@ -75,6 +79,23 @@ export default function AdminSuper() {
     }
   };
 
+  const announceAll = async (e: FormEvent) => {
+    e.preventDefault();
+    if (message === null) return;
+    setSaving(true);
+    setNotice('');
+    try {
+      await api.post('/super/announcement', { message });
+      setNotice(message.trim() ? 'Announcement sent to every dairy.' : 'Announcement cleared.');
+      setMessage(null);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not save the announcement.'));
+      setMessage(null);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const open = (d: Dairy) => openDairy({ id: String(d.id), name: d.name });
   const sum = (k: 'bmcs' | 'users' | 'milk_litres' | 'tanker_trips') => rows.reduce((t, r) => t + r[k], 0);
   const num = (key: keyof Dairy, header: string, digits = 0): DataColumn<Dairy> => ({
@@ -98,6 +119,7 @@ export default function AdminSuper() {
           <button type="button" className="btn-primary btn-sm" style={{ width: 'auto' }} onClick={() => open(r)}>Open</button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => show({ kind: 'dairy', id: String(r.id), name: r.name, short_code: r.short_code ?? '', report_title: r.report_title ?? '', report_address: r.report_address ?? '' })}>Edit</button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => show({ kind: 'admin', dairy: r, full_name: '', email: '', phone: '' })}>{r.admins ? 'Add admin' : 'Add first admin'}</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => setControls(r)}>Controls</button>
         </span>
       ),
     },
@@ -111,8 +133,10 @@ export default function AdminSuper() {
       <div className="rf-bar">
         <DateRangeFields value={dateRange} />
         <button type="button" className="btn-primary" style={{ width: 'auto', marginLeft: 'auto' }} onClick={() => show({ kind: 'dairy', id: null, name: '', short_code: '', report_title: '', report_address: '' })}>New dairy</button>
+        <button type="button" className="btn-secondary" onClick={() => setMessage('')}>Announcement</button>
       </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
+      {notice && <div className="alert view-banner" role="status">{notice}</div>}
       {loading && <PageLoader />}
       {!loading && !error && (
         <>
@@ -125,6 +149,21 @@ export default function AdminSuper() {
           </div>
           <DataTable rows={rows} columns={columns} getRowKey={(r) => String(r.id)} paginate={false} dense searchPlaceholder="Search dairy…" emptyMessage="No dairies yet." />
         </>
+      )}
+      {controls && <DairyControls dairy={controls} onClose={() => setControls(null)} />}
+      {message !== null && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <form className="modal-card" onSubmit={(e) => void announceAll(e)}>
+            <h3 className="modal-title">Announcement to every dairy</h3>
+            <div className="entry-form" style={{ marginTop: '0.75rem' }}>
+              <div className="form-group"><label>Message (leave empty to clear the banner)</label><input value={message} maxLength={300} onChange={(e) => setMessage(e.target.value)} /></div>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn-secondary" onClick={() => setMessage(null)}>Cancel</button>
+              <button type="submit" className="btn-primary" style={{ width: 'auto' }} disabled={saving}>{saving ? 'Saving…' : 'Send'}</button>
+            </div>
+          </form>
+        </div>
       )}
       {modal && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">

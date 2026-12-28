@@ -1,42 +1,37 @@
-﻿export type UnitFeatureKey =
-  | 'tanker_flow'
-  | 'bmc_portal'
-  | 'milk_ack_reports'
-  | 'cc_transfers'
-  | 'production'
-  | 'vehicle_trips'
-  | 'rs232_scale'
-  | 'plant_agent'
-  | 'analytics';
+export const UNIT_FEATURES = [
+  { key: 'tanker_flow', label: 'Tanker operations', description: 'Gate, weighment, QC, CIP, unloading, gate pass, tanker records (screens only)' },
+  { key: 'bmc_portal', label: 'BMC reports & portal sync', description: 'BMC receipts, abstract, detailed, DMR loss, utilisation, portal sync' },
+  { key: 'milk_ack_reports', label: 'Union reports', description: 'Milk Ack, DMR, Q & Q, procurement, reconciliation (screens only)' },
+  { key: 'cc_transfers', label: 'Transfers to other dairies', description: 'Dispatch and acknowledgement' },
+  { key: 'production', label: 'Production', description: 'Production chain, packing, stock, registers, day close' },
+  { key: 'vehicle_trips', label: 'Marketing vehicles', description: 'Vehicle entry, weighment, loading, out, report' },
+  { key: 'rs232_scale', label: 'RS232 weighbridge', description: 'Weighbridge connection' },
+  { key: 'plant_agent', label: 'Plant agent & analyzer', description: 'Plant agent and analyzer files' },
+  { key: 'analytics', label: 'Analytics', description: 'Admin and BMC analytics' },
+] as const;
 
-export interface UnitFeatureDef {
-  key: UnitFeatureKey;
-  label: string;
-  description: string;
-}
+export type UnitFeatureKey = (typeof UNIT_FEATURES)[number]['key'];
 
-export const UNIT_FEATURES: readonly UnitFeatureDef[] = [
-  { key: 'tanker_flow', label: 'Tanker Operations', description: 'Gate Entry, Gross/Tare Weighment, QC, CIP, Unloading, Gate Pass & Tanker Records' },
-  { key: 'bmc_portal', label: 'BMC & Portal Reports', description: 'BMC Receipts, BMC Abstract, Detailed BMC Report & Portal Sync' },
-  { key: 'milk_ack_reports', label: 'Union Reports', description: 'Tanker Milk Ack, DMR, Milk ACK (Analytical), Reconciliation, Procurement & QQ Reports' },
-  { key: 'cc_transfers', label: 'Other Dairy Transfers', description: 'CC-to-CC & Direct Dispatch / Acknowledgement' },
-  { key: 'production', label: 'Production', description: 'Operations, Production Chain, Packing, Separation, Stock, Solid Balance, Day Close & Registers' },
-  { key: 'vehicle_trips', label: 'Marketing Vehicle Trips', description: 'Vehicle Entry, Weighment, Loading/Receiving, Out & Weighment Report' },
-  { key: 'rs232_scale', label: 'RS232 Weighbridge', description: 'Serial port weighbridge scale integration' },
-  { key: 'plant_agent', label: 'Plant Agent & Analyzer', description: 'Plant Agent & Auto-QC Analyzer integration' },
-  { key: 'analytics', label: 'Analytics', description: 'Admin & BMC Analytics dashboards' },
-];
-
-/** All features default to enabled unless explicitly set to false. */
 export function normalizeUnitFeatures(raw: unknown): Record<UnitFeatureKey, boolean> {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const out = {} as Record<UnitFeatureKey, boolean>;
-  for (const f of UNIT_FEATURES) {
-    out[f.key] = obj[f.key] !== false;
-  }
-  return out;
+  return Object.fromEntries(UNIT_FEATURES.map((f) => [f.key, obj[f.key] !== false])) as Record<UnitFeatureKey, boolean>;
 }
 
-export function isFeatureEnabled(features: Record<string, boolean> | null | undefined, key: UnitFeatureKey): boolean {
-  return !features || features[key] !== false;
+/** First match wins, so the narrower paths come first. */
+const FEATURE_PATHS: [RegExp, UnitFeatureKey][] = [
+  [/^\/(gate|production|admin\/gate)\/vehicles(\/|$)/, 'vehicle_trips'],
+  [/^\/production(\/|$)/, 'production'],
+  [/^(\/admin)?\/(gate|qc|unloading)(\/|$)|^\/admin\/(tanker|tankers)(\/|$)/, 'tanker_flow'],
+  [/^\/admin\/bmc-(abstract|detail|receipts|dmr|utilisation|report)$|^\/bmc\/(abstract|detail)$/, 'bmc_portal'],
+  [/^\/admin\/(reports|milk-ack|dmr-report|qq-report|procurement-report)(\/|$)/, 'milk_ack_reports'],
+  [/^\/admin\/transfers(\/|$)/, 'cc_transfers'],
+  [/^\/admin\/rs232$/, 'rs232_scale'],
+  [/^\/admin\/plant-agent$/, 'plant_agent'],
+  [/^\/(admin|bmc)\/analytics$/, 'analytics'],
+];
+
+/** True when the screen belongs to a module that is switched off for the dairy. */
+export function isScreenOff(path: string, features: Record<UnitFeatureKey, boolean> | undefined): boolean {
+  const key = FEATURE_PATHS.find(([re]) => re.test(path))?.[1];
+  return !!key && features?.[key] === false;
 }

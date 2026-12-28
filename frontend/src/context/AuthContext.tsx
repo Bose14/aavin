@@ -4,6 +4,7 @@ import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { clearViewedDairy, getViewedDairy } from '../lib/viewDairy';
+import api from '../lib/api';
 import { normalizeUnitFeatures } from '../lib/unitFeatures';
 import type { UnitFeatureKey } from '../lib/unitFeatures';
 
@@ -129,7 +130,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
     const userActive = meta.is_active !== false && raw.is_active !== false;
-    const unitActive = !dairy_units || dairy_units.is_active !== false;
+    let unitActive = dairy_units?.is_active !== false;
+    // a paused dairy does not lock out the super admin whose account is stored under it
+    if (!unitActive) unitActive = await api.get<{ is_super_admin: boolean }>('/super/me').then((r) => r.data.is_super_admin, () => false);
     const bmcActive = !bmcs || bmcs.is_active !== false;
     // the dairy's own on/off switch wins over the platform default
     let teamSwitch: boolean | undefined;
