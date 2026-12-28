@@ -101,3 +101,6 @@ Consumables used and curd crate account with the vehicle penalty (typed amount).
 
 ## Stock statement and product statement sections
 `/production/stock-statement/:part` (bulk milk sale, sachet sale, conversion, conversion receipt, combined) and `/production/product-statement/:section` (curd, cup curd, khoa, butter and their packing material) are views of what is already recorded. Conversion Receipt is the one entry: a stock `RECEIPT` with `doc_type = conversion_receipt`, cancelled by a reversing row. Products are matched to a section by name (`PRODUCT_SECTIONS`).
+
+## DMR loss reports and dates
+The BMC DMR loss statement, its Excel and the DMR sheet file each tanker under its **dispatch date** (the same basis as Milk ACK and BMC Loss) and include direct-dispatch tankers. A period therefore matches the BMC's own receipts for the same days (e.g. 10 Dec evening to 20 Dec morning = tankers dispatched 11–20 Dec). Tankers the union has not acknowledged yet show in the DMR and pending columns until their QC and tare weight are done.

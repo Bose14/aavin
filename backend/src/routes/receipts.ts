@@ -213,13 +213,15 @@ router.get(['/qq', '/qq/xlsx'], async (req, res) => {
   }
 });
 
-// GET /receipts/dmr?from=&to= — BMC DMR loss statement (the Milk Ack statement rolled up per BMC)
+// GET /receipts/dmr?from=&to= — BMC DMR loss statement (the Milk Ack statement rolled up per BMC).
+// Tankers are filed by DISPATCH date (like Milk ACK / BMC Loss), so a period matches the BMC's own receipts for the same days,
+// whenever the union acknowledges them; direct-dispatch tankers are included.
 router.get('/dmr', async (req, res) => {
   const { from, to } = req.query as Record<string, string | undefined>;
   const bad = validateRange(from, to);
   if (bad) { res.status(400).json({ error: bad }); return; }
   try {
-    res.json(buildDmr(await loadAckDays(req.profile.dairy_unit_id, from!, to!)));
+    res.json(buildDmr(await loadAckDays(req.profile.dairy_unit_id, from!, to!, 'dispatch', { direct: true })));
   } catch (err) {
     fail(res, req, err);
   }
@@ -233,7 +235,7 @@ router.get('/dmr/xlsx', async (req, res) => {
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
     const [days, unit] = await Promise.all([
-      loadAckDays(dairyUnitId, from!, to!),
+      loadAckDays(dairyUnitId, from!, to!, 'dispatch', { direct: true }),
       supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
     ]);
     const file = await buildDmrWorkbook(buildDmr(days), String(unit.data?.name ?? ''), from!, to!);
