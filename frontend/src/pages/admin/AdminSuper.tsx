@@ -17,7 +17,7 @@ import DairyControls from '../../components/DairyControls';
 interface Dairy {
   id: string; name: string; short_code: string | null; report_title: string | null; report_address: string | null;
   bmcs: number; users: number; admins: number; signed_in_7d: number; last_sign_in: string | null;
-  milk_litres: number; utilisation: number; tanker_trips: number; vehicle_trips: number; stock_entries: number; last_entry: string | null;
+  milk_litres: number; utilisation: number; tanker_trips: number; vehicle_trips: number; stock_entries: number; last_entry: string | null; agents: number; sync_status: string | null; sync_at: string | null;
 }
 type Modal =
   | { kind: 'dairy'; id: string | null; name: string; short_code: string; report_title: string; report_address: string }
@@ -111,6 +111,8 @@ export default function AdminSuper() {
     num('signed_in_7d', 'Signed in (7 days)'),
     num('vehicle_trips', 'Vehicle trips'),
     num('stock_entries', 'Stock entries'),
+    num('agents', 'Plant agents'),
+    { key: 'sync', header: 'Portal sync', sortValue: (r) => r.sync_at ?? '', render: (r) => (r.sync_status ? `${r.sync_status} · ${when(r.sync_at)}` : '—') },
     { key: 'last_sign_in', header: 'Last sign in', sortValue: (r) => r.last_sign_in ?? '', render: (r) => when(r.last_sign_in) },
     { key: 'last_entry', header: 'Last entry', sortValue: (r) => r.last_entry ?? '', render: (r) => when(r.last_entry) },
     {
@@ -129,7 +131,7 @@ export default function AdminSuper() {
   const values = (modal ?? {}) as unknown as Record<string, string>;
   return (
     <Page>
-      <PageHeader title="Super Admin" subtitle="All dairies: milk, activity and usage for the chosen period. Open a dairy to see its screens (view only)." />
+      <PageHeader title="Super Admin" subtitle="All dairies: milk, activity and usage for the chosen period. Open a dairy to see its screens (view only, except user logins)." />
       <div className="rf-bar">
         <DateRangeFields value={dateRange} />
         <button type="button" className="btn-primary" style={{ width: 'auto', marginLeft: 'auto' }} onClick={() => show({ kind: 'dairy', id: null, name: '', short_code: '', report_title: '', report_address: '' })}>New dairy</button>

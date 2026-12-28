@@ -3,6 +3,7 @@ import { supabase, formatAdminAuthError } from '../supabase';
 import { normalizeIndianPhone } from './calculations';
 import { writeAuditLog } from './settingsStore';
 import { idLookup } from './ids';
+import { superAdminAuthIds } from './platformAdmins';
 
 export const SHIFTS = ['Morning', 'Evening', 'General'] as const;
 export const TEAM_CODES = ['ADMIN', 'GATE', 'QC', 'UNLOADING', 'BMC', 'PRODUCTION'] as const;
@@ -166,4 +167,16 @@ export async function createUserAccount(opts: {
   });
 
   return { ok: true, user: created, tempPassword };
+}
+
+/** True when the dairy unit would still have an active admin after `excludeUserId` stops being one. */
+export async function hasAnotherActiveAdmin(dairyUnitId: string, excludeUserId: string): Promise<boolean> {
+  const { data: adminTeam } = await supabase.from('teams').select('id').eq('code', 'ADMIN').maybeSingle();
+  if (!adminTeam) return false;
+  const [{ data }, superAdmins] = await Promise.all([
+    supabase.from('users').select('auth_user_id').eq('dairy_unit_id', dairyUnitId).eq('team_id', adminTeam.id).eq('is_active', true).neq('id', excludeUserId),
+    superAdminAuthIds(),
+  ]);
+  // the super admin cannot run a dairy, so does not count
+  return (data ?? []).some((r) => !superAdmins.has(String(r.auth_user_id)));
 }
