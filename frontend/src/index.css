@@ -204,8 +204,8 @@ input[type="checkbox"], input[type="radio"] {
 .chart-badge.pos { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
 .chart-badge.neg { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 .chart-badge.neutral { background: var(--primary-light); color: var(--primary-dark); border: 1px solid #bae6fd; }
-.chart-kpi-strip { display: flex; flex-wrap: wrap; gap: 0.65rem 1.5rem; font-size: 0.82rem; color: #475569; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.85rem; margin-bottom: 0.75rem; }
-.chart-legend { display: flex; flex-wrap: wrap; gap: 0.65rem 1.15rem; margin-bottom: 0.75rem; }
+.chart-kpi-strip { display: flex; flex-wrap: wrap; gap: 0.65rem 1.5rem; font-size: 0.82rem; color: #475569; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.85rem; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.65rem 1.15rem; }
 .chart-legend-item { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: #475569; font-weight: 500; }
 .chart-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
 .chart-line-sample { display: inline-block; width: 14px; border-top: 2px dashed; flex-shrink: 0; }
@@ -229,7 +229,7 @@ input[type="checkbox"], input[type="radio"] {
 
 /* ── Entry form & Procurement section ── */
 .entry-form { display: flex; flex-direction: column; gap: 1.25rem; }
-.form-card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; }
+.form-card h2 { font-size: 1rem; font-weight: 600; }
 .form-section { display: flex; flex-direction: column; gap: 0.9rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
 .form-section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .form-section-header h2 { margin-bottom: 0.15rem; font-size: 0.95rem; font-weight: 600; color: var(--text); }
@@ -697,7 +697,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 /* Label-left form rows (tanker registration, milk entry, rate chart upload) */
-.fl-row { display: flex; align-items: center; margin-bottom: 0.75rem; }
+.fl-row { display: flex; align-items: center; }
 .fl-hint { margin-left: 150px; }
 @media (max-width: 640px) {
   .fl-row { flex-direction: column; align-items: stretch !important; gap: 0.3rem; }
@@ -1138,3 +1138,7 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
   .stats-grid-row .stat-value { font-size: clamp(0.95rem, 1.25vw, 1.25rem); white-space: nowrap; }
   .stats-grid-row .stat-sub { font-size: 0.68rem; }
 }
+
+/* super admin: dairy picker in the menu, and the reminder while looking into another dairy */
+.sidebar-dairy { margin: 0.5rem 1rem 0; }
+.view-banner { margin: 0 1.5rem 0.75rem !important; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; }

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { clearViewedDairy, getViewedDairy } from '../lib/viewDairy';
 
 /** Waits between tries when the account cannot be read (the network or server is briefly away). */
 const RETRY_DELAYS_MS = [1000, 3000];
@@ -107,7 +108,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
     const userActive = meta.is_active !== false && raw.is_active !== false;
     const bmcActive = !bmcs || bmcs.is_active !== false;
-    const teamActive = !team || team.active !== false || team.code === 'ADMIN';
+    // the dairy's own on/off switch wins over the platform default
+    let teamSwitch: boolean | undefined;
+    if (team && team.code !== 'ADMIN') {
+      const own = await supabase.from('dairy_team_status').select('active').eq('team_code', team.code).maybeSingle();
+      teamSwitch = own.data?.active as boolean | undefined;
+    }
+    const teamActive = !team || team.code === 'ADMIN' || (teamSwitch ?? team.active !== false);
 
     if (!team || !userActive || !bmcActive || !teamActive) {
       setAuthError(
@@ -130,19 +137,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const subRoleRaw = raw.sub_role as string | undefined;
 
     setAuthError('');
+    // only an admin can be looking into another dairy; the server checks that it really is a super admin
+    const viewed = team.code === 'ADMIN' ? getViewedDairy() : null;
+    if (!viewed) clearViewedDairy();
+
     setProfile({
       id: String(raw.id),
       id_token: String(raw.id_token),
       role: ROLE_BY_TEAM[team.code],
       team_code: team.code,
-      dairy_unit_id: raw.dairy_unit_id != null ? String(raw.dairy_unit_id) : null,
+      dairy_unit_id: viewed?.id ?? (raw.dairy_unit_id != null ? String(raw.dairy_unit_id) : null),
       bmc_id: raw.bmc_id != null ? String(raw.bmc_id) : null,
       full_name: (raw.full_name as string | null) ?? null,
       email: (raw.email as string | null) ?? null,
       sub_role: subRoleRaw === 'supervisor' ? 'supervisor' : subRoleRaw === 'operator' ? 'operator' : null,
       is_active: true,
       must_change_password: mustChange,
-      dairy_units,
+      dairy_units: viewed ? { name: viewed.name } : dairy_units,
       bmcs,
     });
     return true;
@@ -192,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await loadProfile(nextSession.user, event === 'USER_UPDATED');
       } else {
         loadedForRef.current = null;
+        clearViewedDairy();
         setProfile(null);
       }
     });

@@ -6,10 +6,10 @@ import { requireRole } from '../middleware/requireRole';
 import {
   getTeamsFromDb,
   getTeamByCode,
-  updateTeamStatusInDb,
   getZoneSettings,
   writeAuditLog,
 } from '../lib/settingsStore';
+import { setUnitTeamStatus, unitTeamStatus } from '../lib/teamStatus';
 import { deriveTankerJourneyState } from '../lib/tankerJourney';
 import type { StageRecordItem, TankerTripInput } from '../lib/tankerJourney';
 
@@ -93,16 +93,18 @@ router.get('/', async (req, res) => {
   const dairyUnitId = req.profile.dairy_unit_id;
 
   try {
-    const [teams, waitingCounts, activeCounts] = await Promise.all([
+    const [teams, waitingCounts, activeCounts, status] = await Promise.all([
       getTeamsFromDb(),
       computeWaitingTankersPerTeam(dairyUnitId),
       computeActiveUsersPerTeam(dairyUnitId),
+      unitTeamStatus(dairyUnitId),
     ]);
 
     const enriched = teams.map((team) => {
       const code = team.code.toUpperCase();
       return {
         ...team,
+        active: status.get(code) ?? team.active,
         owned_stages: TEAM_OWNED_STAGES[code] || [],
         description: TEAM_DESCRIPTIONS[code] || '',
         active_user_count: activeCounts[code] || 0,
@@ -150,7 +152,9 @@ router.patch('/:code/status', requireRole('admin'), async (req, res) => {
     }
   }
 
-  const updated = await updateTeamStatusInDb(code, active);
+  const previous = (await unitTeamStatus(dairyUnitId)).get(code) ?? team.active;
+  await setUnitTeamStatus(dairyUnitId, code, active);
+  const updated = { ...team, active };
 
   await writeAuditLog({
     dairy_unit_id: dairyUnitId,
@@ -160,7 +164,7 @@ router.patch('/:code/status', requireRole('admin'), async (req, res) => {
     changes: {
       team_code: code,
       team_name: team.name,
-      previous_status: team.active,
+      previous_status: previous,
       new_status: active,
     },
     actor_id: req.user.id,

@@ -388,14 +388,3 @@ export async function getTeamByCode(code: string): Promise<TeamRow | null> {
   if (error) throw new Error(`Could not load team ${code}: ${error.message}`);
   return (data as TeamRow | null) ?? null;
 }
-
-export async function updateTeamStatusInDb(code: string, active: boolean): Promise<TeamRow> {
-  const { data, error } = await supabase
-    .from('teams')
-    .update({ active })
-    .eq('code', code.trim().toUpperCase())
-    .select()
-    .single();
-  if (error) throw new Error(`Could not update team ${code}: ${error.message}`);
-  return data as TeamRow;
-}
