@@ -17,7 +17,7 @@ import { fetchAllPages } from '../lib/paging';
 import { periodSheetName } from '../lib/sheetName';
 import { fail } from '../lib/http';
 import { todayIst } from '../lib/common';
-import { buildUtilDays, buildUtilWorkbook } from '../lib/bmcUtilization';
+import { buildUtilDays, buildUtilWorkbook, buildUtilAverages, buildUtilAverageWorkbook } from '../lib/bmcUtilization';
 import { numericParams } from '../middleware/idParams';
 
 const router = Router();
@@ -77,6 +77,31 @@ router.get(['/utilisation', '/utilisation/xlsx'], async (req, res) => {
     const file = await buildUtilWorkbook(days, `${String(unit.data?.name ?? '').toUpperCase()} UNION - BMC CAPACITY UTILISATION ${from} TO ${to}`);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="BMC_Utilisation_${from}_to_${to}.xlsx"`);
+    res.send(file);
+  } catch (err) {
+    fail(res, req, err);
+  }
+});
+
+// GET /receipts/utilisation/average?fy=2026 — per BMC monthly and yearly average of one April–March year
+// GET /receipts/utilisation/average/xlsx?fy=2026 — the same as an Excel file
+router.get(['/utilisation/average', '/utilisation/average/xlsx'], async (req, res) => {
+  const fy = String(req.query.fy ?? '');
+  if (!/^20\d\d$/.test(fy)) { res.status(400).json({ error: 'Choose a year' }); return; }
+  try {
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const from = `${fy}-04-01`;
+    const end = `${Number(fy) + 1}-03-31`;
+    // today is still being collected, so it is not averaged
+    const yesterday = new Date(Date.parse(todayIst()) - 86_400_000).toISOString().slice(0, 10);
+    const last = end > yesterday ? yesterday : end;
+    const data = buildUtilAverages(from > last ? [] : buildUtilDays(await loadReceiptDays(dairyUnitId, from, last)));
+    if (req.path === '/utilisation/average') { res.json(data); return; }
+    const unit = await supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle();
+    const year = `${fy}-${String(Number(fy) + 1).slice(2)}`;
+    const file = await buildUtilAverageWorkbook(data, `${String(unit.data?.name ?? '').toUpperCase()} UNION - BMC CAPACITY UTILISATION AVERAGE ${year}`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="BMC_Utilisation_Average_${year}.xlsx"`);
     res.send(file);
   } catch (err) {
     fail(res, req, err);
