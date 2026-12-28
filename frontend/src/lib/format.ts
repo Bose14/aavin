@@ -307,3 +307,24 @@ export function formatTime12(at: Date | string): string {
 
 /** True for a figure that is below zero once rounded to three decimals: a loss on the reports. */
 export const isShort = (v: unknown) => typeof v === 'number' && v < -0.0005;
+
+/** Text of a CSV file; cells that a spreadsheet would read as a formula are kept as text. */
+export function toCsv(rows: Array<Array<string | number>>): string {
+  const cell = (v: string | number) => {
+    const text = String(v);
+    const safe = typeof v === 'string' && /^[=+\-@]/.test(text) ? `'${text}` : text;
+    return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  };
+  return rows.map((r) => r.map(cell).join(',')).join('\n');
+}
+
+/** Saves text made in the browser as a file. */
+export function triggerTextDownload(text: string, filename: string, type: string): void {
+  // the byte-order mark makes Excel read the file as UTF-8
+  const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

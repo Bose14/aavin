@@ -88,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .from('users')
       .select(
         'id, id_token, dairy_unit_id, bmc_id, full_name, email, sub_role, is_active, must_change_password, ' +
-          'teams(code, active), dairy_units(name, is_active, paused_reason, features, announcement), bmcs(id_token, name, bmc_code, is_active)',
+          'teams(code, active), dairy_units(*), bmcs(id_token, name, bmc_code, is_active)',
       )
       .eq('auth_user_id', authUser.id)
       .maybeSingle();
@@ -125,12 +125,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       paused_reason?: string | null;
       features?: unknown;
       announcement?: string | null;
+      paused_until?: string | null;
+      announcement_until?: string | null;
     }>);
+    // a pause or a banner with an end time stops by itself
+    const over = (until?: string | null) => !!until && Date.parse(until) <= Date.now();
     const bmcs = first(raw.bmcs as One<NonNullable<UserProfile['bmcs']>>);
 
     const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
     const userActive = meta.is_active !== false && raw.is_active !== false;
-    let unitActive = dairy_units?.is_active !== false;
+    let unitActive = dairy_units?.is_active !== false || over(dairy_units.paused_until);
     // a paused dairy does not lock out the super admin whose account is stored under it
     if (!unitActive) unitActive = await api.get<{ is_super_admin: boolean }>('/super/me').then((r) => r.data.is_super_admin, () => false);
     const bmcActive = !bmcs || bmcs.is_active !== false;
@@ -185,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       must_change_password: mustChange,
       dairy_units: viewed ? { name: viewed.name } : dairy_units ? { name: dairy_units.name } : null,
       unit_features: normalizeUnitFeatures(dairy_units?.features),
-      unit_announcement: dairy_units?.announcement ?? null,
+      unit_announcement: over(dairy_units?.announcement_until) ? null : dairy_units?.announcement ?? null,
       bmcs,
     });
     return true;

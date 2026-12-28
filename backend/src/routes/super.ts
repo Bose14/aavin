@@ -9,7 +9,9 @@ import { writeAuditLog } from '../lib/settingsStore';
 import { fail } from '../lib/http';
 import { superAdminAuthIds } from '../lib/platformAdmins';
 import loginsRouter from './superLogins';
-import { normalizeUnitFeatures, unitControlPatch } from '../lib/unitFeatures';
+import { normalizeUnitFeatures, unionCode, unitControlPatch, isPaused, liveAnnouncement, type UnitState } from '../lib/unitFeatures';
+import { unitRows } from '../lib/unitRows';
+import { compareDairies, diagnostics } from '../lib/superDetail';
 
 const router = Router();
 numericParams(router, 'id');
@@ -73,28 +75,50 @@ router.post('/dairies/:id/admin', async (req, res) => {
   }
 });
 
-const CONTROL_COLUMNS = 'id, name, is_active, paused_reason, features, announcement';
-const controlRow = (u: Record<string, unknown>) => ({ ...u, id: String(u.id), features: normalizeUnitFeatures(u.features) });
+// a pause or banner whose end time has passed reads as over, so saving the form cannot bring it back
+const controlRow = (u: Record<string, unknown>) => {
+  const state = u as UnitState;
+  return { ...u, id: String(u.id), features: normalizeUnitFeatures(u.features), is_active: !isPaused(state), announcement: liveAnnouncement(state) };
+};
 
 /** Changes one dairy's controls, records it, and drops cached sessions so it applies at once. */
 async function applyControl(req: import('express').Request, id: string, body: unknown) {
-  const { data: unit, error } = await supabase.from('dairy_units').select('id, features').eq('id', id).maybeSingle();
-  if (error) throw new Error(error.message);
+  const { rows: [unit], v2 } = await unitRows(undefined, id);
   if (!unit) return { status: 404, error: 'Dairy not found' };
-  const change = unitControlPatch(body, unit.features);
+  const asked = (body ?? {}) as { portal_union_code?: unknown; paused_until?: unknown; announcement_until?: unknown };
+  if (!v2 && (asked.portal_union_code || asked.paused_until || asked.announcement_until)) return { status: 503, error: 'This needs a database update that has not been run yet' };
+  if (asked.portal_union_code !== undefined) {
+    const code = unionCode(asked.portal_union_code);
+    if (code === undefined) return { status: 400, error: 'A union code is 2 to 10 letters or digits' };
+    // two dairies with one code would both receive all of that union's milk
+    if (code && (await unitRows()).rows.some((u) => String(u.id) !== id && u.portal_union_code === code)) return { status: 409, error: 'Another dairy already uses this union code' };
+  }
+  const change = unitControlPatch(body, unit.features, new Date(), v2);
   if (!change) return { status: 400, error: 'Nothing to change' };
-  const { data, error: saveError } = await supabase.from('dairy_units').update(change.patch).eq('id', id).select(CONTROL_COLUMNS).single();
+  const { error: saveError } = await supabase.from('dairy_units').update(change.patch).eq('id', id);
   if (saveError) throw new Error(saveError.message);
   clearAuthCache();
   await writeAuditLog({ dairy_unit_id: id, entity_type: 'dairy_unit', entity_id: id, action: change.action, changes: change.patch, actor_id: req.user.id, actor_name: actor(req).name });
-  return { status: 200, unit: controlRow(data) };
+  const { rows: [saved] } = await unitRows(undefined, id);
+  return { status: 200, unit: controlRow(saved) };
 }
 
-// GET /super/controls — pause, module and banner settings of every dairy
+// GET /super/controls — pause, module, banner and portal settings of every dairy
 router.get('/controls', async (req, res) => {
-  const { data, error } = await supabase.from('dairy_units').select(CONTROL_COLUMNS).order('id');
-  if (error) { fail(res, req, error); return; }
-  res.json({ units: (data ?? []).map(controlRow) });
+  try { res.json({ units: (await unitRows()).rows.map(controlRow) }); } catch (err) { fail(res, req, err); }
+});
+
+// GET /super/dairies/:id/diagnostics — recent portal syncs, plant agents and team switches
+router.get('/dairies/:id/diagnostics', async (req, res) => {
+  try { res.json(await diagnostics(String(req.params.id))); } catch (err) { fail(res, req, err); }
+});
+
+// GET /super/compare?from=&to= — dairies side by side (31 days at most: it reads every acknowledgement)
+router.get('/compare', async (req, res) => {
+  const { from, to } = req.query as Record<string, string | undefined>;
+  const bad = validateRange(from, to, 31);
+  if (bad) { res.status(400).json({ error: bad }); return; }
+  try { res.json(await compareDairies(from!, to!)); } catch (err) { fail(res, req, err); }
 });
 
 router.patch('/controls/:id', async (req, res) => {
@@ -107,26 +131,43 @@ router.patch('/controls/:id', async (req, res) => {
   }
 });
 
-// POST /super/announcement { message } — the same banner for every dairy; an empty message clears it
+// POST /super/announcement { message, dairy_ids?, until? } — one banner for the chosen dairies (all when none are named);
+// an empty message clears it
 router.post('/announcement', async (req, res) => {
   try {
-    const { data, error } = await supabase.from('dairy_units').select('id');
-    if (error) throw new Error(error.message);
-    const announcement = text((req.body as { message?: unknown } | undefined)?.message, 300);
-    for (const u of data ?? []) await applyControl(req, String(u.id), { announcement });
-    res.json({ ok: true });
+    const body = (req.body ?? {}) as { message?: unknown; dairy_ids?: unknown; until?: unknown };
+    const { rows, v2 } = await unitRows();
+    if (body.until && !v2) { res.status(503).json({ error: 'An end time needs a database update that has not been run yet' }); return; }
+    const wanted = Array.isArray(body.dairy_ids) && body.dairy_ids.length ? new Set(body.dairy_ids.map(String)) : null;
+    const announcement = text(body.message, 300);
+    const targets = rows.filter((u) => !wanted || wanted.has(String(u.id)));
+    for (const u of targets) await applyControl(req, String(u.id), { announcement, announcement_until: body.until ?? null });
+    res.json({ ok: true, dairies: targets.length });
   } catch (err) {
     fail(res, req, err);
   }
 });
 
-// GET /super/audit — dairy changes, and everything a super admin did to logins; newest first
+const AUDIT_LIMIT = 1000;
+
+// GET /super/audit?dairy=&action=&from=&to= — dairy changes, and everything a super admin did to logins; newest first
 router.get('/audit', async (req, res) => {
+  const { dairy, action, from, to } = req.query as Record<string, string | undefined>;
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if ((dairy && !/^\d{1,12}$/.test(dairy)) || (action && !/^[a-z_]{1,40}$/.test(action)) || (from && !day.test(from)) || (to && !day.test(to))) {
+    res.status(400).json({ error: 'Unknown filter' }); return;
+  }
   try {
     const ids = [...(await superAdminAuthIds())].join(',');
-    const { data, error } = await supabase
+    let q = supabase
       .from('audit_logs').select('id, dairy_unit_id, entity_type, action, changes, actor_name, created_at, dairy_units(name)')
-      .or(`entity_type.eq.dairy_unit,actor_id.in.(${ids})`).order('created_at', { ascending: false }).limit(200);
+      .or(`entity_type.eq.dairy_unit,actor_id.in.(${ids})`);
+    if (dairy) q = q.eq('dairy_unit_id', dairy);
+    if (action) q = q.eq('action', action);
+    // the dates are Indian days
+    if (from) q = q.gte('created_at', `${from}T00:00:00+05:30`);
+    if (to) q = q.lte('created_at', `${to}T23:59:59.999+05:30`);
+    const { data, error } = await q.order('created_at', { ascending: false }).limit(AUDIT_LIMIT);
     if (error) throw new Error(error.message);
     res.json(data ?? []);
   } catch (err) {

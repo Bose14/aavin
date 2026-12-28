@@ -15,8 +15,17 @@ const cfg = () => ({
 });
 
 export const portalConfigured = () => { const c = cfg(); return !!c.email && !!c.password; };
-export const portalUnitIds = (): string[] => cfg().units;
-export const portalAllowedFor = (dairyUnitId: string) => cfg().units.includes(String(dairyUnitId));
+
+/** The dairies that sync, with their portal union code: those named on the server, plus any given a code by the super admin. */
+export async function portalUnits(): Promise<Map<string, string>> {
+  const c = cfg();
+  const out = new Map(c.units.map((id) => [id, c.union]));
+  const { data, error } = await supabase.from('dairy_units').select('id, portal_union_code');
+  if (error && error.code !== '42703') throw new Error(error.message);
+  for (const u of (data ?? []) as Array<{ id: number; portal_union_code?: string | null }>) if (u.portal_union_code) out.set(String(u.id), u.portal_union_code);
+  return out;
+}
+export const portalAllowedFor = async (dairyUnitId: string) => (await portalUnits()).has(String(dairyUnitId));
 
 /** A portal or sync-state problem the admin can act on: its message is shown as is (database errors are not). */
 export class PortalError extends Error {
@@ -43,11 +52,11 @@ async function getToken(force = false): Promise<string> {
   return login();
 }
 
-async function fetchDay(iso: string): Promise<unknown> {
+async function fetchDay(iso: string, union: string): Promise<unknown> {
   const c = cfg();
   const call = async (token: string) => fetch(`${c.base}/api/milkdata/get`, {
     method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ recordtype: 'bmc', unioncode: c.union, bmccode: null, startdate: toPortalDate(iso), enddate: toPortalDate(iso) }),
+    body: JSON.stringify({ recordtype: 'bmc', unioncode: union, bmccode: null, startdate: toPortalDate(iso), enddate: toPortalDate(iso) }),
     signal: AbortSignal.timeout(30_000),
   });
   let res = await call(await getToken());
@@ -70,6 +79,8 @@ export async function firstMilkDay(dairyUnitId: string): Promise<string | null> 
 }
 
 export async function runMilkSync(dairyUnitId: string, userId: string | null, from: string, to: string): Promise<SyncResult> {
+  const union = (await portalUnits()).get(String(dairyUnitId));
+  if (!union) throw new PortalError('Portal sync is not set up for this dairy unit.', 403);
   // One sync at a time per dairy unit (a double click, or two people).
   const { data: busy, error: busyErr } = await supabase.from('portal_sync_runs').select('id')
     .eq('dairy_unit_id', dairyUnitId).eq('status', 'running').gte('started_at', new Date(Date.now() - 10 * 60_000).toISOString()).limit(1);
@@ -87,7 +98,7 @@ export async function runMilkSync(dairyUnitId: string, userId: string | null, fr
     let skipped = 0;
     const days = eachDay(from, to);
     for (let i = 0; i < days.length; i += 3) {
-      const parts = await Promise.all(days.slice(i, i + 3).map(fetchDay));
+      const parts = await Promise.all(days.slice(i, i + 3).map((day) => fetchDay(day, union)));
       for (const p of parts) { const n = normaliseDetailRows(p); incoming.push(...n.rows); skipped += n.skipped; }
     }
 

@@ -4,7 +4,8 @@ import type { UserProfile } from '../types/express';
 import { logger } from '../lib/logger';
 import { unitTeamStatus } from '../lib/teamStatus';
 import { VIEW_HEADER, applyViewDairy } from '../lib/viewDairy';
-import { normalizeUnitFeatures, pausedMessage } from '../lib/unitFeatures';
+import { normalizeUnitFeatures, isPaused, pausedMessage } from '../lib/unitFeatures';
+import type { UnitState } from '../lib/unitFeatures';
 
 const USER_COLUMNS =
   'id, id_token, auth_user_id, dairy_unit_id, team_id, bmc_id, full_name, email, phone, shift, sub_role, is_active, must_change_password, teams(code, active)';
@@ -107,16 +108,18 @@ async function checkToken(token: string): Promise<AuthOutcome> {
   const isSuperAdmin = !!superRow;
 
   // Pause, switched-off modules and banner set by the super admin for this dairy
-  const { data: unitRow, error: unitError } = await supabase
-    .from('dairy_units').select('is_active, paused_reason, features, announcement').eq('id', rest.dairy_unit_id).maybeSingle();
+  const readUnit = (columns: string) => supabase.from('dairy_units').select(columns).eq('id', rest.dairy_unit_id).maybeSingle();
+  let { data: unitRow, error: unitError } = await readUnit('is_active, paused_reason, features, paused_until');
+  // before the timed-pause migration: read without those columns, so a pause still applies
+  if (unitError?.code === '42703') ({ data: unitRow, error: unitError } = await readUnit('is_active, paused_reason, features'));
   // 42703: the columns are not there yet (migration not run). Any other failure must not let a paused dairy in.
   if (unitError && unitError.code !== '42703') {
     console.error('[authMiddleware] Dairy lookup failed for', user.id, unitError.message);
     return { ok: false, status: 503, error: 'Authentication service temporarily unavailable — please try again' };
   }
-  const unit = (unitRow ?? {}) as { is_active?: boolean; paused_reason?: string | null; features?: unknown; announcement?: string | null };
+  const unit = (unitRow ?? {}) as unknown as UnitState & { paused_reason?: string | null; features?: unknown };
   // the super admin is never locked out, including when the dairy the account sits in is paused
-  if (!isSuperAdmin && unit.is_active === false) return { ok: false, status: 403, error: pausedMessage(unit.paused_reason) };
+  if (!isSuperAdmin && isPaused(unit)) return { ok: false, status: 403, error: pausedMessage(unit.paused_reason) };
 
   const profile: UserProfile = {
     ...rest,
