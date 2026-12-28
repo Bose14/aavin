@@ -215,7 +215,7 @@ router.get(['/qq', '/qq/xlsx'], async (req, res) => {
 });
 
 // GET /receipts/dmr?from=&to= — BMC DMR loss statement: DMR from BMC receipts (every AM and PM of the dates),
-// acknowledgement from Milk Ack with tankers filed by DISPATCH date, direct-dispatch tankers included.
+// fat/SNF, difference and norms from the tankers dispatched From..To+1 (direct-dispatch included). See lib/bmcDmr.ts.
 router.get('/dmr', async (req, res) => {
   const { from, to } = req.query as Record<string, string | undefined>;
   const bad = validateRange(from, to);
