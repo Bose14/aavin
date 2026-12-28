@@ -4,6 +4,7 @@ import type { UserProfile } from '../types/express';
 import { logger } from '../lib/logger';
 import { unitTeamStatus } from '../lib/teamStatus';
 import { VIEW_HEADER, applyViewDairy } from '../lib/viewDairy';
+import { normalizeUnitFeatures } from '../lib/unitFeatures';
 
 const USER_COLUMNS =
   'id, id_token, auth_user_id, dairy_unit_id, team_id, bmc_id, full_name, email, phone, shift, sub_role, is_active, must_change_password, teams(code, active)';
@@ -103,8 +104,49 @@ async function checkToken(token: string): Promise<AuthOutcome> {
 
   const { data: superRow, error: superError } = await supabase.from('platform_admins').select('auth_user_id').eq('auth_user_id', user.id).maybeSingle();
   if (superError) console.warn('[authMiddleware] super admin lookup failed', superError.message);
+  const isSuperAdmin = !!superRow;
 
-  const profile: UserProfile = { ...rest, role: ROLE_BY_TEAM[team.code], team_code: team.code, is_super_admin: !!superRow };
+  // Check dairy unit active status, feature flags, and announcement
+  let unitIsActive = true;
+  let unitPausedReason: string | null = null;
+  let unitFeatures = normalizeUnitFeatures(undefined);
+  let unitAnnouncement: string | null = null;
+
+  if (rest.dairy_unit_id != null) {
+    const { data: unitRow, error: unitError } = await supabase
+      .from('dairy_units')
+      .select('is_active, paused_reason, features, announcement')
+      .eq('id', rest.dairy_unit_id)
+      .maybeSingle();
+    if (unitError) {
+      // Fail open to default-active/all-enabled if the migration has not run yet
+      console.warn('[authMiddleware] dairy_units lookup warning:', unitError.message);
+    } else if (unitRow) {
+      const u = unitRow as { is_active?: boolean; paused_reason?: string | null; features?: unknown; announcement?: string | null };
+      unitIsActive = u.is_active !== false;
+      unitPausedReason = u.paused_reason ?? null;
+      unitFeatures = normalizeUnitFeatures(u.features);
+      unitAnnouncement = u.announcement ?? null;
+    }
+  }
+
+  if (!isSuperAdmin && !unitIsActive) {
+    const msg = unitPausedReason
+      ? `Your dairy unit is currently paused: ${unitPausedReason}`
+      : 'Your dairy unit is currently paused by Azhizen Super Admin.';
+    return { ok: false, status: 403, error: msg };
+  }
+
+  const profile: UserProfile = {
+    ...rest,
+    role: ROLE_BY_TEAM[team.code],
+    team_code: team.code,
+    is_super_admin: isSuperAdmin,
+    unit_is_active: unitIsActive,
+    unit_paused_reason: unitPausedReason,
+    unit_features: unitFeatures,
+    unit_announcement: unitAnnouncement,
+  };
   if (profile.role === 'bmc' && !profile.bmc_id) {
     return { ok: false, status: 403, error: 'Your login is not linked to a BMC. Contact your dairy unit administrator.' };
   }
