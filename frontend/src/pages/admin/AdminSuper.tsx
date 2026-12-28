@@ -12,6 +12,7 @@ import { StatCard } from '../../components/StatCard';
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import NeedsAttention from '../../components/NeedsAttention';
 import DairyControls from '../../components/DairyControls';
 import DairyDiagnostics from '../../components/DairyDiagnostics';
 import NewDairyDialog from '../../components/NewDairyDialog';
@@ -146,17 +147,7 @@ export default function AdminSuper() {
             <StatCard label="BMCs" value={nf(sum('bmcs'))} />
             <StatCard label="Active users" value={nf(sum('users'))} />
           </div>
-          {rows.some((r) => r.alerts.length > 0) && (
-            <div className="card" style={{ padding: 12, marginBottom: 12 }}>
-              <strong>Needs attention</strong>
-              {rows.filter((r) => r.alerts.length > 0).map((r) => (
-                <p key={r.id} style={{ margin: '6px 0 0' }}>
-                  <button type="button" className="btn-secondary btn-sm" onClick={() => setDiagnose(r)}>{r.name}</button>{' '}
-                  {r.alerts.map((a) => <span key={a.text} style={{ marginRight: 12, color: a.level === 'high' ? 'var(--danger)' : undefined }}>{a.text}</span>)}
-                </p>
-              ))}
-            </div>
-          )}
+          <NeedsAttention items={rows} onSelect={setDiagnose} />
           <div className="rf-bar">
             {(['all', 'active', 'paused'] as const).map((k) => (
               <button key={k} type="button" className={status === k ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} style={{ width: 'auto' }} onClick={() => setStatus(k)}>
