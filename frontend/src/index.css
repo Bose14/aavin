@@ -1129,3 +1129,12 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
   .login-page .ls-hero { padding: 0.4rem 1rem; }
   .login-page .ls-tagline, .login-page .ls-headline { display: none; }
 }
+
+/* Summary cards that must stay on one line on a desktop: smaller cards, one column each. Phones keep the two-column grid. */
+@media (min-width: 821px) {
+  .stats-grid-row { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 0.6rem; }
+  .stats-grid-row .stat-card { padding: 0.75rem 0.7rem; }
+  .stats-grid-row .stat-label { font-size: 0.68rem; }
+  .stats-grid-row .stat-value { font-size: clamp(0.95rem, 1.25vw, 1.25rem); white-space: nowrap; }
+  .stats-grid-row .stat-sub { font-size: 0.68rem; }
+}

@@ -210,7 +210,7 @@ export default function AdminBmcReceipts() {
 
       {!loading && !invalid && !tooLongToView && first && last && (
         <>
-          <div className="stats-grid">
+          <div className="stats-grid stats-grid-row">
             <StatCard label={ta ? 'ஆரம்ப இருப்பு' : 'Opening balance'} value={`${nf(first.ob)} L`} sub={ta ? `${ddmmyyyy(first.date)} அன்று (O/B)` : `O/B on ${ddmmyyyy(first.date)}`} />
             <StatCard label={ta ? 'காலை சேகரிப்பு' : 'Collected AM'} value={`${nf(sum('am'))} L`} sub={ta ? 'காலை, போர்டல் தகவல்' : 'Morning, from the portal'} />
             <StatCard label={ta ? 'மாலை சேகரிப்பு' : 'Collected PM'} value={`${nf(sum('pm'))} L`} sub={ta ? 'மாலை, போர்டல் தகவல்' : 'Evening, from the portal'} />
