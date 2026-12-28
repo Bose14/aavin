@@ -103,6 +103,11 @@ Consumables used and curd crate account with the vehicle penalty (typed amount).
 `/production/stock-statement/:part` (bulk milk sale, sachet sale, conversion, conversion receipt, combined) and `/production/product-statement/:section` (curd, cup curd, khoa, butter and their packing material) are views of what is already recorded. Conversion Receipt is the one entry: a stock `RECEIPT` with `doc_type = conversion_receipt`, cancelled by a reversing row. Products are matched to a section by name (`PRODUCT_SECTIONS`).
 
 ## DMR loss reports and dates
-The BMC DMR loss statement, its Excel and the DMR sheet file each tanker under its **dispatch date** (the same basis as Milk ACK and BMC Loss) and include direct-dispatch tankers. Tankers the union has not acknowledged yet show in the pending column until their QC and tare weight are done.
+The BMC DMR loss statement, its Excel and the DMR sheet file each tanker under its **dispatch date** (the same basis as Milk ACK and BMC Loss) and include direct-dispatch tankers.
 
-In the BMC DMR loss statement the **DMR** side is the BMC Receipts milk of the chosen dates: every AM and PM from the From date to the To date (the evening before the From date belongs to the previous period). Difference and excess / short are acknowledged − DMR.
+The BMC DMR loss statement follows the dairy's own sheet (`backend/src/lib/bmcDmr.ts`):
+- DMR litres = BMC Receipts, every AM and PM of the chosen dates.
+- Tankers dispatched from the From date to the day **after** the To date (the last evening's milk leaves next morning).
+- DMR fat / SNF = DMR litres at the tankers' average DC fat / SNF.
+- Difference = (acknowledged - DC) of those tankers as a rate on the DMR litres; acknowledged = DMR + difference, at the acknowledged fat / SNF.
+- Norms = 30 kg per tanker + 0.032% of DMR litres. Excess / short = difference + norms.

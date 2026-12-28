@@ -3,15 +3,15 @@ import { fetchAllPages } from './paging';
 import { loadReceiptDays } from './bmcReceiptsData';
 import { loadAckDays } from './milkAckData';
 import { buildDmr, collectReceipts, type DmrReport } from './bmcDmr';
-import { one } from './common';
+import { addDays, one } from './common';
 
 interface ShiftRow { litres: number; avg_fat: number; avg_snf: number; bmcs: { cc_code: number | null } | { cc_code: number | null }[] | null }
 
 /** Loads the BMC DMR loss statement: receipts for the DMR side, Milk Ack for the received side. */
 export async function loadDmr(dairyUnitId: string, from: string, to: string): Promise<DmrReport> {
   const [days, receipts, shifts] = await Promise.all([
-    // includes milk sent straight from a BMC to another union: it was collected there too
-    loadAckDays(dairyUnitId, from, to, 'dispatch', { direct: true }),
+    // tankers up to the next day carry the last evening's milk; direct dispatches were collected there too
+    loadAckDays(dairyUnitId, from, addDays(to, 1), 'dispatch', { direct: true }),
     loadReceiptDays(dairyUnitId, from, to),
     fetchAllPages<ShiftRow>((a, b) =>
       supabase

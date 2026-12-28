@@ -40,10 +40,12 @@ const CONFIG: SheetReportConfig<DmrRow> = {
   keys: KEYS,
   rowKey: (r) => r.name,
   isDiffKey: (k) => k.startsWith('diff') || k.startsWith('excess'),
-  notice: (t) => (t.qty - t.ack_qty > t.qty * 0.01
-    ? `Only ${fmt(t.ack_qty)} L of the ${fmt(t.qty)} L collected in this period is acknowledged. The rest shows as short until its Milk ACK is entered.`
-    : null),
-  footnote: 'DMR = AM + PM receipts of the chosen dates (the evening before the From date is not counted). Excess / short = acknowledged - DMR + tender norms (30 kg per tanker + 0.032%). A minus figure is a shortage beyond the norms.',
+  notice: (t) => (t.ack_qty <= 0
+    ? 'No acknowledged tanker for these dates yet, so the acknowledgement, difference and norms are empty.'
+    : t.pending_qty > 0
+      ? `${fmt(t.pending_qty)} L on tankers is not acknowledged yet. The difference is worked from the acknowledged tankers only, so it can still change.`
+      : null),
+  footnote: 'DMR = AM + PM receipts of the chosen dates, at the DC fat / SNF of the tankers (From date to the day after To). Difference = tanker acknowledged - DC, as a rate on the DMR litres. Excess / short = difference + norms (30 kg per tanker + 0.032%). A minus figure is a shortage beyond the norms.',
   noRows: {
     en: (from, to) => `No BMC dispatches for ${from} – ${to}.`,
     ta: (from, to) => `${from} – ${to} காலத்திற்கு பி.எம்.சி அனுப்புதல் இல்லை.`,

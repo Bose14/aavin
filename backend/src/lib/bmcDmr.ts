@@ -1,10 +1,16 @@
 /**
- * BMC DMR loss statement ("RMT tender norms applied BMC wise - solid balancing statement").
+ * BMC DMR loss statement ("RMT tender norms applied BMC wise - solid balancing statement"),
+ * worked the way the dairy's own sheet works it, per BMC for a period:
  *
- * Per BMC for a period: the milk collected there (DMR, from BMC Receipts: every AM and PM of the
- * dates chosen, so the evening before the first day is not counted and the last evening is), what
- * the union acknowledged (Milk Ack), the difference, the allowed norms (30 kg per tanker + 0.032%)
- * and the excess / short against those norms. Pure functions: no database access.
+ *   DMR litres     = BMC Receipts: every AM and PM of the dates (the evening before is not counted)
+ *   DMR fat / SNF  = those litres at the average DC fat / SNF of the tankers that carried them
+ *   Difference     = what the tankers lost or gained between DC and acknowledgement, as a rate on the DMR litres
+ *   Acknowledged   = DMR + difference, at the acknowledged fat / SNF
+ *   Norms          = 30 kg per tanker (shared by litres) + 0.032% of the DMR litres
+ *   Excess / short = difference + norms
+ *
+ * The tankers are those dispatched from the From date to the day after the To date, because the
+ * last evening's milk leaves the next morning. Pure functions: no database access.
  */
 import ExcelJS from 'exceljs';
 import type { AckDay } from './milkAck';
@@ -81,51 +87,73 @@ export function collectReceipts(days: ReceiptDay[], shifts: ShiftQuality[]): Col
   return [...byCode.values()].filter((c) => c.qty > 0);
 }
 
-/** One line per BMC (CCs are not part of this statement): DMR from receipts, the rest from Milk Ack. */
+/** What the tankers carried from one BMC: all loads, and the part the union has acknowledged. */
+interface Carried {
+  sent: number; sent_fat: number; sent_snf: number;
+  acked: number; ack: number; ack_fat: number; ack_snf: number;
+  p032: number;
+}
+
+/** One line per BMC (CCs are not part of this statement). `days` are the Milk Ack rows of the tankers. */
 export function buildDmr(days: AckDay[], collected: Collected[]): DmrReport {
   // matched on the CC code: imported history spells several BMC names differently
+  const carried = new Map<string, Carried>();
   const byBmc = new Map<string, DmrRow>();
-  const get = (code: number | null, name: string) => {
-    const key = code != null ? String(code) : name;
-    let d = byBmc.get(key);
-    if (!d) byBmc.set(key, (d = blank(name)));
-    return d;
-  };
   for (const c of collected) {
-    const d = get(c.code, c.name);
-    d.qty += c.qty;
-    d.lit_fat += c.lit_fat;
-    d.lit_snf += c.lit_snf;
+    const d = blank(c.name);
+    d.qty = c.qty;
+    d.lit_fat = c.lit_fat;
+    d.lit_snf = c.lit_snf;
+    byBmc.set(String(c.code), d);
   }
   for (const day of days) {
     for (const r of day.rows) {
       if (r.is_total || r.kind !== 'BMC') continue;
-      const d = get(r.code, r.name);
+      const key = String(r.code ?? r.name);
+      const d = byBmc.get(key);
+      if (!d) continue; // nothing collected there in the period
+      let t = carried.get(key);
+      if (!t) carried.set(key, (t = { sent: 0, sent_fat: 0, sent_snf: 0, acked: 0, ack: 0, ack_fat: 0, ack_snf: 0, p032: 0 }));
+      t.sent += r.qty;
+      t.sent_fat += r.lit_fat;
+      t.sent_snf += r.lit_snf;
       if (!r.acked) {
         d.pending_qty += r.qty;
         continue;
       }
-      d.ack_qty += r.ack_qty ?? 0;
-      d.ack_lit_fat += r.ack_lit_fat ?? 0;
-      d.ack_lit_snf += r.ack_lit_snf ?? 0;
+      t.acked += r.qty;
+      t.ack += r.ack_qty ?? 0;
+      t.ack_fat += r.ack_lit_fat ?? 0;
+      t.ack_snf += r.ack_lit_snf ?? 0;
+      t.p032 += r.p032_fat ?? 0;
       d.kg30 += r.kg30 ?? 0;
       d.kg30_lit += r.kg30_lit ?? 0;
       d.kg30_lit_fat += r.kg30_lit_fat ?? 0;
       d.kg30_lit_snf += r.kg30_lit_snf ?? 0;
-      d.p032_fat += r.p032_fat ?? 0;
-      d.p032_snf += r.p032_snf ?? 0;
-      d.total_fat += r.allowed_fat ?? 0;
-      d.total_snf += r.allowed_snf ?? 0;
     }
   }
-  const rows = [...byBmc.values()].sort((a, b) => a.name.localeCompare(b.name));
-  for (const r of rows) {
-    r.diff_qty = r.ack_qty - r.qty;
-    r.diff_fat = r.ack_lit_fat - r.lit_fat;
-    r.diff_snf = r.ack_lit_snf - r.lit_snf;
-    r.excess_fat = r.diff_fat + r.total_fat;
-    r.excess_snf = r.diff_snf + r.total_snf;
+  for (const [key, d] of byBmc) {
+    const t = carried.get(key);
+    if (!t) continue;
+    if (t.sent > 0) {
+      d.lit_fat = (d.qty * t.sent_fat) / t.sent;
+      d.lit_snf = (d.qty * t.sent_snf) / t.sent;
+    }
+    if (t.acked <= 0) continue;
+    const share = d.qty / t.acked;
+    d.diff_qty = (t.ack - t.acked) * share;
+    d.ack_qty = d.qty + d.diff_qty;
+    d.ack_lit_fat = t.ack > 0 ? (d.ack_qty * t.ack_fat) / t.ack : 0;
+    d.ack_lit_snf = t.ack > 0 ? (d.ack_qty * t.ack_snf) / t.ack : 0;
+    d.diff_fat = d.ack_lit_fat - d.lit_fat;
+    d.diff_snf = d.ack_lit_snf - d.lit_snf;
+    d.p032_fat = d.p032_snf = t.p032 * share;
+    d.total_fat = d.kg30_lit_fat + d.p032_fat;
+    d.total_snf = d.kg30_lit_snf + d.p032_snf;
+    d.excess_fat = d.diff_fat + d.total_fat;
+    d.excess_snf = d.diff_snf + d.total_snf;
   }
+  const rows = [...byBmc.values()].sort((a, b) => a.name.localeCompare(b.name));
   const total = blank('Grand Total');
   for (const r of rows) for (const k of NUM_KEYS) total[k] += r[k];
   return { rows, total };

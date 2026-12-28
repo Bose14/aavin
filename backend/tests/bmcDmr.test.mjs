@@ -22,16 +22,27 @@ test('DMR rolls the Milk Ack rows up per BMC and applies the sheet rules', async
   const b = r.rows[1];
   assert.equal(b.qty, 1600); // collected at the BMC, not what was loaded
   assert.equal(b.pending_qty, 500); // loaded, not yet acknowledged
-  assert.equal(b.ack_qty, 990);
-  near(b.diff_qty, -610); // 990 acknowledged - 1600 collected
-  near(b.diff_fat, 39.6 - 64);
-  // 0.032% of the litres sent on acknowledged rows only
-  near(b.p032_fat, 0.32);
-  // excess = actual diff + total norms
+  // DMR at the DC fat of the tankers, whatever the shifts read
+  near(b.lit_fat, 64);
+  // the tanker lost 10 of 1000 L: the same rate on the 1600 L collected
+  near(b.diff_qty, -16);
+  near(b.ack_qty, 1584);
+  near(b.diff_fat, 1584 * 0.04 - 64);
+  near(b.p032_fat, 1600 * 0.00032);
+  near(b.total_fat, b.kg30_lit_fat + b.p032_fat);
   near(b.excess_fat, b.diff_fat + b.total_fat);
   near(b.excess_snf, b.diff_snf + b.total_snf);
   near(r.total.qty, 2600);
   near(r.total.excess_fat, r.rows[0].excess_fat + b.excess_fat);
+});
+
+test('a BMC with no acknowledged tanker shows its DMR but no difference', async () => {
+  const { buildDmr } = await import('../dist/lib/bmcDmr.js');
+  const [row] = buildDmr([], [{ code: 1, name: 'B', qty: 1600, lit_fat: 64, lit_snf: 128 }]).rows;
+  assert.equal(row.qty, 1600);
+  near(row.lit_fat, 64); // from the shifts when no tanker carried it
+  assert.equal(row.ack_qty, 0);
+  assert.equal(row.excess_fat, 0);
 });
 
 test('DMR workbook is built with a title and one line per BMC', async () => {
