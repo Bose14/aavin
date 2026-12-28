@@ -60,7 +60,7 @@ export async function getFile(unit: string, id: number): Promise<{ name: string;
   if (error) throw error;
   if (!data) throw new MfgError('File not found.', 404);
   const r = data as Row;
-  if (r.content_base64 === null || r.content_base64 === undefined) throw new MfgError('The file was deleted after the tanker left. Its values are kept in the QC entry and in the analyzer samples.', 410);
+  if (r.content_base64 === null || r.content_base64 === undefined) throw new MfgError('The file has been deleted. Its values are kept in the QC entry and in the analyzer samples.', 410);
   return { name: String(r.file_name), bytes: Buffer.from(String(r.content_base64), 'base64') };
 }
 

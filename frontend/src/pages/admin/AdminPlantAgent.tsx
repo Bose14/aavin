@@ -115,7 +115,7 @@ export default function AdminPlantAgent() {
     { key: 'size', header: 'Size (KB)', align: 'right', render: (r) => (r.size_bytes / 1024).toFixed(1), sortValue: (r) => r.size_bytes },
     { key: 'status', header: 'Status', render: (r) => STATUS.find((s) => s.value === r.status)?.label ?? r.status, sortValue: (r) => r.status },
     { key: 'msg', header: 'Note', render: (r) => r.message ?? '' },
-    { key: 'act', header: '', render: (r) => r.content_deleted_at ? <span title={`Deleted ${formatDateTimeDDMMYYYY(r.content_deleted_at)}: the tanker has left. The values are kept in the QC entry and the analyzer samples.`}>File deleted (tanker left)</span> : (<span style={{ display: 'flex', gap: 6 }}>
+    { key: 'act', header: '', render: (r) => r.content_deleted_at ? <span title={`Deleted ${formatDateTimeDDMMYYYY(r.content_deleted_at)}. The values are kept in the QC entry and the analyzer samples.`}>File deleted</span> : (<span style={{ display: 'flex', gap: 6 }}>
       <button className="btn btn-secondary btn-sm" onClick={() => void triggerBlobDownload(`/plant-agent/files/${r.id}/download`, {}, r.file_name).catch((err) => setError(getApiErrorMessage(err, 'Could not download.')))}>Download</button>
       <button className="btn btn-secondary btn-sm" onClick={() => setDropFile(r)}>Delete</button>
       {r.status !== 'mapped' && <button className="btn btn-secondary btn-sm" onClick={() => void remap(r.id)}>Map again</button>}
