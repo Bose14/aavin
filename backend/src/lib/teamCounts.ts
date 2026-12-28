@@ -1,3 +1,4 @@
+import { superAdminAuthIds } from './platformAdmins';
 import { supabase } from '../supabase';
 
 /**
@@ -8,7 +9,7 @@ export async function computeActiveUsersPerTeam(dairyUnitId: string): Promise<Re
 
   const { data, error } = await supabase
     .from('users')
-    .select('teams(code)')
+    .select('auth_user_id, teams(code)')
     .eq('dairy_unit_id', dairyUnitId)
     .eq('is_active', true);
 
@@ -17,7 +18,9 @@ export async function computeActiveUsersPerTeam(dairyUnitId: string): Promise<Re
     return counts;
   }
 
-  for (const row of (data ?? []) as unknown as Array<{ teams: { code: string } | null }>) {
+  const superAdmins = await superAdminAuthIds().catch(() => new Set<string>());
+  for (const row of (data ?? []) as unknown as Array<{ auth_user_id: string; teams: { code: string } | null }>) {
+    if (superAdmins.has(String(row.auth_user_id))) continue;
     const code = row.teams?.code;
     if (code && counts[code] !== undefined) counts[code] += 1;
   }

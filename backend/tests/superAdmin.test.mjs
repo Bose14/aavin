@@ -16,7 +16,10 @@ test('only a super admin can look into another dairy, and only to read', () => {
   assert.equal(view.profile.dairy_unit_id, '8');
   assert.equal(view.profile.role, 'admin');
   for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) assert.equal(applyViewDairy(me, '8', method, '/users').status, 403, method);
-  assert.equal(applyViewDairy(me, '6', 'POST', '/users').ok, true, 'own dairy keeps its rights');
+  assert.equal(applyViewDairy(me, '6', 'POST', '/users').status, 403, 'the dairy the account sits in is read only too');
+  assert.equal(applyViewDairy(me, undefined, 'PATCH', '/tanker', '/1').status, 403);
+  assert.equal(applyViewDairy(me, undefined, 'POST', '/users', '/complete-password-change').ok, true, 'its own password');
+  assert.equal(applyViewDairy(me, undefined, 'PATCH', '/users', '/me/profile').ok, true);
   assert.equal(applyViewDairy(me, '8', 'POST', '/super').profile.dairy_unit_id, '6', 'super routes act as the super admin');
   assert.equal(applyViewDairy(me, '8 or 1', 'GET', '/users').status, 400);
 });
