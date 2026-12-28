@@ -98,7 +98,7 @@ export default function AdminBmcs() {
 
   /** Creates the BMC, and its first user too when `withUser` is set (one request: both or neither). */
   const submitCreate = async (withUser: boolean) => {
-    if (!name.trim() || !unitCode.trim()) return;
+    if (!name.trim() || !unitCode.trim() || !(Number(capacity) > 0)) return;
     setError('');
     setSaving(true);
     try {
@@ -124,7 +124,7 @@ export default function AdminBmcs() {
     }
   };
 
-  const step1Valid = name.trim() !== '' && unitCode.trim() !== '';
+  const step1Valid = name.trim() !== '' && unitCode.trim() !== '' && Number(capacity) > 0;
   const step2Valid = userName.trim() !== '' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(userEmail.trim());
 
   const openEdit = (u: Unit) => {
@@ -340,7 +340,7 @@ export default function AdminBmcs() {
                       <input value={unitCode} onChange={e => setUnitCode(e.target.value)} inputMode="numeric" placeholder="e.g. 12" />
                     </div>
                     <div className="form-group">
-                      <label>Capacity (litres)</label>
+                      <label>Capacity (litres) *</label>
                       <input type="number" inputMode="decimal" min="0" step="1" value={capacity} onChange={e => setCapacity(e.target.value)} placeholder="e.g. 5000" />
                     </div>
                     <div className="form-group">

@@ -43,6 +43,7 @@ const adminNav: NavItem[] = [
       { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weighment & Net Weight Calculation' },
       { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'GATE PASS' },
       { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Security Gate Outward' },
+      { to: '/admin/bmc-utilisation', labelKey: 'navBmcUtilisation', fallbackLabel: 'BMC Utilisation Report' },
     ],
   },
   {
