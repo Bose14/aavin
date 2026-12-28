@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { firstMilkDay, portalConfigured, portalUnitIds, runMilkSync } from '../lib/portalSync';
+import { firstMilkDay, portalConfigured, portalUnits, runMilkSync } from '../lib/portalSync';
 import { addDays, todayIst } from '../lib/common';
 import { fail } from '../lib/http';
 import { catchUpRange, validateSyncRange } from '../lib/portalSyncCore';
@@ -31,7 +31,7 @@ router.post('/portal-sync', async (req, res) => {
     const bad = validateSyncRange(from, to, today);
     if (bad) { res.status(400).json({ error: bad }); return; }
     const results: Record<string, unknown> = {};
-    for (const unit of portalUnitIds()) {
+    for (const unit of (await portalUnits()).keys()) {
       try {
         const range = body.catchUp ? catchUpRange(today, await firstMilkDay(unit)) : { from, to };
         if (!range) { results[unit] = { skipped: 'no past days to read again' }; continue; }

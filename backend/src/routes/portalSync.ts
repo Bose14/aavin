@@ -11,13 +11,12 @@ router.use(authMiddleware);
 
 
 // GET /portal-sync/status
-router.get('/status', requireRole('admin'), (req, res) => {
-  res.json({ configured: portalConfigured(), allowed: portalAllowedFor(req.profile.dairy_unit_id) });
+router.get('/status', requireRole('admin'), async (req, res) => {
+  try { res.json({ configured: portalConfigured(), allowed: await portalAllowedFor(req.profile.dairy_unit_id) }); } catch (err) { fail(res, req, err); }
 });
 
 // POST /portal-sync/milk  { from, to }
 router.post('/milk', requireRole('admin'), async (req, res) => {
-  if (!portalAllowedFor(req.profile.dairy_unit_id)) { res.status(403).json({ error: 'Portal sync is not set up for this dairy unit.' }); return; }
   if (!portalConfigured()) { res.status(503).json({ error: 'The portal login is not configured on the server yet.' }); return; }
   const bad = validateSyncRange(req.body?.from, req.body?.to, todayIst());
   if (bad) { res.status(400).json({ error: bad }); return; }

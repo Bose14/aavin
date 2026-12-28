@@ -15,13 +15,13 @@ test('a feature is on unless switched off, and unknown keys are dropped', () => 
 
 test('pause, resume, features and announcement make only their own change', () => {
   const now = new Date('2026-12-28T10:00:00Z');
-  assert.deepEqual(unitControlPatch({ is_active: false, paused_reason: ' Due ' }, {}, now).patch, { is_active: false, paused_at: now.toISOString(), paused_reason: 'Due' });
-  assert.deepEqual(unitControlPatch({ is_active: true, paused_reason: 'old' }, {}).patch, { is_active: true, paused_at: null, paused_reason: null });
+  assert.deepEqual(unitControlPatch({ is_active: false, paused_reason: ' Due ' }, {}, now).patch, { is_active: false, paused_at: now.toISOString(), paused_reason: 'Due', paused_until: null });
+  assert.deepEqual(unitControlPatch({ is_active: true, paused_reason: 'old' }, {}).patch, { is_active: true, paused_at: null, paused_reason: null, paused_until: null });
   const features = unitControlPatch({ features: { analytics: false } }, { production: false });
   assert.equal(features.action, 'features');
   assert.equal(features.patch.features.production, false, 'earlier switches are kept');
   assert.equal(features.patch.features.analytics, false);
-  assert.deepEqual(unitControlPatch({ announcement: '  ' }, {}).patch, { announcement: null });
+  assert.deepEqual(unitControlPatch({ announcement: '  ' }, {}).patch, { announcement: null, announcement_until: null });
   assert.equal(unitControlPatch({ name: 'x', role: 'admin' }, {}), null);
   assert.match(pausedMessage(null), /paused/);
 });
