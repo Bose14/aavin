@@ -106,6 +106,11 @@ router.post('/', requireRole('admin'), validateBody(bmcSchema), async (req, res)
     res.status(400).json({ error: 'name and bmc_code required' });
     return;
   }
+  // the utilisation report divides the day's milk by this
+  if (rawBody.kind !== 'CC' && !((optNum(rawBody.capacity_litres) ?? 0) > 0)) {
+    res.status(400).json({ error: 'Capacity (litres) is required for a BMC' });
+    return;
+  }
   const teamName = optText(rawBody.team_name);
   let bmcTeamId: number | null = null;
   if (teamName) {

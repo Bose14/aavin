@@ -16,6 +16,8 @@ import { getZoneSettings } from '../lib/settingsStore';
 import { fetchAllPages } from '../lib/paging';
 import { periodSheetName } from '../lib/sheetName';
 import { fail } from '../lib/http';
+import { todayIst } from '../lib/common';
+import { buildUtilDays, buildUtilWorkbook } from '../lib/bmcUtilization';
 import { numericParams } from '../middleware/idParams';
 
 const router = Router();
@@ -51,6 +53,30 @@ router.get('/bmc/xlsx', async (req, res) => {
     const file = await buildReceiptsWorkbook(days, title);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="BMC_Receipts_${from}_to_${to}.xlsx"`);
+    res.send(file);
+  } catch (err) {
+    fail(res, req, err);
+  }
+});
+
+// GET /receipts/utilisation?from=&to= — BMC Utilisation: morning + evening milk against each BMC's capacity, one block per day
+// GET /receipts/utilisation/xlsx?from=&to= — the same report as an Excel file
+router.get(['/utilisation', '/utilisation/xlsx'], async (req, res) => {
+  const { from, to } = req.query as Record<string, string | undefined>;
+  const excel = req.path === '/utilisation/xlsx';
+  const bad = validateRange(from, to, excel ? MAX_DOWNLOAD_DAYS : undefined);
+  if (bad) { res.status(400).json({ error: bad }); return; }
+  try {
+    const dairyUnitId = req.profile.dairy_unit_id;
+    // days that have not happened yet would only read as 0 %
+    const today = todayIst();
+    const last = to! > today ? today : to!;
+    const days = from! > last ? [] : buildUtilDays(await loadReceiptDays(dairyUnitId, from!, last));
+    if (!excel) { res.json({ days }); return; }
+    const unit = await supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle();
+    const file = await buildUtilWorkbook(days, `${String(unit.data?.name ?? '').toUpperCase()} UNION - BMC CAPACITY UTILISATION ${from} TO ${to}`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="BMC_Utilisation_${from}_to_${to}.xlsx"`);
     res.send(file);
   } catch (err) {
     fail(res, req, err);
