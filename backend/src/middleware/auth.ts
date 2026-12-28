@@ -158,7 +158,7 @@ export function blockedByPasswordChange(req: Request, profile: UserProfile): boo
 const PASSWORD_CHANGE_ERROR = 'You must change your temporary password before continuing.';
 
 function proceed(req: Request, res: Response, next: NextFunction, user: Request['user'], profile: UserProfile): void {
-  const view = applyViewDairy(profile, req.headers?.[VIEW_HEADER] as string | undefined, req.method, req.baseUrl, req.path);
+  const view = applyViewDairy(profile, req.headers?.[VIEW_HEADER] as string | undefined, req.method, req.baseUrl);
   if (!view.ok) { res.status(view.status).json({ error: view.error }); return; }
   req.user = user;
   req.profile = view.profile;

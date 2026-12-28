@@ -111,8 +111,8 @@ invent them.
 - In-memory auth cache and rate limits are per process; correct only while Render runs one instance.
 
 ## Super admin (added 2026-12)
-- A super admin is a login listed in `platform_admins` (service key only). It runs no dairy: outside `/super` it can only read, in every dairy (own password and name excepted). Dairy admins cannot list, edit or reset it (`lib/platformAdmins.ts`).
-- With the `X-View-Dairy` header it is scoped to another dairy as its admin, **GET/HEAD only** (`lib/viewDairy.ts`, applied in `authMiddleware`). The header is ignored for everyone else and by `/super`.
+- A super admin is a login listed in `platform_admins` (service key only). It runs no dairy: outside `/super` it can only read, in every dairy, except logins (`POST`/`PATCH /users`, never delete). Dairy admins cannot list, edit or reset it (`lib/platformAdmins.ts`).
+- With the `X-View-Dairy` header it is scoped to another dairy as its admin, **GET/HEAD only, `/users` writes excepted** (`lib/viewDairy.ts`, applied in `authMiddleware`). The header is ignored for everyone else and by `/super`.
 - `/super/*` is super admin only: dairy overview and usage, create/edit a dairy, create a dairy admin login.
-- Per dairy the super admin can pause/resume, switch modules off and set a banner (`/super/controls`, `/super/announcement`, columns on `dairy_units`); changes are in `audit_logs` (`entity_type = dairy_unit`). Pause and module switches are enforced in `authMiddleware` / `requireFeature`; tanker screens and union reports are only hidden in the app. The super admin is never paused out. It does not edit dairies' users (only adds an admin login).
+- Per dairy the super admin can pause/resume, switch modules off and set a banner (`/super/controls`, `/super/announcement`, columns on `dairy_units`); changes are in `audit_logs` (`entity_type = dairy_unit`). Pause and module switches are enforced in `authMiddleware` / `requireFeature`; tanker screens and union reports are only hidden in the app. The super admin is never paused out. `/super/logins` lists all logins, moves one between dairies, grants/removes super admin (never its own) and signs a login out (`super_sign_out` SQL function).
 - Team on/off is per dairy (`dairy_team_status`); `teams.active` is only the platform default.

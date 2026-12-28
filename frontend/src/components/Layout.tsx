@@ -248,6 +248,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   // a super admin runs no dairy: its own menu is the overview and its log; a dairy's menus appear only while one is open
   const superNavs: NavItem[] = [
     { to: '/admin/super', fallbackLabel: 'Super Admin' },
+    { to: '/admin/super/users', fallbackLabel: 'Logins' },
     { to: '/admin/super/audit', fallbackLabel: 'Audit Log' },
   ];
   const fullNav: NavItem[] = superAdmin ? [...superNavs, ...(viewed ? baseNav : [])] : baseNav;
@@ -421,7 +422,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         )}
         {viewed && (
           <div className="alert view-banner" role="status">
-            <span>Viewing <strong>{viewed.name}</strong> — view only. Changes are not saved.</span>
+            <span>Viewing <strong>{viewed.name}</strong> — view only, except user logins.</span>
             <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>All dairies</button>
           </div>
         )}

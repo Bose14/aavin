@@ -7,6 +7,8 @@ import { createUserAccount } from '../lib/userAccounts';
 import { validateRange, MAX_DOWNLOAD_DAYS } from '../lib/bmcReceiptsData';
 import { writeAuditLog } from '../lib/settingsStore';
 import { fail } from '../lib/http';
+import { superAdminAuthIds } from '../lib/platformAdmins';
+import loginsRouter from './superLogins';
 import { normalizeUnitFeatures, unitControlPatch } from '../lib/unitFeatures';
 
 const router = Router();
@@ -20,6 +22,8 @@ router.use((req, res, next) => {
   if (!req.profile.is_super_admin) { res.status(403).json({ error: 'Insufficient permissions' }); return; }
   next();
 });
+
+router.use('/logins', loginsRouter);
 
 const actor = (req: import('express').Request) => ({ id: req.user.id, name: req.profile.full_name ?? req.user.email ?? 'Super admin' });
 const text = (v: unknown, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
@@ -116,13 +120,18 @@ router.post('/announcement', async (req, res) => {
   }
 });
 
-// GET /super/audit — what the super admin changed, newest first
+// GET /super/audit — dairy changes, and everything a super admin did to logins; newest first
 router.get('/audit', async (req, res) => {
-  const { data, error } = await supabase
-    .from('audit_logs').select('id, dairy_unit_id, action, changes, actor_name, created_at, dairy_units(name)')
-    .eq('entity_type', 'dairy_unit').order('created_at', { ascending: false }).limit(200);
-  if (error) { fail(res, req, error); return; }
-  res.json(data ?? []);
+  try {
+    const ids = [...(await superAdminAuthIds())].join(',');
+    const { data, error } = await supabase
+      .from('audit_logs').select('id, dairy_unit_id, entity_type, action, changes, actor_name, created_at, dairy_units(name)')
+      .or(`entity_type.eq.dairy_unit,actor_id.in.(${ids})`).order('created_at', { ascending: false }).limit(200);
+    if (error) throw new Error(error.message);
+    res.json(data ?? []);
+  } catch (err) {
+    fail(res, req, err);
+  }
 });
 
 export default router;

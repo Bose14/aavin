@@ -10,7 +10,7 @@ import { writeAuditLog } from '../lib/settingsStore';
 import { idLookup } from '../lib/ids';
 import { fail } from '../lib/http';
 import {
-  SHIFTS, USER_SELECT, resolveTeam, resolveBmcInDairyUnit, generateTempPassword, createUserAccount,
+  SHIFTS, USER_SELECT, resolveTeam, resolveBmcInDairyUnit, generateTempPassword, createUserAccount, hasAnotherActiveAdmin,
 } from '../lib/userAccounts';
 import { superAdminAuthIds } from '../lib/platformAdmins';
 import type { TeamCode } from '../lib/userAccounts';
@@ -74,18 +74,6 @@ async function findUserInDairyUnit(idOrToken: string, dairyUnitId: string): Prom
   const row = (data as unknown as UserRow | null) ?? null;
   // a super admin is out of a dairy admin's reach (no edit, no password reset)
   return row && !(await superAdminAuthIds()).has(String(row.auth_user_id)) ? row : null;
-}
-
-/** True when the dairy unit would still have an active admin after `excludeUserId` stops being one. */
-async function hasAnotherActiveAdmin(dairyUnitId: string, excludeUserId: string): Promise<boolean> {
-  const { data: adminTeam } = await supabase.from('teams').select('id').eq('code', 'ADMIN').maybeSingle();
-  if (!adminTeam) return false;
-  const [{ data }, superAdmins] = await Promise.all([
-    supabase.from('users').select('auth_user_id').eq('dairy_unit_id', dairyUnitId).eq('team_id', adminTeam.id).eq('is_active', true).neq('id', excludeUserId),
-    superAdminAuthIds(),
-  ]);
-  // the super admin cannot run a dairy, so does not count
-  return (data ?? []).some((r) => !superAdmins.has(String(r.auth_user_id)));
 }
 
 function uniqueViolationMessage(err: { code?: string; message?: string }): string | null {

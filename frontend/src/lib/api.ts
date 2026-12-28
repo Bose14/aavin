@@ -77,9 +77,9 @@ api.interceptors.request.use(async (config) => {
       config.headers.Authorization = `Bearer ${token}`;
     }
   }
-  // a super admin looking into another dairy: the server answers for that dairy and refuses changes
+  // a super admin looking into another dairy: the server answers for that dairy (a call may name its own)
   const viewed = getViewedDairy();
-  if (viewed) config.headers['X-View-Dairy'] = viewed.id;
+  if (viewed && !config.headers['X-View-Dairy']) config.headers['X-View-Dairy'] = viewed.id;
   return config;
 });
 

@@ -22,6 +22,9 @@ export interface DairyOverview {
   vehicle_trips: number;
   stock_entries: number;
   last_entry: string | null;
+  agents: number;
+  sync_status: string | null;
+  sync_at: string | null;
 }
 
 export interface OverviewInput {
@@ -34,6 +37,8 @@ export interface OverviewInput {
   trips: Row[];
   vehicles: Row[];
   stock: Row[];
+  agents?: Row[];
+  syncs?: Row[];
   from: string;
   to: string;
   now: number;
@@ -55,6 +60,8 @@ export function buildOverview(d: OverviewInput): DairyOverview[] {
     const trips = of(d.trips, id);
     const vehicles = of(d.vehicles, id);
     const stock = of(d.stock, id);
+    // rows come in id order: the last one is the newest run
+    const sync = of(d.syncs ?? [], id).slice(-1)[0];
     return {
       id,
       name: String(u.name),
@@ -71,6 +78,9 @@ export function buildOverview(d: OverviewInput): DairyOverview[] {
       tanker_trips: trips.length,
       vehicle_trips: vehicles.length,
       stock_entries: stock.length,
+      agents: of(d.agents ?? [], id).filter((a) => !a.revoked_at).length,
+      sync_status: (sync?.status as string | undefined) ?? null,
+      sync_at: (sync?.finished_at as string | undefined) ?? (sync?.started_at as string | undefined) ?? null,
       last_entry: [...trips, ...vehicles, ...stock].map((r) => String(r.created_at ?? '')).reduce<string | null>(later, null),
     };
   });
@@ -99,7 +109,7 @@ async function lastSignIns(): Promise<Map<string, string>> {
 }
 
 export async function loadOverview(from: string, to: string): Promise<DairyOverview[]> {
-  const [units, bmcs, users, signIns, shifts, trips, vehicles, stock, superAdmins] = await Promise.all([
+  const [units, bmcs, users, signIns, shifts, trips, vehicles, stock, superAdmins, agents, syncs] = await Promise.all([
     all('dairy_units', 'id, name, short_code, report_title, report_address'),
     all('bmcs', 'id, dairy_unit_id, capacity_litres, is_active'),
     all('users', 'id, dairy_unit_id, auth_user_id, is_active, teams(code)'),
@@ -109,7 +119,9 @@ export async function loadOverview(from: string, to: string): Promise<DairyOverv
     all('mfg_vehicle_trips', 'id, dairy_unit_id, created_at', 'entry_date', from, to),
     all('mfg_stock_ledger', 'id, dairy_unit_id, created_at', 'entry_date', from, to),
     superAdminAuthIds(),
+    all('agent_keys', 'id, dairy_unit_id, revoked_at'),
+    all('portal_sync_runs', 'id, dairy_unit_id, status, started_at, finished_at'),
   ]);
-  return buildOverview({ superAdmins, units, bmcs, users, signIns, shifts, trips, vehicles, stock, from, to, now: Date.now() })
+  return buildOverview({ superAdmins, agents, syncs, units, bmcs, users, signIns, shifts, trips, vehicles, stock, from, to, now: Date.now() })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
