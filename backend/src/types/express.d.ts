@@ -1,4 +1,5 @@
 import type { User } from '@supabase/supabase-js';
+import type { UnitFeatureKey } from '../lib/unitFeatures';
 
 export type TeamCode = 'ADMIN' | 'GATE' | 'QC' | 'UNLOADING' | 'BMC' | 'PRODUCTION';
 
@@ -25,6 +26,7 @@ export interface UserProfile {
   must_change_password: boolean;
   /** Listed in platform_admins: may look into every dairy and add dairies */
   is_super_admin?: boolean;
+  unit_features?: Record<UnitFeatureKey, boolean>;
   shift: 'Morning' | 'Evening' | 'General' | null;
 }
 

@@ -4,6 +4,9 @@ import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { clearViewedDairy, getViewedDairy } from '../lib/viewDairy';
+import api from '../lib/api';
+import { normalizeUnitFeatures } from '../lib/unitFeatures';
+import type { UnitFeatureKey } from '../lib/unitFeatures';
 
 /** Waits between tries when the account cannot be read (the network or server is briefly away). */
 const RETRY_DELAYS_MS = [1000, 3000];
@@ -24,6 +27,8 @@ export interface UserProfile {
   is_active?: boolean;
   must_change_password?: boolean;
   dairy_units?: { name: string } | null;
+  unit_features?: Record<UnitFeatureKey, boolean>;
+  unit_announcement?: string | null;
   bmcs?: { id_token: string; name: string; bmc_code: string; is_active?: boolean } | null;
 }
 
@@ -83,12 +88,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .from('users')
       .select(
         'id, id_token, dairy_unit_id, bmc_id, full_name, email, sub_role, is_active, must_change_password, ' +
+          'teams(code, active), dairy_units(name, is_active, paused_reason, features, announcement), bmcs(id_token, name, bmc_code, is_active)',
+      )
+      .eq('auth_user_id', authUser.id)
+      .maybeSingle();
+
+    const readBasic = () => supabase
+      .from('users')
+      .select(
+        'id, id_token, dairy_unit_id, bmc_id, full_name, email, sub_role, is_active, must_change_password, ' +
           'teams(code, active), dairy_units(name), bmcs(id_token, name, bmc_code, is_active)',
       )
       .eq('auth_user_id', authUser.id)
       .maybeSingle();
 
     let { data, error } = await read();
+    if (error && /column|schema/i.test(error.message)) {
+      ({ data, error } = await readBasic());
+    }
     for (const delay of RETRY_DELAYS_MS) {
       if (!error) break;
       await new Promise((resolve) => setTimeout(resolve, delay));
@@ -102,11 +119,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const raw = data as unknown as Record<string, unknown>;
     const team = first(raw.teams as One<{ code: UserProfile['team_code']; active: boolean }>);
-    const dairy_units = first(raw.dairy_units as One<{ name: string }>);
+    const dairy_units = first(raw.dairy_units as One<{
+      name: string;
+      is_active?: boolean;
+      paused_reason?: string | null;
+      features?: unknown;
+      announcement?: string | null;
+    }>);
     const bmcs = first(raw.bmcs as One<NonNullable<UserProfile['bmcs']>>);
 
     const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
     const userActive = meta.is_active !== false && raw.is_active !== false;
+    let unitActive = dairy_units?.is_active !== false;
+    // a paused dairy does not lock out the super admin whose account is stored under it
+    if (!unitActive) unitActive = await api.get<{ is_super_admin: boolean }>('/super/me').then((r) => r.data.is_super_admin, () => false);
     const bmcActive = !bmcs || bmcs.is_active !== false;
     // the dairy's own on/off switch wins over the platform default
     let teamSwitch: boolean | undefined;
@@ -116,15 +142,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const teamActive = !team || team.code === 'ADMIN' || (teamSwitch ?? team.active !== false);
 
-    if (!team || !userActive || !bmcActive || !teamActive) {
+    if (!team || !userActive || !bmcActive || !teamActive || !unitActive) {
       setAuthError(
         !team
           ? 'Your account has no team assigned. Contact your dairy unit admin.'
-          : !bmcActive
-            ? 'Your BMC has been deactivated. Contact your dairy unit admin.'
-            : !teamActive
-              ? 'Your team has been deactivated. Contact your dairy unit admin.'
-              : 'Your account has been deactivated. Contact your dairy unit admin.',
+          : !unitActive
+            ? (dairy_units?.paused_reason
+              ? `Your dairy unit is currently paused: ${dairy_units.paused_reason}`
+              : 'Your dairy unit is currently paused by Azhizen Super Admin.')
+            : !bmcActive
+              ? 'Your BMC has been deactivated. Contact your dairy unit admin.'
+              : !teamActive
+                ? 'Your team has been deactivated. Contact your dairy unit admin.'
+                : 'Your account has been deactivated. Contact your dairy unit admin.',
       );
       await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       setUser(null);
@@ -153,7 +183,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub_role: subRoleRaw === 'supervisor' ? 'supervisor' : subRoleRaw === 'operator' ? 'operator' : null,
       is_active: true,
       must_change_password: mustChange,
-      dairy_units: viewed ? { name: viewed.name } : dairy_units,
+      dairy_units: viewed ? { name: viewed.name } : dairy_units ? { name: dairy_units.name } : null,
+      unit_features: normalizeUnitFeatures(dairy_units?.features),
+      unit_announcement: dairy_units?.announcement ?? null,
       bmcs,
     });
     return true;

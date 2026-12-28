@@ -23,7 +23,8 @@ import scaleSettingsRouter from './routes/scaleSettings';
 import { agentAdminRouter, agentRouter } from './routes/plantAgent';
 import { analyzerQualityRouter } from './routes/analyzerQuality';
 import teamsRouter from './routes/teams';
-import { clearAuthCache } from './middleware/auth';
+import { authMiddleware, clearAuthCache } from './middleware/auth';
+import { requireFeature } from './middleware/requireFeature';
 import { rateLimit } from './middleware/rateLimit';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
@@ -130,23 +131,23 @@ app.use('/super', superRouter);
 app.use('/bmcs', bmcsRouter);
 app.use('/milk', milkRouter);
 app.use('/tanker', tankerRouter);
-app.use('/analytics', analyticsRouter);
+app.use('/analytics', authMiddleware, requireFeature('analytics'), analyticsRouter);
 app.use('/export', exportRouter);
 app.use('/users', usersRouter);
 app.use('/teams', teamsRouter);
 app.use('/settings', settingsRouter);
 app.use('/rates', ratesRouter);
 app.use('/receipts', receiptsRouter);
-app.use('/production', productionRouter);
-app.use('/mfg', mfgRouter);
-app.use('/portal-sync', portalSyncRouter);
+app.use('/production', authMiddleware, requireFeature('production'), productionRouter);
+app.use('/mfg', authMiddleware, requireFeature('production'), mfgRouter);
+app.use('/portal-sync', authMiddleware, requireFeature('bmc_portal'), portalSyncRouter);
 app.use('/cron', rateLimit({ max: 20 }), cronRouter);
-app.use('/transfers', transfersRouter);
-app.use('/vehicle-trips', vehicleTripsRouter);
-app.use('/scale-settings', scaleSettingsRouter);
+app.use('/transfers', authMiddleware, requireFeature('cc_transfers'), transfersRouter);
+app.use('/vehicle-trips', authMiddleware, requireFeature('vehicle_trips'), vehicleTripsRouter);
+app.use('/scale-settings', authMiddleware, requireFeature('rs232_scale'), scaleSettingsRouter);
 app.use('/agent', agentRouter);          // the plant agent program, with its own key
-app.use('/plant-agent', agentAdminRouter); // admin: agents and received files
-app.use('/analyzer-quality', analyzerQualityRouter); // QC: what the analyzer measured for a trip
+app.use('/plant-agent', authMiddleware, requireFeature('plant_agent'), agentAdminRouter); // admin: agents and received files
+app.use('/analyzer-quality', authMiddleware, requireFeature('plant_agent'), analyzerQualityRouter); // QC: what the analyzer measured for a trip
 
 // Unknown routes
 app.use((_req, res) => { res.status(404).json({ error: 'Not found' }); });

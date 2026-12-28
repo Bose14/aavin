@@ -7,6 +7,7 @@ import { createUserAccount } from '../lib/userAccounts';
 import { validateRange, MAX_DOWNLOAD_DAYS } from '../lib/bmcReceiptsData';
 import { writeAuditLog } from '../lib/settingsStore';
 import { fail } from '../lib/http';
+import { normalizeUnitFeatures, unitControlPatch } from '../lib/unitFeatures';
 
 const router = Router();
 numericParams(router, 'id');
@@ -66,6 +67,62 @@ router.post('/dairies/:id/admin', async (req, res) => {
   } catch (err) {
     fail(res, req, err);
   }
+});
+
+const CONTROL_COLUMNS = 'id, name, is_active, paused_reason, features, announcement';
+const controlRow = (u: Record<string, unknown>) => ({ ...u, id: String(u.id), features: normalizeUnitFeatures(u.features) });
+
+/** Changes one dairy's controls, records it, and drops cached sessions so it applies at once. */
+async function applyControl(req: import('express').Request, id: string, body: unknown) {
+  const { data: unit, error } = await supabase.from('dairy_units').select('id, features').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!unit) return { status: 404, error: 'Dairy not found' };
+  const change = unitControlPatch(body, unit.features);
+  if (!change) return { status: 400, error: 'Nothing to change' };
+  const { data, error: saveError } = await supabase.from('dairy_units').update(change.patch).eq('id', id).select(CONTROL_COLUMNS).single();
+  if (saveError) throw new Error(saveError.message);
+  clearAuthCache();
+  await writeAuditLog({ dairy_unit_id: id, entity_type: 'dairy_unit', entity_id: id, action: change.action, changes: change.patch, actor_id: req.user.id, actor_name: actor(req).name });
+  return { status: 200, unit: controlRow(data) };
+}
+
+// GET /super/controls — pause, module and banner settings of every dairy
+router.get('/controls', async (req, res) => {
+  const { data, error } = await supabase.from('dairy_units').select(CONTROL_COLUMNS).order('id');
+  if (error) { fail(res, req, error); return; }
+  res.json({ units: (data ?? []).map(controlRow) });
+});
+
+router.patch('/controls/:id', async (req, res) => {
+  try {
+    const result = await applyControl(req, String(req.params.id), req.body);
+    if (result.status !== 200) { res.status(result.status).json({ error: result.error }); return; }
+    res.json(result.unit);
+  } catch (err) {
+    fail(res, req, err);
+  }
+});
+
+// POST /super/announcement { message } — the same banner for every dairy; an empty message clears it
+router.post('/announcement', async (req, res) => {
+  try {
+    const { data, error } = await supabase.from('dairy_units').select('id');
+    if (error) throw new Error(error.message);
+    const announcement = text((req.body as { message?: unknown } | undefined)?.message, 300);
+    for (const u of data ?? []) await applyControl(req, String(u.id), { announcement });
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, req, err);
+  }
+});
+
+// GET /super/audit — what the super admin changed, newest first
+router.get('/audit', async (req, res) => {
+  const { data, error } = await supabase
+    .from('audit_logs').select('id, dairy_unit_id, action, changes, actor_name, created_at, dairy_units(name)')
+    .eq('entity_type', 'dairy_unit').order('created_at', { ascending: false }).limit(200);
+  if (error) { fail(res, req, error); return; }
+  res.json(data ?? []);
 });
 
 export default router;

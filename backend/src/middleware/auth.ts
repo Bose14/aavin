@@ -4,6 +4,7 @@ import type { UserProfile } from '../types/express';
 import { logger } from '../lib/logger';
 import { unitTeamStatus } from '../lib/teamStatus';
 import { VIEW_HEADER, applyViewDairy } from '../lib/viewDairy';
+import { normalizeUnitFeatures, pausedMessage } from '../lib/unitFeatures';
 
 const USER_COLUMNS =
   'id, id_token, auth_user_id, dairy_unit_id, team_id, bmc_id, full_name, email, phone, shift, sub_role, is_active, must_change_password, teams(code, active)';
@@ -103,8 +104,27 @@ async function checkToken(token: string): Promise<AuthOutcome> {
 
   const { data: superRow, error: superError } = await supabase.from('platform_admins').select('auth_user_id').eq('auth_user_id', user.id).maybeSingle();
   if (superError) console.warn('[authMiddleware] super admin lookup failed', superError.message);
+  const isSuperAdmin = !!superRow;
 
-  const profile: UserProfile = { ...rest, role: ROLE_BY_TEAM[team.code], team_code: team.code, is_super_admin: !!superRow };
+  // Pause, switched-off modules and banner set by the super admin for this dairy
+  const { data: unitRow, error: unitError } = await supabase
+    .from('dairy_units').select('is_active, paused_reason, features, announcement').eq('id', rest.dairy_unit_id).maybeSingle();
+  // 42703: the columns are not there yet (migration not run). Any other failure must not let a paused dairy in.
+  if (unitError && unitError.code !== '42703') {
+    console.error('[authMiddleware] Dairy lookup failed for', user.id, unitError.message);
+    return { ok: false, status: 503, error: 'Authentication service temporarily unavailable — please try again' };
+  }
+  const unit = (unitRow ?? {}) as { is_active?: boolean; paused_reason?: string | null; features?: unknown; announcement?: string | null };
+  // the super admin is never locked out, including when the dairy the account sits in is paused
+  if (!isSuperAdmin && unit.is_active === false) return { ok: false, status: 403, error: pausedMessage(unit.paused_reason) };
+
+  const profile: UserProfile = {
+    ...rest,
+    role: ROLE_BY_TEAM[team.code],
+    team_code: team.code,
+    is_super_admin: isSuperAdmin,
+    unit_features: normalizeUnitFeatures(unit.features),
+  };
   if (profile.role === 'bmc' && !profile.bmc_id) {
     return { ok: false, status: 403, error: 'Your login is not linked to a BMC. Contact your dairy unit administrator.' };
   }

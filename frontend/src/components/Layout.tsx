@@ -9,6 +9,7 @@ import { useTranslation } from '../context/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
 import { useSuperAdmin } from '../lib/useSuperAdmin';
 import { getViewedDairy, openDairy } from '../lib/viewDairy';
+import { isScreenOff } from '../lib/unitFeatures';
 import aavinLogo from '../assets/aavin-logo.png';
 
 interface NavItem {
@@ -244,19 +245,28 @@ export default function Layout({ children }: { children: ReactNode }) {
     : unitNav;
   const { me: superAdmin, dairies } = useSuperAdmin(userRole === 'admin');
   const viewed = userRole === 'admin' ? getViewedDairy() : null;
-  // a super admin runs no dairy: its own menu is the overview; a dairy's menus appear only while one is open
-  const superNav: NavItem = { to: '/admin/super', fallbackLabel: 'Super Admin' };
-  const fullNav: NavItem[] = superAdmin ? [superNav, ...(viewed ? baseNav : [])] : baseNav;
+  // a super admin runs no dairy: its own menu is the overview and its log; a dairy's menus appear only while one is open
+  const superNavs: NavItem[] = [
+    { to: '/admin/super', fallbackLabel: 'Super Admin' },
+    { to: '/admin/super/audit', fallbackLabel: 'Audit Log' },
+  ];
+  const fullNav: NavItem[] = superAdmin ? [...superNavs, ...(viewed ? baseNav : [])] : baseNav;
   const atHome = !!superAdmin && !viewed;
   useEffect(() => {
-    if (atHome && location.pathname !== superNav.to) navigate(superNav.to, { replace: true });
-  }, [atHome, location.pathname, navigate, superNav.to]);
+    if (atHome && !location.pathname.startsWith('/admin/super')) navigate('/admin/super', { replace: true });
+  }, [atHome, location.pathname, navigate]);
   const chooseDairy = (id: string) => {
     const dairy = dairies.find((d) => String(d.id) === id);
     if (dairy) openDairy({ id, name: dairy.name });
     else openDairy(null, '/admin/super');
   };
-  const nav = fullNav.filter((item) => !offReports.has(item.to)).map((item) => (item.children ? { ...item, children: item.children.filter((c) => !offReports.has(c.to)) } : item));
+  // screens the dairy may not use: reports off in Unit Setup, and modules the super admin switched off
+  const moduleOff = (to: string) => !superAdmin && isScreenOff(to, profile?.unit_features);
+  const nav = fullNav.flatMap((item) => {
+    if (!item.children) return offReports.has(item.to) || moduleOff(item.to) ? [] : [item];
+    const children = item.children.filter((c) => !offReports.has(c.to) && !moduleOff(c.to));
+    return children.length ? [{ ...item, children }] : [];
+  });
 
   const handleSignOut = async () => {
     await signOut();
@@ -404,13 +414,22 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="page-tools">
           <button type="button" className="btn-secondary btn-sm" onClick={refreshPage}>↻ {lang === 'ta' ? 'புதுப்பி' : 'Refresh'}</button>
         </div>
+        {profile?.unit_announcement && (
+          <div className="alert view-banner" role="status">
+            <span><strong>Announcement:</strong> {profile.unit_announcement}</span>
+          </div>
+        )}
         {viewed && (
           <div className="alert view-banner" role="status">
             <span>Viewing <strong>{viewed.name}</strong> — view only. Changes are not saved.</span>
             <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>All dairies</button>
           </div>
         )}
-        <div className="main-content-body"><Fragment key={refreshCount}>{children}</Fragment></div>
+        <div className="main-content-body"><Fragment key={refreshCount}>
+          {!superAdmin && isScreenOff(location.pathname, profile?.unit_features)
+            ? <div className="alert alert-error" role="alert">This screen is switched off for your dairy unit. Contact Azhizen.</div>
+            : children}
+        </Fragment></div>
         <footer className="app-footer">
           Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.
         </footer>
