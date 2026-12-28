@@ -8,6 +8,7 @@ import { MAX_DOWNLOAD_DAYS, buildReceiptsWorkbook, loadReceiptDays, validateRang
 import { ackSheetTable, buildAckWorkbook, loadAckDays } from '../lib/milkAckData';
 import { buildDmrWorkbook } from '../lib/bmcDmr';
 import { loadDmr } from '../lib/bmcDmrData';
+import { buildProfitLoss, buildProfitLossWorkbook } from '../lib/bmcProfitLoss';
 import { listNorms } from '../lib/normStore';
 import { validateNorm } from '../lib/norms';
 import { ackFilterOptions, ackFilters, filterAckDays } from '../lib/milkAck';
@@ -268,6 +269,26 @@ router.get('/dmr-sheet/xlsx', async (req, res) => {
     const file = await buildDmrSheetWorkbook(await loadDmrSheet(req.profile.dairy_unit_id, from!, to!), from!, to!);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="DMR_${from}_to_${to}.xlsx"`);
+    res.send(file);
+  } catch (err) {
+    fail(res, req, err);
+  }
+});
+
+// GET /receipts/profit-loss[/xlsx]?from=&to= — invoice vs acknowledgement per BMC, tankers by dispatch date
+router.get(['/profit-loss', '/profit-loss/xlsx'], async (req, res) => {
+  const { from, to } = req.query as Record<string, string | undefined>;
+  const download = req.path.endsWith('/xlsx');
+  const bad = validateRange(from, to, download ? MAX_DOWNLOAD_DAYS : undefined);
+  if (bad) { res.status(400).json({ error: bad }); return; }
+  try {
+    const dairyUnitId = req.profile.dairy_unit_id;
+    const report = buildProfitLoss(await loadAckDays(dairyUnitId, from!, to!, 'dispatch', { direct: true }));
+    if (!download) { res.json(report); return; }
+    const unit = await supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle();
+    const file = await buildProfitLossWorkbook(report, String(unit.data?.name ?? ''), from!, to!);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="BMC_Profit_Loss_${from}_to_${to}.xlsx"`);
     res.send(file);
   } catch (err) {
     fail(res, req, err);

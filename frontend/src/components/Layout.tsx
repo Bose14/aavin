@@ -32,6 +32,7 @@ const adminNav: NavItem[] = [
       { to: '/admin/bmc-receipts', labelKey: 'navBmcReceipts', fallbackLabel: 'BMC Receipts' },
       { to: '/admin/bmc-dmr', labelKey: 'navBmcDmr', fallbackLabel: 'BMC DMR Loss Report' },
       { to: '/admin/bmc-utilisation', labelKey: 'navBmcUtilisation', fallbackLabel: 'BMC Utilisation Report' },
+      { to: '/admin/bmc-profit-loss', labelKey: 'navBmcProfitLoss', fallbackLabel: 'BMC Profit & Loss' },
     ],
   },
   {
