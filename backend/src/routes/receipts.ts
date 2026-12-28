@@ -6,7 +6,8 @@ import { authMiddleware } from '../middleware/auth';
 import { requireRole } from '../middleware/requireRole';
 import { MAX_DOWNLOAD_DAYS, buildReceiptsWorkbook, loadReceiptDays, validateRange } from '../lib/bmcReceiptsData';
 import { ackSheetTable, buildAckWorkbook, loadAckDays } from '../lib/milkAckData';
-import { buildDmr, buildDmrWorkbook } from '../lib/bmcDmr';
+import { buildDmrWorkbook } from '../lib/bmcDmr';
+import { loadDmr } from '../lib/bmcDmrData';
 import { listNorms } from '../lib/normStore';
 import { validateNorm } from '../lib/norms';
 import { ackFilterOptions, ackFilters, filterAckDays } from '../lib/milkAck';
@@ -213,15 +214,14 @@ router.get(['/qq', '/qq/xlsx'], async (req, res) => {
   }
 });
 
-// GET /receipts/dmr?from=&to= — BMC DMR loss statement (the Milk Ack statement rolled up per BMC).
-// Tankers are filed by DISPATCH date (like Milk ACK / BMC Loss), so a period matches the BMC's own receipts for the same days,
-// whenever the union acknowledges them; direct-dispatch tankers are included.
+// GET /receipts/dmr?from=&to= — BMC DMR loss statement: DMR from BMC receipts (every AM and PM of the dates),
+// acknowledgement from Milk Ack with tankers filed by DISPATCH date, direct-dispatch tankers included.
 router.get('/dmr', async (req, res) => {
   const { from, to } = req.query as Record<string, string | undefined>;
   const bad = validateRange(from, to);
   if (bad) { res.status(400).json({ error: bad }); return; }
   try {
-    res.json(buildDmr(await loadAckDays(req.profile.dairy_unit_id, from!, to!, 'dispatch', { direct: true })));
+    res.json(await loadDmr(req.profile.dairy_unit_id, from!, to!));
   } catch (err) {
     fail(res, req, err);
   }
@@ -234,11 +234,11 @@ router.get('/dmr/xlsx', async (req, res) => {
   if (bad) { res.status(400).json({ error: bad }); return; }
   try {
     const dairyUnitId = req.profile.dairy_unit_id;
-    const [days, unit] = await Promise.all([
-      loadAckDays(dairyUnitId, from!, to!, 'dispatch', { direct: true }),
+    const [report, unit] = await Promise.all([
+      loadDmr(dairyUnitId, from!, to!),
       supabase.from('dairy_units').select('name').eq('id', dairyUnitId).maybeSingle(),
     ]);
-    const file = await buildDmrWorkbook(buildDmr(days), String(unit.data?.name ?? ''), from!, to!);
+    const file = await buildDmrWorkbook(report, String(unit.data?.name ?? ''), from!, to!);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="BMC_DMR_Loss_${from}_to_${to}.xlsx"`);
     res.send(file);

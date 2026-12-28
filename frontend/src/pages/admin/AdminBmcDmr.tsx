@@ -22,8 +22,8 @@ const HEAD = ['QTY (L)', 'LIT FAT', 'LIT SNF', 'QTY (L)', 'LIT FAT', 'LIT SNF', 
 const CONFIG: SheetReportConfig<DmrRow> = {
   title: { en: 'BMC DMR Loss Report', ta: 'பி.எம்.சி DMR இழப்பு அறிக்கை' },
   subtitle: {
-    en: "Each BMC's sent and acknowledged milk for the period, the difference, the tender norms and the excess or short against them.",
-    ta: 'ஒவ்வொரு பி.எம்.சி-யின் அனுப்பப்பட்ட மற்றும் ஒப்புக்கொள்ளப்பட்ட பால், வித்தியாசம், விதிமுறைகள் மற்றும் கூடுதல் / குறைவு.',
+    en: "Each BMC's collected (BMC Receipts) and acknowledged milk for the period, the difference, the tender norms and the excess or short against them.",
+    ta: 'ஒவ்வொரு பி.எம்.சி-யின் சேகரிக்கப்பட்ட (BMC Receipts) மற்றும் ஒப்புக்கொள்ளப்பட்ட பால், வித்தியாசம், விதிமுறைகள் மற்றும் கூடுதல் / குறைவு.',
   },
   endpoint: '/receipts/dmr',
   xlsxEndpoint: '/receipts/dmr/xlsx',
@@ -40,8 +40,10 @@ const CONFIG: SheetReportConfig<DmrRow> = {
   keys: KEYS,
   rowKey: (r) => r.name,
   isDiffKey: (k) => k.startsWith('diff') || k.startsWith('excess'),
-  notice: (t) => (t.pending_qty > 0 ? `${fmt(t.pending_qty)} L sent in this period has not been acknowledged yet. It is in the DMR quantity but not in the difference or norms.` : null),
-  footnote: 'Excess / short = actual difference + tender norms (30 kg per tanker + 0.032%). A minus figure is a shortage beyond the norms.',
+  notice: (t) => (t.qty - t.ack_qty > t.qty * 0.01
+    ? `Only ${fmt(t.ack_qty)} L of the ${fmt(t.qty)} L collected in this period is acknowledged. The rest shows as short until its Milk ACK is entered.`
+    : null),
+  footnote: 'DMR = AM + PM receipts of the chosen dates (the evening before the From date is not counted). Excess / short = acknowledged - DMR + tender norms (30 kg per tanker + 0.032%). A minus figure is a shortage beyond the norms.',
   noRows: {
     en: (from, to) => `No BMC dispatches for ${from} – ${to}.`,
     ta: (from, to) => `${from} – ${to} காலத்திற்கு பி.எம்.சி அனுப்புதல் இல்லை.`,
