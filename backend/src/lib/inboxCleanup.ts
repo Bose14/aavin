@@ -1,38 +1,41 @@
 import { supabase } from '../supabase';
 import { dcKey } from './analyzerXml';
+import { fetchAllByIds, fetchAllPages } from './paging';
 import type { Row } from './json';
 
-/**
- * Deletes the raw analyzer files of tankers that have left. A file is deleted when every sample read from it is a tanker sample
- * (it has a DC), and every trip that carries that DC has exited. Only the file content goes: the row (name, sha256, status, message)
- * stays so the same file sent again is still answered "duplicate", and the values stay in qc_analyzer_results and in the QC entry.
- * Plant samples (no tanker) and trips still on the way are never touched.
- */
-export async function deleteFilesOfDepartedTankers(): Promise<{ files: number; kb: number }> {
-  const { data, error } = await supabase.from('qc_analyzer_results').select('dairy_unit_id, dc_number, dc_key, inbox_file_id').not('inbox_file_id', 'is', null).limit(5000);
-  if (error) throw error;
-  const results = ((data ?? []) as Row[]);
-  if (results.length === 0) return { files: 0, kb: 0 };
+/** How long a file that belongs to no tanker is kept, so that a trip typed late (or a DC corrected) can still be mapped. */
+export const UNMAPPED_KEEP_DAYS = 7;
 
-  // files that still have their content
-  const fileIds = [...new Set(results.map((r) => Number(r.inbox_file_id)))];
-  const live = new Map<number, number>(); // file id -> size
-  for (let i = 0; i < fileIds.length; i += 200) {
-    const { data: f, error: fErr } = await supabase.from('inbox_files').select('id, size_bytes').in('id', fileIds.slice(i, i + 200)).is('content_deleted_at', null).not('content_base64', 'is', null);
-    if (fErr) throw fErr;
-    for (const r of (f ?? []) as Row[]) live.set(Number(r.id), Number(r.size_bytes) || 0);
-  }
-  const candidates = results.filter((r) => live.has(Number(r.inbox_file_id)));
-  if (candidates.length === 0) return { files: 0, kb: 0 };
+/**
+ * Deletes raw analyzer files that are no longer needed, in two cases:
+ *  - its tanker has left: every trip that carries the sample's DC has exited;
+ *  - it belongs to no tanker (plant sample, unknown DC, or nothing readable) and arrived more than UNMAPPED_KEEP_DAYS ago.
+ * A file with several samples goes only when all of them qualify, so a tanker still on the way is never touched.
+ * Only the file content goes: the row (name, sha256, status, message) stays so the same file sent again is still answered
+ * "duplicate", and the values stay in qc_analyzer_results and in the QC entry.
+ */
+export async function deleteFilesOfDepartedTankers(now = Date.now()): Promise<{ files: number; kb: number }> {
+  // files that still have their content (read page by page: one response stops at 1,000 rows)
+  const { data: kept, error: fErr } = await fetchAllPages<Row>((a, b) =>
+    supabase.from('inbox_files').select('id, size_bytes, received_at').is('content_deleted_at', null).not('content_base64', 'is', null).order('id').range(a, b) as never);
+  if (fErr) throw fErr;
+  const live = new Map((kept ?? []).map((r) => [Number(r.id), r]));
+  if (live.size === 0) return { files: 0, kb: 0 };
+
+  const { data: results, error } = await fetchAllByIds<Row>([...live.keys()].map(String), (ids, a, b) =>
+    supabase.from('qc_analyzer_results').select('id, dairy_unit_id, dc_number, dc_key, inbox_file_id').in('inbox_file_id', ids).order('id').range(a, b) as never);
+  if (error) throw error;
+  const candidates = results ?? [];
 
   // the trips that carry each DC, and whether they have all left
   // a DC may be typed with leading zeros on the trip (0701) and without on the sample (701): ask for both spellings
   const raw = [...new Set(candidates.flatMap((r) => [r.dc_number, r.dc_key, ...['0', '00', '000'].map((z) => `${z}${String(r.dc_key ?? '')}`)]).filter((k): k is string => typeof k === 'string' && k !== '' && !/^0+$/.test(k)))];
   const loads: Row[] = [];
   for (let i = 0; i < raw.length; i += 200) {
-    const { data: l, error: lErr } = await supabase.from('trip_loadings').select('trip_id, dc_number').in('dc_number', raw.slice(i, i + 200));
+    const { data: l, error: lErr } = await fetchAllPages<Row>((from, to) =>
+      supabase.from('trip_loadings').select('id, trip_id, dc_number').in('dc_number', raw.slice(i, i + 200)).order('id').range(from, to) as never);
     if (lErr) throw lErr;
-    loads.push(...((l ?? []) as Row[]));
+    loads.push(...(l ?? []));
   }
   const tripIds = [...new Set(loads.map((l) => Number(l.trip_id)))];
   const trips = new Map<number, { unit: string; status: string }>();
@@ -49,21 +52,22 @@ export async function deleteFilesOfDepartedTankers(): Promise<{ files: number; k
     tripsOfDc.set(id, [...(tripsOfDc.get(id) ?? []), Number(l.trip_id)]);
   }
 
-  // a file goes only when all its samples are tanker samples of departed trips
+  const old = (file: number) => Date.parse(String(live.get(file)?.received_at ?? '')) < now - UNMAPPED_KEEP_DAYS * 86_400_000;
+  // a file goes only when all its samples qualify; one with no sample at all is unmapped
   const ok = new Map<number, boolean>();
   for (const r of candidates) {
     const file = Number(r.inbox_file_id);
     const ids = r.dc_key ? tripsOfDc.get(`${String(r.dairy_unit_id)}|${String(r.dc_key)}`) : undefined;
-    const departed = !!ids && ids.length > 0 && ids.every((t) => trips.get(t)?.status === 'exited');
-    ok.set(file, (ok.get(file) ?? true) && departed);
+    const done = ids && ids.length > 0 ? ids.every((t) => trips.get(t)?.status === 'exited') : old(file);
+    ok.set(file, (ok.get(file) ?? true) && done);
   }
-  const doomed = [...ok.entries()].filter(([, v]) => v).map(([id]) => id);
+  const doomed = [...live.keys()].filter((id) => ok.get(id) ?? old(id));
   let kb = 0;
   for (let i = 0; i < doomed.length; i += 100) {
     const chunk = doomed.slice(i, i + 100);
     const { error: uErr } = await supabase.from('inbox_files').update({ content_base64: null, content_deleted_at: new Date().toISOString() }).in('id', chunk);
     if (uErr) throw uErr;
-    kb += chunk.reduce((s, id) => s + (live.get(id) ?? 0), 0) / 1024;
+    kb += chunk.reduce((sum, id) => sum + (Number(live.get(id)?.size_bytes) || 0), 0) / 1024;
   }
   return { files: doomed.length, kb: Math.round(kb) };
 }

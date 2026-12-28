@@ -10,7 +10,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
 const tables = { agent_keys: [], inbox_files: [], qc_analyzer_results: [], tanker_trips: [], trip_loadings: [], trip_stages: [] };
 let seq = 0;
 const from = (t) => {
-  let op = 'select'; let payload; let keys = []; let sortBy = null; const f = [];
+  let op = 'select'; let payload; let keys = []; let sortBy = null; let win = null; const f = [];
   const run = () => {
     const match = (r) => f.every(([k, v]) => (typeof v === 'function' ? v(r[k]) : Array.isArray(v) ? v.map(String).includes(String(r[k])) : v === null ? r[k] == null : String(r[k]) === String(v)));
     if (op === 'insert') { const r = { id: ++seq, ...payload }; tables[t].push(r); return [r]; }
@@ -18,11 +18,11 @@ const from = (t) => {
     if (op === 'update') { const hit = tables[t].filter(match); hit.forEach((r) => Object.assign(r, payload)); return hit; }
     const out = tables[t].filter(match);
     if (sortBy) out.sort((a, b) => (String(a[sortBy[0]]) < String(b[sortBy[0]]) ? 1 : -1) * (sortBy[1] ? 1 : -1));
-    return out;
+    return win ? out.slice(win[0], win[1] + 1) : out;
   };
   const o = {
     select: () => o, eq: (k, v) => { f.push([k, v]); return o; }, is: (k, v) => { f.push([k, v]); return o; },
-    in: (k, v) => { f.push([k, v]); return o; }, order: (k, opt) => { sortBy = [k, opt?.ascending === false]; return o; }, limit: () => o, gte: () => o, lte: () => o,
+    in: (k, v) => { f.push([k, v]); return o; }, order: (k, opt) => { sortBy = [k, opt?.ascending === false]; return o; }, limit: () => o, range: (a, b) => { win = [a, b]; return o; }, gte: () => o, lte: () => o,
     ilike: () => o, not: (k) => { f.push([k, (x) => x != null]); return o; },
     upsert: (p, opt) => { op = 'upsert'; payload = p; keys = String(opt?.onConflict ?? '').split(','); return o; },
     insert: (p) => { op = 'insert'; payload = p; return o; }, update: (p) => { op = 'update'; payload = p; return o; },
@@ -303,9 +303,22 @@ test('the raw file of a tanker that has left is deleted, only the content; plant
   for (const id of [9002, 9003, 9004]) assert.equal(by(id).content_base64, 'eA==', `file ${id} stays`);
   assert.equal(by(9001).sha256, 'sha-9001', 'the row stays, so the same file again is still a duplicate');
   assert.deepEqual(await deleteFilesOfDepartedTankers(), { files: 0, kb: 0 }, 'nothing more the second time');
-  await assert.rejects(getFile('6', 9001), /deleted after the tanker left/);
+  await assert.rejects(getFile('6', 9001), /has been deleted/);
   tables.tanker_trips.find((t) => t.id === 602).status = 'exited';
   assert.equal((await deleteFilesOfDepartedTankers()).files, 1, 'the trip left: its file goes now');
+});
+
+test('a file of no tanker is kept for 7 days, then deleted; a tanker on the way keeps its file however old', async () => {
+  tables.inbox_files.length = 0; tables.qc_analyzer_results.length = 0;
+  const now = Date.parse('2026-12-28T00:00:00Z');
+  const file = (id, days) => tables.inbox_files.push({ id, dairy_unit_id: '6', size_bytes: 1024, content_base64: 'eA==', received_at: new Date(now - days * 86_400_000).toISOString() });
+  file(9201, 8); file(9202, 8); file(9203, 8); file(9204, 6); file(9205, 30); file(9206, 8);
+  tables.tanker_trips.push({ id: 701, dairy_unit_id: '6', status: 'weighed' });
+  tables.trip_loadings.push({ trip_id: 701, dc_number: '8801', cell_key: 'FC', quantity_litres: 1 });
+  const res = (file_id, key) => tables.qc_analyzer_results.push({ dairy_unit_id: '6', dc_number: key, dc_key: key, inbox_file_id: file_id });
+  res(9201, null); res(9202, '8899'); res(9204, null); res(9205, '8801'); res(9206, null); res(9206, '8801'); // 9203 has no sample at all
+  assert.deepEqual(await deleteFilesOfDepartedTankers(now), { files: 3, kb: 3 }, 'plant sample, unknown DC and unreadable file');
+  assert.deepEqual(tables.inbox_files.filter((x) => x.content_base64).map((x) => x.id), [9204, 9205, 9206]);
 });
 
 test('a file can be deleted by hand: only its content, only in its own unit', async () => {
@@ -315,7 +328,7 @@ test('a file can be deleted by hand: only its content, only in its own unit', as
   assert.deepEqual(await deleteFileContent('6', 9100), { ok: true });
   const r = tables.inbox_files.find((x) => x.id === 9100);
   assert.equal(r.content_base64, null); assert.ok(r.content_deleted_at); assert.equal(r.sha256, 'sha-9100');
-  await assert.rejects(getFile('6', 9100), /deleted after the tanker left|deleted/);
+  await assert.rejects(getFile('6', 9100), /deleted/);
 });
 
 test('a newer test updates a recorded QC (that cell only, decision unchanged); an older or re-read one does not', async () => {

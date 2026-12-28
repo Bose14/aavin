@@ -1,5 +1,5 @@
-name: Delete analyzer files of departed tankers
-# Once a day (03:30 IST): the raw analyzer file of a tanker that has left is deleted; its values stay in the QC entry.
+name: Delete analyzer files no longer needed
+# Once a day (03:30 IST): raw analyzer files of tankers that have left, and files of no tanker older than 7 days, are deleted; the values stay.
 # Needs the repository secret CRON_SECRET (same value as CRON_SECRET on Render).
 on:
   schedule:
