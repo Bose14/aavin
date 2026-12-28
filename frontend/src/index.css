@@ -1142,3 +1142,18 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 /* super admin: dairy picker in the menu, and the reminder while looking into another dairy */
 .sidebar-dairy { margin: 0.5rem 1rem 0; }
 .view-banner { margin: 0 1.5rem 0.75rem !important; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; }
+
+/* Super admin: health alerts grouped by problem */
+.card.attention { padding: 0; margin-bottom: 12px; overflow: hidden; }
+.attention-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 12px 16px; }
+.attention-head span { color: var(--text-muted); font-size: 0.8rem; }
+.attention-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; padding: 10px 16px; border-top: 1px solid var(--border); --tone: var(--primary); }
+.attention-row.high { --tone: var(--danger); }
+.attention-row.warn { --tone: var(--warning); }
+.attention-issue { display: flex; align-items: center; gap: 8px; flex: 0 0 290px; min-height: 30px; font-size: 0.9rem; font-weight: 600; }
+.attention-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--tone); color: #fff; font-size: 0.75rem; font-weight: 700; }
+.attention-count { padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 14%, transparent); font-size: 0.75rem; }
+.attention-chips { display: flex; flex: 1 1 320px; flex-wrap: wrap; gap: 6px; }
+.attention-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 12px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 0.82rem; cursor: pointer; }
+.attention-chip:hover, .attention-chip:focus-visible { border-color: var(--primary); background: var(--primary-light); }
+.attention-chip small { color: var(--text-muted); }
