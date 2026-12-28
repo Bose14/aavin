@@ -22,7 +22,7 @@ const FEATURE_PATHS: [RegExp, UnitFeatureKey][] = [
   [/^\/(gate|production|admin\/gate)\/vehicles(\/|$)/, 'vehicle_trips'],
   [/^\/production(\/|$)/, 'production'],
   [/^(\/admin)?\/(gate|qc|unloading)(\/|$)|^\/admin\/(tanker|tankers)(\/|$)/, 'tanker_flow'],
-  [/^\/admin\/bmc-(abstract|detail|receipts|dmr|utilisation|report)$|^\/bmc\/(abstract|detail)$/, 'bmc_portal'],
+  [/^\/admin\/bmc-(abstract|detail|receipts|dmr|utilisation|profit-loss|report)$|^\/bmc\/(abstract|detail)$/, 'bmc_portal'],
   [/^\/admin\/(reports|milk-ack|dmr-report|qq-report|procurement-report)(\/|$)/, 'milk_ack_reports'],
   [/^\/admin\/transfers(\/|$)/, 'cc_transfers'],
   [/^\/admin\/rs232$/, 'rs232_scale'],

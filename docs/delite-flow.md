@@ -111,3 +111,6 @@ The BMC DMR loss statement follows the dairy's own sheet (`backend/src/lib/bmcDm
 - DMR fat / SNF = DMR litres at the tankers' average DC fat / SNF.
 - Difference = (acknowledged - DC) of those tankers as a rate on the DMR litres; acknowledged = DMR + difference, at the acknowledged fat / SNF.
 - Norms = 30 kg per tanker + 0.032% of DMR litres. Excess / short = difference + norms.
+
+## BMC Profit & Loss
+BMCs → BMC Profit & Loss (`backend/src/lib/bmcProfitLoss.ts`) compares each BMC's invoice qty, fat and SNF with the acknowledgement for a custom period (dispatch date, direct dispatch included, CCs left out). Only acknowledged invoices are compared; the result is PROFIT or LOSS on kg fat + kg SNF (acknowledged − invoice), without tanker norms.
