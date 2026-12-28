@@ -28,6 +28,7 @@ const adminNav: NavItem[] = [
       { to: '/admin/bmc-detail', labelKey: 'navBmcDetail', fallbackLabel: 'Detailed BMC Report' },
       { to: '/admin/bmc-receipts', labelKey: 'navBmcReceipts', fallbackLabel: 'BMC Receipts' },
       { to: '/admin/bmc-dmr', labelKey: 'navBmcDmr', fallbackLabel: 'BMC DMR Loss Report' },
+      { to: '/admin/bmc-utilisation', labelKey: 'navBmcUtilisation', fallbackLabel: 'BMC Utilisation Report' },
     ],
   },
   {
@@ -43,7 +44,6 @@ const adminNav: NavItem[] = [
       { to: '/gate/tare-weight', labelKey: 'navTareWeightEntry', fallbackLabel: 'Tare Weighment & Net Weight Calculation' },
       { to: '/qc/gate-pass', labelKey: 'navGatePass', fallbackLabel: 'GATE PASS' },
       { to: '/gate/tanker-out', labelKey: 'navTankerOut', fallbackLabel: 'Security Gate Outward' },
-      { to: '/admin/bmc-utilisation', labelKey: 'navBmcUtilisation', fallbackLabel: 'BMC Utilisation Report' },
     ],
   },
   {
