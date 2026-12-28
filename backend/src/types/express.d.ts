@@ -23,6 +23,8 @@ export interface UserProfile {
   sub_role: string | null;
   is_active: boolean;
   must_change_password: boolean;
+  /** Listed in platform_admins: may look into every dairy and add dairies */
+  is_super_admin?: boolean;
   shift: 'Morning' | 'Evening' | 'General' | null;
 }
 

@@ -2,6 +2,8 @@ import type { Request, Response, NextFunction } from 'express';
 import { supabase } from '../supabase';
 import type { UserProfile } from '../types/express';
 import { logger } from '../lib/logger';
+import { unitTeamStatus } from '../lib/teamStatus';
+import { VIEW_HEADER, applyViewDairy } from '../lib/viewDairy';
 
 const USER_COLUMNS =
   'id, id_token, auth_user_id, dairy_unit_id, team_id, bmc_id, full_name, email, phone, shift, sub_role, is_active, must_change_password, teams(code, active)';
@@ -95,9 +97,14 @@ async function checkToken(token: string): Promise<AuthOutcome> {
   };
   if (!team) return { ok: false, status: 403, error: 'Your account has no team assigned. Contact your dairy unit administrator.' };
   if (rest.is_active === false) return { ok: false, status: 403, error: 'Your account has been deactivated. Contact your dairy unit administrator.' };
-  if (team.active === false && team.code !== 'ADMIN') return { ok: false, status: 403, error: 'Your team is currently deactivated. Contact your dairy unit administrator.' };
+  // the dairy's own switch wins over the platform default
+  const teamActive = team.code === 'ADMIN' || ((await unitTeamStatus(String(rest.dairy_unit_id))).get(team.code) ?? team.active !== false);
+  if (!teamActive) return { ok: false, status: 403, error: 'Your team is currently deactivated. Contact your dairy unit administrator.' };
 
-  const profile: UserProfile = { ...rest, role: ROLE_BY_TEAM[team.code], team_code: team.code };
+  const { data: superRow, error: superError } = await supabase.from('platform_admins').select('auth_user_id').eq('auth_user_id', user.id).maybeSingle();
+  if (superError) console.warn('[authMiddleware] super admin lookup failed', superError.message);
+
+  const profile: UserProfile = { ...rest, role: ROLE_BY_TEAM[team.code], team_code: team.code, is_super_admin: !!superRow };
   if (profile.role === 'bmc' && !profile.bmc_id) {
     return { ok: false, status: 403, error: 'Your login is not linked to a BMC. Contact your dairy unit administrator.' };
   }
@@ -130,6 +137,14 @@ export function blockedByPasswordChange(req: Request, profile: UserProfile): boo
 
 const PASSWORD_CHANGE_ERROR = 'You must change your temporary password before continuing.';
 
+function proceed(req: Request, res: Response, next: NextFunction, user: Request['user'], profile: UserProfile): void {
+  const view = applyViewDairy(profile, req.headers?.[VIEW_HEADER] as string | undefined, req.method, req.baseUrl);
+  if (!view.ok) { res.status(view.status).json({ error: view.error }); return; }
+  req.user = user;
+  req.profile = view.profile;
+  next();
+}
+
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -145,9 +160,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
         res.status(403).json({ error: PASSWORD_CHANGE_ERROR });
         return;
       }
-      req.user = cached.user;
-      req.profile = cached.profile;
-      next();
+      proceed(req, res, next, cached.user, cached.profile);
       return;
     }
     authCache.delete(token);
@@ -170,7 +183,5 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     res.status(403).json({ error: PASSWORD_CHANGE_ERROR });
     return;
   }
-  req.user = outcome.user;
-  req.profile = outcome.profile;
-  next();
+  proceed(req, res, next, outcome.user, outcome.profile);
 }

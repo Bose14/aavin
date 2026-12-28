@@ -2,6 +2,7 @@ import axios from 'axios';
 import type { InternalAxiosRequestConfig } from 'axios';
 import { supabase } from '../supabase';
 import { queryClient } from './queryClient';
+import { getViewedDairy } from './viewDairy';
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _authRetried?: boolean;
@@ -76,6 +77,9 @@ api.interceptors.request.use(async (config) => {
       config.headers.Authorization = `Bearer ${token}`;
     }
   }
+  // a super admin looking into another dairy: the server answers for that dairy and refuses changes
+  const viewed = getViewedDairy();
+  if (viewed) config.headers['X-View-Dairy'] = viewed.id;
   return config;
 });
 

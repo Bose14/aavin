@@ -7,6 +7,8 @@ import { useReportConfig } from '../lib/useReportConfig';
 import { scale } from '../lib/scale';
 import { useTranslation } from '../context/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
+import { useSuperAdmin } from '../lib/useSuperAdmin';
+import { getViewedDairy, openDairy } from '../lib/viewDairy';
 import aavinLogo from '../assets/aavin-logo.png';
 
 interface NavItem {
@@ -240,7 +242,14 @@ export default function Layout({ children }: { children: ReactNode }) {
     : userRole === 'unloading' ? unloadingNav
     : userRole === 'production' ? productionNav
     : unitNav;
-  const nav = baseNav.filter((item) => !offReports.has(item.to)).map((item) => (item.children ? { ...item, children: item.children.filter((c) => !offReports.has(c.to)) } : item));
+  const { me: superAdmin, dairies } = useSuperAdmin(userRole === 'admin');
+  const viewed = userRole === 'admin' ? getViewedDairy() : null;
+  const fullNav: NavItem[] = superAdmin ? [{ to: '/admin/super', fallbackLabel: 'Super Admin' }, ...baseNav] : baseNav;
+  const chooseDairy = (id: string) => {
+    const dairy = dairies.find((d) => String(d.id) === id);
+    openDairy(!dairy || id === superAdmin?.dairy_unit_id ? null : { id, name: dairy.name });
+  };
+  const nav = fullNav.filter((item) => !offReports.has(item.to)).map((item) => (item.children ? { ...item, children: item.children.filter((c) => !offReports.has(c.to)) } : item));
 
   const handleSignOut = async () => {
     await signOut();
@@ -300,6 +309,15 @@ export default function Layout({ children }: { children: ReactNode }) {
             <button type="button" className={`lang-btn ${lang === 'ta' ? 'active' : ''}`} onClick={() => setLang('ta')}>தமிழ்</button>
           </div>
         </div>
+
+        {superAdmin && (
+          <label className="rf-field sidebar-dairy">
+            Dairy
+            <select className="rf-input" value={viewed?.id ?? superAdmin.dairy_unit_id} onChange={(e) => chooseDairy(e.target.value)}>
+              {dairies.map((d) => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
+            </select>
+          </label>
+        )}
 
         <nav className="sidebar-nav">
           {nav.map(item => {
@@ -378,6 +396,12 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="page-tools">
           <button type="button" className="btn-secondary btn-sm" onClick={refreshPage}>↻ {lang === 'ta' ? 'புதுப்பி' : 'Refresh'}</button>
         </div>
+        {viewed && (
+          <div className="alert view-banner" role="status">
+            <span>Viewing <strong>{viewed.name}</strong> — view only. Changes are not saved.</span>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>Back to my dairy</button>
+          </div>
+        )}
         <div className="main-content-body"><Fragment key={refreshCount}>{children}</Fragment></div>
         <footer className="app-footer">
           Designed and Developed by <strong>Azhizen Solutions (OPC) Private Limited</strong> . &copy; All Rights Reserved.

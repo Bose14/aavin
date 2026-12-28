@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
 import dairyUnitsRouter from './routes/dairyUnits';
+import superRouter from './routes/super';
 import bmcsRouter from './routes/bmcs';
 import milkRouter from './routes/milk';
 import tankerRouter from './routes/tanker';
@@ -75,7 +76,7 @@ app.use(cors({
     callback(new Error(`Origin ${origin} not allowed — set FRONTEND_URL to permit it`));
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-View-Dairy'],
   exposedHeaders: ['Content-Disposition'],
   // Let browsers remember the OPTIONS permission check instead of repeating it before every call
   maxAge: 7200,
@@ -103,7 +104,7 @@ app.use(pinoHttp({
 
 // Rate limits per client address (one-minute window): general, account changes, and heavy work
 app.use(rateLimit({ max: 600, skip: (req) => req.path === '/health' }));
-app.use(['/users', '/teams'], rateLimit({ max: 60, skip: (req) => req.method === 'GET' }));
+app.use(['/users', '/teams', '/super'], rateLimit({ max: 60, skip: (req) => req.method === 'GET' }));
 app.use(['/export', '/analytics'], rateLimit({ max: 120 }));
 app.use('/portal-sync', rateLimit({ max: 30, skip: (req) => req.method === 'GET' }));
 
@@ -125,6 +126,7 @@ app.use(['/users', '/teams', '/bmcs'], (req, res, next) => {
 });
 
 app.use('/dairy-units', dairyUnitsRouter);
+app.use('/super', superRouter);
 app.use('/bmcs', bmcsRouter);
 app.use('/milk', milkRouter);
 app.use('/tanker', tankerRouter);
