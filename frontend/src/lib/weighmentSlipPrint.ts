@@ -1,4 +1,4 @@
-import { escapeHtml, ddmmyyyy } from './format';
+import { escapeHtml, ddmmyyyy, slipNumber } from './format';
 
 export interface SlipWeight { kg: number; at: string | null; by: string | null }
 export interface Slip {
@@ -18,7 +18,7 @@ export function weighmentSlipHtml(s: Slip, logo: string): string {
   const weight = (label: string, w: SlipWeight | null) => `<tr><th>${label}</th><td class="kg">${v(w?.kg)}</td><td>Kg</td><td>${v(day(w?.at ?? null))}</td><td>${v(clock(w?.at ?? null))}</td></tr>`;
   const namakkal = /namakkal/i.test(s.unit_name);
   const union = namakkal ? 'The Namakkal District Co-Operative Milk Producers Union Ltd.' : `AAVIN - ${escapeHtml(s.unit_name)}`;
-  return `<!DOCTYPE html><html><head><title>Weighment slip ${v(s.slip_no)}</title><style>
+  return `<!DOCTYPE html><html><head><title>Weighment slip ${slipNumber(s.slip_no)}</title><style>
     @page { size: A4 portrait; margin: 12mm; }
     body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #000; }
     .head { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 8px; }
@@ -36,7 +36,7 @@ export function weighmentSlipHtml(s: Slip, logo: string): string {
   </style></head><body>
     <div class="head"><img src="${escapeHtml(logo)}" alt="Aavin" /><div class="title"><b>${union}</b>${namakkal ? '<br/>AAVIN AUTOMATED DAIRY PLANT<br/>Mohanur Main Road, Namakkal District- 635601' : ''}</div><img src="${escapeHtml(logo)}" alt="" /></div>
     <div class="block">
-      <table>${pair('Ticket Number', s.slip_no)}${pair('Shift', s.shift)}${pair('Type', s.type)}${pair('Supplier Name', s.supplier)}${pair('Material Name', s.material)}</table>
+      <table>${pair('Ticket Number', slipNumber(s.slip_no))}${pair('Shift', s.shift)}${pair('Type', s.type)}${pair('Supplier Name', s.supplier)}${pair('Material Name', s.material)}</table>
       <table>${pair('Date', day(s.date))}${pair('Shift InCharge', s.shift_incharge)}</table>
     </div>
     <div class="block">

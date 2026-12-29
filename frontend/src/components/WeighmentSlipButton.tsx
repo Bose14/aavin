@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MouseEvent } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { slipNumber } from '../lib/format';
 import { printHtml } from '../lib/printHtml';
 import { weighmentSlipHtml, type Slip } from '../lib/weighmentSlipPrint';
 import aavinLogo from '../assets/aavin-logo.png';
@@ -31,8 +32,8 @@ export function WeighmentSlipButton({ kind, id, slipNo }: { kind: 'tanker' | 've
   };
   return (
     <>
-      <button type="button" className="btn-secondary btn-sm" style={{ marginLeft: 6, minWidth: 56, whiteSpace: 'nowrap' }} disabled={busy} title="Print weighment slip" aria-label={no ? `Print weighment slip ${no}` : 'Print weighment slip'} onClick={(e) => void print(e)}>
-        {no ?? 'Slip'}
+      <button type="button" className="btn-secondary btn-sm" style={{ marginLeft: 6, minWidth: 56, whiteSpace: 'nowrap' }} disabled={busy} title="Print weighment slip" aria-label={no ? `Print weighment slip ${slipNumber(no)}` : 'Print weighment slip'} onClick={(e) => void print(e)}>
+        {no ? slipNumber(no) : 'Slip'}
       </button>
       {error && <span role="alert" style={{ marginLeft: 6, color: '#b91c1c', fontSize: 12, fontWeight: 400 }}>{error}</span>}
     </>

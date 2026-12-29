@@ -328,3 +328,6 @@ export function triggerTextDownload(text: string, filename: string, type: string
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/** A weighment slip (ticket) number as printed: WB-001. */
+export const slipNumber = (no: number) => `WB-${String(no).padStart(3, '0')}`;
