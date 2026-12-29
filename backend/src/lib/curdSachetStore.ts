@@ -130,3 +130,15 @@ export async function confirmSachetRun(unit: string, userId: string, userName: s
   if (pe) throw await postingError(unit, pe, rows);
   return { id };
 }
+
+/** A draft that was never added to stock can be deleted; a confirmed entry has moved stock and stays. */
+export async function deleteSachetRun(unit: string, userId: string, userName: string, id: number) {
+  const { data: c, error } = await supabase.from('mfg_process_charts').select('status').eq('dairy_unit_id', unit).eq('id', id).is('template_id', null).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!c) throw new MfgError('Entry not found', 404);
+  if (c.status !== 'open') throw new MfgError('An entry that was added to stock cannot be deleted.');
+  const { error: de } = await supabase.from('mfg_process_charts').delete().eq('id', id).eq('dairy_unit_id', unit).eq('status', 'open');
+  if (de) throw new Error(de.message);
+  await audit(unit, 'process', id, 'delete', 'open', null, userId, userName);
+  return { id };
+}

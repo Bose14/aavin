@@ -31,7 +31,7 @@ import {
   acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
-import { curdSetup, previewSachets, listSachetRuns, getSachetRun, saveSachetRun, confirmSachetRun } from '../lib/curdSachetStore';
+import { curdSetup, previewSachets, listSachetRuns, getSachetRun, saveSachetRun, confirmSachetRun, deleteSachetRun } from '../lib/curdSachetStore';
 import { listProcessProducts, getTemplate, saveTemplate, processDefaults, previewProcess, listProcessCharts, getProcessChart, saveProcessChart, confirmProcessChart } from '../lib/processChartStore';
 import { listProducts, createProduct, updateProduct, deleteProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
 import { getNorms, listNormConfig, setNorm } from '../lib/unitNorms';
@@ -351,5 +351,6 @@ router.get('/curd-sachets/:id', async (req, res) => { try { res.json(await getSa
 router.post('/curd-sachets', async (req, res) => { try { const w = who(req); res.status(201).json(await saveSachetRun(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.put('/curd-sachets/:id', async (req, res) => { try { const w = who(req); res.json(await saveSachetRun(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/curd-sachets/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmSachetRun(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.delete('/curd-sachets/:id', async (req, res) => { try { const w = who(req); res.json(await deleteSachetRun(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 
 export default router;
