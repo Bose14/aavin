@@ -128,8 +128,8 @@ export function MainSection({ s }: { s: QCLabState }) {
                         const qcT = qcData.qc_time ? `${qcData.qc_date || ''} ${qcData.qc_time}` : (t.created_at ? formatTime12(t.created_at) : '—');
                         return (
                           <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
-                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', display: 'inline-block', minWidth: 120, padding: '2px 8px', borderRadius: 3 }}>
                                 {t.tanker_number}
                               </span>
                               <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
@@ -204,8 +204,8 @@ export function MainSection({ s }: { s: QCLabState }) {
                           onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
                           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = selectedTankerId === t.id ? '#f0fdf4' : '#ffffff')}
                         >
-                          <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
-                            <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                          <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                            <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', display: 'inline-block', minWidth: 120, padding: '2px 8px', borderRadius: 3 }}>
                               {t.tanker_number}
                             </span>
                             <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
@@ -281,8 +281,8 @@ export function MainSection({ s }: { s: QCLabState }) {
                         const isSatisfied = status === 'SATISFIED' || cip.cip_status === 'pass';
                         return (
                           <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
-                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', display: 'inline-block', minWidth: 120, padding: '2px 8px', borderRadius: 3 }}>
                                 {t.tanker_number}
                               </span>
                               <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
@@ -356,8 +356,8 @@ export function MainSection({ s }: { s: QCLabState }) {
                           onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
                           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = selectedTankerId === t.id ? '#f0fdf4' : '#ffffff')}
                         >
-                          <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
-                            <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                          <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                            <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', display: 'inline-block', minWidth: 120, padding: '2px 8px', borderRadius: 3 }}>
                               {t.tanker_number}
                             </span>
                             <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
@@ -450,8 +450,8 @@ export function MainSection({ s }: { s: QCLabState }) {
                             onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#fefce8')}
                             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = selectedTankerId === t.id ? '#fefce8' : '#ffffff')}
                           >
-                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
-                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', display: 'inline-block', minWidth: 120, padding: '2px 8px', borderRadius: 3 }}>
                                 {t.tanker_number}
                               </span>
                               <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
@@ -568,8 +568,8 @@ export function MainSection({ s }: { s: QCLabState }) {
                                 № {gpNo}
                               </span>
                             </td>
-                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
-                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                              <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', display: 'inline-block', minWidth: 120, padding: '2px 8px', borderRadius: 3 }}>
                                 {t.tanker_number}
                               </span>
                               <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />

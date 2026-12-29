@@ -31,7 +31,7 @@ export function WeighmentSlipButton({ kind, id, slipNo }: { kind: 'tanker' | 've
   };
   return (
     <>
-      <button type="button" className="btn-secondary btn-sm" style={{ marginLeft: 6, whiteSpace: 'nowrap' }} disabled={busy} title="Print weighment slip" aria-label={no ? `Print weighment slip ${no}` : 'Print weighment slip'} onClick={(e) => void print(e)}>
+      <button type="button" className="btn-secondary btn-sm" style={{ marginLeft: 6, minWidth: 56, whiteSpace: 'nowrap' }} disabled={busy} title="Print weighment slip" aria-label={no ? `Print weighment slip ${no}` : 'Print weighment slip'} onClick={(e) => void print(e)}>
         {no ?? 'Slip'}
       </button>
       {error && <span role="alert" style={{ marginLeft: 6, color: '#b91c1c', fontSize: 12, fontWeight: 400 }}>{error}</span>}
