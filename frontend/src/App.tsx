@@ -52,7 +52,6 @@ import AuditReports from './pages/production/AuditReports';
 import DailyRegister from './pages/production/DailyRegister';
 import StockSection from './pages/production/StockSection';
 import ProductSection from './pages/production/ProductSection';
-import ProcessEntry from './pages/production/ProcessEntry';
 import StgReport from './pages/production/StgReport';
 import TsReport from './pages/production/TsReport';
 import { PrepReport, SepActReport } from './pages/production/DaySheets';
@@ -123,7 +122,6 @@ export default function App() {
             <Route path="/production/registers/:kind" element={<ProtectedRoute role="production"><Layout><DailyRegister /></Layout></ProtectedRoute>} />
             <Route path="/production/stock-statement/:part" element={<ProtectedRoute role="production"><Layout><StockSection /></Layout></ProtectedRoute>} />
             <Route path="/production/product-statement/:section" element={<ProtectedRoute role="production"><Layout><ProductSection /></Layout></ProtectedRoute>} />
-            <Route path="/production/process" element={<ProtectedRoute role="production"><Layout><ProcessEntry /></Layout></ProtectedRoute>} />
             <Route path="/production/audit" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/audit"><AuditReports /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/stmt" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stmt"><StmtReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/milk-rec" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/milk-rec"><MilkRecReport /></ReportGate></Layout></ProtectedRoute>} />

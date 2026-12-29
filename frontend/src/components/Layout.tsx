@@ -145,7 +145,6 @@ const productionNav: NavItem[] = [
     children: [
       { to: '/production/chain', labelKey: 'navProductionChain', fallbackLabel: 'Production Chain' },
       { to: '/production/separation', labelKey: 'navSeparation', fallbackLabel: 'Separation' },
-      { to: '/production/process', labelKey: 'navProcessEntry', fallbackLabel: 'Process Entry' },
       { to: '/production/packing', labelKey: 'navPacking', fallbackLabel: 'Packing' },
     ],
   },

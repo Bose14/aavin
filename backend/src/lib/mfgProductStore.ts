@@ -181,8 +181,6 @@ export async function updateProduct(unit: string, userId: string, userName: stri
   // a switched-off product also stops being offered for new requests
   if (patch.is_active != null) await supabase.from('product_templates').update({ is_active: !!patch.is_active }).eq('dairy_unit_id', unit).eq('product_id', id);
   await audit(unit, 'product', id, 'update', null, null, userId, userName, patch);
-  // the process that makes this product carries its name
-  if (patch.name != null) await supabase.from('mfg_process_types').update({ name: patch.name }).eq('dairy_unit_id', unit).eq('product_id', id);
   const copied = patch.is_active === true && !cur.is_active ? await copyTemplateFromOtherUnit(unit, userId, userName, { ...cur, id, ...patch }) : false;
   return { id, template_copied: copied };
 }
