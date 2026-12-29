@@ -16,7 +16,10 @@ export async function getCapacity(unit: string, productId: number) {
 
 /** Sets the capacity; blank = none. */
 export async function saveCapacity(unit: string, userId: string, userName: string, productId: number, body: Record<string, unknown>) {
-  if (!(await trackedProducts(unit)).some((p) => p.id === productId)) throw new MfgError('Choose the product.');
+  // any product of this unit that is a stock product (a switched-off one too: its capacity can be set before it is turned on)
+  const { data: own, error: oe } = await supabase.from('production_products').select('id, kind').eq('dairy_unit_id', unit).eq('id', productId).maybeSingle();
+  check(oe);
+  if (!own || own.kind == null) throw new MfgError('Choose the product.');
   const blank = body.per_day == null || String(body.per_day).trim() === '';
   const perDay = num(body.per_day);
   if (!blank && !(perDay > 0)) throw new MfgError('Enter the capacity per day, or leave it empty.');
