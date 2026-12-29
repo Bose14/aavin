@@ -11,6 +11,8 @@ export interface SepCalc {
   skim_l: number; skim_kg: number; skim_kg_fat: number; skim_kg_snf: number; skim_sg: number; skim_fat_pct: number; skim_snf_pct: number;
   /** Fat that stayed in the skim milk (the "fat loss" of the separation act chart). */
   fat_loss_kg: number;
+  /** SNF % of each cream lot as entered (same order), from the cream formula: shown on the screen, never typed. */
+  cream_snf_pct: number[];
   /** The separation act chart's check: the whole milk the cream's fat points to (not what was typed). */
   check_milk_l: number; check_skim_l: number; norm_fat_loss_kg: number; check_milk_with_loss_l: number;
   errors: string[];
@@ -47,6 +49,7 @@ export function sepCalc(i: SepInput, s: ChartSettings, k: SepCheckNorms = { sep_
   const checkMilk = i.milk_fat_pct > 0 && milkSg > 0 ? Math.round((cf / i.milk_fat_pct / milkSg) * 100) : 0;
   const checkWithLoss = i.milk_fat_pct > 0 && k.sep_milk_density > 0 ? Math.round((((cf + lossKg) / i.milk_fat_pct / k.sep_milk_density) * 100)) : 0;
   return {
+    cream_snf_pct: i.cream.map((l) => (l.fat_pct > 0 ? creamSnf(l.fat_pct, s) : 0)),
     check_milk_l: checkMilk, check_skim_l: checkMilk - r3(cl), norm_fat_loss_kg: r3(lossKg), check_milk_with_loss_l: checkWithLoss,
     milk_sg: milkSg, milk_kg: r3(milkKg), milk_kg_fat: r3(milkFat), milk_kg_snf: r3(milkSnf),
     cream_l: r3(cl), cream_kg: r3(ck), cream_kg_fat: r3(cf), cream_kg_snf: r3(cs),

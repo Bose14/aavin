@@ -13,8 +13,8 @@ function lotsOf(v: unknown): CreamLot[] {
   const list = Array.isArray(v) ? v : [];
   return list.slice(0, MAX_LOTS).map((x) => {
     const o = (x ?? {}) as Record<string, unknown>;
-    const snf = o.snf_pct == null || String(o.snf_pct).trim() === '' ? null : num(o.snf_pct);
-    return { litres: num(o.litres), fat_pct: num(o.fat_pct), snf_pct: snf };
+    // the cream SNF is always the formula (100 - fat) / 11, like the plant sheet: a typed value is not used
+    return { litres: num(o.litres), fat_pct: num(o.fat_pct), snf_pct: null };
   }).filter((l) => l.litres > 0);
 }
 const inputOf = (b: Record<string, unknown>): SepInput => ({ milk_l: num(b.milk_l), milk_fat_pct: num(b.milk_fat_pct), milk_snf_pct: num(b.milk_snf_pct), cream: lotsOf(b.cream_lots) });

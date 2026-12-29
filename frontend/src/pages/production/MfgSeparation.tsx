@@ -11,7 +11,7 @@ import { Page, PageHeader } from '../../components/PageLayout';
 interface Lot { litres: string; fat_pct: string; snf_pct: string }
 interface Calc {
   milk_kg: number; milk_kg_fat: number; cream_l: number; cream_kg: number; cream_kg_fat: number; cream_kg_snf: number;
-  skim_l: number; skim_kg: number; skim_kg_fat: number; skim_kg_snf: number; skim_fat_pct: number; skim_snf_pct: number; fat_loss_kg: number;
+  skim_l: number; skim_kg: number; skim_kg_fat: number; skim_kg_snf: number; skim_fat_pct: number; skim_snf_pct: number; fat_loss_kg: number; cream_snf_pct: number[];
   check_milk_l: number; check_skim_l: number; norm_fat_loss_kg: number; check_milk_with_loss_l: number; errors: string[];
 }
 interface Sep {
@@ -64,6 +64,12 @@ export default function MfgSeparation() {
     setF({ entry_date: r.entry_date, milk_l: String(r.milk_l), milk_fat_pct: String(r.milk_fat_pct), milk_snf_pct: String(r.milk_snf_pct), remarks: r.remarks ?? '' });
     setLots(Array.from({ length: LOTS }, (_, i) => { const l = r.cream_lots[i]; return l ? { litres: String(l.litres), fat_pct: String(l.fat_pct), snf_pct: l.snf_pct == null ? '' : String(l.snf_pct) } : { litres: '', fat_pct: '', snf_pct: '' }; }));
   };
+  // the calculation returns the SNF of the lots that have litres, in order
+  const creamSnfOf = (i: number) => {
+    if (!calc || !(Number(lots[i]?.litres) > 0)) return '';
+    const v = calc.cream_snf_pct[lots.slice(0, i + 1).filter((l) => Number(l.litres) > 0).length - 1];
+    return v > 0 ? n(v, 2) : '';
+  };
   const setLot = (i: number, k: keyof Lot, v: string) => setLots((cur) => cur.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
 
   const columns: DataColumn<Sep>[] = [
@@ -101,12 +107,13 @@ export default function MfgSeparation() {
           </FormBar>
           <div className="card table-scroll">
             <table className="data-grid">
-              <thead><tr><th className="l">Cream</th><th>Litres</th><th>Fat %</th><th>SNF % (blank = formula)</th></tr></thead>
+              <thead><tr><th className="l">Cream</th><th>Litres</th><th>Fat %</th><th>SNF % (formula)</th></tr></thead>
               <tbody>
                 {lots.map((l, i) => (
                   <tr key={i}>
                     <td className="l">Cream {i + 1}</td>
-                    {(['litres', 'fat_pct', 'snf_pct'] as const).map((k) => <td key={k}><input className="cell-input" inputMode="decimal" value={l[k]} onChange={(e) => setLot(i, k, e.target.value)} /></td>)}
+                    {(['litres', 'fat_pct'] as const).map((k) => <td key={k}><input className="cell-input" inputMode="decimal" value={l[k]} onChange={(e) => setLot(i, k, e.target.value)} /></td>)}
+                    <td title="Cream SNF = (100 - fat) / 11">{creamSnfOf(i)}</td>
                   </tr>
                 ))}
               </tbody>
