@@ -200,7 +200,7 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
         ))}
 
         {kind !== '' && kind !== 'consumable' && (
-          <ProcessTemplateEditor outputs={procOuts} onChange={(next) => { setProcOuts(next); setProcTouched(true); }} candidates={products.filter((p) => p.id !== product?.id && p.kind != null)} />
+          <ProcessTemplateEditor outputs={procOuts} onChange={(next) => { setProcOuts(next); setProcTouched(true); }} candidates={products.filter((p) => p.id !== product?.id && p.kind !== 'consumable')} />
         )}
 
         {kind !== 'consumable' && kind !== '' && (
