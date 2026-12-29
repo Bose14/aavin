@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { buildAuditWorkbook, despatchAbstract, financialYear, receiptAbstract, separationAbstract } from '../dist/lib/auditReports.js';
+import { buildAuditWorkbook, despatchAbstract, financialYear, lossAbstract, receiptAbstract, separationAbstract } from '../dist/lib/auditReports.js';
 
 const load = (date, name, qty, extra = {}) => ({ date, name, kind: 'BMC', is_total: false, acked: true, qty, kg: qty * 1.03, kg_fat: qty * 0.04, kg_snf: qty * 0.085, ...extra });
 const transfer = (transfer_date, status, received_qty) => ({
@@ -38,6 +38,14 @@ test('despatch difference counts acknowledged loads only; pending and rejected a
   assert.equal(d.total.pending_loads, 1);
   assert.equal(d.total.rejected_loads, 1);
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(await buildAuditWorkbook({ from: '2026-04-01', to: '2026-12-26', receipts: receiptAbstract([]), separation: separationAbstract([]), despatch: d }, []));
-  assert.deepEqual(wb.worksheets.map((w) => w.name), ['Milk receipt', 'Milk to cream', 'Despatch and acknowledgement', 'Statement']);
+  await wb.xlsx.load(await buildAuditWorkbook({ from: '2026-04-01', to: '2026-12-26', receipts: receiptAbstract([]), bmc_loss: lossAbstract([]), separation: separationAbstract([]), despatch: d }, []));
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['Milk receipt', 'BMC-wise receipt and loss', 'Milk to cream', 'Despatch and acknowledgement', 'Statement']);
+});
+
+test('BMC-wise loss is listed by code and compares what was sent with what was acknowledged', () => {
+  const l = (code, name, qty, ack_qty, extra = {}) => ({ ...load('2026-12-01', name, qty), code, ack_qty, ack_kg_fat: ack_qty * 0.04, ack_kg_snf: ack_qty * 0.085, ...extra });
+  const r = lossAbstract([l(13, 'B', 1000, 990), l(12, 'A', 500, 500), l(13, 'B', 4000, 4000), l(13, 'B', 9, 9, { is_total: true }), l(13, 'B', 9, null, { acked: false })]);
+  assert.deepEqual(r.rows.map((x) => [x.code, x.loads, x.difference.qty, x.pct.qty]), [[12, 1, 0, 0], [13, 2, -10, -0.2]]);
+  assert.equal(r.total.sent.qty, 5500);
+  assert.equal(r.total.difference.qty, -10);
 });
