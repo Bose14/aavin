@@ -89,6 +89,8 @@ The Total Solids Summary and Solid Balance reports were removed (TS Report is th
 Consumables used and curd crate account with the vehicle penalty (typed amount). One page and one table (`mfg_register_entries`); fields are defined in `backend/src/lib/registers.ts`. They are records only and never move stock. A wrong line is cancelled, not edited.
 
 ## Stock statement and product statement sections
+**Job work** (`mfg_jobs`, `mfg_job_lines`, `lib/jobWork*.ts`): the Conversion page has "We convert for others" and "We send to others". A job has an owner and a converter (a dairy of the app, or an outside name such as a BMC), one material and what is to be made. The owner enters *sent* and *received back*; only these move stock (out as `CREAM_CONVERSION`, in as `RECEIPT`, `doc_type` `job_work`; Whole Milk is not posted because tankers count it). The converter enters *received*, *used*, *made* and *sent back*; the owner's material never enters the converter's stock. Each dairy sees only the jobs where it is one of the two sides.
+
 `/production/stock-statement/:part` (conversion receipt, with what was sent for conversion)  are views of what is already recorded. Conversion Receipt is the one entry: a stock `RECEIPT` with `doc_type = conversion_receipt`, cancelled by a reversing row. It offers every active product except water, consumables and the Marketing lines; a statement-only product becomes a stock product on its first receipt. Products are matched to a section by name (`PRODUCT_SECTIONS`).
 
 ## DMR loss reports and dates
