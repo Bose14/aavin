@@ -118,3 +118,6 @@ invent them.
 - A pause and a banner can have an end time (`paused_until`, `announcement_until`), applied in `authMiddleware` and the frontend. The portal union code of a dairy is `dairy_units.portal_union_code` (env defaults stay for Namakkal). These three columns come from `20261229000100_super_admin_v2.sql`; the code falls back to the old columns until it has run.
 - `/super/dairies/:id/diagnostics` (portal syncs, plant agents, teams) and the health alerts/setup readiness in the overview are super admin only.
 - Team on/off is per dairy (`dairy_team_status`); `teams.active` is only the platform default.
+
+## Job work (added 2026-12)
+- `mfg_jobs` / `mfg_job_lines` are the one place where two dairies read the same record: a job is visible to its owner and converter dairy only (`listJobs` filters on both ids), each side may make only its own entry kinds (`lib/jobWork.ts`), and each side's stock is only ever changed by itself. RLS is on with no policies; `mfg_job_post` / `mfg_job_cancel` are for the service role.

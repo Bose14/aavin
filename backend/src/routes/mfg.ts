@@ -25,6 +25,7 @@ import { buildRegisterWorkbook } from '../lib/registers';
 import { addConversionReceipt, cancelConversionReceipt, getStockSections } from '../lib/stockSectionStore';
 import { buildSectionsWorkbook } from '../lib/stockSections';
 import { getStg } from '../lib/stgStore';
+import { addJobEntry, cancelJobEntry, createJob, jobOptions, listJobs, setJobStatus } from '../lib/jobWorkStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
 import { setTolerance, listDispatches, saveDispatch, confirmDispatch } from '../lib/mfgPackStore';
@@ -41,7 +42,7 @@ import { todayIst } from '../lib/common';
 import { numericParams } from '../middleware/idParams';
 
 const router = Router();
-numericParams(router, 'id', 'productId');
+numericParams(router, 'id', 'productId', 'lineId');
 router.use(authMiddleware);
 router.use(requireRole('admin', 'production'));
 
@@ -200,6 +201,14 @@ router.put('/day-close/:date', async (req, res) => { try { const w = who(req); r
 router.post('/day-close/:date/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmClose(w.unit, w.id, w.name, req.params.date)); } catch (err) { fail(res, req, err); } });
 
 // ---- typed stock entry types ----
+// ---- Job work: material converted by one side for the other ----
+router.get('/jobs', async (req, res) => { try { res.json(await listJobs(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.get('/jobs/options', async (req, res) => { try { res.json(await jobOptions(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.post('/jobs', async (req, res) => { try { const w = who(req); res.status(201).json(await createJob(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/jobs/:id/entries', async (req, res) => { try { const w = who(req); res.status(201).json(await addJobEntry(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/jobs/:id/entries/:lineId/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelJobEntry(w.unit, w.id, w.name, Number(req.params.id), Number(req.params.lineId))); } catch (err) { fail(res, req, err); } });
+router.put('/jobs/:id/status', async (req, res) => { try { const w = who(req); res.json(await setJobStatus(w.unit, w.id, w.name, Number(req.params.id), req.body?.status)); } catch (err) { fail(res, req, err); } });
+
 router.get('/stock-entry-types', (_req, res) => { res.json(Object.entries(STOCK_ENTRY_TYPES).map(([code, t]) => ({ code, ...t }))); });
 // ---- product register and period statement (read the stock ledger only) ----
 const registerFor = (req: import('express').Request) => getRegister(who(req).unit, Number(req.query.product_id ?? 0), String(req.query.from ?? ''), String(req.query.to ?? ''), req.query.all === '1');

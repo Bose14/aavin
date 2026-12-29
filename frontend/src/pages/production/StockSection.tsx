@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { ddmmyyyy, getLocalTodayIso, triggerBlobDownload, formatNumber as n } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner } from '../../components/UiPrimitives';
@@ -8,6 +8,7 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { JobWork } from './conversion/JobWork';
 
 interface MilkLine { date: string; from: string; destination: string; product: string; vehicle: string; dc_number: string; qty: number; unit: string; fat_pct: number; snf_pct: number; kg_fat: number; kg_snf: number }
 interface ReceiptLine { id: number; date: string; product: string; qty: number; unit: string; kg: number; kg_fat: number; kg_snf: number; note: string; cancelled: boolean }
@@ -33,7 +34,7 @@ function MilkTable({ rows, loading }: { rows: MilkLine[]; loading: boolean }) {
   return <DataTable rows={rows} columns={columns} getRowKey={(r) => `${r.date}-${r.destination}-${r.product}-${r.vehicle}-${r.dc_number}-${r.qty}`} loading={loading} dense paginate={false} showTotalsRow emptyMessage="Nothing in this period." />;
 }
 
-function ConversionReceipt() {
+function DirectReceipt() {
   const today = getLocalTodayIso();
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
@@ -68,15 +69,13 @@ function ConversionReceipt() {
   const live = receipts.filter((r) => !r.cancelled);
 
   return (
-    <Page>
-      <PageHeader title="Conversion Receipt" subtitle="Products received back from conversion (saving adds them to stock), and the milk and cream sent out for it.">
-        <button type="button" className="btn btn-primary" disabled={!data} onClick={() => void download()}>Download Excel</button>
-      </PageHeader>
+    <>
       {error && <ErrorBanner message={error} />}
       {notice && <div className="card form-bar" role="status">{notice}</div>}
       <FormBar onSubmit={(e) => e.preventDefault()}>
         <Field label="From"><input type="date" className="field-input" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" className="field-input" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
+        <button type="button" className="btn btn-primary" disabled={!data} onClick={() => void download()}>Download Excel</button>
       </FormBar>
           <FormBar onSubmit={save}>
             <Field label="Date">{input('entry_date', 'date')}</Field>
@@ -107,6 +106,23 @@ function ConversionReceipt() {
           <MilkTable rows={data?.conversion ?? []} loading={loading} />
       <ConfirmDialog open={!!cancel} title="Cancel receipt" message={`Cancel the receipt of ${cancel?.product ?? ''}? The stock is taken back out.`} confirmLabel="Cancel receipt" cancelLabel="Keep" danger
         onCancel={() => setCancel(null)} onConfirm={() => { const id = cancel!.id; setCancel(null); void send(() => api.post(`/mfg/stock-sections/conversion-receipt/${id}/cancel`), 'Cancelled.'); }} />
+    </>
+  );
+}
+
+const TABS = [['in', 'We convert for others'], ['out', 'We send to others'], ['direct', 'Direct receipt and history']] as const;
+
+/** Conversion both ways, and the plain receipt of a product with its history. */
+function Conversion() {
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find(([k]) => k === params.get('tab'))?.[0] ?? 'in';
+  return (
+    <Page>
+      <PageHeader title="Conversion" subtitle="Material received to convert for others, and material sent to others to convert." />
+      <div className="tab-bar" role="tablist" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
+        {TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`btn ${tab === k ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setParams({ tab: k }, { replace: true })}>{label}</button>)}
+      </div>
+      {tab === 'direct' ? <DirectReceipt /> : <JobWork key={tab} direction={tab} />}
     </Page>
   );
 }
@@ -114,5 +130,5 @@ function ConversionReceipt() {
 export default function StockSection() {
   const { part = '' } = useParams();
   // Conversion Receipt is the one part left; an old link to any other part lands on it
-  return part === 'receipt' ? <ConversionReceipt /> : <Navigate to="/production/stock-statement/receipt" replace />;
+  return part === 'receipt' ? <Conversion /> : <Navigate to="/production/stock-statement/receipt" replace />;
 }
