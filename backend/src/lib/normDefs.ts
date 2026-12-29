@@ -23,7 +23,6 @@ export const NORMS = [
   { key: 'stg_curd_snf', group: 'STG / TS report', label: 'Curd milk SNF', unit: '%', def: 8.1, min: 0, max: 100 },
   { key: 'stg_smp_fat', group: 'STG / TS report', label: 'SMP fat', unit: '%', def: 0.65, min: 0, max: 100 },
   { key: 'stg_smp_snf', group: 'STG / TS report', label: 'SMP SNF', unit: '%', def: 96.15, min: 0, max: 100 },
-  { key: 'milkrec_curd_density', group: 'Milk Disposal Account', label: 'Curd milk: kg per litre (back-calculation)', unit: 'kg/L', def: 1.03, min: 1, max: 1.1 },
 ] as const;
 export type NormKey = (typeof NORMS)[number]['key'];
 export type Norms = Record<NormKey, number>;

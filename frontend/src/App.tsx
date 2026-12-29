@@ -56,7 +56,6 @@ import StgReport from './pages/production/StgReport';
 import TsReport from './pages/production/TsReport';
 import { PrepReport, SepActReport } from './pages/production/DaySheets';
 import StmtReport from './pages/production/StmtReport';
-import MilkRecReport from './pages/production/MilkRecReport';
 import MfgStock from './pages/production/MfgStock';
 import ProductionProducts from './pages/production/ProductionProducts';
 import ProductionChain from './pages/production/ProductionChain';
@@ -124,7 +123,6 @@ export default function App() {
             <Route path="/production/product-statement/:section" element={<ProtectedRoute role="production"><Layout><ProductSection /></Layout></ProtectedRoute>} />
             <Route path="/production/audit" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/audit"><AuditReports /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/stmt" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stmt"><StmtReport /></ReportGate></Layout></ProtectedRoute>} />
-            <Route path="/production/milk-rec" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/milk-rec"><MilkRecReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/stg" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stg"><StgReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/ts" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/ts"><TsReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/prep-report" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/prep-report"><PrepReport /></ReportGate></Layout></ProtectedRoute>} />

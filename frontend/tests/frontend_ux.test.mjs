@@ -577,7 +577,7 @@ test('Unit Setup: a dairy switches production reports on or off; a report that i
   const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
   const app = rd('../src/App.tsx');
   assert.match(app, /path="\/production\/unit-setup" element=\{<ProtectedRoute role=\{\['production', 'admin'\]\}>/);
-  for (const p of ['stmt', 'milk-rec', 'stg', 'ts', 'vehicles/report']) assert.ok(app.includes(`<ReportGate path="/production/${p}">`), p);
+  for (const p of ['stmt', 'stg', 'ts', 'vehicles/report']) assert.ok(app.includes(`<ReportGate path="/production/${p}">`), p);
   const lay = rd('../src/components/Layout.tsx');
   assert.match(lay, /useReportConfig\(/); assert.match(lay, /offReports\.has\(c\.to\)/);
   assert.match(rd('../src/pages/production/UnitSetup.tsx'), /\/mfg\/config\/reports/);

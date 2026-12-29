@@ -8,9 +8,6 @@ import {
 import { suggestMix, specificGravity } from '../lib/prepChart';
 import { getDaily, getClose, saveClose, confirmClose } from '../lib/mfgCloseStore';
 import { getStmt } from '../lib/stmtStore';
-import { getMilkRec } from '../lib/milkRecStore';
-import { buildMilkRecWorkbook } from '../lib/milkRec';
-import { saveEntries } from '../lib/milkRecEntries';
 import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { buildBlockWorkbook } from '../lib/dayBlocks';
@@ -328,20 +325,6 @@ for (const [path, load, file] of [['/prep-report', getPrepReport, 'STD_CALCULATI
     } catch (err) { fail(res, req, err); }
   });
 }
-
-// ---- milk details & disposal account ----
-const milkRecFor = (req: import('express').Request) => getMilkRec(who(req).unit, String(req.query.date ?? ''));
-router.get('/milk-rec', async (req, res) => { try { res.json(await milkRecFor(req)); } catch (err) { fail(res, req, err); } });
-router.get('/milk-rec/xlsx', async (req, res) => {
-  try {
-    const r = await milkRecFor(req);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="MILK_REC_DIS_${r.date}.xlsx"`);
-    res.send(await buildMilkRecWorkbook(r));
-  } catch (err) { fail(res, req, err); }
-});
-
-router.put('/milk-rec/entries/:date', async (req, res) => { try { const w = who(req); res.json(await saveEntries(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 
 // ---- separation (whole milk -> skim milk and cream) ----
 router.get('/separation/defaults', async (req, res) => { try { res.json(await separationDefaults(who(req).unit)); } catch (err) { fail(res, req, err); } });

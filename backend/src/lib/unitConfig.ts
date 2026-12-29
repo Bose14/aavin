@@ -6,7 +6,6 @@ import { MfgError, audit } from './mfgStore';
  * `path` is the screen, `api` the first part of its API route under /mfg (or the full route when it is elsewhere).
  */
 export const REPORTS = [
-  { key: 'milk_rec', title: 'Milk Disposal Account', path: '/production/milk-rec', api: '/milk-rec' },
   { key: 'stmt', title: 'STMT Report', path: '/production/stmt', api: '/stmt' },
   { key: 'stg', title: 'STG Report', path: '/production/stg', api: '/stg' },
   { key: 'ts', title: 'TS Report', path: '/production/ts', api: '/ts' },
