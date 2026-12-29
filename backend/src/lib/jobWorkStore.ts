@@ -3,13 +3,27 @@ import { MfgError, assertDayOpen, audit, getSettings } from './mfgStore';
 import { stockEntry } from './mfgBatch';
 import { keepInStock, ledgerProducts } from './productRegisterStore';
 import { postingError } from './stockMessage';
-import { DATE_RE, num, todayIst } from './common';
-import { JOB_KINDS, entryProblem, jobBalance, kindsFor, type JobKind, type JobSides } from './jobWork';
+import { listTransfers } from './transferStore';
+import { listDirect } from './directStore';
+import { DATE_RE, milkMode, num, todayIst } from './common';
+import { JOB_KINDS, dispatchLine, entryProblem, jobBalance, kindsFor, type Dispatch, type JobKind, type JobSides } from './jobWork';
 import type { Row } from './json';
 
 const text = (v: unknown, max = 80) => String(v ?? '').trim().slice(0, max);
 const idOrNull = (v: unknown) => (v == null ? null : Number(v));
 const sides = (j: Row): JobSides => ({ owner_unit_id: idOrNull(j.owner_unit_id), converter_unit_id: idOrNull(j.converter_unit_id) });
+
+/** This dairy's tanker dispatches with the mode of milk "Conversion": dairy transfers and tankers sent straight from the BMCs. */
+async function conversionDispatches(unit: string): Promise<Dispatch[]> {
+  const [transfers, direct] = await Promise.all([listTransfers(unit, {}), listDirect(unit)]);
+  return [
+    ...transfers.map((t) => t as typeof t & { id: number; transfer_date: string; vehicle_number?: string; dc_number?: string; milk_mode?: string; status?: string })
+      .filter((t) => milkMode(t.milk_mode) === 'conversion' && t.status !== 'rejected')
+      .map((t) => ({ ref: `transfer:${t.id}`, date: t.transfer_date, destination: t.destination_name, material: t.product_name, vehicle: String(t.vehicle_number ?? ''), dc_number: String(t.dc_number ?? ''), litres: num(t.sent_qty), fat_pct: num(t.sent_fat_pct), snf_pct: num(t.sent_snf_pct) })),
+    ...direct.filter((t) => t.mode_of_milk === 'Conversion' && t.status !== 'rejected')
+      .map((t) => ({ ref: `trip:${t.id}`, date: t.trip_date, destination: t.destination, material: 'Milk', vehicle: t.vehicle_number, dc_number: t.dc_numbers, litres: num(t.sent_qty), fat_pct: num(t.sent_fat_pct), snf_pct: num(t.sent_snf_pct) })),
+  ].filter((d) => d.litres > 0);
+}
 
 /** Jobs where this dairy is one of the two sides, newest first, with their entries and balance. No other dairy's job is read. */
 export async function listJobs(unit: string) {
@@ -22,18 +36,36 @@ export async function listJobs(unit: string) {
     ? await supabase.from('mfg_job_lines').select('id, job_id, unit_id, kind, entry_date, product_name, unit, qty, fat_pct, snf_pct, remarks, cancelled').in('job_id', ids).order('id').limit(5000)
     : { data: [] as Row[], error: null };
   if (le) throw new Error(le.message);
-  return (jobs ?? []).map((j: Row) => {
-    const own = (lines ?? []).filter((l: Row) => Number(l.job_id) === Number(j.id)).map((l: Row) => ({
+  const sent = new Map((await conversionDispatches(unit)).map((d) => [d.ref, d]));
+  const stored = (jobs ?? []).map((j: Row) => {
+    const entered = (lines ?? []).filter((l: Row) => Number(l.job_id) === Number(j.id)).map((l: Row) => ({
       id: Number(l.id), kind: l.kind as JobKind, entry_date: String(l.entry_date), product_name: String(l.product_name), unit: String(l.unit),
       qty: num(l.qty), fat_pct: num(l.fat_pct), snf_pct: num(l.snf_pct), remarks: (l.remarks ?? '') as string, cancelled: Boolean(l.cancelled), mine: Number(l.unit_id) === me,
     }));
+    const source = Number(j.owner_unit_id) === me && j.source_ref ? String(j.source_ref) : '';
+    const d = sent.get(source);
+    if (d) sent.delete(source); // shown once, under its job
+    const own = d ? [dispatchLine(d), ...entered] : entered;
     const s = sides(j);
     return {
-      id: Number(j.id), status: String(j.status), owner_name: String(j.owner_name), converter_name: String(j.converter_name), material: String(j.material), unit: String(j.unit),
+      id: Number(j.id) as number | null, key: source || `job:${j.id}`, status: String(j.status), owner_name: String(j.owner_name), converter_name: d?.destination ?? String(j.converter_name), material: d?.material ?? String(j.material), unit: String(j.unit),
       make_product: String(j.make_product), remarks: (j.remarks ?? '') as string, role: s.converter_unit_id === me ? 'converter' as const : 'owner' as const,
       converter_in_app: s.converter_unit_id != null, can: kindsFor(s, me), lines: own, balance: jobBalance(s, own),
     };
   });
+  if (sent.size === 0) return stored;
+  const { data: mine, error: ue } = await supabase.from('dairy_units').select('name').eq('id', me).maybeSingle();
+  if (ue) throw new Error(ue.message);
+  const s: JobSides = { owner_unit_id: me, converter_unit_id: null };
+  // a dispatch with nothing entered against it yet has no job row
+  const fresh = [...sent.values()].map((d) => {
+    const own = [dispatchLine(d)];
+    return {
+      id: null as number | null, key: d.ref, status: 'open', owner_name: String(mine?.name ?? ''), converter_name: d.destination, material: d.material, unit: 'L',
+      make_product: '', remarks: '', role: 'owner' as const, converter_in_app: false, can: kindsFor(s, me), lines: own, balance: jobBalance(s, own),
+    };
+  });
+  return [...fresh, ...stored].sort((a, b) => String(b.lines[0]?.entry_date ?? '').localeCompare(String(a.lines[0]?.entry_date ?? '')));
 }
 
 /** What the forms offer: the other dairies of the app, this dairy's BMCs and its products. */
@@ -79,24 +111,23 @@ function readEntry(body: Row): Entry {
 }
 
 /**
- * Saves one entry. Only the owner's stock moves: out when the material is sent, in when the product is taken back.
+ * Saves one entry. Only the owner taking the product back moves stock; what was sent went out with its tanker.
  * Whole Milk is counted from the tanker acknowledgements, so a job never posts it a second time.
  */
 async function post(unit: string, userId: string, userName: string, jobId: number | null, job: Row, e: Entry, productName: string, unitName: string, productId: unknown) {
   await assertDayOpen(unit, e.date);
-  const moves = e.kind === 'sent' || e.kind === 'accepted';
+  const moves = e.kind === 'accepted';
   const product = moves ? (await ledgerProducts(unit)).find((p) => p.id === Number(productId)) : undefined;
   if (moves && !product) throw new MfgError('Choose the product.');
   const line = { kind: e.kind, entry_date: e.date, product_name: product?.name ?? productName, unit: product?.unit ?? unitName, qty: e.qty, fat_pct: e.fat, snf_pct: e.snf, remarks: e.remarks || null };
   let ledger: Row | null = null;
   if (product && product.code !== 'WHOLE_MILK') {
-    const out = e.kind === 'sent';
     const u = product.unit.toLowerCase();
     if (u === 'nos' && e.qty !== Math.round(e.qty)) throw new MfgError('Enter a whole number of Nos.');
     const q = u === 'nos'
-      ? { qty_kg: 0, kg_fat: 0, kg_snf: 0, qty_l: null, qty_nos: out ? -e.qty : e.qty }
-      : { ...stockEntry(u === 'l' ? 'L' : 'kg', e.qty, e.fat, e.snf, out ? 'out' : 'in', await getSettings(unit)), qty_nos: 0 };
-    ledger = { ...q, product_id: product.id, movement_type: out ? 'CREAM_CONVERSION' : 'RECEIPT', note: `Job work: ${String(job.converter_name)}` };
+      ? { qty_kg: 0, kg_fat: 0, kg_snf: 0, qty_l: null, qty_nos: e.qty }
+      : { ...stockEntry(u === 'l' ? 'L' : 'kg', e.qty, e.fat, e.snf, 'in', await getSettings(unit)), qty_nos: 0 };
+    ledger = { ...q, product_id: product.id, movement_type: 'RECEIPT', note: `Job work: ${String(job.converter_name)}` };
   }
   const send = async () => {
     const { data, error } = await supabase.rpc('mfg_job_post', { p: { unit_id: Number(unit), user_id: Number(userId), user_name: userName, job_id: jobId, job: jobId ? null : job, line, ledger } });
@@ -108,26 +139,29 @@ async function post(unit: string, userId: string, userName: string, jobId: numbe
   return { id };
 }
 
-/** A new job with its first entry: what we sent out, or what we received to convert. */
+/** A new job: material received here to convert. What we send out comes from the tanker dispatches instead. */
 export async function createJob(unit: string, userId: string, userName: string, body: Row) {
-  const weConvert = body.direction === 'in';
   const other = await otherSide(unit, body);
   const { data: mine, error } = await supabase.from('dairy_units').select('name').eq('id', unit).maybeSingle();
   if (error) throw new Error(error.message);
-  const me = { id: Number(unit), name: String(mine?.name ?? '') };
-  const owner = weConvert ? other : me; const converter = weConvert ? me : other;
-  const e = readEntry({ ...body, kind: weConvert ? 'received' : 'sent' });
+  const e = readEntry({ ...body, kind: 'received' });
   const make = text(body.make_product);
   if (!make) throw new MfgError('Enter what is to be made.');
-  let material = text(body.material); let unitName = text(body.unit, 10) || 'L';
-  if (!weConvert) {
-    const p = (await ledgerProducts(unit)).find((x) => x.id === Number(body.product_id));
-    if (!p) throw new MfgError('Choose the product.');
-    material = p.name; unitName = p.unit;
-  }
+  const material = text(body.material); const unitName = text(body.unit, 10) || 'L';
   if (!material) throw new MfgError('Enter the material.');
-  const job = { owner_unit_id: owner.id, owner_name: owner.name, converter_unit_id: converter.id, converter_name: converter.name, material, unit: unitName, make_product: make, remarks: e.remarks || null };
-  return post(unit, userId, userName, null, job, e, material, unitName, body.product_id);
+  const job = { owner_unit_id: other.id, owner_name: other.name, converter_unit_id: Number(unit), converter_name: String(mine?.name ?? ''), material, unit: unitName, make_product: make, remarks: e.remarks || null };
+  return post(unit, userId, userName, null, job, e, material, unitName, null);
+}
+
+/** The first product received back against a tanker dispatch: its job is made here (once; the database reuses it). */
+export async function addDispatchEntry(unit: string, userId: string, userName: string, body: Row) {
+  const d = (await conversionDispatches(unit)).find((x) => x.ref === String(body.source ?? ''));
+  if (!d) throw new MfgError('Dispatch not found', 404);
+  const e = readEntry({ ...body, kind: 'accepted' });
+  const { data: mine, error } = await supabase.from('dairy_units').select('name').eq('id', unit).maybeSingle();
+  if (error) throw new Error(error.message);
+  const job = { owner_unit_id: Number(unit), owner_name: String(mine?.name ?? ''), converter_unit_id: null, converter_name: d.destination, material: d.material, unit: 'L', make_product: '', remarks: null, source_ref: d.ref };
+  return post(unit, userId, userName, null, job, e, d.material, 'L', body.product_id);
 }
 
 async function oneJob(unit: string, jobId: number) {
@@ -159,9 +193,8 @@ export async function cancelJobEntry(unit: string, userId: string, userName: str
   // what was already used or sent back on the strength of this entry must still add up
   const s = { owner_unit_id: job.role === 'owner' ? Number(unit) : null, converter_unit_id: job.converter_in_app ? (job.role === 'converter' ? Number(unit) : -1) : null };
   const after = jobBalance(s, job.lines.map((l) => (l.id === lineId ? { ...l, cancelled: true } : l)));
-  if ((line.kind === 'received' || line.kind === 'sent') && after.material_left < -0.0005) throw new MfgError('It cannot be cancelled: the material has already been used.');
+  if (line.kind === 'received' && after.material_left < -0.0005) throw new MfgError('It cannot be cancelled: the material has already been used.');
   if (line.kind === 'made' && after.made_left < -0.0005) throw new MfgError('It cannot be cancelled: it has already been sent back.');
-  if (line.kind === 'sent' && job.converter_in_app && after.sent < after.received - 0.0005) throw new MfgError('It cannot be cancelled: the other side has already received it.');
   if (line.kind === 'returned' && after.returned < after.accepted - 0.0005) throw new MfgError('It cannot be cancelled: the other side has already taken it back.');
   const { error } = await supabase.rpc('mfg_job_cancel', { p: { unit_id: Number(unit), line_id: lineId, user_id: Number(userId) } });
   if (error) throw await postingError(unit, error, []);

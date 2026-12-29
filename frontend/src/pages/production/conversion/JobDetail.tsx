@@ -12,18 +12,20 @@ interface Props { job: Job; options: Options; busy: boolean; send: (path: string
 export function JobDetail({ job, options, busy, send }: Props) {
   const [kind, setKind] = useState<JobKind>(
     // start on the entry that is most likely next
-    job.role === 'converter' ? (job.balance.received ? 'made' : 'received') : job.balance.made || job.balance.returned ? 'accepted' : 'sent');
+    job.role === 'converter' ? (job.balance.received ? 'made' : 'received') : 'accepted');
   const [form, setForm] = useState({ entry_date: getLocalTodayIso(), qty: '', fat_pct: '', snf_pct: '', product_id: '', product_name: job.make_product, unit: job.lines.find((l) => l.kind === 'made')?.unit ?? 'kg', remarks: '' });
   const [cancel, setCancel] = useState<JobLine | null>(null);
   const b = job.balance;
   const made = job.lines.find((l) => l.kind === 'made' && !l.cancelled);
-  const moves = kind === 'sent' || kind === 'accepted';
-  const productId = form.product_id || byName(options.products, kind === 'sent' ? job.material : made?.product_name ?? job.make_product);
+  const moves = kind === 'accepted';
+  const productId = form.product_id || byName(options.products, made?.product_name ?? job.make_product);
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const input = (k: keyof typeof form, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => <input className="field-input" value={form[k]} onChange={(e) => set(k, e.target.value)} {...more} />;
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (await send(`/mfg/jobs/${job.id}/entries`, { ...form, kind, product_id: moves ? Number(productId) : null })) setForm((f) => ({ ...f, qty: '', fat_pct: '', snf_pct: '', remarks: '' }));
+    // a dispatch with nothing entered yet has no job number: it is named by the dispatch
+    const path = job.id ? `/mfg/jobs/${job.id}/entries` : '/mfg/jobs/dispatch-entries';
+    if (await send(path, { ...form, kind, source: job.key, product_id: moves ? Number(productId) : null })) setForm((f) => ({ ...f, qty: '', fat_pct: '', snf_pct: '', remarks: '' }));
   };
   const columns: DataColumn<JobLine>[] = [
     { key: 'date', header: 'Date', render: (l) => ddmmyyyy(l.entry_date) },
@@ -33,21 +35,29 @@ export function JobDetail({ job, options, busy, send }: Props) {
     { key: 'fat', header: 'Fat %', align: 'right', render: (l) => n(l.fat_pct, 2) },
     { key: 'snf', header: 'SNF %', align: 'right', render: (l) => n(l.snf_pct, 2) },
     { key: 'remarks', header: 'Remarks', render: (l) => l.remarks },
-    { key: 'act', header: 'Action', render: (l) => (l.cancelled ? 'Cancelled' : l.mine && job.status === 'open' ? <button type="button" className="btn btn-secondary" onClick={() => setCancel(l)}>Cancel</button> : '') },
+    { key: 'act', header: 'Action', render: (l) => (l.cancelled ? 'Cancelled' : l.mine && l.id && job.status === 'open' ? <button type="button" className="btn btn-secondary" onClick={() => setCancel(l)}>Cancel</button> : '') },
   ];
   const q = (v: number, u = job.unit) => `${n(v, 2)} ${unitName(u)}`;
-  const inHand = job.converter_in_app ? b.received : b.sent;
   return (
     <div style={{ marginTop: 16 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-        <h3 style={{ margin: 0 }}>{job.material} for {job.make_product}: {job.owner_name} → {job.converter_name}</h3>
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void send(`/mfg/jobs/${job.id}/status`, { status: job.status === 'open' ? 'closed' : 'open' }, 'put')}>{job.status === 'open' ? 'Close' : 'Reopen'}</button>
+        <h3 style={{ margin: 0 }}>{job.material}{job.make_product ? ` for ${job.make_product}` : ''}: {job.owner_name} → {job.converter_name}</h3>
+        {job.id != null && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void send(`/mfg/jobs/${job.id}/status`, { status: job.status === 'open' ? 'closed' : 'open' }, 'put')}>{job.status === 'open' ? 'Close' : 'Reopen'}</button>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 12 }}>
-        <StatCard label={job.converter_in_app ? 'Material received' : 'Material sent'} value={q(inHand)} sub={b.on_the_way ? `${q(b.on_the_way)} not yet received` : undefined} />
-        <StatCard label="Material left" value={q(b.material_left)} sub={`used ${q(b.used)}`} />
-        <StatCard label="Product made" value={made ? q(b.made, made.unit) : '0'} />
-        <StatCard label="Made, not sent back" value={made ? q(b.made_left, made.unit) : '0'} sub={b.back_on_the_way && made ? `${q(b.back_on_the_way, made.unit)} on the way back` : undefined} />
+        {job.converter_in_app ? (
+          <>
+            <StatCard label={'Material received'} value={q(b.received)} sub={b.on_the_way ? `${q(b.on_the_way)} not yet received` : undefined} />
+            <StatCard label="Material left" value={q(b.material_left)} sub={`used ${q(b.used)}`} />
+            <StatCard label="Product made" value={made ? q(b.made, made.unit) : '0'} />
+            <StatCard label="Made, not sent back" value={made ? q(b.made_left, made.unit) : '0'} sub={b.back_on_the_way && made ? `${q(b.back_on_the_way, made.unit)} on the way back` : undefined} />
+          </>
+        ) : (
+          <>
+            <StatCard label="Material sent" value={q(b.sent)} />
+            <StatCard label="Received back" value={job.lines.filter((l) => l.kind === 'accepted' && !l.cancelled).map((l) => `${l.product_name} ${q(l.qty, l.unit)}`).join(', ') || 'Nothing yet'} />
+          </>
+        )}
       </div>
       {job.status === 'open' && (
         <form onSubmit={(e) => void save(e)} className="card" style={{ padding: 16, marginBottom: 12 }}>
