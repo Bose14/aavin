@@ -22,8 +22,6 @@ import { buildCapacityWorkbook } from '../lib/capacityParty';
 import { financialYear } from '../lib/auditReports';
 import { addRegisterRows, cancelRegisterEntry, getRegisterPage, registerEntries } from '../lib/registerStore';
 import { buildRegisterWorkbook } from '../lib/registers';
-import { addConversionReceipt, cancelConversionReceipt, getStockSections } from '../lib/stockSectionStore';
-import { buildSectionsWorkbook } from '../lib/stockSections';
 import { getStg } from '../lib/stgStore';
 import { addJobEntry, cancelJobEntry, createJob, jobOptions, listJobs, setJobStatus } from '../lib/jobWorkStore';
 import { buildStgWorkbook } from '../lib/stg';
@@ -260,16 +258,6 @@ router.get('/registers/:kind/xlsx', async (req, res) => {
 });
 router.post('/registers/:kind', async (req, res) => { try { const w = who(req); res.status(201).json(await addRegisterRows(w.unit, w.id, w.name, req.params.kind, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/registers/:kind/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelRegisterEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
-// the parts of the stock statement as their own reports
-router.get('/stock-sections', async (req, res) => { try { res.json(await getStockSections(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''))); } catch (err) { fail(res, req, err); } });
-router.get('/stock-sections/xlsx', async (req, res) => {
-  try {
-    const s = await getStockSections(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''));
-    sendXlsx(res, `Conversion_${s.from}_${s.to}`, await buildSectionsWorkbook(s));
-  } catch (err) { fail(res, req, err); }
-});
-router.post('/stock-sections/conversion-receipt', async (req, res) => { try { const w = who(req); res.status(201).json(await addConversionReceipt(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
-router.post('/stock-sections/conversion-receipt/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelConversionReceipt(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.get('/audit/capacity', async (req, res) => {
   try { const y = financialYear(Number(req.query.year), todayIst()); res.json(await capacityAudit(who(req).unit, y.from, y.to)); } catch (err) { fail(res, req, err); }
 });

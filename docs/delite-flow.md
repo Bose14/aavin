@@ -91,7 +91,7 @@ Consumables used and curd crate account with the vehicle penalty (typed amount).
 ## Stock statement and product statement sections
 **Job work** (`mfg_jobs`, `mfg_job_lines`, `lib/jobWork*.ts`): the Conversion page has "We convert for others" and "We send to others". A job has an owner and a converter (a dairy of the app, or an outside name such as a BMC), one material and what is to be made. The owner enters *sent* and *received back*; only these move stock (out as `CREAM_CONVERSION`, in as `RECEIPT`, `doc_type` `job_work`; Whole Milk is not posted because tankers count it). The converter enters *received*, *used*, *made* and *sent back*; the owner's material never enters the converter's stock. Each dairy sees only the jobs where it is one of the two sides.
 
-`/production/stock-statement/:part` (conversion receipt, with what was sent for conversion)  are views of what is already recorded. Conversion Receipt is the one entry: a stock `RECEIPT` with `doc_type = conversion_receipt`, cancelled by a reversing row. It offers every active product except water, consumables and the Marketing lines; a statement-only product becomes a stock product on its first receipt. Products are matched to a section by name (`PRODUCT_SECTIONS`).
+`/production/stock-statement/receipt` is the Conversion page (job work, above). Its two tabs are the only entry; the earlier direct conversion receipt was removed.
 
 ## DMR loss reports and dates
 The BMC DMR loss statement, its Excel and the DMR sheet file each tanker under its **dispatch date** (the same basis as Milk ACK and BMC Loss) and include direct-dispatch tankers.
