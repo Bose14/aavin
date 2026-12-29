@@ -16,7 +16,7 @@ export function LedgerEntries({ product, entries, onChanged }: { product: { id: 
   const today = getLocalTodayIso();
   const unit = product.unit.toLowerCase();
   const milk = unit !== 'nos' && product.kind !== 'consumable';
-  const blank = { entry_date: today, movement_type: 'SALE_OTHER', direction: 'in', qty: '', fat_pct: '', snf_pct: '', party: '', remarks: '' };
+  const blank = { entry_date: today, movement_type: product.kind === 'consumable' ? 'USED_ITEM' : 'SALE_OTHER', direction: 'in', qty: '', fat_pct: '', snf_pct: '', party: '', remarks: '' };
   const [form, setForm] = useState(blank);
   const [types, setTypes] = useState<EntryType[]>([]);
   const [parties, setParties] = useState<string[]>([]);

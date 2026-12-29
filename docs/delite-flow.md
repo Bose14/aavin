@@ -105,3 +105,7 @@ BMCs → BMC Profit & Loss (`backend/src/lib/bmcProfitLoss.ts`) compares each BM
 ## Product Ledgers
 
 `/production/ledger` is one ledger for every active product (opening, receipts, disposals, gain / loss, closing; Excel and PDF), read from `mfg_stock_ledger`. Entries typed there are stock rows (`doc_type` `product_ledger`), cancelled by a reversing row. A statement-only product becomes a stock product on its first entry. The old quantity-only ledger tables and their API are no longer used by any screen.
+
+## Daily Consumables
+
+`/production/registers/consumables` is a report of the consumable items and pouches from `mfg_stock_ledger` (`lib/consumables.ts`): opening, received, used, balance and used day wise. Items are products of kind `consumable` (Kg or Nos) and counted pouches. Manual use is a `USED_ITEM` entry. The old consumables register has no screen now.

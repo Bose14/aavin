@@ -5,6 +5,7 @@ import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
 import { trackedProducts } from './mfgCloseStore';
 import { syncWholeMilkStock } from './mfgAckStock';
 import { DATE_RE, MAX_RANGE_DAYS, addDays, todayIst } from './common';
+import { consumables } from './consumables';
 import { periodStatement, productRegister, type RegisterRaw } from './productRegister';
 
 /** The period asked for, never past today (a future date has no stock yet). */
@@ -138,6 +139,12 @@ export async function cancelLedgerEntry(unit: string, userId: string, userName: 
   if (ie) throw new Error(ie.message);
   await audit(unit, 'stock', id, 'cancelled', null, 'cancelled', userId, userName);
   return { ok: true };
+}
+
+export async function getConsumables(unit: string, fromRaw: string, toRaw: string) {
+  const { from, to } = period(fromRaw, toRaw);
+  const [products, rows] = await Promise.all([ledgerProducts(unit), ledger(unit, to)]);
+  return { from, to, ...consumables(products, rows, from, to) };
 }
 
 export async function getStatement(unit: string, fromRaw: string, toRaw: string) {

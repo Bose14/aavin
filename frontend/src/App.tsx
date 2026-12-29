@@ -48,6 +48,7 @@ import MfgSeparation from './pages/production/MfgSeparation';
 import MfgDailyLedger from './pages/production/MfgDailyLedger';
 import MfgDayClose from './pages/production/MfgDayClose';
 import AuditReports from './pages/production/AuditReports';
+import DailyConsumables from './pages/production/DailyConsumables';
 import DailyRegister from './pages/production/DailyRegister';
 import ProductionLedger from './pages/production/ProductionLedger';
 import StockSection from './pages/production/StockSection';
@@ -116,6 +117,7 @@ export default function App() {
             <Route path="/production/separation" element={<ProtectedRoute role="production"><Layout><MfgSeparation /></Layout></ProtectedRoute>} />
             <Route path="/production/dispatch" element={<Navigate to="/production/vehicles" replace />} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
+            <Route path="/production/registers/consumables" element={<ProtectedRoute role="production"><Layout><DailyConsumables /></Layout></ProtectedRoute>} />
             <Route path="/production/registers/:kind" element={<ProtectedRoute role="production"><Layout><DailyRegister /></Layout></ProtectedRoute>} />
             <Route path="/production/stock-statement/:part" element={<ProtectedRoute role="production"><Layout><StockSection /></Layout></ProtectedRoute>} />
             <Route path="/production/product-statement/:section" element={<Navigate to="/production/ledger" replace />} />

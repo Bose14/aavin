@@ -19,7 +19,6 @@ interface Register {
 type Line = Record<string, string>;
 
 const SUBTITLES: Record<string, string> = {
-  consumables: 'Films, pouches, acids and other items used each day. A record only: it does not change stock.',
   crates: 'Curd crates sent and returned by each market vehicle, with the penalty amount.',
 };
 /** What is carried from a name's last entry into a new line; figures of the day are typed afresh. */
