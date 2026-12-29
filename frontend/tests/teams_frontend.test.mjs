@@ -361,15 +361,16 @@ test('popups and pages fit phone screens: scrollable popups, dvh heights, bounde
   assert.ok(css.includes('input[type="date"]'), 'date and time inputs are bounded');
 });
 
-test('Product Ledgers is one register for every product, with Excel, PDF, entries and cancel instead of delete', () => {
+test('Product Ledgers is one register for every product; entries are typed and cancelled on Stocks', () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
   assert.ok(read('pages/production/ProductionLedger.tsx').includes('<ProductRegisterView />'));
   assert.ok(!read('pages/production/MfgDailyLedger.tsx').includes('ProductRegisterView'), 'the register is not repeated on the Ledger page');
   const view = read('components/ProductRegisterView.tsx');
   assert.ok(view.includes('Download Excel') && view.includes('Download PDF') && view.includes('Gain / loss') && view.includes('Closing'));
-  const entries = read('components/LedgerEntries.tsx');
-  assert.ok(entries.includes('/mfg/product-register/entries') && entries.includes('Sold to / received from'));
-  assert.ok(entries.includes('/cancel') && entries.includes('Cancel entry'), 'entries are cancelled, not deleted');
+  assert.ok(!view.includes('api.post'), 'the register is read only');
+  const entry = read('pages/production/stocks/StockEntry.tsx');
+  assert.ok(entry.includes('/mfg/stock/entries') && entry.includes('Sold to / received from') && entry.includes('/cancel'));
+  assert.ok(read('pages/production/stocks/TypedEntries.tsx').includes('Cancel entry'), 'entries are cancelled, not deleted');
 });
 
 test('BMC Receipts reads the portal figures in the shared table, with no sync or portal columns of its own', () => {

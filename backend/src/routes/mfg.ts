@@ -13,7 +13,7 @@ import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { buildBlockWorkbook } from '../lib/dayBlocks';
 import { getPrepReport, getSepAct } from '../lib/dayBlocksStore';
 import { buildConsumablesWorkbook } from '../lib/consumables';
-import { addLedgerEntry, cancelLedgerEntry, getConsumables, getRegister, getStatement } from '../lib/productRegisterStore';
+import { addTypedEntry, cancelTypedEntry, getTypedEntries, getConsumables, getRegister, getStatement } from '../lib/productRegisterStore';
 import { buildRegisterSheets, buildStatementWorkbook } from '../lib/productRegister';
 import { getAudit } from '../lib/auditStore';
 import { buildAuditWorkbook } from '../lib/auditReports';
@@ -28,7 +28,7 @@ import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
 import { setTolerance, listDispatches, saveDispatch, confirmDispatch } from '../lib/mfgPackStore';
 import {
-  acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
+  acknowledgeIssue, addLab, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
 import { curdSetup, previewSachets, listSachetRuns, getSachetRun, saveSachetRun, confirmSachetRun } from '../lib/curdSachetStore';
@@ -168,9 +168,9 @@ router.post('/charts/:id/:action', async (req, res) => {
 // ---- stock ----
 router.get('/stock', async (req, res) => { try { res.json(await stockBalances(who(req).unit)); } catch (err) { fail(res, req, err); } });
 router.get('/stock/:productId/ledger', async (req, res) => { try { res.json(await stockLedger(who(req).unit, Number(req.params.productId))); } catch (err) { fail(res, req, err); } });
-router.post('/stock/entries', async (req, res) => {
-  try { const w = who(req); res.status(201).json(await addStockEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); }
-});
+router.get('/stock/entries', async (req, res) => { try { res.json(await getTypedEntries(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''))); } catch (err) { fail(res, req, err); } });
+router.post('/stock/entries', async (req, res) => { try { const w = who(req); res.status(201).json(await addTypedEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/stock/entries/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelTypedEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 
 // ---- production batches ----
 router.get('/batches', async (req, res) => { try { res.json(await listBatches(who(req).unit)); } catch (err) { fail(res, req, err); } });
@@ -225,8 +225,6 @@ router.get('/product-register/xlsx', async (req, res) => {
     sendXlsx(res, `Register_${r.product.code}_${r.from}_${r.to}`, await buildRegisterSheets(r.product.name, r, r.from, r.to));
   } catch (err) { fail(res, req, err); }
 });
-router.post('/product-register/entries', async (req, res) => { try { const w = who(req); res.status(201).json(await addLedgerEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
-router.post('/product-register/entries/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelLedgerEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.get('/consumables', async (req, res) => { try { res.json(await getConsumables(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''))); } catch (err) { fail(res, req, err); } });
 router.get('/consumables/xlsx', async (req, res) => {
   try {

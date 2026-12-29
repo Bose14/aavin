@@ -1,7 +1,7 @@
 import { ProductRegisterView } from '../../components/ProductRegisterView';
 import { Page, PageHeader } from '../../components/PageLayout';
 
-/** One ledger for every product: opening, receipts, disposals, gain / loss and closing, with entries typed here. */
+/** One ledger for every product: opening, receipts, disposals, gain / loss and closing. */
 export default function ProductionLedger() {
   return (
     <Page>
