@@ -99,7 +99,8 @@ export function buildDmr(days: AckDay[], collected: Collected[]): DmrReport {
   // matched on the CC code: imported history spells several BMC names differently
   const carried = new Map<string, Carried>();
   const byBmc = new Map<string, DmrRow>();
-  for (const c of collected) {
+  // the statement is listed in BMC code (CC code) order
+  for (const c of [...collected].sort((a, b) => a.code - b.code)) {
     const d = blank(c.name);
     d.qty = c.qty;
     d.lit_fat = c.lit_fat;
@@ -153,7 +154,7 @@ export function buildDmr(days: AckDay[], collected: Collected[]): DmrReport {
     d.excess_fat = d.diff_fat + d.total_fat;
     d.excess_snf = d.diff_snf + d.total_snf;
   }
-  const rows = [...byBmc.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const rows = [...byBmc.values()];
   const total = blank('Grand Total');
   for (const r of rows) for (const k of NUM_KEYS) total[k] += r[k];
   return { rows, total };
