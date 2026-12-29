@@ -1,10 +1,10 @@
 import { supabase } from '../supabase';
 import { MfgError } from './mfgStore';
 import { listTrips } from './vehicleTripStore';
-import { fetchTrip, istTimestamp } from './tripStore';
+import { fetchTrip } from './tripStore';
 import { at } from './json';
 import type { Row } from './json';
-import { weighmentSlip, type Slip, type Weight } from './weighmentSlip';
+import { weighmentSlip, typedAt, type Slip, type Weight } from './weighmentSlip';
 
 const str = (...v: unknown[]) => { const x = v.find((y) => y != null && String(y).trim() !== ''); return x == null ? null : String(x); };
 const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
@@ -32,13 +32,13 @@ async function tankerSlip(unit: string, id: number): Promise<Slip> {
   const stage = (k: string) => (at(t.stage_data, k) ?? {}) as Row;
   const g = stage('gross_weight'); const e = stage('tare_weight'); const entry = stage('vehicle_entered');
   // The date and time typed on the weighment form; the time of saving when none was typed.
-  const when = (date: unknown, time: unknown, saved: unknown) => (str(date) && str(time) ? istTimestamp(String(date), String(time)) : str(saved));
+  const when = (date: unknown, time: unknown, saved: unknown) => typedAt(date, time) ?? str(saved);
   const gross = weight(t.gross_weight_kg, when(g.gross_date, g.entry_time, g.done_at), g.done_by_name);
   const tare = weight(t.tare_weight_kg, when(e.tare_date, e.tare_time, e.done_at), e.done_by_name);
   if (!gross && !tare) throw new MfgError(NO_WEIGHT);
   return weighmentSlip({
     slip_no: await takeNumber('tanker', id, unit), unit_name: await unitName(unit), type: 'MILK', material: 'MILK',
-    supplier: str(t.route_name), invoice_no: str(t.dc_number), invoice_date: str(t.date), arrival_at: str(entry.entry_date, entry.done_at),
+    supplier: str(t.route_name), invoice_no: str(t.dc_number), invoice_date: str(entry.dispatch_date, t.date), arrival_at: str(entry.entry_date, entry.done_at),
     vehicle_no: String(t.tanker_number ?? ''), driver: str(t.driver_name), seal_no: str(t.seal_number),
     fat_pct: num(t.dispatch_fat_pct), snf_pct: num(t.dispatch_snf_pct), litres: num(t.quantity_dispatched) || null,
     tare, gross, first: 'gross',

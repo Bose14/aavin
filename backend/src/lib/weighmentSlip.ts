@@ -8,6 +8,19 @@ export interface SlipSource {
 }
 export interface Slip extends Omit<SlipSource, 'first'> { date: string | null; shift: number | null; shift_incharge: string | null; net_kg: number | null }
 
+/** The date and time typed on a weighment form ("24/12/2026" or "2026-12-24", "02:14 PM", Indian time); null when either cannot be read. */
+export function typedAt(date: unknown, time: unknown): string | null {
+  const d = String(date ?? '').trim();
+  const dmy = d.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  const iso = dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : d.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  const m = String(time ?? '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!iso || !m) return null;
+  const ap = (m[3] ?? '').toUpperCase();
+  const hour = ap ? (Number(m[1]) % 12) + (ap === 'PM' ? 12 : 0) : Number(m[1]);
+  const at = new Date(`${iso}T${String(hour).padStart(2, '0')}:${m[2]}:00+05:30`);
+  return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
+
 /** Shift 1 is 6 AM to 2 PM, 2 is 2 PM to 10 PM, 3 is the night (Indian time). */
 export function shiftOf(at: string): number {
   const hour = new Date(new Date(at).getTime() + 330 * 60_000).getUTCHours();
