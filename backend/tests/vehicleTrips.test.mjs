@@ -240,3 +240,30 @@ test('a dairy with its own tray norms: litres per tray, tray weight and toleranc
     assert.equal(shaped.tolerance_kg, 3); assert.equal(shaped.loaded_kg, 55);
   } finally { db.mfg_unit_norms.length = 0; }
 });
+
+test('packing from the loading: pouches loaded take their milk from the milk stock and count as packets made (Unit Setup on)', async () => {
+  db.mfg_stock_ledger.length = 0;
+  const tpl = db.mfg_pack_templates[0];
+  Object.assign(tpl, { milk_product_id: 7, pack_ml: 500 });
+  db.mfg_unit_norms.push({ dairy_unit_id: '6', norm_key: 'vehicle_packs_milk', value: 1 });
+  try {
+    const { id } = await store.enterVehicle(U, '1', 'Gate', { direction: 'dispatch', vehicle_no: 'TN 28 BX 7099', party: 'SALEM' });
+    await store.recordWeight(U, '1', 'Gate', id, { kg: 3000 });
+    // 200 trays x 24 x 0.5 L = 2,400 L: more than the 2,000 L of milk in stock (when negative stock is not allowed)
+    db.mfg_settings[0].allow_negative_stock = false;
+    await assert.rejects(store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 5, trays: 200 }] }), /Not enough .* to pack these pouches/);
+    db.mfg_settings[0].allow_negative_stock = true;
+    await store.completeProduction(U, '1', 'P', id, { items: [{ product_id: 5, trays: 10 }] }); // 240 pouches of 500 ml = 120 L
+    const rows = ledger();
+    const out = rows.find((r) => r.movement_type === 'PACKING_MILK_OUT');
+    assert.equal(out.product_id, 7); assert.equal(out.qty_l, -120);
+    assert.ok(Math.abs(out.kg_fat / out.qty_kg - 80 / 2060) < 0.0005, 'the milk leaves at the stock fat %');
+    const made = rows.find((r) => r.movement_type === 'PACKING_OUTPUT');
+    const gone = rows.find((r) => r.movement_type === 'DISPATCH');
+    assert.equal(made.qty_nos, 240); assert.equal(made.qty_l, 120);
+    assert.equal(gone.qty_nos, -240); assert.equal(made.qty_kg + gone.qty_kg, 0, 'the pouch stock itself does not change');
+  } finally {
+    delete tpl.milk_product_id; delete tpl.pack_ml;
+    db.mfg_unit_norms.length = 0;
+  }
+});

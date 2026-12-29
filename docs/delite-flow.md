@@ -109,3 +109,6 @@ BMCs → BMC Profit & Loss (`backend/src/lib/bmcProfitLoss.ts`) compares each BM
 ## Daily Consumables
 
 `/production/registers/consumables` is a report of the consumable items and pouches from `mfg_stock_ledger` (`lib/consumables.ts`): opening, received, used, balance and used day wise. Items are products of kind `consumable` (Kg or Nos) and counted pouches. Manual use is a `USED_ITEM` entry. The old consumables register has no screen now.
+
+## Packing from the vehicle loading (Unit Setup: `vehicle_packs_milk` = 1)
+Pouches loaded on a marketing vehicle (trays x pouches per tray, from the pack template) are packed milk: at the loading step the milk of the pouches (pouches x pack ml) leaves the milk stock at the stock's fat/SNF (`PACKING_MILK_OUT`), the pouches are made (`PACKING_OUTPUT`) and go out on the vehicle (`DISPATCH`) in one posting, so the pouch stock does not change and the made pouches are the "packets made" (Packing page, `GET /mfg/packets-made`). Leave the setting at 0 where the Packing page is used for the milk, otherwise the milk would be counted twice.

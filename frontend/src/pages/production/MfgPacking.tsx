@@ -4,15 +4,25 @@ import { formatDateDDMMYYYY, getLocalTodayIso, formatNumber as n } from '../../l
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { DataTable } from '../../components/DataTable';
+import type { DataColumn } from '../../components/DataTable';
 
 interface Tpl { id: number; name: string; pack_ml: number; pouches_per_crate: number; film_std_kg_per_1000: number | null }
 interface Run { id: number; run_no: string; entry_date: string; template_id: number; milk_l: number; pouches_packed: number; burst_pouches: number; spilled_l: number; film_kg: number; crates_used: number; film_std_kg: number | null; crates_std: number | null; unaccounted_l: number; reason: string | null; status: string }
+interface Made { entry_date: string; product: string; packets: number; litres: number }
+const madeColumns: DataColumn<Made>[] = [
+  { key: 'entry_date', header: 'Date', render: (r) => formatDateDDMMYYYY(r.entry_date) },
+  { key: 'product', header: 'Pouch', render: (r) => r.product },
+  { key: 'packets', header: 'Packets made', align: 'right', render: (r) => n(r.packets) },
+  { key: 'litres', header: 'Milk Lit', align: 'right', render: (r) => n(r.litres, 1) },
+];
 const blank = { entry_date: getLocalTodayIso(), milk_l: '', pouches_packed: '', burst_pouches: '', spilled_l: '', film_kg: '', crates_used: '', reason: '' };
 
 /** Step 8: packing. Milk taken from stock becomes pouches; film and crates are the consumables. */
 export default function MfgPacking() {
   const [tpls, setTpls] = useState<Tpl[]>([]);
   const [rows, setRows] = useState<Run[]>([]);
+  const [made, setMade] = useState<Made[]>([]);
   const [tplId, setTplId] = useState<number | null>(null);
   const [f, setF] = useState(blank);
   const [editId, setEditId] = useState<number | null>(null);
@@ -25,7 +35,8 @@ export default function MfgPacking() {
     try {
       const t = (await api.get<{ templates: Tpl[] }>('/mfg/pack-templates')).data.templates;
       setTpls(t); setTplId((cur) => cur ?? t[0]?.id ?? null);
-      setRows((await api.get<Run[]>('/mfg/packing')).data); setError('');
+      setRows((await api.get<Run[]>('/mfg/packing')).data);
+      setMade((await api.get<Made[]>('/mfg/packets-made')).data); setError('');
     } catch (err) { setError(getApiErrorMessage(err, 'Could not load packing.')); } finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -94,6 +105,12 @@ export default function MfgPacking() {
               </tbody>
             </table>
           </div>
+          {made.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <h3 style={{ margin: '0 0 8px' }}>Packets made from vehicle loading (this month)</h3>
+              <DataTable rows={made} columns={madeColumns} getRowKey={(r) => `${r.entry_date}-${r.product}`} searchable={false} paginate={false} dense showTotalsRow />
+            </div>
+          )}
         </>
       )}
     </Page>
