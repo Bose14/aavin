@@ -89,11 +89,12 @@ The plant's daily MILK-REC-DIS sheet, laid out cell for cell (`backend/src/lib/m
 `backend/src/lib/stg.ts` follows the newer sheet: only the Delite total has +1 kg, the curd closing balance 4.1 / 8.1, SMP SNF 96.15, a Churning line on cream (cream used by butter batches) and blocks for WMP, butter and butter oil. Wrong cell links of the sheet are not copied, and the skim closing balance keeps the day's average fat / SNF instead of the sheet's fixed 0.05 / 8. The TS report is worked from these figures.
 
 ## Process Entry (`/production/process`)
-One form for every process that has no screen of its own (churning, ghee, powder, khoa, paneer, ice cream, tin filling). The dairy adds its processes under Setup.
+One form for every process that has no screen of its own (churning, ghee, powder, khoa, paneer, ice cream, tin filling). A process is part of the product it makes: on **Products**, the admin or production head ticks what goes into the product (and may give loss norms). Process Entry offers those products and fills the lines; there is no separate process list.
 - Saved by `mfg_post_conversion` as `CONVERSION_OUT` / `CONVERSION_IN` ledger rows (consumables: `CONSUMABLE_USED`); cancel posts the reverse rows. Closed days are refused.
 - Whole/skim milk, cream and curd can be used; the milks, cream and curd are not outputs here (Preparation / Separation make them).
 - STG shows them as PROCESS USE / PROCESS OUTPUT, Statement as conversion / receipts, the Disposal Account under "Products - KHOA & OTHERS", the Product Ledger under the process name.
-- Audit Reports adds process loss against the dairy's own norm, capacity use, and other unions' stock (`mfg_party_entries`, a separate account that never touches the plant stock).
+- Audit Reports adds process loss against the dairy's own norm and capacity use (capacity per day is set on the product).
+- Stock of another union kept here is entered on the **Stock** page (Whose stock: Another union); Day Close shows its closing and Audit Reports its account (`mfg_party_entries`, separate from the plant stock). Entries on closed days are refused.
 
 ## Daily registers (`/production/registers/:kind`)
 Consumables used and curd crate account with the vehicle penalty (typed amount). One page and one table (`mfg_register_entries`); fields are defined in `backend/src/lib/registers.ts`. They are records only and never move stock. A wrong line is cancelled, not edited.

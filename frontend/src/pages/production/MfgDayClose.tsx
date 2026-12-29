@@ -4,6 +4,7 @@ import { getLocalTodayIso, formatNumber } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { OtherUnionClosing } from '../../components/OtherUnionStock';
 
 interface L { product_id: number; name: string; unit: string; system_qty: number; physical_qty: number | null; diff_qty: number | null; reason: string }
 interface Close { date: string; status: string; remarks: string; lines: L[] }
@@ -74,6 +75,7 @@ export default function MfgDayClose() {
               <button className="btn btn-primary" disabled={busy} onClick={() => void close()}>Close the day</button>
             </div>
           )}
+          <OtherUnionClosing date={date} />
         </>
       )}
     </Page>

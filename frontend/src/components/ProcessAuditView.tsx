@@ -57,7 +57,7 @@ export function ProcessAuditView({ year, kind }: { year: number; kind: ProcessAu
           ]} />
       )}
       {kind === 'capacity' && (
-        <DataTable<Capacity> {...common} rows={data?.capacity ?? []} getRowKey={(r) => `${r.month}-${r.product}`} emptyMessage="Enter the capacity of each product under Process Entry, Setup."
+        <DataTable<Capacity> {...common} rows={data?.capacity ?? []} getRowKey={(r) => `${r.month}-${r.product}`} emptyMessage="Enter the capacity of each product on the Products page."
           columns={[
             text<Capacity>('month', 'Month', (r) => r.month), text<Capacity>('product', 'Product', (r) => `${r.product} (${r.unit})`),
             col<Capacity>('pd', 'Capacity per day', (r) => r.per_day), col<Capacity>('days', 'Days', (r) => r.days, 0), col<Capacity>('cap', 'Capacity', (r) => r.capacity),
