@@ -185,7 +185,8 @@ export async function listCharts(dairyUnitId: string) {
     .eq('dairy_unit_id', dairyUnitId).order('id', { ascending: false }).limit(300);
   if (error) throw new Error(error.message);
   return (data ?? []).map((c: Row) => ({
-    ...c, product_name: (Array.isArray(c.production_products) ? c.production_products[0] : c.production_products)?.name ?? '',
+    ...c, id: Number(c.id), product_id: Number(c.product_id), template_id: c.template_id != null ? Number(c.template_id) : null, request_id: c.request_id != null ? Number(c.request_id) : null, // bigint ids can arrive as strings
+    product_name: (Array.isArray(c.production_products) ? c.production_products[0] : c.production_products)?.name ?? '',
     whole_milk_litres: at(c.result, 'balancing_litres') ?? null, status_ok: at(c.result, 'status') ?? null, production_products: undefined, result: undefined,
   }));
 }
@@ -197,8 +198,9 @@ export async function getChart(dairyUnitId: string, id: number) {
   const { data: lines, error: le } = await supabase.from('prep_chart_lines').select('*, production_products(code, name)').eq('chart_id', id).order('sort_order');
   if (le) throw new Error(le.message);
   return {
-    ...c, product_name: (Array.isArray(c.production_products) ? c.production_products[0] : c.production_products)?.name ?? '',
-    lines: (lines ?? []).map((l: Row) => ({ ...l, code: (Array.isArray(l.production_products) ? l.production_products[0] : l.production_products)?.code ?? '', name: (Array.isArray(l.production_products) ? l.production_products[0] : l.production_products)?.name ?? '', production_products: undefined })),
+    ...c, id: Number(c.id), product_id: Number(c.product_id), template_id: c.template_id != null ? Number(c.template_id) : null, request_id: c.request_id != null ? Number(c.request_id) : null, // bigint ids can arrive as strings
+    product_name: (Array.isArray(c.production_products) ? c.production_products[0] : c.production_products)?.name ?? '',
+    lines: (lines ?? []).map((l: Row) => ({ ...l, id: Number(l.id), product_id: Number(l.product_id), code: (Array.isArray(l.production_products) ? l.production_products[0] : l.production_products)?.code ?? '', name: (Array.isArray(l.production_products) ? l.production_products[0] : l.production_products)?.name ?? '', production_products: undefined })),
   };
 }
 
