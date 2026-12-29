@@ -33,7 +33,7 @@ import {
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
 import { separationDefaults, previewSeparation, listSeparations, saveSeparation, confirmSeparation } from '../lib/mfgSepStore';
-import { listProducts, createProduct, updateProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
+import { listProducts, createProduct, updateProduct, deleteProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
 import { getNorms, listNormConfig, setNorm } from '../lib/unitNorms';
 import { REPORTS, assertReportOn, canConfigure, listReportConfig, setReportEnabled } from '../lib/unitConfig';
 import { fail as sendFail } from '../lib/http';
@@ -84,6 +84,7 @@ router.get('/templates', async (req, res) => {
 router.get('/products', async (req, res) => { try { res.json(await listProducts(who(req).unit)); } catch (err) { fail(res, req, err); } });
 router.post('/products', async (req, res) => { try { const w = who(req); res.status(201).json(await createProduct(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.put('/products/:id', async (req, res) => { try { const w = who(req); res.json(await updateProduct(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.delete('/products/:id', async (req, res) => { try { const w = who(req); res.json(await deleteProduct(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.get('/products/:id/template', async (req, res) => { try { res.json(await getProductTemplate(who(req).unit, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.put('/products/:id/template', async (req, res) => { try { const w = who(req); res.json(await saveProductTemplate(w.unit, w.id, w.name, Number(req.params.id), (req.body ?? {}) as TemplateBody)); } catch (err) { fail(res, req, err); } });
 // plant capacity per day, set on the product

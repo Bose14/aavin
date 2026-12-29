@@ -19,6 +19,7 @@ const db = {
 };
 let seq = 100;
 const builder = (table) => {
+  db[table] ??= [];
   let rows = db[table]; let op = 'select'; let payload = null; let head = false; let sort = null; let upsertKey = null;
   const filters = [];
   const o = {
@@ -142,4 +143,24 @@ test('a milk product template needs one balancing ingredient, from this unit, an
   // saving again replaces the ingredients, it does not add to them
   await store.saveProductTemplate('6', '1', 'Bose', milk.id, { ...good, ingredients: [good.ingredients[0]] });
   assert.equal((await store.getProductTemplate('6', milk.id)).ingredients.length, 1);
+});
+
+test('an unused product is deleted (with its off copies in other units); a used one, or one that is on elsewhere, is refused', async () => {
+  const r = await store.createProduct('6', '1', 'Bose', { name: 'Test Delete Me', kind: 'finished', unit: 'Nos' });
+  assert.ok(db.production_products.filter((p) => p.code === 'TEST_DELETE_ME').length >= 2); // here + off copies in the other units
+  // another unit has it switched on: refused
+  const other = db.production_products.find((p) => p.code === 'TEST_DELETE_ME' && p.dairy_unit_id !== '6');
+  other.is_active = true;
+  await assert.rejects(store.deleteProduct('6', '1', 'Bose', r.id), /switched on/);
+  other.is_active = false;
+  // used (stock posted): refused, and nothing is removed
+  db.mfg_stock_ledger.push({ id: 99, dairy_unit_id: '6', product_id: r.id });
+  await assert.rejects(store.deleteProduct('6', '1', 'Bose', r.id), /has been used/);
+  assert.ok(db.production_products.some((p) => p.id === r.id));
+  db.mfg_stock_ledger = db.mfg_stock_ledger.filter((l) => l.id !== 99);
+  const out = await store.deleteProduct('6', '1', 'Bose', r.id);
+  assert.equal(out.deleted, true);
+  assert.equal(db.production_products.filter((p) => p.code === 'TEST_DELETE_ME').length, 0);
+  // a product of another unit cannot be deleted from this one
+  await assert.rejects(store.deleteProduct('6', '1', 'Bose', 3), /not found/i);
 });
