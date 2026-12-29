@@ -288,7 +288,6 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
     '../src/components/SheetReportPage.tsx',
     '../src/pages/admin/AdminBmcReceipts.tsx',
     '../src/pages/production/ProductionLedger.tsx',
-    '../src/pages/production/ProductionStatement.tsx',
   ]) {
     const src = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
     assert.ok(src.includes('Download PDF') || src.includes("t('exportPdf')"), `${rel} must include a PDF download button`);

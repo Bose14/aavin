@@ -10,7 +10,7 @@ import {
 import { loadAckDays } from '../lib/milkAckData';
 import { buildReceiptRegister, buildRegisterWorkbook } from '../lib/productionReports';
 import {
-  buildLedgerWorkbook, buildStatementWorkbook, getProduct, listProducts, loadLedger, loadStatement, loadTypes,
+  buildLedgerWorkbook, getProduct, listProducts, loadLedger, loadTypes,
 } from '../lib/productionData';
 import { DATE_RE } from '../lib/common';
 import { fail } from '../lib/http';
@@ -155,26 +155,6 @@ router.put('/ledger/:productId/opening', async (req, res) => {
       .upsert({ product_id: product.id, as_of, qty: q }, { onConflict: 'product_id' });
     if (error) throw new Error(error.message);
     res.json({ ok: true });
-  } catch (err) { fail(res, req, err); }
-});
-
-// GET /production/statement?from=&to=
-router.get('/statement', async (req, res) => {
-  const { from, to } = req.query as Record<string, string | undefined>;
-  const bad = validateRange(from, to);
-  if (bad) { res.status(400).json({ error: bad }); return; }
-  try { res.json({ days: await loadStatement(req.profile.dairy_unit_id, from!, to!) }); } catch (err) { fail(res, req, err); }
-});
-
-router.get('/statement/xlsx', async (req, res) => {
-  const { from, to } = req.query as Record<string, string | undefined>;
-  const bad = validateRange(from, to, MAX_DOWNLOAD_DAYS);
-  if (bad) { res.status(400).json({ error: bad }); return; }
-  try {
-    const buf = await buildStatementWorkbook(await loadStatement(req.profile.dairy_unit_id, from!, to!));
-    res.setHeader('Content-Type', XLSX_TYPE);
-    res.setHeader('Content-Disposition', `attachment; filename="Daily_Statement_${from}_to_${to}.xlsx"`);
-    res.send(buf);
   } catch (err) { fail(res, req, err); }
 });
 
