@@ -58,7 +58,7 @@ export default function MfgDailyLedger() {
   ];
   return (
     <Page>
-      <PageHeader title="Daily Ledger" subtitle="Opening plus the day's movements gives the closing. Click a product to see the movements.">
+      <PageHeader title="Ledger" subtitle="Daily ledger, product register and period statement of the stock.">
         {view === 'day' && data && <StatusBadge tone={data.closed ? 'green' : 'amber'}>{data.closed ? 'day closed' : 'day open'}</StatusBadge>}
         <button className="btn btn-secondary" onClick={() => window.print()}>Print</button>
       </PageHeader>
