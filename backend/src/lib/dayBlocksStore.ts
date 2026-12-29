@@ -1,4 +1,6 @@
 /** Reads the day's saved preparation charts and separations for the two day sheets. */
+import { separationView } from './processChart';
+import type { ProcInput, ProcResult } from './processChart';
 import { supabase } from '../supabase';
 import { DATE_RE, num } from './common';
 import { MfgError, getChart, getSettings } from './mfgStore';
@@ -33,14 +35,19 @@ export async function getPrepReport(unit: string, date: string): Promise<DayBloc
 
 export async function getSepAct(unit: string, date: string): Promise<DayBlocks> {
   const top = await head(unit, date, 'SEPARATION ACT');
-  const [settings, { data, error }] = await Promise.all([
-    getSettings(unit),
-    supabase.from('mfg_separations').select('*').eq('dairy_unit_id', unit).eq('entry_date', date).order('id').limit(100),
+  const settings = await getSettings(unit);
+  const seps: SepSheet[] = [];
+  // separations are whole milk process charts
+  const [{ data: charts, error: ce }, { data: prods, error: pe }] = await Promise.all([
+    supabase.from('mfg_process_charts').select('chart_no, status, product_id, input, result').eq('dairy_unit_id', unit).eq('entry_date', date).order('id').limit(100),
+    supabase.from('production_products').select('id, code').eq('dairy_unit_id', unit),
   ]);
-  if (error) throw new Error(error.message);
-  const seps = (data ?? []).map((r: Row): SepSheet => ({
-    no: String(r.sep_no ?? `#${r.id}`), status: String(r.status), milk_l: num(r.milk_l), milk_fat: num(r.milk_fat_pct), milk_snf: num(r.milk_snf_pct), skim_l: num(r.skim_l),
-    cream: (Array.isArray(r.cream_lots) ? r.cream_lots as Row[] : []).map((c) => ({ l: num(c.litres), fat: num(c.fat_pct) })).filter((c) => c.l > 0),
-  }));
+  if (ce) throw new Error(ce.message);
+  if (pe) throw new Error(pe.message);
+  const code = new Map((prods ?? []).map((p) => [Number(p.id), String(p.code)]));
+  for (const c of charts ?? []) {
+    const v = separationView(c.input as ProcInput, c.result as ProcResult, (id) => code.get(id), code.get(Number(c.product_id)));
+    if (v) seps.push({ no: String(c.chart_no), status: String(c.status), milk_l: v.milk_l, milk_fat: v.milk_fat_pct, milk_snf: v.milk_snf_pct, skim_l: v.skim_l, cream: v.cream_lots.filter((c) => c.l > 0) });
+  }
   return { ...top, blocks: sepActBlocks(seps, (fat, snf) => specificGravity(fat, snf, settings)) };
 }
