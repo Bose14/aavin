@@ -12,7 +12,8 @@ import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { buildBlockWorkbook } from '../lib/dayBlocks';
 import { getPrepReport, getSepAct } from '../lib/dayBlocksStore';
-import { addLedgerEntry, cancelLedgerEntry, getRegister, getStatement } from '../lib/productRegisterStore';
+import { buildConsumablesWorkbook } from '../lib/consumables';
+import { addLedgerEntry, cancelLedgerEntry, getConsumables, getRegister, getStatement } from '../lib/productRegisterStore';
 import { buildRegisterSheets, buildStatementWorkbook } from '../lib/productRegister';
 import { getAudit } from '../lib/auditStore';
 import { buildAuditWorkbook } from '../lib/auditReports';
@@ -221,6 +222,13 @@ router.get('/product-register/xlsx', async (req, res) => {
 });
 router.post('/product-register/entries', async (req, res) => { try { const w = who(req); res.status(201).json(await addLedgerEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/product-register/entries/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelLedgerEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.get('/consumables', async (req, res) => { try { res.json(await getConsumables(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''))); } catch (err) { fail(res, req, err); } });
+router.get('/consumables/xlsx', async (req, res) => {
+  try {
+    const c = await getConsumables(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''));
+    sendXlsx(res, `Consumables_${c.from}_${c.to}`, await buildConsumablesWorkbook(c, c.from, c.to));
+  } catch (err) { fail(res, req, err); }
+});
 router.get('/period-statement', async (req, res) => { try { res.json(await statementFor(req)); } catch (err) { fail(res, req, err); } });
 router.get('/period-statement/xlsx', async (req, res) => {
   try {
