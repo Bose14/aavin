@@ -169,7 +169,6 @@ const productionNav: NavItem[] = [
       { to: '/production/stock-statement/sachet', labelKey: 'navSecSachet', fallbackLabel: 'Sachet Sale' },
       { to: '/production/stock-statement/conversion', labelKey: 'navSecConversion', fallbackLabel: 'Conversion' },
       { to: '/production/stock-statement/receipt', labelKey: 'navSecReceipt', fallbackLabel: 'Conversion Receipt' },
-      { to: '/production/stock-statement/all', labelKey: 'navSecCombined', fallbackLabel: 'Combined Statement' },
       { to: '/production/statement', labelKey: 'navDailyStatement', fallbackLabel: 'Daily Statement' },
       { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },
       { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Daily Ledger' },
