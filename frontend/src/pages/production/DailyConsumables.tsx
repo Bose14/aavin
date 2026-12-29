@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { ddmmyyyy, getLocalTodayIso, triggerBlobDownload, formatNumber as n } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
@@ -57,7 +56,6 @@ export default function DailyConsumables() {
         <button type="button" className="btn-secondary" disabled={!data} onClick={downloadPdf}>Download PDF</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
-      <div className="card form-bar"><span>Nothing is typed here. Opening, receipt and used entries are made in <Link to="/production/ledger">Product Ledgers</Link> or on the <Link to="/production/stock">Stock</Link> page; packing and vehicle loading count by themselves.</span></div>
       <FormBar onSubmit={(e) => e.preventDefault()}>
         <Field label="From"><input type="date" className="field-input" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" className="field-input" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
