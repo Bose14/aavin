@@ -86,7 +86,7 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
     ? { qty_kg: 0, kg_fat: 0, kg_snf: 0, qty_l: null as number | null, qty_nos: sign * qty }
     : consumable ? { qty_kg: sign * qty, kg_fat: 0, kg_snf: 0, qty_l: null as number | null, qty_nos: 0 } // film and the like: weight only
       : { ...stockEntry(uom, qty, fat, snf, direction, await getSettings(unit)), qty_nos: 0 };
-  if (direction === 'out') {
+  if (direction === 'out' && p.code !== 'WATER') { // Water has no stock: its balance goes negative and shows how much was used
     const bal = (await stockBalances(unit)).find((r) => r.product_id === productId);
     const st = await batchSettings(unit);
     if (counted) { if (!st.allowNegative && (bal?.qty_nos ?? 0) + e.qty_nos < -0.001) throw new MfgError(`Not enough ${p.name} in stock (${Math.round(bal?.qty_nos ?? 0)} Nos available).`); }
