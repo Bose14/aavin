@@ -134,7 +134,15 @@ test('purchase: gross is weighed first, production receives (stock in), tare sec
   assert.deepEqual(ledger().slice(before).map((l) => [l.qty_kg, l.movement_type]), [[1500, 'RECEIPT']]);
   await store.recordWeight(U, '1', 'Gate', id, { kg: 3000 });
   assert.equal(trip(id).net_kg, 1500); assert.equal(trip(id).diff_kg, 0);
+  // the empty vehicle also leaves with a gate pass
+  await assert.rejects(store.vehicleOut(U, '1', 'Gate', id), /Issue the gate pass/);
+  assert.ok((await store.issueGatePass(U, '1', 'Gate', id)).gate_pass_no);
+  await assert.rejects(store.issueGatePass(U, '1', 'Gate', id), /already issued/);
   await store.vehicleOut(U, '1', 'Gate', id);
+  // one that went out before purchases had passes can still be given one, and stays out
+  trip(id).gate_pass_no = null;
+  assert.ok((await store.issueGatePass(U, '1', 'Gate', id)).gate_pass_no);
+  assert.equal(trip(id).stage, 'out');
   const list = await store.listTrips(U, {});
   assert.equal(list.find((t) => t.id === id).items[0].product, 'Ghee');
   assert.equal((await store.listTrips(U, { open: true })).some((t) => t.id === id), false);
