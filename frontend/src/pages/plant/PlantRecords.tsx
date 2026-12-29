@@ -155,8 +155,10 @@ export default function PlantRecords() {
                           <div style={{ fontSize: '0.76rem', color: '#64748b' }}>{t.dispatch_time || '—'}</div>
                         </td>
                         <td style={{ padding: '0.75rem 1rem' }}>
-                          <strong style={{ color: '#0f172a' }}>{t.tanker_number}</strong>
-                          <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
+                          <div style={{ whiteSpace: 'nowrap' }}>
+                            <strong style={{ color: '#0f172a', display: 'inline-block', minWidth: 120 }}>{t.tanker_number}</strong>
+                            <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
+                          </div>
                           <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
                             {t.bmcs?.name || 'Unit'} {t.bmcs?.bmc_code ? `(${t.bmcs.bmc_code})` : ''}
                           </div>
