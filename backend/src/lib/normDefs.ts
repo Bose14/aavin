@@ -5,6 +5,7 @@
  */
 export const NORMS = [
   { key: 'vehicle_tray_litres', group: 'Marketing vehicles', label: 'Milk in one tray', unit: 'L', def: 12, min: 1, max: 100 },
+  { key: 'vehicle_packs_milk', group: 'Marketing vehicles', label: 'Milk for packing is taken from the vehicle loading (1 = yes: trays loaded x pouches per tray; 0 = from Packing entries)', unit: '0/1', def: 0, min: 0, max: 1 },
   { key: 'vehicle_tray_kg', group: 'Marketing vehicles', label: 'Full tray weight (milk + tray)', unit: 'kg', def: 13.872, min: 1, max: 200 },
   { key: 'vehicle_crate_kg', group: 'Marketing vehicles', label: 'Empty tray weight (report CRT.WT)', unit: 'kg', def: 1.5, min: 0, max: 50 },
   { key: 'vehicle_gross_tolerance_kg', group: 'Marketing vehicles', label: 'Gross weight difference allowed (green up to)', unit: 'kg', def: 10, min: 0, max: 1000 },

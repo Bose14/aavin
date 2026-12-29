@@ -43,6 +43,18 @@ export function packingRows(runNo: string, i: PackInput, ids: { milk: number; pa
   return { rows, milk_kg: r3(milkKg) };
 }
 
+/**
+ * Pouches loaded on a marketing vehicle are packed milk: the milk of the pouches (litres = pouches x pack size) leaves the milk stock, the pouches are made and
+ * go out on the vehicle in one step. The made pouches are the "packets made" figure; the pouch stock itself does not change.
+ */
+export function vehiclePackRows(tripNo: string, i: { pack_product_id: number; milk_product_id: number; pack_ml: number; pouches: number; pouches_per_crate: number }, milk: StockAvg): Row[] {
+  const milkL = r3((i.pouches * i.pack_ml) / 1000);
+  const made = packingRows(tripNo, { milk_l: milkL, pack_ml: i.pack_ml, packed: i.pouches, burst: 0, spilled_l: 0, film_kg: 0, crates_used: 0, pouches_per_crate: i.pouches_per_crate, film_std_per_1000: null },
+    { milk: i.milk_product_id, pack: i.pack_product_id, film: null, crate: null }, milk).rows;
+  const out = made[1];
+  return [...made, { product_id: i.pack_product_id, movement_type: 'DISPATCH', qty_kg: -out.qty_kg, kg_fat: -out.kg_fat, kg_snf: -out.kg_snf, qty_l: out.qty_l == null ? null : -out.qty_l, qty_nos: -i.pouches, note: tripNo }];
+}
+
 export interface DispatchCalc { expected_kg: number; net_kg: number | null; diff_kg: number | null; beyond: boolean }
 /** Weighment: net = gross - tare, compared with the expected weight of the pouches. A blank tolerance never raises a flag. */
 export function dispatchCalc(pouches: number, packL: number, kgPerPouch: number | null, gross: number | null, tare: number | null, tolerance: number | null): DispatchCalc {
