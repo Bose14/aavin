@@ -66,7 +66,6 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [suggestion, setSuggestion] = useState<{ milk_kg: number; skim_kg: number; smp_kg: number; milk_litres: number; skim_litres: number } | null>(null);
 
   useEffect(() => { onChartChange?.(loaded ? { id: loaded.id, status: loaded.status } : null); }, [loaded, onChartChange]);
   const template = useMemo(() => templates.find((t) => t.product_id === productId) ?? null, [templates, productId]);
@@ -186,17 +185,6 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
       onSaved?.();
     } finally { setBusy(false); }
   };
-  const suggest = async () => {
-    setError('');
-    try { setSuggestion((await api.post<NonNullable<typeof suggestion>>('/mfg/charts/suggest', body())).data); } catch (err) { setSuggestion(null); setError(getApiErrorMessage(err, 'Could not work out a suggestion.')); }
-  };
-  const applySuggestion = () => {
-    if (!suggestion || !template) return;
-    const skim = template.ingredients.find((i) => i.code === 'SKIM_MILK'); const smp = template.ingredients.find((i) => i.code === 'SMP');
-    if (skim) setT(skim.product_id, 'qty', String(Math.round(suggestion.skim_litres)));
-    if (smp) setT(smp.product_id, 'qty', String(Math.round(suggestion.smp_kg * 10) / 10));
-  };
-
   if (loading) {
     if (embedded) return <PageLoader />;
     if (isModal) {
@@ -235,7 +223,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
 
       {result && (
         <div className="card" style={{ padding: 16, marginBottom: 12, display: 'flex', gap: 28, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Whole milk required</div><div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--primary)' }}>{f(result.balancing_litres, 0)} Lit</div></div>
+          <div><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{template?.ingredients.find((i) => i.role === 'balancing')?.name ?? 'Whole milk'} required</div><div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--primary)' }}>{f(result.balancing_litres, 0)} Lit</div></div>
           <div><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Target weight</div><strong>{f(result.target_kg, 1)} KG</strong></div>
           <div><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Result fat / SNF</div><strong>{f(result.result_fat_pct, 3)}% / {f(result.result_snf_pct, 3)}%</strong></div>
           <StatusBadge tone={result.status === 'OK' ? 'green' : 'amber'}>{result.status === 'OK' ? 'OK' : 'Adjust'}</StatusBadge>
@@ -273,13 +261,6 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
         </table>
       </div>
 
-      {suggestion && !readOnly && (
-        <div className="card" style={{ padding: 12, marginBottom: 12, fontSize: '0.88rem' }}>
-          Suggested for exactly the target: whole milk <strong>{f(suggestion.milk_litres, 0)} Lit</strong> ({f(suggestion.milk_kg, 1)} KG), skim <strong>{f(suggestion.skim_litres, 0)} Lit</strong> ({f(suggestion.skim_kg, 1)} KG), SMP <strong>{f(suggestion.smp_kg, 1)} KG</strong>.{' '}
-          <button className="btn btn-secondary" onClick={applySuggestion}>Use skim and SMP</button>
-        </div>
-      )}
-
       {result?.availability?.some((a) => a.short) && (
         <div className="card" style={{ padding: 10, marginBottom: 12, background: '#fffbeb', border: '1px solid #f59e0b', fontSize: '0.86rem' }}>
           <strong>Stock check:</strong>{' '}
@@ -289,7 +270,6 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
       {loaded?.issue && <div style={{ marginBottom: 8, fontSize: '0.86rem' }}>Issue slip {loaded.issue.slip_no}{loaded.issue.acknowledged_at ? ' · acknowledged by production' : ' · waiting for production to acknowledge'}</div>}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {!readOnly && <button className="btn btn-secondary" disabled={busy} onClick={() => void suggest()}>Suggest</button>}
         {!readOnly && <button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>Save draft</button>}
         {(!loaded || ['draft', 'submitted', 'approved'].includes(loaded.status)) && <button className="btn btn-primary" disabled={busy} onClick={() => void quickStart()}>{!loaded || loaded.status === 'draft' ? 'Submit, approve and start batch' : loaded.status === 'submitted' ? 'Approve and start batch' : 'Issue and start batch'}</button>}
         {!readOnly && <button className="btn btn-secondary" disabled={busy} onClick={() => void save('submit')}>Submit only</button>}
