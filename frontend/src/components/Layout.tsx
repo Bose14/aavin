@@ -238,11 +238,11 @@ export default function Layout({ children }: { children: ReactNode }) {
     : userRole === 'unloading' ? unloadingNav
     : userRole === 'production' ? productionNav
     : unitNav;
-  const { me: superAdmin, dairies } = useSuperAdmin(userRole === 'admin');
+  const { me: superAdmin } = useSuperAdmin(userRole === 'admin');
   const viewed = userRole === 'admin' ? getViewedDairy() : null;
   // a super admin runs no dairy: its own menu is the overview and its log; a dairy's menus appear only while one is open
   const superNavs: NavItem[] = [
-    { to: '/admin/super', fallbackLabel: 'Super Admin' },
+    { to: '/admin/super', fallbackLabel: 'Dairy Union' },
     { to: '/admin/super/users', fallbackLabel: 'Logins' },
     { to: '/admin/super/bmcs', fallbackLabel: 'BMCs' },
     { to: '/admin/super/audit', fallbackLabel: 'Audit Log' },
@@ -252,11 +252,6 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (atHome && !location.pathname.startsWith('/admin/super')) navigate('/admin/super', { replace: true });
   }, [atHome, location.pathname, navigate]);
-  const chooseDairy = (id: string) => {
-    const dairy = dairies.find((d) => String(d.id) === id);
-    if (dairy) openDairy({ id, name: dairy.name });
-    else openDairy(null, '/admin/super');
-  };
   // screens the dairy may not use: reports off in Unit Setup, and modules the super admin switched off
   const moduleOff = (to: string) => !superAdmin && isScreenOff(to, profile?.unit_features);
   const nav = fullNav.flatMap((item) => {
@@ -324,16 +319,6 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        {superAdmin && (
-          <label className="rf-field sidebar-dairy">
-            Dairy
-            <select className="rf-input" value={viewed?.id ?? ''} onChange={(e) => chooseDairy(e.target.value)}>
-              <option value="">All dairies</option>
-              {dairies.map((d) => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
-            </select>
-          </label>
-        )}
-
         <nav className="sidebar-nav">
           {nav.map(item => {
             const label = item.labelKey ? t(item.labelKey) : item.fallbackLabel;
@@ -391,7 +376,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <div className="user-pill">
             <span className="user-name">{profile?.full_name ?? 'User'}</span>
             <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.2rem' }}>
-              <span className={`role-badge ${profile?.role}`}>{superAdmin ? 'super admin' : profile?.role}</span>
+              <span className={`role-badge ${profile?.role}`}>{superAdmin ? 'dairy union' : profile?.role}</span>
               {profile?.sub_role && (
                 <span className="status-pill indigo" style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem' }}>
                   {profile.sub_role}
@@ -419,7 +404,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {viewed && (
           <div className="alert view-banner" role="status">
             <span>Viewing <strong>{viewed.name}</strong> — view only, except user logins.</span>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>All dairies</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>Dairy Union</button>
           </div>
         )}
         <div className="main-content-body"><Fragment key={refreshCount}>
