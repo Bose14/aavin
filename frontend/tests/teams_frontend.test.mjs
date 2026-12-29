@@ -363,7 +363,8 @@ test('popups and pages fit phone screens: scrollable popups, dvh heights, bounde
 
 test('Product Ledgers is one register for every product, with Excel, PDF, entries and cancel instead of delete', () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
-  assert.ok(read('pages/production/ProductionLedger.tsx').includes('<ProductRegisterView entry />'));
+  assert.ok(read('pages/production/ProductionLedger.tsx').includes('<ProductRegisterView />'));
+  assert.ok(!read('pages/production/MfgDailyLedger.tsx').includes('ProductRegisterView'), 'the register is not repeated on the Ledger page');
   const view = read('components/ProductRegisterView.tsx');
   assert.ok(view.includes('Download Excel') && view.includes('Download PDF') && view.includes('Gain / loss') && view.includes('Closing'));
   const entries = read('components/LedgerEntries.tsx');
