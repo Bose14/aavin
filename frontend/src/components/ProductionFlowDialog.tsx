@@ -19,6 +19,8 @@ export interface ProductionFlowDialogProps {
   batchId?: number | null;
   /** The step to show first; by default the furthest step that exists. */
   startStep?: Step;
+  /** The status of the chart being opened, when the list already knows it: lets a chart that is in production find its batch and open on the batch step. */
+  chartStatusHint?: string | null;
   onClose: () => void;
   /** Something was saved: the page behind should reload its list. */
   onChanged: () => void;
@@ -29,10 +31,10 @@ export interface ProductionFlowDialogProps {
  * approval, issue to production) and the production batch (actuals, lab test, posting to stock). It works for any product
  * that has a preparation template; nothing here is specific to one product.
  */
-export default function ProductionFlowDialog({ request: initialRequest, chartId: initialChart, batchId: initialBatch, startStep, onClose, onChanged }: ProductionFlowDialogProps) {
+export default function ProductionFlowDialog({ request: initialRequest, chartId: initialChart, batchId: initialBatch, startStep, chartStatusHint, onClose, onChanged }: ProductionFlowDialogProps) {
   const request = initialRequest ?? null;
   const [chartId, setChartId] = useState<number | 'new' | null>(initialChart ?? initialRequest?.chart_id ?? (initialBatch == null ? 'new' : null));
-  const [chartStatus, setChartStatus] = useState<string | null>(null);
+  const [chartStatus, setChartStatus] = useState<string | null>(chartStatusHint ?? null);
   const [batchId, setBatchId] = useState<number | null>(initialBatch ?? initialRequest?.batch_id ?? null);
   const [step, setStep] = useState<Step>(() => startStep ?? (initialBatch ?? initialRequest?.batch_id ? 'batch' : 'chart'));
 
@@ -71,6 +73,12 @@ export default function ProductionFlowDialog({ request: initialRequest, chartId:
             </button>
           ))}
         </div>
+        {step === 'chart' && batchId != null && chartStatus === 'in_production' && (
+          <div className="card form-bar" style={{ marginBottom: 12 }}>
+            <span>This chart is in production, so it is read-only. Enter the actual quantities, lab test and add to stock in step 2.</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setStep('batch')}>Go to step 2</button>
+          </div>
+        )}
         {step === 'chart' && (
           <PrepChartEditor
             embedded
@@ -84,6 +92,7 @@ export default function ProductionFlowDialog({ request: initialRequest, chartId:
         )}
 
         {step === 'batch' && batchId != null && <ProductionBatch embedded batchId={batchId} onSaved={onChanged} />}
+        {step === 'batch' && batchId == null && <p style={{ margin: 0 }}>Opening the production batch...</p>}
       </div>
     </div>
   );

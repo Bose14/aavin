@@ -600,3 +600,11 @@ test('production flow: after the one-click start, "1. Preparation chart" opens t
   assert.match(editor, /onBatchStarted\(r\.id, cid\)/);
   assert.match(editor, /onBatchStarted\(r\.id, loaded\.id\)/);
 });
+
+test('production chain: a job in production opens on step 2 (actuals, lab test, add to stock) and step 1 points to it', () => {
+  const chain = fs.readFileSync(new URL('../src/pages/production/ProductionChain.tsx', import.meta.url), 'utf8');
+  const dialog = fs.readFileSync(new URL('../src/components/ProductionFlowDialog.tsx', import.meta.url), 'utf8');
+  assert.match(chain, /startStep=\{[^}]*'in_production'[^}]*'batch'/);
+  assert.match(chain, /chartStatusHint=/);
+  assert.match(dialog, /Go to step 2/);
+});
