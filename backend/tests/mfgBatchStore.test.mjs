@@ -15,6 +15,7 @@ const db = {
     { dairy_unit_id: '6', id: '162', code: 'DELITE', name: 'Delite Milk', unit: 'L', kind: 'milk_variant', sort_order: 2 },
     { dairy_unit_id: '6', id: '218', code: 'CRATE', name: 'Crates', unit: 'Nos', kind: 'consumable', sort_order: 9 },
     { dairy_unit_id: '6', id: '165', code: 'SKIM_MILK', name: 'Skim Milk', unit: 'L', kind: 'ingredient', sort_order: 3 },
+    { dairy_unit_id: '6', id: '174', code: 'WATER', name: 'Water', unit: 'L', kind: 'ingredient', sort_order: 5 },
     { dairy_unit_id: '6', id: '173', code: 'SMP', name: 'SMP', unit: 'Kg', kind: 'ingredient', sort_order: 4 },
   ],
   mfg_settings: [{ dairy_unit_id: '6', deviation_tolerance_kg: '0.5', cmpdd_loss_norm_pct: '0.5', allow_negative_stock: false }],
@@ -70,6 +71,13 @@ test('stock entries keep quantity, fat and SNF; selling more than is there is re
   assert.ok(row.qty_kg > 200052 && Math.abs(row.kg_fat - (row.qty_kg * 4.1046) / 100) < 1e-6);
   await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 173, movement_type: 'PHYSICAL_ADJUSTMENT', entry_date: '2026-12-07', qty: 5, uom: 'kg', fat_pct: 1, snf_pct: 96, direction: 'out' }), /Not enough/);
   await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'SALE', entry_date: '2026-12-07', qty: 1, fat_pct: 4, snf_pct: 8 }), /Opening, Receipt or Adjustment/);
+});
+
+test('Water has no stock: using it is not refused, its balance goes negative (the litres used)', async () => {
+  await store.addStockEntry('6', '1', 'Bose', { product_id: 174, movement_type: 'PHYSICAL_ADJUSTMENT', entry_date: '2026-12-07', qty: 300, uom: 'L', fat_pct: 0, snf_pct: 0, direction: 'out' });
+  const w = db.mfg_stock_ledger.filter((r) => Number(r.product_id) === 174);
+  assert.equal(w.length, 1);
+  assert.ok(w[0].qty_kg < 0, 'the water used is a negative row');
 });
 
 test('counted items (crates) are entered in Nos: no kg, litres, fat or SNF', async () => {
