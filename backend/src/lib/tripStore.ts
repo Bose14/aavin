@@ -745,6 +745,7 @@ export function shapeTrip(trip: Record<string, any>, loadings: LoadingRow[], sta
     dispatch_snf_pct: dispatchSnf,
     compartments,
     cells,
+    weighment_slip_no: num(trip.weighment_slip_no),
     gross_weight_kg: num(trip.gross_weight_kg),
     tare_weight_kg: num(trip.tare_weight_kg),
     net_weight_kg: num(trip.net_weight_kg),

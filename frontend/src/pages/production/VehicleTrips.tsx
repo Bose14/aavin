@@ -7,6 +7,7 @@ import type { BadgeTone } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
+import { WeighmentSlipButton } from '../../components/WeighmentSlipButton';
 import { printVehicleGatePass } from '../../lib/vehicleGatePass';
 import VehicleStepDialog from '../../components/VehicleStepDialog';
 import type { StepMode, Trip } from '../../components/VehicleStepDialog';
@@ -67,7 +68,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     }
     if (view !== 'entry' && view !== 'weighment' && view !== 'out' && nx && nx.step === 'production' && canGateSteps) btns.push(<button key="p" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'production', trip: t })}>{t.direction === 'dispatch' ? 'Load' : 'Receive'}</button>);
     if ((t.stage === 'at_gate' || t.stage === 'first_weighed') && canGateSteps && (view === 'records' || view === 'entry')) btns.push(<button key="c" className="btn btn-secondary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/cancel`, msg: 'Could not cancel.', title: 'Cancel trip', text: `Cancel the trip of ${t.vehicle_no}?`, label: 'Yes, cancel trip', danger: true })}>Cancel</button>);
-    return <div style={{ display: 'flex', gap: 6 }}>{btns}</div>;
+    return <div style={{ display: 'flex', gap: 6 }}>{btns}<WeighmentSlipButton kind="vehicle" id={t.id} weighed={t.tare_kg != null || t.gross_kg != null} slipNo={t.weighment_slip_no} /></div>;
   };
 
   const columns: DataColumn<Trip>[] = [

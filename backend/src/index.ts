@@ -19,6 +19,7 @@ import portalSyncRouter from './routes/portalSync';
 import cronRouter from './routes/cron';
 import transfersRouter from './routes/transfers';
 import vehicleTripsRouter from './routes/vehicleTrips';
+import weighmentSlipsRouter from './routes/weighmentSlips';
 import scaleSettingsRouter from './routes/scaleSettings';
 import { agentAdminRouter, agentRouter } from './routes/plantAgent';
 import { analyzerQualityRouter } from './routes/analyzerQuality';
@@ -144,6 +145,7 @@ app.use('/portal-sync', authMiddleware, requireFeature('bmc_portal'), portalSync
 app.use('/cron', rateLimit({ max: 20 }), cronRouter);
 app.use('/transfers', authMiddleware, requireFeature('cc_transfers'), transfersRouter);
 app.use('/vehicle-trips', authMiddleware, requireFeature('vehicle_trips'), vehicleTripsRouter);
+app.use('/weighment-slips', weighmentSlipsRouter);   // tankers and marketing vehicles
 app.use('/scale-settings', authMiddleware, requireFeature('rs232_scale'), scaleSettingsRouter);
 app.use('/agent', agentRouter);          // the plant agent program, with its own key
 app.use('/plant-agent', authMiddleware, requireFeature('plant_agent'), agentAdminRouter); // admin: agents and received files
