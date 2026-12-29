@@ -58,3 +58,8 @@ test('separation: the fat check follows the CREAM ACT sheet (milk by fat 16,316 
   assert.equal(c.norm_fat_loss_kg, 1.622);
   assert.equal(c.check_milk_with_loss_l, 16354);
 });
+
+test('separation: the cream SNF is the formula (100 - fat) / 11 and is returned for display', () => {
+  const c = m.sepCalc({ milk_l: 16400, milk_fat_pct: 3.87, milk_snf_pct: 7.98, cream: [{ litres: 1815, fat_pct: 36, snf_pct: null }] }, S);
+  assert.equal(Math.round(c.cream_snf_pct[0] * 100) / 100, 5.82);
+});
