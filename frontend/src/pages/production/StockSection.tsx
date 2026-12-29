@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { ddmmyyyy, getLocalTodayIso, triggerBlobDownload, formatNumber as n } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner } from '../../components/UiPrimitives';
@@ -17,8 +17,7 @@ interface Data { bulk: MilkLine[]; sachet: SachetLine[]; conversion: MilkLine[];
 const TITLES: Record<string, [string, string]> = {
   bulk: ['Bulk Milk Sale', 'Milk sent out in bulk: tankers marked Sales (or with no mode), vehicle loads and despatch entries.'],
   sachet: ['Sachet Sale', 'Pouches loaded for sale, day by day.'],
-  conversion: ['Conversion', 'Milk and cream sent out for conversion.'],
-  receipt: ['Conversion Receipt', 'Products received back from conversion. Saving adds them to stock.'],
+  receipt: ['Conversion Receipt', 'Products received back from conversion (saving adds them to stock), and the milk and cream sent out for it.'],
 };
 
 function num<T>(key: string, header: string, rows: T[], get: (r: T) => number, dp = 2, total = true): DataColumn<T> {
@@ -90,7 +89,6 @@ function Section({ part }: { part: string }) {
         <Field label="To"><input type="date" className="field-input" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
       </FormBar>
       {part === 'bulk' && <MilkTable rows={data?.bulk ?? []} loading={loading} />}
-      {part === 'conversion' && <MilkTable rows={data?.conversion ?? []} loading={loading} />}
       {part === 'sachet' && (
         <DataTable rows={sachet} getRowKey={(r) => `${r.date}-${r.product}`} loading={loading} dense paginate={false} showTotalsRow emptyMessage="No pouches sold in this period."
           columns={[
@@ -101,6 +99,7 @@ function Section({ part }: { part: string }) {
       )}
       {part === 'receipt' && (
         <>
+          <div className="card form-bar"><span>Product not in the list? Add it on the <Link to="/production/products">Products</Link> page.</span></div>
           <FormBar onSubmit={save}>
             <Field label="Date">{input('entry_date', 'date')}</Field>
             <Field label="Product">
@@ -126,6 +125,8 @@ function Section({ part }: { part: string }) {
               { key: 'note', header: 'From / remarks', render: (r: ReceiptLine) => r.note },
               { key: 'action', header: 'Action', render: (r: ReceiptLine) => (r.cancelled ? 'Cancelled' : <button type="button" className="btn" onClick={() => setCancel(r)}>Cancel</button>) },
             ]} />
+          <h3>Sent for conversion</h3>
+          <MilkTable rows={data?.conversion ?? []} loading={loading} />
         </>
       )}
       <ConfirmDialog open={!!cancel} title="Cancel receipt" message={`Cancel the receipt of ${cancel?.product ?? ''}? The stock is taken back out.`} confirmLabel="Cancel receipt" cancelLabel="Keep" danger
@@ -136,5 +137,7 @@ function Section({ part }: { part: string }) {
 
 export default function StockSection() {
   const { part = '' } = useParams();
+  // Conversion is now on the Conversion Receipt page; an old link to any removed part still lands somewhere useful
+  if (part === 'conversion') return <Navigate to="/production/stock-statement/receipt" replace />;
   return TITLES[part] ? <Section key={part} part={part} /> : <Navigate to="/production/stock-statement/bulk" replace />;
 }

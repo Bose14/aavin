@@ -32,7 +32,18 @@ export async function getStockSections(unit: string, from: string, to: string) {
       litres: t.sent_qty, fat_pct: t.sent_fat_pct ?? 0, snf_pct: t.sent_snf_pct ?? 0, mode: t.mode_of_milk, status: t.status, from: 'BMC' as const,
     })),
   ];
-  return { from, to, ...stockSections(moves.data ?? [], sent, products), products: products.filter((p) => p.kind !== 'consumable') };
+  return { from, to, ...stockSections(moves.data ?? [], sent, products), products: await receivable(unit) };
+}
+
+/** Not received back from conversion: water, and the "Marketing" lines that only label a statement. */
+const NOT_RECEIVED = /^WATER$|_MKG$/;
+
+/** Every product a conversion can give back, including those only named on statements so far (butter, butter milk...). */
+async function receivable(unit: string) {
+  const { data, error } = await supabase.from('production_products').select('id, code, name, unit, kind').eq('dairy_unit_id', unit).eq('is_active', true).order('sort_order');
+  if (error) throw new Error(error.message);
+  return (data ?? []).filter((p) => p.kind !== 'consumable' && !NOT_RECEIVED.test(String(p.code)))
+    .map((p) => ({ id: Number(p.id), name: String(p.name), unit: String(p.unit), kind: (p.kind ?? null) as string | null }));
 }
 
 /** SMP, butter or any product received back for milk or cream sent for conversion: an ordinary stock receipt, marked as such. */
@@ -41,7 +52,20 @@ export async function addConversionReceipt(unit: string, userId: string, userNam
   if (!from) throw new MfgError('Enter who it was received from.');
   if (String(body.entry_date ?? '') > todayIst()) throw new MfgError('The date is in the future.');
   const note = [from, String(body.remarks ?? '').trim()].filter(Boolean).join(' - ');
-  return addStockEntry(unit, userId, userName, { ...body, movement_type: 'RECEIPT', note }, 'conversion_receipt');
+  const product = (await receivable(unit)).find((p) => p.id === Number(body.product_id));
+  if (!product) throw new MfgError('Choose the product.');
+  // a product so far only named on statements starts being kept in stock with its first receipt
+  const setKind = async (kind: string | null) => {
+    const { error } = await supabase.from('production_products').update({ kind }).eq('dairy_unit_id', unit).eq('id', product.id);
+    if (error) throw new Error(error.message);
+  };
+  if (!product.kind) await setKind('ingredient');
+  try {
+    return await addStockEntry(unit, userId, userName, { ...body, movement_type: 'RECEIPT', note }, 'conversion_receipt');
+  } catch (err) {
+    if (!product.kind) await setKind(null); // nothing was posted: leave the product as it was
+    throw err;
+  }
 }
 
 /** A wrong receipt is reversed by a second row on the same date; both stay in the ledger. */
