@@ -1,6 +1,6 @@
 # Curd sachet flow (Namakkal Union sheet "Curd Sachet Report FY 2026-27")
 
-Status: **flow agreed, not built yet.** No history is loaded; the flow is tested with new entries first and old data is loaded only when the user gives it.
+Status: **the sachet production entry is built** (page *Curd Sachets*, `/production/curd-sachets`); sales / disposal split and the report are still to build. No history is loaded; the flow is tested with new entries first and old data is loaded only when the user gives it.
 
 ## What the sheet does (checked against the file, v4)
 Daily sheets per month and a yearly summary that links each month's total row. One row per day:
@@ -28,13 +28,19 @@ Daily sheets per month and a yearly summary that links each month's total row. O
 - Dispatch / vehicle loading for sales; day close; unit norms (`lib/normDefs.ts`).
 - The old Packing page is removed ("to be built again from the start"); `mfg_packing_runs` is kept.
 
-## To build (nothing below exists yet)
-1. **Products**: Curd Sachet 100 g / 120 g / 500 g (Nos, packed) and Film 100 g / 500 g / 120 g (consumable, kg) in the product list.
-2. **Pack templates by weight**: today a template is in ml; a sachet is in grams, so litres = grams ÷ 1000 ÷ SG.
-3. **Norms**: curd milk fat 1.5, SNF 11.5, process loss 2 %.
-4. **Sachet production entry** (per size): sachets made, actual film kg, and the day's milk issued. Posts milk out, sachets in, film used to the stock ledger; shows back-calculated milk, difference, yield %, film standard and loss %.
-5. **Sales and disposal** as separate entries per size (the sheet shows them together).
-6. **Report**: daily / monthly / yearly in the sheet's layout, read from the ledger (no typing again).
+## How it is built
+- **Page** *Curd Sachets* (Production and Preparation menu): a list of entries and a dialog. One entry = one day: the curd milk issued (litres) and, for each size, the sachets made and the film used (KG).
+- **Calculated on the screen** (`lib/curdSachet.ts`): sachet weight (0.1 / 0.12 / 0.5 kg each), milk worked back = sachet kg / (1 - loss) / SG, difference = issued - worked back, yield %, film standard = sachets x grams / 1000 and film loss % = (used - standard) / used.
+- **Norms** (Unit Setup, group *Curd sachets*): curd milk fat 1.5 and SNF 11.5 (SG 1.0434), process loss 2 %, film grams per sachet 1.16 / 1.226 / 2.38.
+- **Products**: on first use the six products are added (Curd Sachet 100 / 120 / 500 g: packed, Nos; Curd Film 100 / 120 / 500 g: consumable, Kg), on for the unit and off for the others. Sachet Curd Milk must already be a product.
+- **Storage**: no new table. An entry is a row of `mfg_process_charts` with no template (`input.kind = 'sachet'`); the separation list shows only rows with a template. It is saved open and confirmed through `mfg_post_doc` (document type `process`, so the day close lock applies).
+- **Posting**: Sachet Curd Milk leaves as `PACKING_MILK_OUT` (litres, with the stock's own kg, fat and SNF per litre), each size comes in as `PACKING_OUTPUT` (Nos, its weight and its share of the fat / SNF by weight), the film of each size leaves as `CONSUMABLE_USED`. The Stock page and Daily Consumables show them with no change.
+- **Opening, film receipt, sales / disposal** are typed on the Stock page as for any product.
+
+## Still to build
+1. Sales and disposal as separate entry types per size (the sheet shows them together).
+2. The daily / monthly / yearly report in the sheet's layout, read from the ledger.
+3. Gram-based pack templates for the vehicle loading, if sachets are loaded on vehicles.
 
 ## Things the sheet shows that the new flow must not copy
 - "Actual" milk and "actual" film were not measured in Jul–Nov (milk equals the back-calculation, film is exactly standard × 1.02). The new entry takes measured values.

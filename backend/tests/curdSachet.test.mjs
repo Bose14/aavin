@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+process.env.SUPABASE_URL ??= 'https://example.supabase.co';
+process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
+const req = createRequire(import.meta.url);
+const { sachetCalc, sachetRows, sachetSg } = req('../dist/lib/curdSachet.js');
+const { NORMS, DEFAULT_NORMS } = req('../dist/lib/normDefs.js');
+
+const N = { fat_pct: 1.5, snf_pct: 11.5, loss_pct: 2, film_g: { 100: 1.16, 120: 1.226, 500: 2.38 } };
+const near = (a, b, d = 0.01) => assert.ok(Math.abs(a - b) <= d, `${a} vs ${b}`);
+
+test('SG of curd milk with fat 1.5 and SNF 11.5 is 1.0434', () => { near(sachetSg(1.5, 11.5), 1.04336, 0.00001); });
+
+test('1 Dec sheet: 7,600 x 100 g + 4,416 x 500 g, milk issued 2,900 L', () => {
+  const r = sachetCalc(2900, [{ size_g: 100, nos: 7600, film_kg: 8.99 }, { size_g: 500, nos: 4416, film_kg: 10.72 }], N);
+  assert.deepEqual(r.errors, []);
+  near(r.total_kg, 2968, 0.001); assert.equal(r.total_nos, 12016);
+  near(r.back_kg, 3028.571, 0.01); near(r.back_l, 2902.7, 0.05); near(r.diff_l, -2.7, 0.05); near(r.yield_pct, -0.09, 0.01);
+  near(r.lines[0].film_std_kg, 8.816, 0.001); near(r.lines[0].film_loss_pct, 1.94, 0.01);
+  near(r.lines[1].film_std_kg, 10.51, 0.01); near(r.lines[1].film_loss_pct, 1.96, 0.01);
+});
+
+test('June sheet: 1,280 x 120 g needs 1.57 kg of film at 1.226 g', () => {
+  const r = sachetCalc(100, [{ size_g: 120, nos: 1280, film_kg: 1.6 }], N);
+  near(r.lines[0].film_std_kg, 1.569, 0.001); near(r.lines[0].kg, 153.6, 0.001);
+});
+
+test('the film is below the standard: a negative loss is shown, not hidden', () => {
+  const r = sachetCalc(100, [{ size_g: 100, nos: 102144, film_kg: 108.85 }], N);
+  assert.ok(r.lines[0].film_loss_pct < 0);
+});
+
+test('checks: nothing made, no milk, negative figures, a size twice', () => {
+  assert.ok(sachetCalc(100, [], N).errors.includes('Enter the sachets made.'));
+  assert.ok(sachetCalc(0, [{ size_g: 100, nos: 10, film_kg: 0 }], N).errors.includes('Enter the curd milk issued.'));
+  assert.ok(sachetCalc(100, [{ size_g: 100, nos: -1, film_kg: 0 }], N).errors.length > 0);
+  assert.ok(sachetCalc(100, [{ size_g: 100, nos: 5, film_kg: 0 }, { size_g: 100, nos: 5, film_kg: 0 }], N).errors.some((e) => e.includes('twice')));
+  assert.ok(sachetCalc(100, [{ size_g: 250, nos: 5, film_kg: 0 }], N).errors.length > 0);
+});
+
+test('ledger rows: milk out at the stock average, sachets in with their share, film used per size', () => {
+  const r = sachetCalc(1000, [{ size_g: 100, nos: 4000, film_kg: 4.7 }, { size_g: 500, nos: 1200, film_kg: 3 }], N);
+  const ids = { milk: 1, sachet: { 100: 11, 120: 12, 500: 13 }, film: { 100: 21, 120: 22, 500: 23 } };
+  const milk = { qty_kg: 20860, qty_l: 20000, qty_nos: 0, kg_fat: 300, kg_snf: 2300 };
+  const rows = sachetRows('PS-00001', ids, r, milk);
+  const by = (p, t) => rows.find((x) => x.product_id === p && x.movement_type === t);
+  const out = by(1, 'PACKING_MILK_OUT');
+  near(out.qty_l, -1000, 0.001); near(out.qty_kg, -1043, 0.01); near(out.kg_fat, -15, 0.001); near(out.kg_snf, -115, 0.001);
+  assert.equal(by(11, 'PACKING_OUTPUT').qty_nos, 4000); near(by(11, 'PACKING_OUTPUT').qty_kg, 400, 0.001);
+  assert.equal(by(13, 'PACKING_OUTPUT').qty_nos, 1200);
+  // the sachets carry all the fat and SNF of the milk issued, split by weight
+  near(by(11, 'PACKING_OUTPUT').kg_fat + by(13, 'PACKING_OUTPUT').kg_fat, 15, 0.002);
+  near(by(21, 'CONSUMABLE_USED').qty_kg, -4.7, 0.001); near(by(23, 'CONSUMABLE_USED').qty_kg, -3, 0.001);
+  assert.equal(by(22, 'CONSUMABLE_USED'), undefined);
+  assert.throws(() => sachetRows('PS-2', ids, r, { ...milk, qty_l: 0 }), /no stock of Sachet Curd Milk/);
+});
+
+test('the curd norms are listed with the standard values of the sheet', () => {
+  assert.equal(DEFAULT_NORMS.curd_fat_pct, 1.5); assert.equal(DEFAULT_NORMS.curd_snf_pct, 11.5); assert.equal(DEFAULT_NORMS.curd_process_loss_pct, 2);
+  assert.equal(DEFAULT_NORMS.curd_film_g_120, 1.226);
+  assert.ok(NORMS.filter((n) => n.group === 'Curd sachets').length === 6);
+});
