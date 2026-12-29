@@ -31,7 +31,7 @@ export interface PrepChartEditorProps {
   requestIdParam?: number | null;
   onClose?: () => void;
   onSaved?: () => void;
-  onBatchStarted?: (batchId: number) => void;
+  onBatchStarted?: (batchId: number, chartId: number) => void;
   /** Rendered inside another dialog (the production flow): no overlay of its own and no close buttons. */
   embedded?: boolean;
   /** Told whenever the chart being edited is created or changes status. */
@@ -157,7 +157,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
     setBusy(true);
     try {
       const r = (await api.post<{ id: number }>(`/mfg/charts/${loaded.id}/start`)).data;
-      if (onBatchStarted) onBatchStarted(r.id);
+      if (onBatchStarted) onBatchStarted(r.id, loaded.id);
       else navigate(`/production/batches/${r.id}`);
     } catch (err) { setError(getApiErrorMessage(err, 'Could not start the batch.')); } finally { setBusy(false); }
   };
@@ -179,7 +179,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
       stage = 'start';
       const r = (await api.post<{ id: number }>(`/mfg/charts/${cid}/start`)).data;
       onSaved?.();
-      if (onBatchStarted) onBatchStarted(r.id); else navigate(`/production/batches/${r.id}`);
+      if (onBatchStarted) onBatchStarted(r.id, cid); else navigate(`/production/batches/${r.id}`);
     } catch (err) {
       setError(getApiErrorMessage(err, `Could not ${stage} the chart.`));
       if (loaded?.id || stage !== 'draft') { try { const id = loaded?.id; if (id) setLoaded((await api.get<Loaded>(`/mfg/charts/${id}`)).data); } catch { /* the buttons below still work */ } }

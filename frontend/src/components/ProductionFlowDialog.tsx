@@ -78,7 +78,8 @@ export default function ProductionFlowDialog({ request: initialRequest, chartId:
             requestIdParam={request?.id ?? null}
             onSaved={onChanged}
             onChartChange={onChartChange}
-            onBatchStarted={(bid) => { setBatchId(bid); setStep('batch'); onChanged(); }}
+            // the chart saved by the one-click start is not known to this dialog yet: remember it, so "1. Preparation chart" opens it again (not a blank new chart)
+            onBatchStarted={(bid, cid) => { setBatchId(bid); setChartId(cid); setChartStatus('in_production'); setStep('batch'); onChanged(); }}
           />
         )}
 

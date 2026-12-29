@@ -592,3 +592,11 @@ test('Unit Setup norms: built from the server list, saved per dairy; the vehicle
   const dlg = rd('../src/components/VehicleStepDialog.tsx');
   assert.doesNotMatch(dlg, /13\.872|12 L a tray/);
 });
+
+test('production flow: after the one-click start, "1. Preparation chart" opens the saved chart, not a blank new one', () => {
+  const dialog = fs.readFileSync(new URL('../src/components/ProductionFlowDialog.tsx', import.meta.url), 'utf8');
+  const editor = fs.readFileSync(new URL('../src/pages/production/PrepChartEditor.tsx', import.meta.url), 'utf8');
+  assert.match(dialog, /onBatchStarted=\{\(bid, cid\) => \{[^}]*setChartId\(cid\)/);
+  assert.match(editor, /onBatchStarted\(r\.id, cid\)/);
+  assert.match(editor, /onBatchStarted\(r\.id, loaded\.id\)/);
+});
