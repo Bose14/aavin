@@ -18,7 +18,7 @@ const MILK_CODE = 'SACHET_CURD';
 const sachetSpec = (g: number) => ({ code: `CURD_SACHET_${g}`, name: `Curd Sachet ${g} g`, kind: 'finished', unit: 'Nos' });
 const filmSpec = (g: number) => ({ code: `CURD_FILM_${g}`, name: `Curd Film ${g} g`, kind: 'consumable', unit: 'Kg' });
 
-export const normsOf = (n: Norms): SachetNorms => ({ fat_pct: n.curd_fat_pct, snf_pct: n.curd_snf_pct, loss_pct: n.curd_process_loss_pct, film_g: { 100: n.curd_film_g_100, 120: n.curd_film_g_120, 500: n.curd_film_g_500 } });
+export const normsOf = (n: Norms): SachetNorms => ({ sg: n.curd_sg, loss_pct: n.curd_process_loss_pct, film_g: { 100: n.curd_film_g_100, 120: n.curd_film_g_120, 500: n.curd_film_g_500 } });
 
 async function productIds(unit: string): Promise<Map<string, { id: number; name: string }>> {
   const { data, error } = await supabase.from('production_products').select('id, code, name').eq('dairy_unit_id', unit);

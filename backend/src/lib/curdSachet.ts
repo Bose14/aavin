@@ -9,7 +9,7 @@ import type { Row, StockAvg } from './mfgPack';
 export const SACHET_SIZES = [100, 120, 500] as const;
 export const MAX_SACHETS = 10_000_000;
 
-export interface SachetNorms { fat_pct: number; snf_pct: number; loss_pct: number; film_g: Record<number, number> }
+export interface SachetNorms { sg: number; loss_pct: number; film_g: Record<number, number> }
 export interface SachetLineIn { size_g: number; nos: number; film_kg: number }
 export interface SachetLine extends SachetLineIn { kg: number; film_std_kg: number; film_diff_kg: number; film_loss_pct: number | null }
 export interface SachetResult {
@@ -17,12 +17,9 @@ export interface SachetResult {
   film_kg: number; film_std_kg: number; film_loss_pct: number | null; errors: string[];
 }
 
-/** Specific gravity of milk from its fat and SNF (the formula of the batch SG in the product dialog). */
-export const sachetSg = (fat: number, snf: number) => 1 + (snf - 0.2 * fat - 0.36) / 250;
-
 export function sachetCalc(issuedL: number, input: SachetLineIn[], norms: SachetNorms): SachetResult {
   const errors: string[] = [];
-  const sg = sachetSg(norms.fat_pct, norms.snf_pct);
+  const sg = norms.sg > 0 ? norms.sg : 1.043;
   const seen = new Set<number>();
   const lines: SachetLine[] = [];
   for (const i of input) {
@@ -33,8 +30,9 @@ export function sachetCalc(issuedL: number, input: SachetLineIn[], norms: Sachet
     if (nos < 0 || nos > MAX_SACHETS || film < 0) { errors.push(`Check the ${i.size_g} g figures: they cannot be negative.`); continue; }
     if (nos === 0 && film === 0) continue;
     const kg = r3((nos * i.size_g) / 1000);
-    const std = r3((nos * (norms.film_g[i.size_g] ?? 0)) / 1000);
-    lines.push({ size_g: i.size_g, nos, film_kg: r3(film), kg, film_std_kg: std, film_diff_kg: r3(film - std), film_loss_pct: film > 0 ? r2(((film - std) / film) * 100) : null });
+    const rawStd = (nos * (norms.film_g[i.size_g] ?? 0)) / 1000;
+    const std = r3(rawStd);
+    lines.push({ size_g: i.size_g, nos, film_kg: r3(film), kg, film_std_kg: std, film_diff_kg: r3(film - rawStd), film_loss_pct: film > 0 ? r2(((film - rawStd) / film) * 100) : null });
   }
   if (!lines.some((l) => l.nos > 0)) errors.push('Enter the sachets made.');
   if (!(issuedL > 0)) errors.push('Enter the curd milk issued.');

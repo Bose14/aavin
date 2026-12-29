@@ -5,19 +5,17 @@ import { createRequire } from 'node:module';
 process.env.SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
 const req = createRequire(import.meta.url);
-const { sachetCalc, sachetRows, sachetSg } = req('../dist/lib/curdSachet.js');
+const { sachetCalc, sachetRows } = req('../dist/lib/curdSachet.js');
 const { NORMS, DEFAULT_NORMS } = req('../dist/lib/normDefs.js');
 
-const N = { fat_pct: 1.5, snf_pct: 11.5, loss_pct: 2, film_g: { 100: 1.16, 120: 1.226, 500: 2.38 } };
+const N = { sg: 1.043, loss_pct: 2, film_g: { 100: 1.16, 120: 1.226, 500: 2.38 } };
 const near = (a, b, d = 0.01) => assert.ok(Math.abs(a - b) <= d, `${a} vs ${b}`);
 
-test('SG of curd milk with fat 1.5 and SNF 11.5 is 1.0434', () => { near(sachetSg(1.5, 11.5), 1.04336, 0.00001); });
-
-test('1 Dec sheet: 7,600 x 100 g + 4,416 x 500 g, milk issued 2,900 L', () => {
+test('1 Dec sheet (SG 1.043): 7,600 x 100 g + 4,416 x 500 g, milk issued 2,900 L', () => {
   const r = sachetCalc(2900, [{ size_g: 100, nos: 7600, film_kg: 8.99 }, { size_g: 500, nos: 4416, film_kg: 10.72 }], N);
   assert.deepEqual(r.errors, []);
   near(r.total_kg, 2968, 0.001); assert.equal(r.total_nos, 12016);
-  near(r.back_kg, 3028.571, 0.01); near(r.back_l, 2902.7, 0.05); near(r.diff_l, -2.7, 0.05); near(r.yield_pct, -0.09, 0.01);
+  near(r.back_kg, 3028.571, 0.01); near(r.back_l, 2903.71, 0.01); near(r.diff_l, -3.71, 0.01); near(r.yield_pct, -0.13, 0.01);
   near(r.lines[0].film_std_kg, 8.816, 0.001); near(r.lines[0].film_loss_pct, 1.94, 0.01);
   near(r.lines[1].film_std_kg, 10.51, 0.01); near(r.lines[1].film_loss_pct, 1.96, 0.01);
 });
@@ -58,7 +56,16 @@ test('ledger rows: milk out at the stock average, sachets in with their share, f
 });
 
 test('the curd norms are listed with the standard values of the sheet', () => {
-  assert.equal(DEFAULT_NORMS.curd_fat_pct, 1.5); assert.equal(DEFAULT_NORMS.curd_snf_pct, 11.5); assert.equal(DEFAULT_NORMS.curd_process_loss_pct, 2);
+  assert.equal(DEFAULT_NORMS.curd_sg, 1.043); assert.equal(DEFAULT_NORMS.curd_process_loss_pct, 2);
   assert.equal(DEFAULT_NORMS.curd_film_g_120, 1.226);
-  assert.ok(NORMS.filter((n) => n.group === 'Curd sachets').length === 6);
+  assert.ok(NORMS.filter((n) => n.group === 'Curd sachets').length === 5);
+});
+
+test('1 Aug sheet row, figure for figure: 5,360 x 120 g + 3,072 x 500 g, milk issued 2,130 L', () => {
+  const r = sachetCalc(2130, [{ size_g: 120, nos: 5360, film_kg: 6.7 }, { size_g: 500, nos: 3072, film_kg: 7.45 }], N);
+  assert.deepEqual(r.errors, []);
+  near(r.total_kg, 2179.2, 0.001); near(r.back_kg, 2223.67, 0.005); near(r.back_l, 2132.0, 0.005); near(r.diff_l, -2.0, 0.005); near(r.yield_pct, -0.09, 0.005);
+  near(r.lines[0].film_std_kg, 6.57, 0.005); near(r.lines[0].film_loss_pct, 1.92, 0.005);
+  near(r.lines[1].film_std_kg, 7.31, 0.005); near(r.lines[1].film_loss_pct, 1.86, 0.005);
+  near(r.film_std_kg, 13.88, 0.005); near(r.film_loss_pct, 1.89, 0.005);
 });

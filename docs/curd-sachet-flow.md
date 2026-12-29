@@ -15,7 +15,7 @@ Daily sheets per month and a yearly summary that links each month's total row. O
    (100 g sachet 1.16 g, 120 g 1.226 g, 500 g 2.38 g). Loss % = (actual − standard) ÷ actual.
 
 ## Decisions
-- **SG of curd milk** = 1 + (SNF − 0.2 × fat − 0.36) ÷ 250 with curd milk fat 1.5 and SNF 11.5 = **1.0434** (the sheet's 1.043). Set as unit norms (fat, SNF), not typed per entry.
+- **SG of curd milk** = **1.043**, as the sheet has it (a unit norm, `curd_sg`). The batch formula 1 + (SNF − 0.2 × fat − 0.36) ÷ 250 with fat 1.5 and SNF 11.5 gives 1.0434; the sheet's value is kept so the figures agree with it.
 - **Process loss allowed** 2 % – a unit norm.
 - Sizes: **100 g, 120 g and 500 g** stay in the list. 120 g is not made now, but old data may be fed.
 - **Film is three products** (100 g, 120 g, 500 g film), each with its own opening, receipt, usage and closing.
@@ -31,7 +31,7 @@ Daily sheets per month and a yearly summary that links each month's total row. O
 ## How it is built
 - **Page** *Curd Sachets* (Production and Preparation menu): a list of entries and a dialog. One entry = one day: the curd milk issued (litres) and, for each size, the sachets made and the film used (KG).
 - **Calculated on the screen** (`lib/curdSachet.ts`): sachet weight (0.1 / 0.12 / 0.5 kg each), milk worked back = sachet kg / (1 - loss) / SG, difference = issued - worked back, yield %, film standard = sachets x grams / 1000 and film loss % = (used - standard) / used.
-- **Norms** (Unit Setup, group *Curd sachets*): curd milk fat 1.5 and SNF 11.5 (SG 1.0434), process loss 2 %, film grams per sachet 1.16 / 1.226 / 2.38.
+- **Norms** (Unit Setup, group *Curd sachets*): SG 1.043, process loss 2 %, film grams per sachet 1.16 / 1.226 / 2.38.
 - **Products**: on first use the six products are added (Curd Sachet 100 / 120 / 500 g: packed, Nos; Curd Film 100 / 120 / 500 g: consumable, Kg), on for the unit and off for the others. Sachet Curd Milk must already be a product.
 - **Storage**: no new table. An entry is a row of `mfg_process_charts` with no template (`input.kind = 'sachet'`); the separation list shows only rows with a template. It is saved open and confirmed through `mfg_post_doc` (document type `process`, so the day close lock applies).
 - **Posting**: Sachet Curd Milk leaves as `PACKING_MILK_OUT` (litres, with the stock's own kg, fat and SNF per litre), each size comes in as `PACKING_OUTPUT` (Nos, its weight and its share of the fat / SNF by weight), the film of each size leaves as `CONSUMABLE_USED`. The Stock page and Daily Consumables show them with no change.

@@ -86,7 +86,7 @@ test('an entry is saved open, listed apart from the separation charts, and confi
   await assert.rejects(store.saveSachetRun('6', '1', 'Bose', null, { ...body, entry_date: '' }), /Choose the date/);
   await assert.rejects(store.saveSachetRun('6', '1', 'Bose', null, { ...body, milk_l: 0 }), /milk issued/);
   const saved = await store.saveSachetRun('6', '1', 'Bose', null, body);
-  assert.ok(Math.abs(saved.result.back_l - 2902.7) < 0.1);
+  assert.ok(Math.abs(saved.result.back_l - 2903.71) < 0.01);
   const row = db.mfg_process_charts.find((c) => c.id === saved.id);
   assert.equal(row.template_id, null); assert.equal(row.input.kind, 'sachet'); row.status = 'open';
   // no curd milk in stock yet: the posting is refused with a clear message
