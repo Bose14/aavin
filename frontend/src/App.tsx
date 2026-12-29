@@ -38,7 +38,6 @@ import AdminDmrReport from './pages/admin/AdminDmrReport';
 import AdminQqReport from './pages/admin/AdminQqReport';
 import AdminTransfers from './pages/admin/AdminTransfers';
 import AdminBmcDirect from './pages/admin/AdminBmcDirect';
-import ProductionLedger from './pages/production/ProductionLedger';
 import BmcAbstractReport from './pages/unit/BmcAbstractReport';
 import BmcDetailReport from './pages/unit/BmcDetailReport';
 import ProductionReceiptRegister from './pages/production/ProductionReceiptRegister';
@@ -50,8 +49,8 @@ import MfgDailyLedger from './pages/production/MfgDailyLedger';
 import MfgDayClose from './pages/production/MfgDayClose';
 import AuditReports from './pages/production/AuditReports';
 import DailyRegister from './pages/production/DailyRegister';
+import ProductionLedger from './pages/production/ProductionLedger';
 import StockSection from './pages/production/StockSection';
-import ProductSection from './pages/production/ProductSection';
 import StgReport from './pages/production/StgReport';
 import TsReport from './pages/production/TsReport';
 import { PrepReport, SepActReport } from './pages/production/DaySheets';
@@ -107,7 +106,7 @@ export default function App() {
 
             {/* Production unit (also open to admin) */}
             <Route path="/production" element={<Navigate to="/production/receipt-register" replace />} />
-            <Route path="/production/ledger" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionLedger /></Layout></ProtectedRoute>} />
+            <Route path="/production/ledger" element={<ProtectedRoute role="production"><Layout><ProductionLedger /></Layout></ProtectedRoute>} />
             {/* Production team only (not admin) */}
             <Route path="/production/receipt-register" element={<ProtectedRoute role="production"><Layout><ProductionReceiptRegister /></Layout></ProtectedRoute>} />
             <Route path="/production/requests" element={<Navigate to="/production/chain" replace />} />
@@ -119,7 +118,7 @@ export default function App() {
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/registers/:kind" element={<ProtectedRoute role="production"><Layout><DailyRegister /></Layout></ProtectedRoute>} />
             <Route path="/production/stock-statement/:part" element={<ProtectedRoute role="production"><Layout><StockSection /></Layout></ProtectedRoute>} />
-            <Route path="/production/product-statement/:section" element={<ProtectedRoute role="production"><Layout><ProductSection /></Layout></ProtectedRoute>} />
+            <Route path="/production/product-statement/:section" element={<Navigate to="/production/ledger" replace />} />
             <Route path="/production/audit" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/audit"><AuditReports /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/stmt" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stmt"><StmtReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/stg" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/stg"><StgReport /></ReportGate></Layout></ProtectedRoute>} />

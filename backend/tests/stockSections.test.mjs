@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stockSections, PRODUCT_SECTIONS } from '../dist/lib/stockSections.js';
+import { stockSections } from '../dist/lib/stockSections.js';
 
 const products = [
   { id: 3, code: 'CREAM', name: 'Cream', unit: 'L', kind: 'ingredient' },
@@ -18,11 +18,4 @@ test('only conversion and its receipts are reported, each once', () => {
   ], [{ ...sent, mode: 'Sales' }, { ...sent, mode: 'Conversion' }, { ...sent, mode: 'Own Dairy Use' }, { ...sent, mode: 'Sales', status: 'rejected' }], products);
   assert.equal(s.conversion.length, 2);
   assert.deepEqual(s.receipts.map((r) => [r.qty, r.cancelled]), [[500, false], [5, true]]);
-});
-
-test('product sections pick their own products', () => {
-  const p = (name, kind = 'finished', code = 'X') => ({ id: 1, code, name, unit: 'Kg', kind });
-  assert.ok(PRODUCT_SECTIONS.butter(p('Butter')) && !PRODUCT_SECTIONS.butter(p('Butter Milk')));
-  assert.ok(PRODUCT_SECTIONS.cup_curd(p('Toned Milk (Cup Curd)', 'milk_variant', 'TONED_MILK')) && !PRODUCT_SECTIONS.curd(p('Toned Milk (Cup Curd)')));
-  assert.ok(PRODUCT_SECTIONS.curd_packing(p('Cup Boards', 'consumable')));
 });

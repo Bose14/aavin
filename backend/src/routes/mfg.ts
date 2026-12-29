@@ -12,7 +12,7 @@ import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
 import { buildBlockWorkbook } from '../lib/dayBlocks';
 import { getPrepReport, getSepAct } from '../lib/dayBlocksStore';
-import { getRegister, getStatement } from '../lib/productRegisterStore';
+import { addLedgerEntry, cancelLedgerEntry, getRegister, getStatement } from '../lib/productRegisterStore';
 import { buildRegisterSheets, buildStatementWorkbook } from '../lib/productRegister';
 import { getAudit } from '../lib/auditStore';
 import { buildAuditWorkbook } from '../lib/auditReports';
@@ -205,7 +205,7 @@ router.post('/day-close/:date/confirm', async (req, res) => { try { const w = wh
 // ---- typed stock entry types ----
 router.get('/stock-entry-types', (_req, res) => { res.json(Object.entries(STOCK_ENTRY_TYPES).map(([code, t]) => ({ code, ...t }))); });
 // ---- product register and period statement (read the stock ledger only) ----
-const registerFor = (req: import('express').Request) => getRegister(who(req).unit, Number(req.query.product_id ?? 0), String(req.query.from ?? ''), String(req.query.to ?? ''), String(req.query.section ?? ''));
+const registerFor = (req: import('express').Request) => getRegister(who(req).unit, Number(req.query.product_id ?? 0), String(req.query.from ?? ''), String(req.query.to ?? ''), req.query.all === '1');
 const statementFor = (req: import('express').Request) => getStatement(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''));
 const sendXlsx = (res: import('express').Response, name: string, buf: Buffer) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -219,6 +219,8 @@ router.get('/product-register/xlsx', async (req, res) => {
     sendXlsx(res, `Register_${r.product.code}_${r.from}_${r.to}`, await buildRegisterSheets(r.product.name, r, r.from, r.to));
   } catch (err) { fail(res, req, err); }
 });
+router.post('/product-register/entries', async (req, res) => { try { const w = who(req); res.status(201).json(await addLedgerEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/product-register/entries/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelLedgerEntry(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.get('/period-statement', async (req, res) => { try { res.json(await statementFor(req)); } catch (err) { fail(res, req, err); } });
 router.get('/period-statement/xlsx', async (req, res) => {
   try {

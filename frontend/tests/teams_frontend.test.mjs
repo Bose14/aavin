@@ -287,7 +287,7 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
     '../src/pages/admin/AdminMilkAck.tsx',
     '../src/components/SheetReportPage.tsx',
     '../src/pages/admin/AdminBmcReceipts.tsx',
-    '../src/pages/production/ProductionLedger.tsx',
+    '../src/components/ProductRegisterView.tsx',
   ]) {
     const src = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
     assert.ok(src.includes('Download PDF') || src.includes("t('exportPdf')"), `${rel} must include a PDF download button`);
@@ -361,21 +361,14 @@ test('popups and pages fit phone screens: scrollable popups, dvh heights, bounde
   assert.ok(css.includes('input[type="date"]'), 'date and time inputs are bounded');
 });
 
-test('Production ledger: summary cards and a standard table of entered days only', () => {
-  const src = fs.readFileSync(new URL('../src/pages/production/ProductionLedger.tsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('<DataTable<Day>'), 'uses the shared table');
-  assert.ok(src.includes('Received today') && src.includes('Closing balance') && src.includes('Received this month'), 'summary cards');
-  assert.ok(src.includes('d.date <= today'), 'no rows for dates that have not happened');
-  assert.ok(src.includes('+ Add entry'), 'entries are added from a form');
-});
-
-test('Production ledger: entries are lines with a party, a reason for edits and cancel instead of delete', () => {
-  const src = fs.readFileSync(new URL('../src/pages/production/ProductionLedger.tsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('/production/ledger/${productId}/lines'), 'lines are posted');
-  assert.ok(src.includes('/production/lines/${form.id}') && src.includes('Reason for this change (required)'), 'edits need a reason');
-  assert.ok(src.includes('/void') && src.includes('Cancel entry'), 'entries are cancelled, not deleted');
-  assert.ok(src.includes('+ New party') && src.includes('/production/parties'), 'parties can be added in the form');
-  assert.ok(src.includes('Change history'), 'change history is visible');
+test('Product Ledgers is one register for every product, with Excel, PDF, entries and cancel instead of delete', () => {
+  const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  assert.ok(read('pages/production/ProductionLedger.tsx').includes('<ProductRegisterView entry />'));
+  const view = read('components/ProductRegisterView.tsx');
+  assert.ok(view.includes('Download Excel') && view.includes('Download PDF') && view.includes('Gain / loss') && view.includes('Closing'));
+  const entries = read('components/LedgerEntries.tsx');
+  assert.ok(entries.includes('/mfg/product-register/entries') && entries.includes('Sold to / received from'));
+  assert.ok(entries.includes('/cancel') && entries.includes('Cancel entry'), 'entries are cancelled, not deleted');
 });
 
 test('BMC Receipts reads the portal figures in the shared table, with no sync or portal columns of its own', () => {

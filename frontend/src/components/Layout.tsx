@@ -176,13 +176,6 @@ const productionNav: NavItem[] = [
     labelKey: 'navRegProducts',
     fallbackLabel: '6. Products Stock Statement',
     children: [
-      { to: '/production/product-statement/curd', labelKey: 'navSecCurd', fallbackLabel: 'Curd Production and Sale' },
-      { to: '/production/product-statement/cup_curd', labelKey: 'navSecCupCurd', fallbackLabel: 'Cup Curd Production and Sale' },
-      { to: '/production/product-statement/curd_packing', labelKey: 'navSecCurdPack', fallbackLabel: 'Curd Packing Material' },
-      { to: '/production/product-statement/khoa', labelKey: 'navSecKhoa', fallbackLabel: 'Khoa Production and Sale' },
-      { to: '/production/product-statement/khoa_packing', labelKey: 'navSecKhoaPack', fallbackLabel: 'Khoa Packing Material' },
-      { to: '/production/product-statement/butter', labelKey: 'navSecButter', fallbackLabel: 'Butter Production and Sale' },
-      { to: '/production/product-statement/butter_packing', labelKey: 'navSecButterPack', fallbackLabel: 'Butter Packing Material' },
       { to: '/production/ledger', labelKey: 'navProductLedgers', fallbackLabel: 'Product Ledgers' },
       { to: '/production/products', labelKey: 'navProducts', fallbackLabel: 'Products' },
     ],

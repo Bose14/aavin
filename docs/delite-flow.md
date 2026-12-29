@@ -87,7 +87,7 @@ The Total Solids Summary and Solid Balance reports were removed (TS Report is th
 Consumables used and curd crate account with the vehicle penalty (typed amount). One page and one table (`mfg_register_entries`); fields are defined in `backend/src/lib/registers.ts`. They are records only and never move stock. A wrong line is cancelled, not edited.
 
 ## Stock statement and product statement sections
-`/production/stock-statement/:part` (conversion receipt, with what was sent for conversion) and `/production/product-statement/:section` (curd, cup curd, khoa, butter and their packing material) are views of what is already recorded. Conversion Receipt is the one entry: a stock `RECEIPT` with `doc_type = conversion_receipt`, cancelled by a reversing row. It offers every active product except water, consumables and the Marketing lines; a statement-only product becomes a stock product on its first receipt. Products are matched to a section by name (`PRODUCT_SECTIONS`).
+`/production/stock-statement/:part` (conversion receipt, with what was sent for conversion)  are views of what is already recorded. Conversion Receipt is the one entry: a stock `RECEIPT` with `doc_type = conversion_receipt`, cancelled by a reversing row. It offers every active product except water, consumables and the Marketing lines; a statement-only product becomes a stock product on its first receipt. Products are matched to a section by name (`PRODUCT_SECTIONS`).
 
 ## DMR loss reports and dates
 The BMC DMR loss statement, its Excel and the DMR sheet file each tanker under its **dispatch date** (the same basis as Milk ACK and BMC Loss) and include direct-dispatch tankers.
@@ -101,3 +101,7 @@ The BMC DMR loss statement follows the dairy's own sheet (`backend/src/lib/bmcDm
 
 ## BMC Profit & Loss
 BMCs → BMC Profit & Loss (`backend/src/lib/bmcProfitLoss.ts`) compares each BMC's invoice qty, fat and SNF with the acknowledgement for a custom period (dispatch date, direct dispatch included, CCs left out). Only acknowledged invoices are compared; the result is PROFIT or LOSS on kg fat + kg SNF (acknowledged − invoice), without tanker norms.
+
+## Product Ledgers
+
+`/production/ledger` is one ledger for every active product (opening, receipts, disposals, gain / loss, closing; Excel and PDF), read from `mfg_stock_ledger`. Entries typed there are stock rows (`doc_type` `product_ledger`), cancelled by a reversing row. A statement-only product becomes a stock product on its first entry. The old quantity-only ledger tables and their API are no longer used by any screen.
