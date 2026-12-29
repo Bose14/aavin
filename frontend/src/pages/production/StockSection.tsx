@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { ddmmyyyy, getLocalTodayIso, triggerBlobDownload, formatNumber as n } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner } from '../../components/UiPrimitives';
@@ -99,7 +99,6 @@ function Section({ part }: { part: string }) {
       )}
       {part === 'receipt' && (
         <>
-          <div className="card form-bar"><span>Product not in the list? Add it on the <Link to="/production/products">Products</Link> page.</span></div>
           <FormBar onSubmit={save}>
             <Field label="Date">{input('entry_date', 'date')}</Field>
             <Field label="Product">
