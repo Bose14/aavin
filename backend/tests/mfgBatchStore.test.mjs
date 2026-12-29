@@ -176,3 +176,14 @@ test('a litre product is checked and shown in Lit, a KG product in KG', async ()
   assert.match(msg, /1,000 Lit available, 2,000 Lit needed/);
   assert.equal(await req('../dist/lib/stockMessage.js').inProductUnit('6', 'Not enough SMP in stock (50.0 KG available)', []), 'Not enough SMP in stock (50.0 KG available)');
 });
+
+test('opening a saved chart gives numeric ids (the database sends bigint ids as text), so its product and lines show', async () => {
+  db.prep_charts.push({ id: '77', dairy_unit_id: '6', status: 'in_production', version: 3, product_id: '162', template_id: '8', request_id: null });
+  db.prep_chart_lines.push({ id: '501', chart_id: '77', product_id: '161', sort_order: 1 });
+  const c = await base.getChart('6', 77);
+  assert.equal(c.id, 77);
+  assert.equal(c.product_id, 162);
+  assert.equal(c.template_id, 8);
+  assert.equal(c.lines[0].product_id, 161);
+  assert.equal(typeof c.lines[0].id, 'number');
+});

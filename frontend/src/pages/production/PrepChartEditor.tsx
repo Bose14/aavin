@@ -82,8 +82,8 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
         setTemplates(t);
         if (!isNew) {
           const c = (await api.get<Loaded>(`/mfg/charts/${id}`)).data;
-          setLoaded(c); setProductId(c.product_id); setDate(c.chart_date); setLitres(String(c.batch_litres)); setSg(String(c.batch_sg));
-          setTFat(String(c.target_fat_pct)); setTSnf(String(c.target_snf_pct)); setRemarks(c.remarks ?? ''); setRequestId(c.request_id);
+          setLoaded(c); setProductId(Number(c.product_id)); setDate(c.chart_date); setLitres(String(c.batch_litres)); setSg(String(c.batch_sg));
+          setTFat(String(c.target_fat_pct)); setTSnf(String(c.target_snf_pct)); setRemarks(c.remarks ?? ''); setRequestId(c.request_id != null ? Number(c.request_id) : null);
           setTyped(Object.fromEntries(c.lines.map((l) => [l.product_id, { qty: l.qty_entered != null ? String(l.qty_entered) : '', fat: String(l.fat_pct), snf: String(l.snf_pct) }])));
         } else if (t[0]) {
           let pid = t[0].product_id; let qty = '';
