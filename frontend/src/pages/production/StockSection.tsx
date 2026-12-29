@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { ddmmyyyy, getLocalTodayIso, triggerBlobDownload, formatNumber as n } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner } from '../../components/UiPrimitives';
@@ -8,7 +8,6 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { PeriodStatementView } from '../../components/PeriodStatementView';
 
 interface MilkLine { date: string; from: string; destination: string; product: string; vehicle: string; dc_number: string; qty: number; unit: string; fat_pct: number; snf_pct: number; kg_fat: number; kg_snf: number }
 interface SachetLine { date: string; product: string; nos: number; litres: number }
@@ -20,7 +19,6 @@ const TITLES: Record<string, [string, string]> = {
   sachet: ['Sachet Sale', 'Pouches loaded for sale, day by day.'],
   conversion: ['Conversion', 'Milk and cream sent out for conversion.'],
   receipt: ['Conversion Receipt', 'Products received back from conversion. Saving adds them to stock.'],
-  all: ['Combined Statement', 'Opening, receipts, disposals and closing of every product.'],
 };
 
 function num<T>(key: string, header: string, rows: T[], get: (r: T) => number, dp = 2, total = true): DataColumn<T> {
@@ -56,7 +54,6 @@ function Section({ part }: { part: string }) {
   const [form, setForm] = useState(blank);
 
   const load = useCallback(async () => {
-    if (part === 'all') return;
     try { setError(''); setData((await api.get<Data>('/mfg/stock-sections', { params: { from, to } })).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the statement.')); }
   }, [part, from, to]);
   useEffect(() => { void load(); }, [load]);
@@ -75,7 +72,7 @@ function Section({ part }: { part: string }) {
   };
   const input = (k: keyof typeof blank, type = 'text') => <input type={type} className="field-input" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />;
 
-  const [title, subtitle] = TITLES[part] ?? TITLES.all;
+  const [title, subtitle] = TITLES[part];
   const loading = !data && !error;
   const sachet = data?.sachet ?? [];
   const receipts = data?.receipts ?? [];
@@ -84,16 +81,14 @@ function Section({ part }: { part: string }) {
   return (
     <Page>
       <PageHeader title={title} subtitle={subtitle}>
-        {part !== 'all' && <button type="button" className="btn btn-primary" disabled={!data} onClick={() => void download()}>Download Excel</button>}
+        <button type="button" className="btn btn-primary" disabled={!data} onClick={() => void download()}>Download Excel</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
       {notice && <div className="card form-bar" role="status">{notice}</div>}
-      {part === 'all' ? <PeriodStatementView /> : (
-        <FormBar onSubmit={(e) => e.preventDefault()}>
-          <Field label="From"><input type="date" className="field-input" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
-          <Field label="To"><input type="date" className="field-input" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
-        </FormBar>
-      )}
+      <FormBar onSubmit={(e) => e.preventDefault()}>
+        <Field label="From"><input type="date" className="field-input" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
+        <Field label="To"><input type="date" className="field-input" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
+      </FormBar>
       {part === 'bulk' && <MilkTable rows={data?.bulk ?? []} loading={loading} />}
       {part === 'conversion' && <MilkTable rows={data?.conversion ?? []} loading={loading} />}
       {part === 'sachet' && (
@@ -141,5 +136,5 @@ function Section({ part }: { part: string }) {
 
 export default function StockSection() {
   const { part = '' } = useParams();
-  return <Section key={part} part={part} />;
+  return TITLES[part] ? <Section key={part} part={part} /> : <Navigate to="/production/stock-statement/bulk" replace />;
 }
