@@ -1,3 +1,4 @@
+import { WeighmentSlipButton } from '../../components/WeighmentSlipButton';
 import { useEffect, useState, useMemo } from 'react';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -155,6 +156,7 @@ export default function PlantRecords() {
                         </td>
                         <td style={{ padding: '0.75rem 1rem' }}>
                           <strong style={{ color: '#0f172a' }}>{t.tanker_number}</strong>
+                          <WeighmentSlipButton kind="tanker" id={t.id} weighed={!!(t.gross_weight_kg || t.tare_weight_kg)} slipNo={t.weighment_slip_no} />
                           <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
                             {t.bmcs?.name || 'Unit'} {t.bmcs?.bmc_code ? `(${t.bmcs.bmc_code})` : ''}
                           </div>

@@ -1,4 +1,5 @@
 import { gatePassHtml } from './gatePassPrint';
+import { printHtml } from './printHtml';
 import { formatDateDDMMYYYY } from './format';
 import aavinLogo from '../assets/aavin-logo.png';
 import gatePassWatermark from '../assets/gatepass-watermark.jpg';
@@ -29,17 +30,5 @@ export function printVehicleGatePass(trip: PassTrip): void {
     received_by: 'Driver',
     security_officer: 'Security Staff',
   };
-  document.getElementById('gate-pass-print-frame')?.remove();
-  const iframe = document.createElement('iframe');
-  iframe.id = 'gate-pass-print-frame';
-  iframe.setAttribute('style', 'position:fixed;visibility:hidden;height:0;width:0;left:-9999px;border:none;');
-  document.body.appendChild(iframe);
-  const doc = iframe.contentDocument || iframe.contentWindow?.document;
-  if (!doc) return;
-  doc.open();
-  doc.write(gatePassHtml(passData, DEPTS, aavinLogo, gatePassWatermark));
-  doc.close();
-  setTimeout(() => {
-    try { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); } catch { window.print(); } finally { setTimeout(() => iframe.remove(), 2000); }
-  }, 200);
+  printHtml(gatePassHtml(passData, DEPTS, aavinLogo, gatePassWatermark));
 }

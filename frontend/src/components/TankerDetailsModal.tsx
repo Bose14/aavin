@@ -1,3 +1,4 @@
+import { WeighmentSlipButton } from './WeighmentSlipButton';
 import TripDestination from './TripDestination';
 import { cellName } from '../lib/tankerCells';
 import { useEffect, useMemo, useState } from 'react';
@@ -361,7 +362,7 @@ export default function TankerDetailsModal({ tripId, onClose }: { tripId: string
         <>
           <div style={card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0, fontSize: 20 }}>Tanker {trip.tanker_number}</h2>
+              <h2 style={{ margin: 0, fontSize: 20 }}>Tanker {trip.tanker_number} <WeighmentSlipButton kind="tanker" id={trip.id} weighed={!!(trip.gross_weight_kg || trip.tare_weight_kg)} slipNo={trip.weighment_slip_no} /></h2>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 12px', borderRadius: 999, background: badge.bg, color: badge.fg }}>{badge.text}</span>
               </div>
