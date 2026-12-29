@@ -1,7 +1,7 @@
 import { supabase } from '../supabase';
 import { MfgError } from './mfgStore';
 import { listTrips } from './vehicleTripStore';
-import { fetchTrip } from './tripStore';
+import { fetchTrip, istTimestamp } from './tripStore';
 import { at } from './json';
 import type { Row } from './json';
 import { weighmentSlip, type Slip, type Weight } from './weighmentSlip';
@@ -31,8 +31,10 @@ async function tankerSlip(unit: string, id: number): Promise<Slip> {
   const t = found.row as Row;
   const stage = (k: string) => (at(t.stage_data, k) ?? {}) as Row;
   const g = stage('gross_weight'); const e = stage('tare_weight'); const entry = stage('vehicle_entered');
-  const gross = weight(t.gross_weight_kg, str(g.done_at), g.done_by_name);
-  const tare = weight(t.tare_weight_kg, str(e.done_at), e.done_by_name);
+  // The date and time typed on the weighment form; the time of saving when none was typed.
+  const when = (date: unknown, time: unknown, saved: unknown) => (str(date) && str(time) ? istTimestamp(String(date), String(time)) : str(saved));
+  const gross = weight(t.gross_weight_kg, when(g.gross_date, g.entry_time, g.done_at), g.done_by_name);
+  const tare = weight(t.tare_weight_kg, when(e.tare_date, e.tare_time, e.done_at), e.done_by_name);
   if (!gross && !tare) throw new MfgError(NO_WEIGHT);
   return weighmentSlip({
     slip_no: await takeNumber('tanker', id, unit), unit_name: await unitName(unit), type: 'MILK', material: 'MILK',

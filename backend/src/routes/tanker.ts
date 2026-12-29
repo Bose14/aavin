@@ -1501,6 +1501,8 @@ async function recordStageHandler(req: import('express').Request, res: import('e
     }
     stageData.tare_weight_kg = tareKg;
     stageData.tare_slip_no = payload.tare_slip_no || null;
+    if (payload.tare_date) stageData.tare_date = payload.tare_date;
+    if (payload.tare_time) stageData.tare_time = payload.tare_time;
     const netKg = grossKg > 0 ? +(grossKg - tareKg).toFixed(2) : null;
     stageData.net_weight_kg = netKg;
     updateTripFields.tare_weight_kg = tareKg;
