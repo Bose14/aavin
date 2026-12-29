@@ -313,21 +313,3 @@ export async function cancelTrip(unit: string, userId: string, userName: string,
   await audit(unit, 'vehicle_trip', id, 'cancel', stage, 'cancelled', userId, userName);
   return { id };
 }
-
-/** Packets made from the vehicle loading (Unit Setup: milk for packing from the loading): one line per product and day, with the milk they took. */
-export async function packetsMade(unit: string, from: string, to: string) {
-  if (!DATE_RE.test(from) || !DATE_RE.test(to)) throw new MfgError('Choose the dates.');
-  const { data, error } = await supabase.from('mfg_stock_ledger').select('entry_date, product_id, qty_nos, qty_l').eq('dairy_unit_id', unit).eq('movement_type', 'PACKING_OUTPUT').eq('doc_type', 'vehicle_trip').gte('entry_date', from).lte('entry_date', to).order('entry_date');
-  if (error) throw new Error(error.message);
-  const ids = [...new Set((data ?? []).map((r) => Number(r.product_id)))];
-  const { data: ps } = ids.length ? await supabase.from('production_products').select('id, name').in('id', ids) : { data: [] as Row[] };
-  const name = new Map((ps ?? []).map((p) => [Number(p.id), String(p.name)]));
-  const by = new Map<string, { entry_date: string; product: string; packets: number; litres: number }>();
-  for (const r of data ?? []) {
-    const k = `${r.entry_date}|${r.product_id}`;
-    const cur = by.get(k) ?? { entry_date: String(r.entry_date), product: name.get(Number(r.product_id)) ?? '', packets: 0, litres: 0 };
-    cur.packets += num(r.qty_nos); cur.litres = r3(cur.litres + num(r.qty_l));
-    by.set(k, cur);
-  }
-  return [...by.values()].sort((a, b) => (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : a.product.localeCompare(b.product)));
-}
