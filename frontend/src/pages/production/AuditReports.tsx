@@ -5,8 +5,8 @@ import { ErrorBanner } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { ProcessAuditView } from '../../components/ProcessAuditView';
-import type { ProcessAuditKind } from '../../components/ProcessAuditView';
+import { CapacityAuditView } from '../../components/CapacityAuditView';
+import type { CapacityAuditKind } from '../../components/CapacityAuditView';
 import { PeriodStatementView } from '../../components/PeriodStatementView';
 
 interface Milk { l: number; kg_fat: number; kg_snf: number }
@@ -24,8 +24,8 @@ interface Audit {
   despatch: { rows: DespatchRow[]; total: Despatch };
 }
 
-const VIEWS = [['receipts', 'Milk receipt abstract'], ['bmc_loss', 'BMC-wise receipt and loss'], ['separation', 'Milk to cream'], ['despatch', 'Despatch and acknowledgement'], ['statement', 'Receipt and disposal statement'], ['loss', 'Process loss'], ['capacity', 'Capacity use'], ['parties', 'Other union stock']] as const;
-const PROCESS_VIEWS: readonly string[] = ['loss', 'capacity', 'parties'];
+const VIEWS = [['receipts', 'Milk receipt abstract'], ['bmc_loss', 'BMC-wise receipt and loss'], ['separation', 'Milk to cream'], ['despatch', 'Despatch and acknowledgement'], ['statement', 'Receipt and disposal statement'], ['capacity', 'Capacity use'], ['parties', 'Other union stock']] as const;
+const CAPACITY_VIEWS: readonly string[] = ['capacity', 'parties'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 /** The financial year (April to March) today falls in, by the year it starts. */
@@ -127,7 +127,7 @@ export default function AuditReports() {
         <DataTable {...common} rows={data?.despatch.rows ?? []} columns={despatchColumns} getRowKey={(r) => `${r.month}-${r.destination}-${r.product}`}
           headerGroups={[{ label: '', span: 3 }, { label: 'Sent', span: 4 }, { label: 'Acknowledged', span: 4 }, { label: 'Difference (acknowledged loads)', span: 3 }, { label: '', span: 2 }]} />
       )}
-      {PROCESS_VIEWS.includes(view) && <ProcessAuditView year={year} kind={view as ProcessAuditKind} />}
+      {CAPACITY_VIEWS.includes(view) && <CapacityAuditView year={year} kind={view as CapacityAuditKind} />}
       {view === 'statement' && data && <PeriodStatementView period={{ from: data.from, to: data.to }} />}
     </Page>
   );

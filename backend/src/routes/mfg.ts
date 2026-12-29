@@ -19,8 +19,8 @@ import { getRegister, getStatement } from '../lib/productRegisterStore';
 import { buildRegisterSheets, buildStatementWorkbook } from '../lib/productRegister';
 import { getAudit } from '../lib/auditStore';
 import { buildAuditWorkbook } from '../lib/auditReports';
-import { addPartyEntry, cancelPartyEntry, cancelProcess, getProductProcess, partyStock, postProcess, processAudit, processScreen, saveProductProcess } from '../lib/processStore';
-import { buildProcessWorkbook } from '../lib/processEntry';
+import { addPartyEntry, cancelPartyEntry, capacityAudit, getCapacity, partyStock, saveCapacity } from '../lib/capacityPartyStore';
+import { buildCapacityWorkbook } from '../lib/capacityParty';
 import { financialYear } from '../lib/auditReports';
 import { addRegisterRows, cancelRegisterEntry, getRegisterPage, registerEntries } from '../lib/registerStore';
 import { buildRegisterWorkbook } from '../lib/registers';
@@ -87,14 +87,14 @@ router.post('/products', async (req, res) => { try { const w = who(req); res.sta
 router.put('/products/:id', async (req, res) => { try { const w = who(req); res.json(await updateProduct(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.get('/products/:id/template', async (req, res) => { try { res.json(await getProductTemplate(who(req).unit, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 router.put('/products/:id/template', async (req, res) => { try { const w = who(req); res.json(await saveProductTemplate(w.unit, w.id, w.name, Number(req.params.id), (req.body ?? {}) as TemplateBody)); } catch (err) { fail(res, req, err); } });
-// how a product is made (Process Entry) and its plant capacity, set on the product
-router.get('/products/:id/process', async (req, res) => {
-  try { res.json({ ...await getProductProcess(who(req).unit, Number(req.params.id)), can_edit: canConfigure(req.profile) }); } catch (err) { fail(res, req, err); }
+// plant capacity per day, set on the product
+router.get('/products/:id/capacity', async (req, res) => {
+  try { res.json({ ...await getCapacity(who(req).unit, Number(req.params.id)), can_edit: canConfigure(req.profile) }); } catch (err) { fail(res, req, err); }
 });
-router.put('/products/:id/process', async (req, res) => {
+router.put('/products/:id/capacity', async (req, res) => {
   try {
     if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
-    const w = who(req); res.json(await saveProductProcess(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {}));
+    const w = who(req); res.json(await saveCapacity(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {}));
   } catch (err) { fail(res, req, err); }
 });
 
@@ -231,10 +231,6 @@ router.get('/period-statement/xlsx', async (req, res) => {
 });
 
 // ---- year-end audit abstracts (financial year) ----
-// process entry: one form for churning, ghee, powder, khoa, paneer, ice cream and tin packing
-router.get('/process', async (req, res) => { try { res.json(await processScreen(who(req).unit)); } catch (err) { fail(res, req, err); } });
-router.post('/process', async (req, res) => { try { const w = who(req); res.status(201).json(await postProcess(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
-router.post('/process/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelProcess(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 // stock held for other unions: entered on the Stock page, a separate account
 router.get('/party-stock', async (req, res) => { try { res.json(await partyStock(who(req).unit, String(req.query.date ?? ''))); } catch (err) { fail(res, req, err); } });
 router.post('/party-stock', async (req, res) => { try { const w = who(req); res.status(201).json(await addPartyEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
@@ -262,13 +258,13 @@ router.get('/stock-sections/xlsx', async (req, res) => {
 });
 router.post('/stock-sections/conversion-receipt', async (req, res) => { try { const w = who(req); res.status(201).json(await addConversionReceipt(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/stock-sections/conversion-receipt/:id/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelConversionReceipt(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
-router.get('/audit/process', async (req, res) => {
-  try { const y = financialYear(Number(req.query.year), todayIst()); res.json(await processAudit(who(req).unit, y.from, y.to)); } catch (err) { fail(res, req, err); }
+router.get('/audit/capacity', async (req, res) => {
+  try { const y = financialYear(Number(req.query.year), todayIst()); res.json(await capacityAudit(who(req).unit, y.from, y.to)); } catch (err) { fail(res, req, err); }
 });
-router.get('/audit/process/xlsx', async (req, res) => {
+router.get('/audit/capacity/xlsx', async (req, res) => {
   try {
     const y = financialYear(Number(req.query.year), todayIst());
-    sendXlsx(res, `Process_register_${y.from}_${y.to}`, await buildProcessWorkbook(await processAudit(who(req).unit, y.from, y.to)));
+    sendXlsx(res, `Capacity_register_${y.from}_${y.to}`, await buildCapacityWorkbook(await capacityAudit(who(req).unit, y.from, y.to)));
   } catch (err) { fail(res, req, err); }
 });
 router.get('/audit', async (req, res) => { try { res.json(await getAudit(who(req).unit, Number(req.query.year))); } catch (err) { fail(res, req, err); } });
