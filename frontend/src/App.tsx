@@ -38,7 +38,6 @@ import AdminDmrReport from './pages/admin/AdminDmrReport';
 import AdminQqReport from './pages/admin/AdminQqReport';
 import AdminTransfers from './pages/admin/AdminTransfers';
 import AdminBmcDirect from './pages/admin/AdminBmcDirect';
-import ProductionStatement from './pages/production/ProductionStatement';
 import ProductionLedger from './pages/production/ProductionLedger';
 import BmcAbstractReport from './pages/unit/BmcAbstractReport';
 import BmcDetailReport from './pages/unit/BmcDetailReport';
@@ -107,8 +106,7 @@ export default function App() {
             />
 
             {/* Production unit (also open to admin) */}
-            <Route path="/production" element={<Navigate to="/production/statement" replace />} />
-            <Route path="/production/statement" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionStatement /></Layout></ProtectedRoute>} />
+            <Route path="/production" element={<Navigate to="/production/receipt-register" replace />} />
             <Route path="/production/ledger" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionLedger /></Layout></ProtectedRoute>} />
             {/* Production team only (not admin) */}
             <Route path="/production/receipt-register" element={<ProtectedRoute role="production"><Layout><ProductionReceiptRegister /></Layout></ProtectedRoute>} />
