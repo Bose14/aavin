@@ -6,7 +6,7 @@ import {
   saveChart, setRequestStatus, buildInputs, type ChartBody,
 } from '../lib/mfgStore';
 import { suggestMix, specificGravity } from '../lib/prepChart';
-import { getDaily, getClose, saveClose, confirmClose } from '../lib/mfgCloseStore';
+import { getDaily, getClose, saveClose, confirmClose, getTrend } from '../lib/mfgCloseStore';
 import { getStmt } from '../lib/stmtStore';
 import { buildStmtWorkbook } from '../lib/stmt';
 import { buildTs, buildTsWorkbook } from '../lib/tsReport';
@@ -194,6 +194,7 @@ router.post('/dispatches/:id/confirm', async (req, res) => { try { const w = who
 
 // ---- daily ledger and day close ----
 router.get('/daily-ledger', async (req, res) => { try { res.json(await getDaily(who(req).unit, String(req.query.date ?? ''))); } catch (err) { fail(res, req, err); } });
+router.get('/stock-trend', async (req, res) => { try { res.json(await getTrend(who(req).unit, String(req.query.date ?? ''))); } catch (err) { fail(res, req, err); } });
 router.get('/day-close/:date', async (req, res) => { try { res.json(await getClose(who(req).unit, req.params.date)); } catch (err) { fail(res, req, err); } });
 router.put('/day-close/:date', async (req, res) => { try { const w = who(req); res.json(await saveClose(w.unit, w.id, w.name, req.params.date, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/day-close/:date/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmClose(w.unit, w.id, w.name, req.params.date)); } catch (err) { fail(res, req, err); } });

@@ -6,6 +6,8 @@ The flow is the same for every product that has a preparation template (Delite i
 
 Order of work: Preparation Charts → (Stock check) → Issue to production → Production Batch (actuals, lab test, post) → Dispatch → Day Close → Delite Daily Ledger.
 
+**Stocks** (`/production/stocks`) is one page for one date: Dashboard, Current stock (opening, in, out, closing, ledger per product), Add opening / entry, and Close the day. The old `/production/stock` and `/production/day-close` addresses open it.
+
 Every stock movement carries quantity, total fat and total SNF. Fat % and SNF % are always calculated from those totals; they are never typed.
 
 ## Settings (table `mfg_settings`, one row per dairy unit)
@@ -80,7 +82,7 @@ The Total Solids Summary and Solid Balance reports were removed (TS Report is th
 
 ## Capacity use and other unions' stock
 - Plant capacity per day is set on the product (**Products**, admin or production); Audit Reports shows capacity use.
-- Stock of another union kept here is entered on the **Stock** page (Whose stock: Another union); Day Close shows its closing and Audit Reports its account (`mfg_party_entries`, separate from the plant stock). Entries on closed days are refused.
+- Stock of another union kept here is entered on the **Stocks** page (Add opening / entry → Whose stock: Another union); Close the day shows its closing and Audit Reports its account (`mfg_party_entries`, separate from the plant stock). Entries on closed days are refused.
 - The former Process Entry screen was removed; its tables (`mfg_process_types`, `mfg_conversions`) and the `mfg_post_conversion` function are unused and empty.
 
 ## Daily registers (`/production/registers/:kind`)

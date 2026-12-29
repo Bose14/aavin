@@ -51,3 +51,19 @@ export function adjustmentRow(productId: number, unit: string, diff: number, sto
     qty_l: u === 'l' ? r3(diff) : r3(stock.l * s), qty_nos: u === 'nos' ? r3(diff) : r3(stock.nos * s), note,
   };
 }
+
+export interface TrendDay { date: string; in_kg: number; out_kg: number; fat_kg: number; snf_kg: number }
+/** For each of the given dates (oldest first): the KG that came in and went out that day, and the fat and SNF held at the end of it. */
+export function stockTrend(rows: LedgerRaw[], dates: string[]): TrendDay[] {
+  return dates.map((date) => {
+    const t = { date, in_kg: 0, out_kg: 0, fat_kg: 0, snf_kg: 0 };
+    for (const r of rows) {
+      if (r.entry_date > date) continue;
+      t.fat_kg += Number(r.kg_fat); t.snf_kg += Number(r.kg_snf);
+      if (r.entry_date !== date) continue;
+      const kg = Number(r.qty_kg);
+      if (kg >= 0) t.in_kg += kg; else t.out_kg -= kg;
+    }
+    return { date, in_kg: r3(t.in_kg), out_kg: r3(t.out_kg), fat_kg: r3(t.fat_kg), snf_kg: r3(t.snf_kg) };
+  });
+}

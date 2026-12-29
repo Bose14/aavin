@@ -166,9 +166,8 @@ const productionNav: NavItem[] = [
     fallbackLabel: '5. Stock Statement',
     children: [
       { to: '/production/stock-statement/receipt', labelKey: 'navSecReceipt', fallbackLabel: 'Conversion Receipt' },
-      { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },
+      { to: '/production/stocks', labelKey: 'navMfgStock', fallbackLabel: 'Stocks' },
       { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Ledger' },
-      { to: '/production/day-close', labelKey: 'navDayClose', fallbackLabel: 'Day Close' },
     ],
   },
   {

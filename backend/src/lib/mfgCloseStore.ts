@@ -1,7 +1,7 @@
 import { postingError } from './stockMessage';
 import { supabase } from '../supabase';
 import { MfgError, audit } from './mfgStore';
-import { adjustmentRow, countedQty, dailyLedger, type LedgerRaw, type Qty } from './mfgClose';
+import { adjustmentRow, countedQty, dailyLedger, stockTrend, type LedgerRaw, type Qty } from './mfgClose';
 import { DATE_RE, num } from './common';
 import { syncWholeMilkStock } from './mfgAckStock';
 import type { Row } from './json';
@@ -38,6 +38,16 @@ export async function getDaily(unit: string, date: string) {
   const rows = dailyLedger(await ledgerUpTo(unit, date), date, prods.map((p) => p.id));
   const { data: close } = await supabase.from('mfg_day_close').select('status').eq('dairy_unit_id', unit).eq('close_date', date).maybeSingle();
   return { date, closed: close?.status === 'confirmed', products: prods.map((p) => ({ ...p, ...rows.find((r) => r.product_id === p.id)! })) };
+}
+
+/** The last 14 days up to `date`, for the stock dashboard. */
+export async function getTrend(unit: string, date: string) {
+  if (!DATE_RE.test(date)) throw new MfgError('Choose the date.');
+  const day = Date.parse(`${date}T00:00:00Z`);
+  const dates = Array.from({ length: 14 }, (_, i) => new Date(day - (13 - i) * 86_400_000).toISOString().slice(0, 10));
+  // milk and products only: water has no stock, and film and boards are not milk
+  const milk = new Set((await trackedProducts(unit)).filter((x) => x.kind !== 'consumable' && x.code !== 'WATER').map((x) => x.id));
+  return stockTrend((await ledgerUpTo(unit, date)).filter((r) => milk.has(Number(r.product_id))), dates);
 }
 
 /** Day-close sheet: the system's closing figure for each product, with any physical count already entered. */
