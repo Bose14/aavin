@@ -19,7 +19,7 @@ export function loadedKg(items: TripItem[], trayKg: number): number | null {
   if (items.length === 0 || !items.every((i) => i.trays != null || i.uom === 'kg')) return null;
   return r3(trayWeightKg(items.reduce((a, i) => a + (i.trays ?? 0), 0), trayKg) + items.filter((i) => i.trays == null).reduce((a, i) => a + i.qty, 0));
 }
-const tripCtx = (t: Row) => ({ direction: String(t.direction) as Direction, gatePassNo: (t.gate_pass_no as string) ?? null });
+const tripCtx = (t: Row) => ({ gatePassNo: (t.gate_pass_no as string) ?? null });
 const shape = (t: Row, items: TripItem[], norms: Norms) => ({
   id: Number(t.id), trip_no: String(t.trip_no), direction: String(t.direction), entry_date: String(t.entry_date), vehicle_no: String(t.vehicle_no), driver: (t.driver as string) ?? null,
   driver_phone: (t.driver_phone as string) ?? null, party: (t.party as string) ?? null, purpose: (t.purpose as string) ?? null, stage: String(t.stage),
@@ -282,24 +282,28 @@ export async function completeProduction(unit: string, userId: string, userName:
 export async function vehicleOut(unit: string, userId: string, userName: string, id: number) {
   const t = await own(unit, id);
   need(t, 'out');
-  if (String(t.direction) === 'dispatch' && !t.gate_pass_no) throw new MfgError('Issue the gate pass before the vehicle goes out.');
+  if (!t.gate_pass_no) throw new MfgError('Issue the gate pass before the vehicle goes out.');
   const { error } = await supabase.from('mfg_vehicle_trips').update({ stage: 'out', out_at: new Date().toISOString() }).eq('dairy_unit_id', unit).eq('id', id).eq('stage', 'second_weighed');
   if (error) throw new Error(error.message);
   await audit(unit, 'vehicle_trip', id, 'out', 'second_weighed', 'out', userId, userName);
   return { id };
 }
 
-/** Gate pass for a loaded vehicle (dispatch, after the gross weighment): takes the next number of the shared gate pass sequence; one pass per trip. */
+/**
+ * Gate pass of a vehicle that has both weighments: a loaded dispatch vehicle, or a purchase vehicle leaving after unloading. Takes the next number of the
+ * shared gate pass sequence; one pass per trip. A purchase that already went out without one can still be given its pass.
+ */
 export async function issueGatePass(unit: string, userId: string, userName: string, id: number) {
   const t = await own(unit, id);
-  need(t, 'gate_pass');
-  if (String(t.direction) !== 'dispatch') throw new MfgError('A gate pass is only for vehicles taking products out.');
   if (t.gate_pass_no) throw new MfgError(`Gate pass ${t.gate_pass_no} is already issued for this vehicle.`);
+  const late = String(t.direction) === 'purchase' && String(t.stage) === 'out';
+  if (!late) need(t, 'gate_pass');
+  const stage = late ? 'out' : 'second_weighed';
   const no = await getNextGatePassNo();
-  const { data, error } = await supabase.from('mfg_vehicle_trips').update({ gate_pass_no: no, gate_pass_at: new Date().toISOString(), gate_pass_by: userName }).eq('dairy_unit_id', unit).eq('id', id).eq('stage', 'second_weighed').is('gate_pass_no', null).select('id');
+  const { data, error } = await supabase.from('mfg_vehicle_trips').update({ gate_pass_no: no, gate_pass_at: new Date().toISOString(), gate_pass_by: userName }).eq('dairy_unit_id', unit).eq('id', id).eq('stage', stage).is('gate_pass_no', null).select('id');
   if (error) throw new Error(error.message);
   if (!data || data.length === 0) throw new MfgError('A gate pass was just issued for this vehicle. Refresh the list.');
-  await audit(unit, 'vehicle_trip', id, 'gate_pass', 'second_weighed', 'second_weighed', userId, userName, { gate_pass_no: no });
+  await audit(unit, 'vehicle_trip', id, 'gate_pass', stage, stage, userId, userName, { gate_pass_no: no });
   return { id, gate_pass_no: no };
 }
 

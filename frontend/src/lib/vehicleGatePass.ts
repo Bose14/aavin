@@ -5,7 +5,7 @@ import aavinLogo from '../assets/aavin-logo.png';
 import gatePassWatermark from '../assets/gatepass-watermark.jpg';
 
 export interface PassTrip {
-  vehicle_no: string; party: string | null; purpose: string | null; gate_pass_no: string | null; gate_pass_at: string | null; gate_pass_by: string | null;
+  direction: string; vehicle_no: string; party: string | null; purpose: string | null; gate_pass_no: string | null; gate_pass_at: string | null; gate_pass_by: string | null;
   items: Array<{ product: string; qty: number; uom: string; trays: number | null }>;
 }
 const DEPTS = ['Stores', 'CC', 'TPT', 'ADM', 'Lab', 'P&I', 'DG', 'QC', 'Engg', 'Marketing'] as const;
@@ -18,12 +18,17 @@ export const passQuantity = (i: PassTrip['items'][number]) =>
 /** Prints the gate pass of a vehicle trip (3 copies on one A4, same voucher as the tanker's). */
 export function printVehicleGatePass(trip: PassTrip): void {
   const at = trip.gate_pass_at ? new Date(trip.gate_pass_at) : new Date();
+  const item = (i: PassTrip['items'][number]) => `${i.product} ${passQuantity(i)}`;
+  // a purchase vehicle leaves empty: the pass says so, and records what it brought
+  const passRows = trip.direction === 'purchase'
+    ? [{ item: 'EMPTY VEHICLE', quantity: '1', purpose: `PURCHASE - unloaded: ${trip.items.map(item).join(', ') || trip.purpose || '-'}`, whether_returnable: 'Non-returnable' }]
+    : trip.items.map((i) => ({ item: i.product, quantity: passQuantity(i), purpose: trip.purpose || 'MARKETING', whether_returnable: 'Non-returnable' }));
   const passData = {
     gate_pass_no: trip.gate_pass_no,
     date: formatDateDDMMYYYY(at.toISOString().slice(0, 10)),
     time: at.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
-    rows: trip.items.map((i) => ({ item: i.product, quantity: passQuantity(i), purpose: trip.purpose || 'MARKETING', whether_returnable: 'Non-returnable' })),
-    to_whom_issued: trip.party || 'Marketing route',
+    rows: passRows,
+    to_whom_issued: trip.party || (trip.direction === 'purchase' ? 'Supplier' : 'Marketing route'),
     issued_by: 'Marketing',
     vehicle_no: trip.vehicle_no,
     issuing_officer: trip.gate_pass_by || '',

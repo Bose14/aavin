@@ -13,12 +13,12 @@ export const stageAfter = (s: Step): Stage => AFTER[s];
 export const stageBefore = (s: Step): Stage => BEFORE[s];
 
 /** The step a trip is waiting for, and who does it. */
-/** A vehicle taking products out (dispatch) needs a gate pass before it can go out; `ctx` tells the rule whether one has been issued. */
-export function nextStep(stage: Stage, ctx?: { direction: Direction; gatePassNo: string | null }): { step: Step; team: 'gate' } | null {
+/** Every vehicle, dispatch or purchase, needs a gate pass before it can go out; `ctx` tells the rule whether one has been issued. */
+export function nextStep(stage: Stage, ctx?: { gatePassNo: string | null }): { step: Step; team: 'gate' } | null {
   if (stage === 'at_gate') return { step: 'first_weight', team: 'gate' };
   if (stage === 'first_weighed') return { step: 'production', team: 'gate' };
   if (stage === 'production_done') return { step: 'second_weight', team: 'gate' };
-  if (stage === 'second_weighed') return ctx && ctx.direction === 'dispatch' && !ctx.gatePassNo ? { step: 'gate_pass', team: 'gate' } : { step: 'out', team: 'gate' };
+  if (stage === 'second_weighed') return ctx && !ctx.gatePassNo ? { step: 'gate_pass', team: 'gate' } : { step: 'out', team: 'gate' };
   return null;
 }
 

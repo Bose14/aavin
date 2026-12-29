@@ -19,11 +19,11 @@ const STAGE: Record<string, { label: string; tone: BadgeTone }> = {
 
 export type VehicleView = 'records' | 'entry' | 'weighment' | 'loading' | 'out';
 const VIEW: Record<VehicleView, { title: string; subtitle: string; stages: string[] | null }> = {
-  records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is. Dispatch: entry, tare, loading, gross, gate pass, out. Purchase: entry, gross, receiving, tare, out.', stages: null },
+  records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is. Dispatch: entry, tare, loading, gross, gate pass, out. Purchase: entry, gross, receiving, tare, gate pass, out.', stages: null },
   entry: { title: 'Marketing Vehicle Entry', subtitle: 'Enter a vehicle that arrives at the gate. This list is the day\'s entries; the weighment is done under Weighment.', stages: null },
   weighment: { title: 'Weighment', subtitle: 'Vehicles waiting for the weighbridge. A vehicle taking products out is weighed empty first (tare); one bringing bought products is weighed full first (gross).', stages: ['at_gate', 'production_done'] },
   loading: { title: 'Loading / Receiving', subtitle: 'Vehicles that have had their first weighment. Enter what is loaded (stock goes out) or received (stock comes in).', stages: ['first_weighed'] },
-  out: { title: 'Vehicle Out', subtitle: 'Vehicles with both weighments done. A vehicle taking products out gets its gate pass here first, then goes out.', stages: ['second_weighed'] },
+  out: { title: 'Vehicle Out', subtitle: 'Vehicles with both weighments done. Each vehicle gets its gate pass here first, then goes out.', stages: ['second_weighed'] },
 };
 
 /**
@@ -61,6 +61,8 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     const nx = t.next;
     const btns: React.ReactNode[] = [];
     if (t.gate_pass_no && t.stage !== 'cancelled') btns.push(<button key="r" className="btn btn-secondary btn-sm" onClick={() => printVehicleGatePass(t)}>Print pass {t.gate_pass_no}</button>);
+    // a purchase that went out before purchases had gate passes can still be given one
+    if (t.direction === 'purchase' && t.stage === 'out' && !t.gate_pass_no && canGateSteps) btns.push(<button key="l" className="btn btn-secondary btn-sm" onClick={() => void issuePass(t)}>Issue gate pass</button>);
     if (view !== 'entry' && view !== 'loading' && nx && nx.step !== 'production' && canGateSteps) {
       if (nx.step === 'gate_pass') btns.push(<button key="g" className="btn btn-primary btn-sm" onClick={() => void issuePass(t)}>Issue gate pass</button>);
       else if (nx.step === 'out') btns.push(<button key="o" className="btn btn-primary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/out`, msg: 'Could not take the vehicle out.', title: 'Vehicle out', text: `Take ${t.vehicle_no} out of the plant? This closes the trip.`, label: 'Yes, vehicle out', danger: false })}>Vehicle out</button>);
