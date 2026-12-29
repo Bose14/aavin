@@ -4,6 +4,8 @@ import { formatDateDDMMYYYY, getLocalTodayIso, formatNumber as n } from '../../l
 import { ErrorBanner } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
+import OtherUnionStock from '../../components/OtherUnionStock';
+import { Field } from '../../components/FormKit';
 import { stockInputMode, UOM_LABEL } from '../../lib/stockUnits';
 import type { StockUom } from '../../lib/stockUnits';
 
@@ -23,6 +25,8 @@ export default function MfgStock() {
   const [form, setForm] = useState({ product_id: '', movement_type: 'OPENING', direction: 'in', entry_date: getLocalTodayIso(), qty: '', uom: 'L', fat_pct: '', snf_pct: '', note: '' });
   const [busy, setBusy] = useState(false);
   const [types, setTypes] = useState<EntryType[]>([]);
+  // whose stock the entry is for: our own, or another union's that is kept here
+  const [whose, setWhose] = useState<'own' | 'other'>('own');
   useEffect(() => { api.get<EntryType[]>('/mfg/stock-entry-types').then((r) => setTypes(r.data)).catch((err) => setError(getApiErrorMessage(err, 'Could not load the entry types.'))); }, []);
   const fixed = types.find((t) => t.code === form.movement_type);
   const load = useCallback(async () => {
@@ -42,11 +46,18 @@ export default function MfgStock() {
       setForm({ ...form, qty: '', note: '' }); setError(''); await load(); if (open) await show(open);
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save the entry.')); } finally { setBusy(false); }
   };
+  const owner = (
+    <Field label="Whose stock">
+      <select className="field-input" value={whose} onChange={(e) => setWhose(e.target.value as 'own' | 'other')}>
+        <option value="own">Our stock</option><option value="other">Another union (kept here)</option>
+      </select>
+    </Field>
+  );
   return (
     <Page>
       <PageHeader title="Stock" subtitle="Quantity, total fat and total SNF of every product. Fat % and SNF % are calculated. Whole Milk also adds the milk acknowledged from the BMCs and takes out the milk sent to other dairies, from the date of its opening (set in Product Ledgers, or an Opening entry here; 0 is fine)." />
       {error && <ErrorBanner message={error} />}
-      {loading ? <PageLoader /> : (
+      {loading ? <PageLoader /> : whose === 'own' && (
         <div className="card" style={{ overflowX: 'auto', marginBottom: 16 }}>
           <table className="data-grid">
             <thead><tr style={{ background: '#f8fafc' }}>{['Product', 'KG', 'Lit', 'Nos', 'Fat KG', 'SNF KG', 'Fat %', 'SNF %'].map((h, i) => <th key={h} className={i ? undefined : 'l'}>{h}</th>)}</tr></thead>
@@ -61,9 +72,11 @@ export default function MfgStock() {
           </table>
         </div>
       )}
+      {whose === 'other' ? <OtherUnionStock owner={owner} /> : (
       <div className="card" style={{ padding: 12, marginBottom: 16 }}>
         <strong>Add stock entry</strong>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
+          <select className="cell-input" aria-label="Whose stock" value={whose} onChange={(e) => setWhose(e.target.value as 'own' | 'other')}><option value="own">Our stock</option><option value="other">Another union (kept here)</option></select>
           <select className="cell-input" value={form.product_id} onChange={(e) => { const m = stockInputMode(rows.find((x) => String(x.product_id) === e.target.value)); setForm({ ...form, product_id: e.target.value, uom: m.defaultUom, fat_pct: '', snf_pct: '' }); }}>
             <option value="">Product</option>{rows.map((r) => <option key={r.product_id} value={r.product_id}>{r.name}</option>)}
           </select>
@@ -87,7 +100,8 @@ export default function MfgStock() {
           <button className="btn btn-primary" disabled={busy || !form.product_id || !form.qty} onClick={() => void add()}>Save</button>
         </div>
       </div>
-      {open && (
+      )}
+      {whose === 'own' && open && (
         <div className="card" style={{ overflowX: 'auto' }}>
           <div style={{ padding: 10, fontWeight: 700 }}>{open.name} ledger</div>
           <table className="data-grid">

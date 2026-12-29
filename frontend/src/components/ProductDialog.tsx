@@ -13,31 +13,40 @@ interface TemplateData {
   ingredients: Array<{ product_id: number; role: string; qty_uom: string; sg_mode: string; fixed_sg: number | null; snf_mode: string; default_fat_pct: number | null; default_snf_pct: number | null }>;
 }
 
-export const KIND_LABEL: Record<string, string> = { milk_variant: 'Milk product', ingredient: 'Ingredient', finished: 'Packed product', consumable: 'Consumable' };
+export const KIND_LABEL: Record<string, string> = { milk_variant: 'Milk product', ingredient: 'Ingredient / bulk product', finished: 'Packed product', consumable: 'Consumable' };
 /** The units a kind can be counted in (the server checks the same rule). */
 const UNITS_FOR: Record<string, string[]> = { milk_variant: ['L', 'Kg'], ingredient: ['L', 'Kg'], finished: ['Nos', 'L'], consumable: ['Nos', 'Kg'] };
 export const UNIT_LABEL: Record<string, string> = { L: 'Lit', Kg: 'KG', Nos: 'Nos' };
 const KIND_HINT: Record<string, string> = {
   milk_variant: 'Made in a batch from a preparation chart (needs a template below).',
-  ingredient: 'Goes into a preparation chart: whole milk, skim, SMP, cream, water.',
+  ingredient: 'Kept in bulk: whole milk, skim, cream, SMP, butter, ghee, khoa, paneer.',
   finished: 'What packing produces and dispatch sends (pouches, cups).',
   consumable: 'Used up by packing: film, crates, cup boards.',
 };
 
 const blankIngredient = (): IngredientForm => ({ product_id: '', role: 'free', qty_uom: 'L', sg_mode: 'formula', fixed_sg: '', snf_mode: 'entered', default_fat_pct: '', default_snf_pct: '' });
 
+/** Made on the Preparation and Separation screens, so Process Entry does not make them (the server refuses too). */
+const OWN_SCREEN = ['WHOLE_MILK', 'MILK_2', 'MILK_3', 'DELITE', 'FCM', 'STD', 'CREAM', 'SACHET_CURD', 'TONED_MILK'];
+interface ProcessForm { input_ids: number[]; norm_fat_loss_pct: string; norm_snf_loss_pct: string; per_day: string }
+const blankProcess: ProcessForm = { input_ids: [], norm_fat_loss_pct: '', norm_snf_loss_pct: '', per_day: '' };
+interface SavedProcess { input_ids: number[]; norm_fat_loss_pct: number | null; norm_snf_loss_pct: number | null; per_day: number | null; can_edit: boolean }
+
 /** Add a product to this production unit, or change one of its own: name, on/off, and for a milk product its preparation template. */
 export default function ProductDialog({ product, products, onClose, onSaved }: { product: ProductRow | null; products: ProductRow[]; onClose: () => void; onSaved: () => void }) {
   const isNew = product == null;
   const [name, setName] = useState(product?.name ?? '');
   const [code, setCode] = useState(product?.code ?? '');
-  const [kind, setKind] = useState(product?.kind ?? 'milk_variant');
+  const [kind, setKind] = useState(product ? product.kind ?? '' : 'milk_variant');
   const [unit, setUnit] = useState(product?.unit ?? 'L');
   const [active, setActive] = useState(product?.is_active ?? true);
   const [tpl, setTpl] = useState({ batch_sg: '', target_fat_pct: '', target_snf_pct: '', allowance_factor: '' });
   const [ings, setIngs] = useState<IngredientForm[]>([]);
   const [loading, setLoading] = useState(!isNew && product?.kind === 'milk_variant');
   const [busy, setBusy] = useState(false);
+  const [proc, setProc] = useState<ProcessForm>(blankProcess);
+  const [procEdit, setProcEdit] = useState(true); // only the admin or the production head may change it
+  const [savedId, setSavedId] = useState<number | null>(null); // a new product already added, when a later part failed
   const [error, setError] = useState('');
   const locked = !isNew && product!.in_use; // stock has been posted: kind and unit stay as they are
   const units = UNITS_FOR[kind] ?? ['L', 'Kg', 'Nos'];
@@ -64,6 +73,22 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
     })();
   }, [isNew, product, products]);
 
+  useEffect(() => {
+    if (isNew) return;
+    (async () => {
+      try {
+        const s = (await api.get<SavedProcess>(`/mfg/products/${product!.id}/process`)).data;
+        const text = (v: number | null) => (v == null ? '' : String(v));
+        setProc({ input_ids: s.input_ids, norm_fat_loss_pct: text(s.norm_fat_loss_pct), norm_snf_loss_pct: text(s.norm_snf_loss_pct), per_day: text(s.per_day) });
+        setProcEdit(s.can_edit);
+      } catch (err) { setProcEdit(false); setError(getApiErrorMessage(err, 'Could not load how this product is made.')); }
+    })();
+  }, [isNew, product]);
+
+  const madeByProcess = (kind === 'ingredient' || kind === 'finished') && !OWN_SCREEN.includes(product?.code ?? '');
+  const inputChoices = products.filter((p) => p.id !== product?.id && p.is_active && p.kind);
+  const toggleInput = (id: number) => setProc((x) => ({ ...x, input_ids: x.input_ids.includes(id) ? x.input_ids.filter((i) => i !== id) : [...x.input_ids, id] }));
+
   const setIng = (n: number, patch: Partial<IngredientForm>) => setIngs((l) => l.map((x, i) => (i === n ? { ...x, ...patch } : x)));
   const makeBalancing = (n: number) => setIngs((l) => l.map((x, i) => ({ ...x, role: i === n ? 'balancing' : 'free' })));
 
@@ -71,14 +96,21 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
     e.preventDefault();
     setBusy(true); setError('');
     try {
-      let id = product?.id;
-      if (isNew) id = (await api.post<{ id: number }>('/mfg/products', { name, code, kind, unit })).data.id;
-      else await api.put(`/mfg/products/${product!.id}`, { name, is_active: active, ...(locked ? {} : { kind, unit }) });
+      let id = product?.id ?? savedId ?? undefined;
+      if (id == null) {
+        id = (await api.post<{ id: number }>('/mfg/products', { name, code, kind, unit })).data.id;
+        setSavedId(id);
+      }
+      else if (!isNew) await api.put(`/mfg/products/${product!.id}`, { name, is_active: active, ...(locked || kind === '' ? {} : { kind, unit }) });
       if (kind === 'milk_variant' && ings.length > 0 && id != null) {
         await api.put(`/mfg/products/${id}/template`, {
           batch_sg: Number(tpl.batch_sg), target_fat_pct: Number(tpl.target_fat_pct), target_snf_pct: Number(tpl.target_snf_pct), allowance_factor: Number(tpl.allowance_factor),
           ingredients: ings.map((i) => ({ ...i, product_id: Number(i.product_id), fixed_sg: i.sg_mode === 'fixed' ? Number(i.fixed_sg) : null, default_fat_pct: i.default_fat_pct === '' ? null : Number(i.default_fat_pct), default_snf_pct: i.default_snf_pct === '' ? null : Number(i.default_snf_pct) })),
         });
+      }
+      const hasSetup = madeByProcess ? proc.input_ids.length > 0 || proc.per_day !== '' : proc.per_day !== '';
+      if (procEdit && kind !== 'consumable' && kind !== '' && id != null && (!isNew || hasSetup)) {
+        await api.put(`/mfg/products/${id}/process`, madeByProcess ? proc : { ...proc, input_ids: [] });
       }
       onSaved();
       onClose();
@@ -98,6 +130,7 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
           {isNew && <Field label="Code (optional)"><input className="field-input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Made from the name" maxLength={30} /></Field>}
           <Field label="Kind">
             <select className="field-input" value={kind} disabled={locked} onChange={(e) => { const k = e.target.value; setKind(k); if (!(UNITS_FOR[k] ?? []).includes(unit)) setUnit((UNITS_FOR[k] ?? ['L'])[0]); }}>
+              {product && !product.kind && <option value="">Statement only (not in stock)</option>}
               {Object.entries(KIND_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
             </select>
           </Field>
@@ -151,6 +184,33 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
             <button type="button" className="btn btn-secondary" style={{ marginTop: 8 }} onClick={() => setIngs((l) => [...l, blankIngredient()])}>+ Add ingredient</button>
           </div>
         ))}
+
+        {kind !== 'consumable' && kind !== '' && (
+          <fieldset className="card" disabled={!procEdit} style={{ padding: 16, marginBottom: 12, border: '1px solid var(--border)' }}>
+            {madeByProcess && (
+              <>
+                <strong>How it is made (Process Entry)</strong>
+                <div style={{ fontSize: '0.82rem', color: '#64748b', margin: '4px 0 10px' }}>Tick what goes into it. The product then appears in Process Entry with these lines ready. Leave all empty if it is not made in the dairy.</div>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
+                  {inputChoices.map((p) => (
+                    <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <input type="checkbox" checked={proc.input_ids.includes(p.id)} onChange={() => toggleInput(p.id)} /> {p.name}
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              {madeByProcess && proc.input_ids.length > 0 && (
+                <>
+                  <Field label="Fat loss norm %" size="sm"><input className="field-input" inputMode="decimal" value={proc.norm_fat_loss_pct} onChange={(e) => setProc({ ...proc, norm_fat_loss_pct: e.target.value })} /></Field>
+                  <Field label="SNF loss norm %" size="sm"><input className="field-input" inputMode="decimal" value={proc.norm_snf_loss_pct} onChange={(e) => setProc({ ...proc, norm_snf_loss_pct: e.target.value })} /></Field>
+                </>
+              )}
+              <Field label="Plant capacity per day" size="sm"><input className="field-input" inputMode="decimal" value={proc.per_day} onChange={(e) => setProc({ ...proc, per_day: e.target.value })} /></Field>
+            </div>
+          </fieldset>
+        )}
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>

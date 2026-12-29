@@ -9,7 +9,7 @@ import { r3 } from './common';
 
 export interface ProcessProduct { id: number; name: string; unit: string; kind: string; code?: string | null }
 /** Made on the Preparation and Separation screens: entering them here as well would count them twice. */
-const OWN_SCREEN = ['WHOLE_MILK', 'MILK_2', 'MILK_3', 'DELITE', 'FCM', 'STD', 'CREAM', 'SACHET_CURD', 'TONED_MILK'];
+export const OWN_SCREEN = ['WHOLE_MILK', 'MILK_2', 'MILK_3', 'DELITE', 'FCM', 'STD', 'CREAM', 'SACHET_CURD', 'TONED_MILK'];
 export interface ProcessLineInput { product_id?: unknown; qty?: unknown; fat_pct?: unknown; snf_pct?: unknown }
 export interface ProcessLine { side: 'in' | 'out'; product_id: number; name: string; unit: string; qty: number; fat_pct: number; snf_pct: number; kg: number; kg_fat: number; kg_snf: number }
 export interface ProcessLedgerRow { product_id: number; movement_type: string; qty_kg: number; kg_fat: number; kg_snf: number; qty_l: number | null; qty_nos: number; note: string }
