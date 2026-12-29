@@ -165,8 +165,6 @@ const productionNav: NavItem[] = [
     labelKey: 'navRegStock',
     fallbackLabel: '5. Stock Statement',
     children: [
-      { to: '/production/stock-statement/bulk', labelKey: 'navSecBulk', fallbackLabel: 'Bulk Milk Sale' },
-      { to: '/production/stock-statement/sachet', labelKey: 'navSecSachet', fallbackLabel: 'Sachet Sale' },
       { to: '/production/stock-statement/receipt', labelKey: 'navSecReceipt', fallbackLabel: 'Conversion Receipt' },
       { to: '/production/stock', labelKey: 'navMfgStock', fallbackLabel: 'Stock' },
       { to: '/production/delite-ledger', labelKey: 'navDeliteLedger', fallbackLabel: 'Ledger' },
