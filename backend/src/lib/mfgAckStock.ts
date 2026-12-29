@@ -3,8 +3,9 @@
  * sent to other dairies. Both come from the same sources as the Product Ledgers' automatic columns (Milk ACK and the
  * dairy transfers), so the two ledgers agree on what was received and sent.
  *
- * The count starts on the date of the Whole Milk opening: the one set in Product Ledgers, or an OPENING entry on the Stock
- * page (an opening of 0 is allowed), whichever is earlier, so older milk is not counted. Posted rows are never edited: each run adds only the difference between what the sources say now
+ * No opening is needed: the count starts with the dairy's first tanker in the app, so every acknowledged load shows in the
+ * stock as it is acknowledged. An opening set in Product Ledgers (or an older OPENING entry) still moves the start to its date.
+ * Milk imported as Milk ACK history is not counted. Posted rows are never edited: each run adds only the difference between what the sources say now
  * and what has already been posted for that source day (a correction is a new row). A source day that is already
  * closed is corrected on a later open date.
  */
@@ -81,13 +82,18 @@ export function postingDate(sourceDate: string, lastClosed: string | null, today
   return today > next ? today : next;
 }
 
+/** The day the Whole Milk count starts: an opening if there is one (the earliest), else the dairy's first tanker. */
+export function wholeMilkStart(openings: Array<string | null | undefined>, firstTrip: string | null | undefined): string | null {
+  const dates = openings.filter((d): d is string => !!d).map(String).sort();
+  return dates[0] ?? (firstTrip ? String(firstTrip) : null);
+}
+
 const running = new Map<string, Promise<number>>();
 const lastRun = new Map<string, number>();
 const MIN_GAP_MS = 60_000;
 
 /**
- * Brings the Whole Milk stock up to date with Milk ACK and the transfers. Does nothing until Whole Milk has an opening
- * (Product Ledgers or the Stock page). Returns the number of rows added. `force` ignores the one-minute gap between runs (used before posting).
+ * Brings the Whole Milk stock up to date with Milk ACK and the transfers. Does nothing until the dairy has a tanker. Returns the number of rows added. `force` ignores the one-minute gap between runs (used before posting).
  */
 export function syncWholeMilkStock(unit: string, force = false): Promise<number> {
   const busy = running.get(unit);
@@ -105,14 +111,15 @@ async function run(unit: string): Promise<number> {
   if (!prod) return 0;
   const productId = Number(prod.id);
 
-  const [stockOpen, ledgerOpen] = await Promise.all([
+  const [stockOpen, ledgerOpen, firstTrip] = await Promise.all([
     supabase.from('mfg_stock_ledger').select('entry_date').eq('dairy_unit_id', unit).eq('product_id', productId).eq('movement_type', 'OPENING').order('entry_date').limit(1),
     supabase.from('production_ledger_openings').select('as_of').eq('product_id', productId).maybeSingle(),
+    supabase.from('tanker_trips').select('trip_date').eq('dairy_unit_id', unit).neq('status', 'cancelled').order('trip_date').limit(1),
   ]);
+  if (firstTrip.error) throw new Error(firstTrip.error.message);
   if (stockOpen.error) throw new Error(stockOpen.error.message);
   if (ledgerOpen.error) throw new Error(ledgerOpen.error.message);
-  const starts = [stockOpen.data?.[0]?.entry_date, ledgerOpen.data?.as_of].filter(Boolean).map(String).sort();
-  const start = starts[0] ?? null;
+  const start = wholeMilkStart([stockOpen.data?.[0]?.entry_date, ledgerOpen.data?.as_of], firstTrip.data?.[0]?.trip_date);
   if (!start) return 0;
   const today = todayIst();
 

@@ -55,7 +55,7 @@ export default function MfgStock() {
   );
   return (
     <Page>
-      <PageHeader title="Stock" subtitle="Quantity, total fat and total SNF of every product. Fat % and SNF % are calculated. Whole Milk also adds the milk acknowledged from the BMCs and takes out the milk sent to other dairies, from the date of its opening (set in Product Ledgers, or an Opening entry here; 0 is fine)." />
+      <PageHeader title="Stock" subtitle="Quantity, total fat and total SNF of every product. Fat % and SNF % are calculated. Whole Milk is the milk acknowledged from the tankers (as the BMCs sent it) less the milk sent to other dairies; it needs no opening and updates as tankers are acknowledged. What production uses of it is deducted by the charts and batches." />
       {error && <ErrorBanner message={error} />}
       {loading ? <PageLoader /> : whose === 'own' && (
         <div className="card" style={{ overflowX: 'auto', marginBottom: 16 }}>

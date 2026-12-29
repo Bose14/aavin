@@ -60,8 +60,10 @@ export async function addStockEntry(unit: string, userId: string, userName: stri
   const entryType = STOCK_ENTRY_TYPES[type];
   if (!entryType && !MANUAL_TYPES.includes(type)) throw new MfgError('Choose Opening, Receipt or Adjustment, or a disposal or return.');
   if (!DATE_RE.test(String(body.entry_date ?? ''))) throw new MfgError('Choose the date.');
+  // Whole Milk is the milk acknowledged from the tankers: it needs no opening (a count difference is an adjustment)
+  if (p.code === 'WHOLE_MILK' && type === 'OPENING') throw new MfgError('Whole Milk comes from the tanker acknowledgements, so it needs no opening. Use Adjustment for a count difference.');
   const qty = num(body.qty);
-  // An opening of 0 is allowed: it only sets the date the Whole Milk count from Milk ACK starts on
+  // An opening of 0 is allowed for other products
   if (!(qty > 0) && !(type === 'OPENING' && qty === 0 && String(body.qty ?? '').trim() !== '')) throw new MfgError('Enter the quantity.');
   await assertDayOpen(unit, String(body.entry_date));
   const leaky = type === 'RETURN_LEAKY_MILK';
