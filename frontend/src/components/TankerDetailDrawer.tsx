@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { EditStageOverlay } from './EditStageOverlay';
 import type { DerivedTankerJourney } from '../lib/tankerJourney';
 import { TankerTimeline } from './TankerTimeline';
+import { WeighmentSlipButton } from './WeighmentSlipButton';
 import { formatDateDDMMYYYY, formatLitres } from '../lib/format';
 
 export interface TankerDetailDrawerProps {
@@ -95,6 +96,7 @@ export function TankerDetailDrawer({
               <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>
                 {trip.tanker_number}
               </h2>
+              <WeighmentSlipButton kind="tanker" id={trip.id} slipNo={trip.weighment_slip_no} />
               <span
                 style={{
                   padding: '2px 8px',

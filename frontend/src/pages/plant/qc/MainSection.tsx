@@ -132,7 +132,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                               <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
                                 {t.tanker_number}
                               </span>
-                              <WeighmentSlipButton kind="tanker" id={t.id} weighed={!!(t.gross_weight_kg || t.tare_weight_kg)} slipNo={t.weighment_slip_no} />
+                              <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
                             </td>
                             <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
                             <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
@@ -208,7 +208,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                             <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
                               {t.tanker_number}
                             </span>
-                            <WeighmentSlipButton kind="tanker" id={t.id} weighed={!!(t.gross_weight_kg || t.tare_weight_kg)} slipNo={t.weighment_slip_no} />
+                            <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
                           </td>
                           <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>
                             #{dc}
@@ -285,7 +285,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                               <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
                                 {t.tanker_number}
                               </span>
-                              <WeighmentSlipButton kind="tanker" id={t.id} weighed={!!(t.gross_weight_kg || t.tare_weight_kg)} slipNo={t.weighment_slip_no} />
+                              <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
                             </td>
                             <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>#{dc}</td>
                             <td style={{ padding: '10px 12px', color: '#334155' }}>{t.bmcs?.name || t.source_bmc_name || 'BMC'}</td>
@@ -360,7 +360,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                             <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
                               {t.tanker_number}
                             </span>
-                            <WeighmentSlipButton kind="tanker" id={t.id} weighed={!!(t.gross_weight_kg || t.tare_weight_kg)} slipNo={t.weighment_slip_no} />
+                            <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
                           </td>
                           <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>
                             #{dc}
@@ -454,7 +454,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                               <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
                                 {t.tanker_number}
                               </span>
-                              <WeighmentSlipButton kind="tanker" id={t.id} weighed={!!(t.gross_weight_kg || t.tare_weight_kg)} slipNo={t.weighment_slip_no} />
+                              <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
                             </td>
                             <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary)' }}>
                               #{dc}
@@ -572,7 +572,7 @@ export function MainSection({ s }: { s: QCLabState }) {
                               <span style={{ backgroundColor: '#fef9c3', border: '1px solid #fde047', padding: '2px 8px', borderRadius: 3 }}>
                                 {t.tanker_number}
                               </span>
-                              <WeighmentSlipButton kind="tanker" id={t.id} weighed={!!(t.gross_weight_kg || t.tare_weight_kg)} slipNo={t.weighment_slip_no} />
+                              <WeighmentSlipButton kind="tanker" id={t.id} slipNo={t.weighment_slip_no} />
                             </td>
                             <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--primary-dark)' }}>
                               {driver}

@@ -1,9 +1,10 @@
 import { formatDateDDMMYYYY, formatTime12 } from './format';
 import type { DataColumn } from '../components/DataTable';
 import { TankerTimeline } from '../components/TankerTimeline';
+import { WeighmentSlipButton } from '../components/WeighmentSlipButton';
 
 /** One tanker table for every page (admin Tanker Records, BMC Tanker Dispatch): same columns, same colours. */
-export function buildTankerColumns(opts: { unionName: string; serialById: Map<string, number>; onOpen: (row: any) => void; lang?: 'en' | 'ta' }): DataColumn<any>[] {
+export function buildTankerColumns(opts: { unionName: string; serialById: Map<string, number>; onOpen: (row: any) => void; lang?: 'en' | 'ta'; slip?: boolean }): DataColumn<any>[] {
   const { unionName, serialById, onOpen, lang = 'en' } = opts;
   const ta = lang === 'ta';
   const STATUS_TEXT: Record<string, string> = ta
@@ -66,6 +67,7 @@ export function buildTankerColumns(opts: { unionName: string; serialById: Map<st
         searchValue: (r) => `${r.tanker_number || r.vehicle_number || ''} ${r.driver_name || ''} ${r.seal_number || ''} ${r.dc_number || r.stage_data?.dc_number || ''}`,
         render: (r) => <span className="tk-chip">{r.tanker_number || r.vehicle_number}</span>,
       },
+      ...(opts.slip ? [{ key: 'slip', header: ta ? 'எடைச் சீட்டு' : 'Weighment slip', render: (r: any) => (r.is_transfer || r.direct_dispatch ? '—' : <WeighmentSlipButton kind="tanker" id={r.id} slipNo={r.weighment_slip_no} />) }] : []),
       { key: 'entry', header: 'Entry Time', sortValue: (r) => entryAt(r) || String(r.date), render: entryText },
       { key: 'product', header: 'Product', sortValue: (r) => (r.is_transfer ? r.product_name || '' : 'Milk'), render: (r) => (r.is_transfer ? r.product_name || '—' : (ta ? 'பால்' : 'Milk')) },
       { key: 'from', header: 'From', sortValue: fromText, searchValue: fromText, render: (r) => <span className="tk-wrap">{fromText(r)}</span> },

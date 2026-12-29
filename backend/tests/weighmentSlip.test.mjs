@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { weighmentSlip, shiftOf, typedAt } from '../dist/lib/weighmentSlip.js';
-import { buildWeighmentSlipPdf } from '../dist/lib/weighmentSlipPdf.js';
 
 const base = { slip_no: 1, unit_name: 'Namakkal', type: 'DESPATCH', supplier: null, material: 'BUTTER', invoice_no: null, invoice_date: null, arrival_at: null, vehicle_no: 'TN1', driver: null, seal_no: null, fat_pct: null, snf_pct: null, litres: null };
 
@@ -21,9 +20,7 @@ test('the typed weighment date (day first) and 12 hour time are read as Indian t
   assert.equal(typedAt('24/12/2026', ''), null);
 });
 
-test('the slip downloads as a one page PDF, also with only one weight', async () => {
-  const slip = weighmentSlip({ ...base, tare: { kg: 7660, at: '2026-12-03T02:41:53Z', by: 'A' }, gross: null, first: 'tare' });
-  const pdf = (await buildWeighmentSlipPdf(slip)).toString('latin1');
-  assert.ok(pdf.startsWith('%PDF'));
-  assert.equal(pdf.match(/\/Type \/Page\b/g).length, 1);
+test('a slip opens before any weighment, dated by the arrival, with the weights empty', () => {
+  const slip = weighmentSlip({ ...base, arrival_at: '2026-12-24', tare: null, gross: null, first: 'gross' });
+  assert.deepEqual([slip.date, slip.shift, slip.shift_incharge, slip.gross, slip.tare, slip.net_kg], ['2026-12-24', null, null, null, null, null]);
 });

@@ -23,8 +23,6 @@ async function unitName(unit: string) {
   return String(data?.name ?? '');
 }
 
-const NO_WEIGHT = 'No weight is recorded for this vehicle yet.';
-
 async function tankerSlip(unit: string, id: number): Promise<Slip> {
   const found = await fetchTrip(unit, String(id));
   if (!found) throw new MfgError('Tanker record not found', 404);
@@ -35,7 +33,6 @@ async function tankerSlip(unit: string, id: number): Promise<Slip> {
   const when = (date: unknown, time: unknown, saved: unknown) => typedAt(date, time) ?? str(saved);
   const gross = weight(t.gross_weight_kg, when(g.gross_date, g.entry_time, g.done_at), g.done_by_name);
   const tare = weight(t.tare_weight_kg, when(e.tare_date, e.tare_time, e.done_at), e.done_by_name);
-  if (!gross && !tare) throw new MfgError(NO_WEIGHT);
   return weighmentSlip({
     slip_no: await takeNumber('tanker', id, unit), unit_name: await unitName(unit), type: 'MILK', material: 'MILK',
     supplier: str(t.route_name), invoice_no: str(t.dc_number), invoice_date: str(entry.dispatch_date, t.date), arrival_at: str(entry.entry_date, entry.done_at),
@@ -53,7 +50,6 @@ async function vehicleSlip(unit: string, id: number): Promise<Slip> {
   if (!t) throw new MfgError('Vehicle trip not found', 404);
   const gross = weight(t.gross_kg, t.gross_at, t.signed_by);
   const tare = weight(t.tare_kg, t.tare_at, t.signed_by);
-  if (!gross && !tare) throw new MfgError(NO_WEIGHT);
   return weighmentSlip({
     slip_no: await takeNumber('vehicle', id, unit), unit_name: await unitName(unit), type: t.direction === 'purchase' ? 'PURCHASE' : 'DESPATCH',
     material: t.items.map((i) => i.product).join(', ') || str(t.purpose), supplier: t.party, invoice_no: null, invoice_date: t.entry_date, arrival_at: t.entered_at,
