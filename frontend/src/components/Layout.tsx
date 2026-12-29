@@ -240,15 +240,15 @@ export default function Layout({ children }: { children: ReactNode }) {
   const viewed = userRole === 'admin' ? getViewedDairy() : null;
   // a super admin runs no dairy: its own menu is the overview and its log; a dairy's menus appear only while one is open
   const superNavs: NavItem[] = [
+    { to: '/admin/super/dashboard', fallbackLabel: 'Dashboard' },
     { to: '/admin/super', fallbackLabel: 'Dairy Union' },
-    { to: '/admin/super/users', fallbackLabel: 'Logins' },
+    { to: '/admin/super/users', fallbackLabel: 'Users' },
     { to: '/admin/super/bmcs', fallbackLabel: 'BMCs' },
-    { to: '/admin/super/audit', fallbackLabel: 'Audit Log' },
   ];
   const fullNav: NavItem[] = superAdmin ? [...superNavs, ...(viewed ? baseNav : [])] : baseNav;
   const atHome = !!superAdmin && !viewed;
   useEffect(() => {
-    if (atHome && !location.pathname.startsWith('/admin/super')) navigate('/admin/super', { replace: true });
+    if (atHome && !location.pathname.startsWith('/admin/super')) navigate('/admin/super/dashboard', { replace: true });
   }, [atHome, location.pathname, navigate]);
   // screens the dairy may not use: reports off in Unit Setup, and modules the super admin switched off
   const moduleOff = (to: string) => !superAdmin && isScreenOff(to, profile?.unit_features);
@@ -402,7 +402,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {viewed && (
           <div className="alert view-banner" role="status">
             <span>Viewing <strong>{viewed.name}</strong> — view only, except user logins.</span>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super')}>Dairy Union</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super/dashboard')}>Dairy Union</button>
           </div>
         )}
         <div className="main-content-body"><Fragment key={refreshCount}>

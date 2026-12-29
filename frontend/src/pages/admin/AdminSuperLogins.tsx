@@ -147,7 +147,7 @@ export default function AdminSuperLogins() {
   const set = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
   return (
     <Page>
-      <PageHeader title="Logins" subtitle="Every login of every dairy." />
+      <PageHeader title="Users" subtitle="Every user of every dairy." />
       <div className="rf-bar">
         <label className="rf-field">Dairy
           <select className="rf-input" value={dairy} onChange={(e) => setDairy(e.target.value)}>
