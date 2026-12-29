@@ -88,6 +88,9 @@ export default function ProductionChain() {
         <ProductionFlowDialog
           request={flow === 'new' ? null : flow.request}
           chartId={flow === 'new' || flow.request ? undefined : flow.chartId}
+          // a job in production or already in stock opens on step 2 (actuals, lab test, add to stock)
+          startStep={flow !== 'new' && (flow.stage === 'in_production' || flow.stage === 'done') ? 'batch' : undefined}
+          chartStatusHint={flow !== 'new' ? (flow.stage === 'in_production' ? 'in_production' : flow.stage === 'done' ? 'produced' : null) : null}
           onClose={() => { setFlow(null); void load(); }}
           onChanged={() => void load()}
         />
