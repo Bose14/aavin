@@ -9,7 +9,7 @@ import type { ReportSetting } from '../../lib/useReportConfig';
 
 interface NormRow { key: string; group: string; label: string; unit: string; standard: number; min: number; max: number; value: number; changed: boolean }
 
-/** Unit Setup: what this dairy unit uses. Reports are on until switched off. Admin and the production head change it. */
+/** Unit Setup: what this dairy unit uses. Reports are on until switched off. Admin and production change it. */
 export default function UnitSetup() {
   const { cfg, error: loadError, reload } = useReportConfig();
   const [error, setError] = useState('');
@@ -58,7 +58,7 @@ export default function UnitSetup() {
   ];
   return (
     <Page>
-      <PageHeader title="Unit Setup" subtitle={`Choose which reports this dairy unit uses. A report that is off is hidden from the menu and closed. ${canEdit ? '' : 'Only the admin or the production head can change this.'}`} />
+      <PageHeader title="Unit Setup" subtitle={`Choose which reports this dairy unit uses. A report that is off is hidden from the menu and closed. ${canEdit ? '' : 'Only the admin or the production team can change this.'}`} />
       {(error || loadError) && <ErrorBanner message={error || 'Could not load the setup.'} />}
       <DataTable loading={cfg == null && !loadError} rows={cfg?.reports ?? []} columns={columns} getRowKey={(r) => r.key} paginate={false} dense emptyMessage="No reports." />
       <PageHeader title="Norms" subtitle="Numbers this dairy uses in its screens and reports. The standard value applies until you change it." />

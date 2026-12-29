@@ -46,12 +46,13 @@ test('every report is on until the dairy switches it off; each dairy has its own
   assert.deepEqual(db.mfg_audit_log.map((a) => a.action), ['report_off', 'report_on']);
 });
 
-test('unknown reports and non-boolean values are refused; only admin and the production head may change the setup', async () => {
+test('unknown reports and non-boolean values are refused; admin and production may change the setup, other roles may not', async () => {
   await assert.rejects(cfg.setReportEnabled('6', '1', 'Head', 'nope', true), /Unknown report/);
   await assert.rejects(cfg.setReportEnabled('6', '1', 'Head', 'ts', 'yes'), /on or off/);
   assert.equal(cfg.canConfigure({ role: 'admin', sub_role: null }), true);
   assert.equal(cfg.canConfigure({ role: 'production', sub_role: 'supervisor' }), true);
-  assert.equal(cfg.canConfigure({ role: 'production', sub_role: 'operator' }), false);
+  assert.equal(cfg.canConfigure({ role: 'production', sub_role: 'operator' }), true);
+  assert.equal(cfg.canConfigure({ role: 'marketing', sub_role: 'supervisor' }), false);
   assert.equal(cfg.canConfigure({ role: 'gate', sub_role: 'supervisor' }), false);
 });
 

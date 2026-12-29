@@ -30,8 +30,8 @@ export async function listReportConfig(unit: string) {
   return REPORTS.map((r) => ({ key: r.key, title: r.title, path: r.path, enabled: !off.has(r.key) }));
 }
 
-/** Admin and the production head (supervisor) may change the setup; the rest of production only sees it. */
-export const canConfigure = (p: { role: string; sub_role: string | null }) => p.role === 'admin' || (p.role === 'production' && p.sub_role === 'supervisor');
+/** Admin and every production login (any sub-role) may change the setup, which is all production settings; other roles only read what they need. */
+export const canConfigure = (p: { role: string; sub_role: string | null }) => p.role === 'admin' || p.role === 'production';
 
 export async function setReportEnabled(unit: string, userId: string, userName: string, key: string, enabled: unknown) {
   if (!isReportKey(key)) throw new MfgError('Unknown report', 404);
