@@ -55,3 +55,9 @@ test('STMT workbook keeps the sheet cells and formulas', async () => {
   assert.equal(ws.getCell('O16').value.formula, 'O3-O10');
   assert.equal(ws.getCell('A15').value, 'To other Dairies');
 });
+
+test('stmt: the report sends its column headings, one for each value in a row', async () => {
+  const { STMT_COLUMNS: cols } = require('../dist/lib/stmt.js');
+  assert.equal(stmt.rows[0].values.length, cols.length);
+  assert.deepEqual(cols.map((c) => c.label).slice(-4), ['Butter Milk', 'R.Con', 'SMP', 'Water']);
+});

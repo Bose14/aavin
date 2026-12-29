@@ -8,9 +8,8 @@ import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { Field, FormBar } from '../../components/FormKit';
 
-const PRODUCTS = ['WH.Milk', 'DLT.Milk', 'FC. Milk', 'STD.Milk', 'DT.Milk(POUCH)', 'DT.Milk(CUP)', 'SKIM. Milk', 'CREAM', 'BUTTER', 'BUTTER- Oil', 'BUTTER. Milk', 'R.Con.Milk', 'SMP', 'Water'];
 interface Row { label: string; kind: string; values: Array<number | null> }
-interface Report { title: string; rows: Row[]; separation: Array<[string, number | null]> }
+interface Report { title: string; columns: string[]; rows: Row[]; separation: Array<[string, number | null]> }
 interface Line { n: number; row: Row; sep?: [string, number | null] }
 
 const num = (v: number | null | undefined) => (v == null ? '' : formatNumber(v, Number.isInteger(v) ? 0 : 2));
@@ -35,7 +34,7 @@ export default function StmtReport() {
   const lines: Line[] = rep ? rep.rows.map((row, n) => ({ n, row, sep: rep.separation[n] })) : [];
   const columns: DataColumn<Line>[] = [
     { key: 'label', header: 'Particulars', render: (l) => cell(l.row, l.row.label) },
-    ...PRODUCTS.map((header, c): DataColumn<Line> => ({ key: `p${c}`, header, align: 'right', render: (l) => <Loss on={short(l.row, c)}>{cell(l.row, num(l.row.values[c]))}</Loss> })),
+    ...(rep?.columns ?? []).map((header, c): DataColumn<Line> => ({ key: `p${c}`, header, align: 'right', render: (l) => <Loss on={short(l.row, c)}>{cell(l.row, num(l.row.values[c]))}</Loss> })),
     { key: 'sep', header: 'Details of Separation', render: (l) => l.sep?.[0] ?? '' },
     { key: 'sepv', header: '', align: 'right', render: (l) => num(l.sep?.[1]) },
   ];
@@ -48,10 +47,10 @@ export default function StmtReport() {
     if (!rep) return;
     const table = lines.map((l) => [l.row.label, ...l.row.values.map(num), l.sep?.[0] ?? '', num(l.sep?.[1])]);
     downloadTableAsPdf({
-      isRed: (row, c) => { const l = lines[table.indexOf(row as string[])]; return !!l && c >= 1 && c <= PRODUCTS.length && short(l.row, c - 1); },
+      isRed: (row, c) => { const l = lines[table.indexOf(row as string[])]; return !!l && c >= 1 && c <= rep.columns.length && short(l.row, c - 1); },
       title: `STMT ${formatDateDDMMYYYY(date)}`,
       heading: [rep.title, `DATE: ${formatDateDDMMYYYY(date)}    SHIFT:`],
-      headers: ['Particulars', ...PRODUCTS, 'Details of Separation', ''],
+      headers: ['Particulars', ...rep.columns, 'Details of Separation', ''],
       rows: table,
       filename: `STMT_${date}.pdf`,
     });
