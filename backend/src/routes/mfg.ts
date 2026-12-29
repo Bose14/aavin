@@ -250,7 +250,7 @@ router.get('/stock-sections', async (req, res) => { try { res.json(await getStoc
 router.get('/stock-sections/xlsx', async (req, res) => {
   try {
     const s = await getStockSections(who(req).unit, String(req.query.from ?? ''), String(req.query.to ?? ''));
-    sendXlsx(res, `Stock_statement_${s.from}_${s.to}`, await buildSectionsWorkbook(s));
+    sendXlsx(res, `Conversion_${s.from}_${s.to}`, await buildSectionsWorkbook(s));
   } catch (err) { fail(res, req, err); }
 });
 router.post('/stock-sections/conversion-receipt', async (req, res) => { try { const w = who(req); res.status(201).json(await addConversionReceipt(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });

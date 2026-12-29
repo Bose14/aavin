@@ -10,15 +10,8 @@ import { Field, FormBar } from '../../components/FormKit';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface MilkLine { date: string; from: string; destination: string; product: string; vehicle: string; dc_number: string; qty: number; unit: string; fat_pct: number; snf_pct: number; kg_fat: number; kg_snf: number }
-interface SachetLine { date: string; product: string; nos: number; litres: number }
 interface ReceiptLine { id: number; date: string; product: string; qty: number; unit: string; kg: number; kg_fat: number; kg_snf: number; note: string; cancelled: boolean }
-interface Data { bulk: MilkLine[]; sachet: SachetLine[]; conversion: MilkLine[]; receipts: ReceiptLine[]; products: Array<{ id: number; name: string; unit: string }> }
-
-const TITLES: Record<string, [string, string]> = {
-  bulk: ['Bulk Milk Sale', 'Milk sent out in bulk: tankers marked Sales (or with no mode), vehicle loads and despatch entries.'],
-  sachet: ['Sachet Sale', 'Pouches loaded for sale, day by day.'],
-  receipt: ['Conversion Receipt', 'Products received back from conversion (saving adds them to stock), and the milk and cream sent out for it.'],
-};
+interface Data { conversion: MilkLine[]; receipts: ReceiptLine[]; products: Array<{ id: number; name: string; unit: string }> }
 
 function num<T>(key: string, header: string, rows: T[], get: (r: T) => number, dp = 2, total = true): DataColumn<T> {
   return { key, header, align: 'right', render: (r) => n(get(r), dp), footerCell: total ? <strong>{n(rows.reduce((a, r) => a + get(r), 0), dp)}</strong> : undefined };
@@ -40,8 +33,7 @@ function MilkTable({ rows, loading }: { rows: MilkLine[]; loading: boolean }) {
   return <DataTable rows={rows} columns={columns} getRowKey={(r) => `${r.date}-${r.destination}-${r.product}-${r.vehicle}-${r.dc_number}-${r.qty}`} loading={loading} dense paginate={false} showTotalsRow emptyMessage="Nothing in this period." />;
 }
 
-/** One part of the stock statement, or all products together. */
-function Section({ part }: { part: string }) {
+function ConversionReceipt() {
   const today = getLocalTodayIso();
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
@@ -54,7 +46,7 @@ function Section({ part }: { part: string }) {
 
   const load = useCallback(async () => {
     try { setError(''); setData((await api.get<Data>('/mfg/stock-sections', { params: { from, to } })).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the statement.')); }
-  }, [part, from, to]);
+  }, [from, to]);
   useEffect(() => { void load(); }, [load]);
 
   const send = async (request: () => Promise<unknown>, done: string) => {
@@ -67,19 +59,17 @@ function Section({ part }: { part: string }) {
   };
   const download = async () => {
     setError('');
-    try { await triggerBlobDownload('/mfg/stock-sections/xlsx', { from, to }, `Stock_statement_${from}_${to}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); }
+    try { await triggerBlobDownload('/mfg/stock-sections/xlsx', { from, to }, `Conversion_${from}_${to}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); }
   };
   const input = (k: keyof typeof blank, type = 'text') => <input type={type} className="field-input" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />;
 
-  const [title, subtitle] = TITLES[part];
   const loading = !data && !error;
-  const sachet = data?.sachet ?? [];
   const receipts = data?.receipts ?? [];
   const live = receipts.filter((r) => !r.cancelled);
 
   return (
     <Page>
-      <PageHeader title={title} subtitle={subtitle}>
+      <PageHeader title="Conversion Receipt" subtitle="Products received back from conversion (saving adds them to stock), and the milk and cream sent out for it.">
         <button type="button" className="btn btn-primary" disabled={!data} onClick={() => void download()}>Download Excel</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
@@ -88,17 +78,6 @@ function Section({ part }: { part: string }) {
         <Field label="From"><input type="date" className="field-input" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" className="field-input" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
       </FormBar>
-      {part === 'bulk' && <MilkTable rows={data?.bulk ?? []} loading={loading} />}
-      {part === 'sachet' && (
-        <DataTable rows={sachet} getRowKey={(r) => `${r.date}-${r.product}`} loading={loading} dense paginate={false} showTotalsRow emptyMessage="No pouches sold in this period."
-          columns={[
-            { key: 'date', header: 'Date', render: (r: SachetLine) => ddmmyyyy(r.date), footerCell: <strong>Total</strong> },
-            { key: 'product', header: 'Pouch', render: (r: SachetLine) => r.product },
-            num('nos', 'Nos', sachet, (r) => r.nos, 0), num('l', 'Litres', sachet, (r) => r.litres),
-          ]} />
-      )}
-      {part === 'receipt' && (
-        <>
           <FormBar onSubmit={save}>
             <Field label="Date">{input('entry_date', 'date')}</Field>
             <Field label="Product">
@@ -126,8 +105,6 @@ function Section({ part }: { part: string }) {
             ]} />
           <h3>Sent for conversion</h3>
           <MilkTable rows={data?.conversion ?? []} loading={loading} />
-        </>
-      )}
       <ConfirmDialog open={!!cancel} title="Cancel receipt" message={`Cancel the receipt of ${cancel?.product ?? ''}? The stock is taken back out.`} confirmLabel="Cancel receipt" cancelLabel="Keep" danger
         onCancel={() => setCancel(null)} onConfirm={() => { const id = cancel!.id; setCancel(null); void send(() => api.post(`/mfg/stock-sections/conversion-receipt/${id}/cancel`), 'Cancelled.'); }} />
     </Page>
@@ -136,7 +113,6 @@ function Section({ part }: { part: string }) {
 
 export default function StockSection() {
   const { part = '' } = useParams();
-  // Conversion is now on the Conversion Receipt page; an old link to any removed part still lands somewhere useful
-  if (part === 'conversion') return <Navigate to="/production/stock-statement/receipt" replace />;
-  return TITLES[part] ? <Section key={part} part={part} /> : <Navigate to="/production/stock-statement/bulk" replace />;
+  // Conversion Receipt is the one part left; an old link to any other part lands on it
+  return part === 'receipt' ? <ConversionReceipt /> : <Navigate to="/production/stock-statement/receipt" replace />;
 }
