@@ -21,18 +21,3 @@ test('receipt register lists each invoice line and leaves out daily totals', asy
   assert.equal(r[1].acked, false);
   assert.equal(r[1].ack_qty, null);
 });
-
-test('BMC-wise loss compares acknowledged invoices only', async () => {
-  const { buildBmcLoss } = await import('../dist/lib/productionReports.js');
-  const { rows, total } = buildBmcLoss(days);
-  assert.deepEqual(rows.map((x) => x.name), ['BETA BMC', 'ALPHA BMC']); // by code
-  const alpha = rows.find((x) => x.name === 'ALPHA BMC');
-  assert.equal(alpha.loads, 2);
-  assert.equal(alpha.not_acked, 1);
-  assert.equal(alpha.inv_qty, 8000);        // sent counts every invoice
-  assert.equal(alpha.ack_qty, 4990);
-  assert.equal(alpha.diff_qty, -10);        // 4990 - 5000, the unacknowledged 3000 is not a loss
-  assert.equal(alpha.diff_qty_pct, -0.2);
-  assert.equal(total.loads, 3);
-  assert.equal(total.name, 'TOTAL');
-});

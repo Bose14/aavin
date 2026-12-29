@@ -298,14 +298,14 @@ test('8. AdminTankers Create Tanker dialog: button, ownership types, vehicle typ
 test('Production reports are for the production team only, not admin', () => {
   const read = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
   const app = read('App.tsx');
-  for (const route of ['/production/receipt-register', '/production/bmc-loss']) {
+  for (const route of ['/production/receipt-register']) {
     const line = app.split('\n').find((l) => l.includes(`path="${route}"`));
     assert.ok(line, `${route} route exists`);
     assert.ok(line.includes('role="production"') && !line.includes('admin'), `${route} is production only`);
   }
   const layout = read('Layout.tsx'.replace('Layout', 'components/Layout'));
   const adminNav = layout.slice(layout.indexOf('const adminNav'), layout.indexOf('const productionNav'));
-  assert.ok(!adminNav.includes('receipt-register') && !adminNav.includes('bmc-loss'), 'admin menu has no production reports');
+  assert.ok(!adminNav.includes('receipt-register'), 'admin menu has no production reports');
   assert.ok(layout.slice(layout.indexOf('const productionNav')).includes('/production/receipt-register'), 'production menu has the register');
 });
 

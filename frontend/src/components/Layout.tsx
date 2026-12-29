@@ -123,7 +123,6 @@ const productionNav: NavItem[] = [
     fallbackLabel: '1. Milk Receipt Quantity',
     children: [
       { to: '/production/receipt-register', labelKey: 'navMilkReceiptRegister', fallbackLabel: 'Milk Receipt Register' },
-      { to: '/production/bmc-loss', labelKey: 'navBmcLoss', fallbackLabel: 'BMC-wise Receipt & Loss' },
     ],
   },
   {
