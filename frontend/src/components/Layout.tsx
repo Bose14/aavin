@@ -244,6 +244,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const superNavs: NavItem[] = [
     { to: '/admin/super', fallbackLabel: 'Super Admin' },
     { to: '/admin/super/users', fallbackLabel: 'Logins' },
+    { to: '/admin/super/bmcs', fallbackLabel: 'BMCs' },
     { to: '/admin/super/audit', fallbackLabel: 'Audit Log' },
   ];
   const fullNav: NavItem[] = superAdmin ? [...superNavs, ...(viewed ? baseNav : [])] : baseNav;

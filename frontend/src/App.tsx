@@ -27,6 +27,7 @@ import AdminBmcUtilisation from './pages/admin/AdminBmcUtilisation';
 import AdminSuper from './pages/admin/AdminSuper';
 import AdminSuperAudit from './pages/admin/AdminSuperAudit';
 import AdminSuperLogins from './pages/admin/AdminSuperLogins';
+import AdminSuperBmcs from './pages/admin/AdminSuperBmcs';
 import AdminProcurementReport from './pages/admin/AdminProcurementReport';
 import AdminRs232 from './pages/admin/AdminRs232';
 import AdminPlantAgent from './pages/admin/AdminPlantAgent';
@@ -174,6 +175,7 @@ export default function App() {
             <Route path="/admin/bmc-dmr" element={<ProtectedRoute role="admin"><Layout><AdminBmcDmr /></Layout></ProtectedRoute>} />
             <Route path="/admin/super" element={<ProtectedRoute role="admin"><Layout><AdminSuper /></Layout></ProtectedRoute>} />
             <Route path="/admin/super/users" element={<ProtectedRoute role="admin"><Layout><AdminSuperLogins /></Layout></ProtectedRoute>} />
+            <Route path="/admin/super/bmcs" element={<ProtectedRoute role="admin"><Layout><AdminSuperBmcs /></Layout></ProtectedRoute>} />
             <Route path="/admin/super/audit" element={<ProtectedRoute role="admin"><Layout><AdminSuperAudit /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-utilisation" element={<ProtectedRoute role="admin"><Layout><AdminBmcUtilisation /></Layout></ProtectedRoute>} />
             <Route path="/admin/bmc-profit-loss" element={<ProtectedRoute role="admin"><Layout><AdminBmcProfitLoss /></Layout></ProtectedRoute>} />
