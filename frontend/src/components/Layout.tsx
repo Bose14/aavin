@@ -101,6 +101,7 @@ const gateNav: NavItem[] = [
     children: [
       { to: '/gate/vehicles/entry', labelKey: 'navVehicleEntry', fallbackLabel: 'Vehicle Entry' },
       { to: '/gate/vehicles/weighment', labelKey: 'navVehicleWeighment', fallbackLabel: 'Weighment (Tare / Gross)' },
+      { to: '/gate/vehicles/loading', labelKey: 'navVehicleLoading', fallbackLabel: 'Loading / Receiving' },
       { to: '/gate/vehicles/out', labelKey: 'navVehicleOut', fallbackLabel: 'Vehicle Out' },
       { to: '/gate/vehicles', labelKey: 'navVehicleRecords', fallbackLabel: 'All Vehicle Trips' },
     ],
@@ -132,7 +133,6 @@ const productionNav: NavItem[] = [
     children: [
       { to: '/production/vehicles/entry', labelKey: 'navVehicleEntry', fallbackLabel: 'Vehicle Entry' },
       { to: '/production/vehicles/weighment', labelKey: 'navVehicleWeighment', fallbackLabel: 'Weighment (Tare / Gross)' },
-      { to: '/production/vehicles/loading', labelKey: 'navVehicleLoading', fallbackLabel: 'Loading / Receiving' },
       { to: '/production/vehicles/out', labelKey: 'navVehicleOut', fallbackLabel: 'Vehicle Out' },
       { to: '/production/vehicles', labelKey: 'navVehicleRecords', fallbackLabel: 'All Vehicle Trips' },
       { to: '/production/vehicles/report', labelKey: 'navVehicleReport', fallbackLabel: 'Vehicle Weighment Report' },

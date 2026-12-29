@@ -12,7 +12,7 @@ import VehicleStepDialog from '../../components/VehicleStepDialog';
 import type { StepMode, Trip } from '../../components/VehicleStepDialog';
 
 const STAGE: Record<string, { label: string; tone: BadgeTone }> = {
-  at_gate: { label: 'At gate - first weight', tone: 'amber' }, first_weighed: { label: 'Waiting for production', tone: 'indigo' }, production_done: { label: 'Waiting for second weight', tone: 'amber' },
+  at_gate: { label: 'At gate - first weight', tone: 'amber' }, first_weighed: { label: 'Waiting for loading', tone: 'indigo' }, production_done: { label: 'Waiting for second weight', tone: 'amber' },
   second_weighed: { label: 'Waiting for gate pass / out', tone: 'amber' }, out: { label: 'Out', tone: 'green' }, cancelled: { label: 'Cancelled', tone: 'grey' },
 };
 
@@ -27,7 +27,7 @@ const VIEW: Record<VehicleView, { title: string; subtitle: string; stages: strin
 
 /**
  * Vehicles that take our products out (tare, load, gross) or bring bought products in (gross, unload, tare).
- * The gate team does entry, weighments and out; the production team does loading / receiving. Same list for both, different buttons.
+ * The gate team does the whole trip: entry, weighments, loading / receiving, gate pass and out. Production sees the same list and the report.
  */
 export default function VehicleTrips({ view = 'records' }: { view?: VehicleView }) {
   const { profile } = useAuth();
@@ -60,12 +60,12 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     const nx = t.next;
     const btns: React.ReactNode[] = [];
     if (t.gate_pass_no && t.stage !== 'cancelled') btns.push(<button key="r" className="btn btn-secondary btn-sm" onClick={() => printVehicleGatePass(t)}>Print pass {t.gate_pass_no}</button>);
-    if (view !== 'entry' && view !== 'loading' && nx && nx.team === 'gate' && canGateSteps) {
+    if (view !== 'entry' && view !== 'loading' && nx && nx.step !== 'production' && canGateSteps) {
       if (nx.step === 'gate_pass') btns.push(<button key="g" className="btn btn-primary btn-sm" onClick={() => void issuePass(t)}>Issue gate pass</button>);
       else if (nx.step === 'out') btns.push(<button key="o" className="btn btn-primary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/out`, msg: 'Could not take the vehicle out.', title: 'Vehicle out', text: `Take ${t.vehicle_no} out of the plant? This closes the trip.`, label: 'Yes, vehicle out', danger: false })}>Vehicle out</button>);
       else btns.push(<button key="w" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'weight', trip: t })}>{(nx.step === 'first_weight' ? t.first_weight : t.first_weight === 'tare' ? 'gross' : 'tare') === 'tare' ? 'Tare weight' : 'Gross weight'}</button>);
     }
-    if (view !== 'entry' && view !== 'weighment' && view !== 'out' && nx && nx.team === 'production' && role === 'production') btns.push(<button key="p" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'production', trip: t })}>{t.direction === 'dispatch' ? 'Load' : 'Receive'}</button>);
+    if (view !== 'entry' && view !== 'weighment' && view !== 'out' && nx && nx.step === 'production' && role === 'gate') btns.push(<button key="p" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'production', trip: t })}>{t.direction === 'dispatch' ? 'Load' : 'Receive'}</button>);
     if ((t.stage === 'at_gate' || t.stage === 'first_weighed') && canGateSteps && (view === 'records' || view === 'entry')) btns.push(<button key="c" className="btn btn-secondary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/cancel`, msg: 'Could not cancel.', title: 'Cancel trip', text: `Cancel the trip of ${t.vehicle_no}?`, label: 'Yes, cancel trip', danger: true })}>Cancel</button>);
     return <div style={{ display: 'flex', gap: 6 }}>{btns}</div>;
   };

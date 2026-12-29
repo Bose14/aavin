@@ -131,11 +131,11 @@ export default function App() {
             <Route path="/production/vehicles" element={<ProtectedRoute role="production"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/entry" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="entry" /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/weighment" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="weighment" /></Layout></ProtectedRoute>} />
-            <Route path="/production/vehicles/loading" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="loading" /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/out" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="out" /></Layout></ProtectedRoute>} />
             <Route path="/gate/vehicles" element={<ProtectedRoute role="gate"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
             <Route path="/gate/vehicles/entry" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="entry" /></Layout></ProtectedRoute>} />
             <Route path="/gate/vehicles/weighment" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="weighment" /></Layout></ProtectedRoute>} />
+            <Route path="/gate/vehicles/loading" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="loading" /></Layout></ProtectedRoute>} />
             <Route path="/gate/vehicles/out" element={<ProtectedRoute role="gate"><Layout><VehicleTrips view="out" /></Layout></ProtectedRoute>} />
             <Route path="/production/unit-setup" element={<ProtectedRoute role={['production', 'admin']}><Layout><UnitSetup /></Layout></ProtectedRoute>} />
             <Route path="/production/chain" element={<ProtectedRoute role="production"><Layout><ProductionChain /></Layout></ProtectedRoute>} />
