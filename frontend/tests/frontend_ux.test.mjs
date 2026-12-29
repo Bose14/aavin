@@ -416,12 +416,12 @@ test('vehicle trips live in the Production and Gate dashboards only, not Admin',
 test('vehicle trips have their own section with a page for every step, in the Production and Gate menus', () => {
   const layout = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
   for (const step of ['entry', 'weighment', 'out']) { assert.match(layout, new RegExp(`/production/vehicles/${step}`)); assert.match(layout, new RegExp(`/gate/vehicles/${step}`)); }
-  // loading / receiving is done by the gate team only
+  // loading / receiving is in both the Gate and the Production menus
   assert.match(layout, /\/gate\/vehicles\/loading/);
-  assert.doesNotMatch(layout, /\/production\/vehicles\/loading/);
+  assert.match(layout, /\/production\/vehicles\/loading/);
   const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /path="\/gate\/vehicles\/loading" element=\{<ProtectedRoute role="gate"><Layout><VehicleTrips view="loading"/);
-  assert.doesNotMatch(app, /\/production\/vehicles\/loading/);
+  assert.match(app, /path="\/production\/vehicles\/loading" element=\{<ProtectedRoute role="production"><Layout><VehicleTrips view="loading"/);
   assert.match(app, /path="\/gate\/vehicles\/entry" element=\{<ProtectedRoute role="gate">/);
 });
 
