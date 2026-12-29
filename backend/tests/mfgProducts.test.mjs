@@ -164,3 +164,12 @@ test('an unused product is deleted (with its off copies in other units); a used 
   // a product of another unit cannot be deleted from this one
   await assert.rejects(store.deleteProduct('6', '1', 'Bose', 3), /not found/i);
 });
+
+test('the capacity of a switched-off product can be saved (it used to fail with "Choose the product.")', async () => {
+  const cap = req('../dist/lib/capacityPartyStore.js');
+  const off = db.production_products.find((p) => p.id === 2); off.is_active = false;
+  await cap.saveCapacity('6', '1', 'Bose', 2, { per_day: 5000 });
+  assert.equal(db.mfg_capacities.find((c) => c.product_id === 2).per_day, 5000);
+  await assert.rejects(cap.saveCapacity('6', '1', 'Bose', 3, { per_day: 1 }), /Choose the product/); // another unit's product
+  off.is_active = true;
+});
