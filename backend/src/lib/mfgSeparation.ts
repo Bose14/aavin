@@ -1,4 +1,5 @@
 import { r3 } from './common';
+import { DEFAULT_NORMS } from './normDefs';
 import { creamSnf, specificGravity } from './prepChart';
 import type { ChartSettings } from './prepChart';
 
@@ -10,15 +11,18 @@ export interface SepCalc {
   skim_l: number; skim_kg: number; skim_kg_fat: number; skim_kg_snf: number; skim_sg: number; skim_fat_pct: number; skim_snf_pct: number;
   /** Fat that stayed in the skim milk (the "fat loss" of the separation act chart). */
   fat_loss_kg: number;
+  /** The separation act chart's check: the whole milk the cream's fat points to (not what was typed). */
+  check_milk_l: number; check_skim_l: number; norm_fat_loss_kg: number; check_milk_with_loss_l: number;
   errors: string[];
 }
+export interface SepCheckNorms { sep_fat_loss_pct: number; sep_milk_density: number }
 
 /**
  * Separation act chart. The whole milk is weighed from its litres and SG (from fat and SNF); each cream lot the same.
  * Skim litres are whole milk litres less cream litres; skim kg, fat and SNF are what is left of the whole milk after the
  * cream, so fat and SNF are always conserved and the skim fat % / SNF % are calculated from those totals.
  */
-export function sepCalc(i: SepInput, s: ChartSettings): SepCalc {
+export function sepCalc(i: SepInput, s: ChartSettings, k: SepCheckNorms = { sep_fat_loss_pct: DEFAULT_NORMS.sep_fat_loss_pct, sep_milk_density: DEFAULT_NORMS.sep_milk_density }): SepCalc {
   const errors: string[] = [];
   const milkSg = specificGravity(i.milk_fat_pct, i.milk_snf_pct, s);
   const milkKg = i.milk_l * milkSg;
@@ -38,7 +42,12 @@ export function sepCalc(i: SepInput, s: ChartSettings): SepCalc {
   if (cl >= i.milk_l && i.milk_l > 0) errors.push('The cream is as much as the whole milk. Check the litres.');
   if (skimFat < -0.0005) errors.push('The cream has more fat than the whole milk. Check the fat % of the milk and the cream.');
   if (skimSnf < -0.0005) errors.push('The cream has more SNF than the whole milk. Check the SNF % of the milk and the cream.');
+  // As the sheet's act chart: whole milk = cream fat kg / milk fat % / milk SG; with the fat loss norm added to the cream fat, over the milk density
+  const lossKg = (cf * k.sep_fat_loss_pct) / 100;
+  const checkMilk = i.milk_fat_pct > 0 && milkSg > 0 ? Math.round((cf / i.milk_fat_pct / milkSg) * 100) : 0;
+  const checkWithLoss = i.milk_fat_pct > 0 && k.sep_milk_density > 0 ? Math.round((((cf + lossKg) / i.milk_fat_pct / k.sep_milk_density) * 100)) : 0;
   return {
+    check_milk_l: checkMilk, check_skim_l: checkMilk - r3(cl), norm_fat_loss_kg: r3(lossKg), check_milk_with_loss_l: checkWithLoss,
     milk_sg: milkSg, milk_kg: r3(milkKg), milk_kg_fat: r3(milkFat), milk_kg_snf: r3(milkSnf),
     cream_l: r3(cl), cream_kg: r3(ck), cream_kg_fat: r3(cf), cream_kg_snf: r3(cs),
     skim_l: skimL, skim_kg: skimKg, skim_kg_fat: skimFat, skim_kg_snf: skimSnf,

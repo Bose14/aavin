@@ -48,3 +48,13 @@ test('separation: impossible figures are refused', () => {
   assert.ok(m.sepCalc({ ...input, cream: [{ litres: 25000, fat_pct: 41, snf_pct: 5 }] }, S).errors.length > 0);
   assert.ok(m.sepCalc({ ...input, cream: [{ litres: 2182, fat_pct: 80, snf_pct: 5 }] }, S).errors.some((e) => /more fat/.test(e)));
 });
+
+// 1 May 2026 act chart (CREAM ACT sheet): 1,815 L cream at 36% from milk of 3.870908526720839 / 7.977401563787649
+test('separation: the fat check follows the CREAM ACT sheet (milk by fat 16,316 L, skim 14,501 L, loss norm 1.62 kg, 16,354 L with the loss)', () => {
+  const c = m.sepCalc({ milk_l: 16400, milk_fat_pct: 3.870908526720839, milk_snf_pct: 7.977401563787649, cream: [{ litres: 1815, fat_pct: 36, snf_pct: null }] }, S);
+  assert.equal(c.skim_l, 14585, 'skim stays whole milk less cream, as in the STMT');
+  assert.equal(c.check_milk_l, 16316);
+  assert.equal(c.check_skim_l, 14501);
+  assert.equal(c.norm_fat_loss_kg, 1.622);
+  assert.equal(c.check_milk_with_loss_l, 16354);
+});

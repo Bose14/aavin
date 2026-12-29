@@ -2,6 +2,7 @@ import { supabase } from '../supabase';
 import { postingError } from './stockMessage';
 import { MfgError, assertDayOpen, audit, getSettings } from './mfgStore';
 import { DATE_RE, num } from './common';
+import { getNorms } from './unitNorms';
 import { sepCalc, sepRows, type CreamLot, type SepInput } from './mfgSeparation';
 import { stockBalances } from './mfgBatchStore';
 import type { Row } from './json';
@@ -35,7 +36,7 @@ export async function separationDefaults(unit: string) {
 }
 
 export async function previewSeparation(unit: string, body: Record<string, unknown>) {
-  return sepCalc(inputOf(body), await getSettings(unit));
+  return sepCalc(inputOf(body), await getSettings(unit), await getNorms(unit));
 }
 
 export async function listSeparations(unit: string) {
