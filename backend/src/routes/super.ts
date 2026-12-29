@@ -7,7 +7,6 @@ import { createUserAccount } from '../lib/userAccounts';
 import { validateRange, MAX_DOWNLOAD_DAYS } from '../lib/bmcReceiptsData';
 import { writeAuditLog } from '../lib/settingsStore';
 import { fail } from '../lib/http';
-import { superAdminAuthIds } from '../lib/platformAdmins';
 import loginsRouter from './superLogins';
 import { normalizeUnitFeatures, unionCode, unitControlPatch, isPaused, liveAnnouncement, type UnitState } from '../lib/unitFeatures';
 import { unitRows } from '../lib/unitRows';
@@ -150,33 +149,6 @@ router.post('/announcement', async (req, res) => {
     const targets = rows.filter((u) => !wanted || wanted.has(String(u.id)));
     for (const u of targets) await applyControl(req, String(u.id), { announcement, announcement_until: body.until ?? null });
     res.json({ ok: true, dairies: targets.length });
-  } catch (err) {
-    fail(res, req, err);
-  }
-});
-
-const AUDIT_LIMIT = 1000;
-
-// GET /super/audit?dairy=&action=&from=&to= — dairy changes, and everything a super admin did to logins; newest first
-router.get('/audit', async (req, res) => {
-  const { dairy, action, from, to } = req.query as Record<string, string | undefined>;
-  const day = /^\d{4}-\d{2}-\d{2}$/;
-  if ((dairy && !/^\d{1,12}$/.test(dairy)) || (action && !/^[a-z_]{1,40}$/.test(action)) || (from && !day.test(from)) || (to && !day.test(to))) {
-    res.status(400).json({ error: 'Unknown filter' }); return;
-  }
-  try {
-    const ids = [...(await superAdminAuthIds())].join(',');
-    let q = supabase
-      .from('audit_logs').select('id, dairy_unit_id, entity_type, action, changes, actor_name, created_at, dairy_units(name)')
-      .or(`entity_type.eq.dairy_unit,actor_id.in.(${ids})`);
-    if (dairy) q = q.eq('dairy_unit_id', dairy);
-    if (action) q = q.eq('action', action);
-    // the dates are Indian days
-    if (from) q = q.gte('created_at', `${from}T00:00:00+05:30`);
-    if (to) q = q.lte('created_at', `${to}T23:59:59.999+05:30`);
-    const { data, error } = await q.order('created_at', { ascending: false }).limit(AUDIT_LIMIT);
-    if (error) throw new Error(error.message);
-    res.json(data ?? []);
   } catch (err) {
     fail(res, req, err);
   }
