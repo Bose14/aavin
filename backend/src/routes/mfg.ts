@@ -57,11 +57,11 @@ router.use(async (req, res, next) => {
   try { await assertReportOn(who(req).unit, rep.key); next(); } catch (err) { fail(res, req, err); }
 });
 
-// ---- Unit Setup: which reports this dairy shows (admin and the production head change it; production reads it for its menu) ----
+// ---- Unit Setup: which reports this dairy shows (admin and production change it; production reads it for its menu) ----
 router.get('/config/reports', async (req, res) => { try { res.json({ reports: await listReportConfig(who(req).unit), can_edit: canConfigure(req.profile) }); } catch (err) { fail(res, req, err); } });
 router.put('/config/reports/:key', async (req, res) => {
   try {
-    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
+    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production team can change the setup.' }); return; }
     const w = who(req); res.json(await setReportEnabled(w.unit, w.id, w.name, String(req.params.key), req.body?.enabled));
   } catch (err) { fail(res, req, err); }
 });
@@ -70,7 +70,7 @@ router.get('/config/norms', async (req, res) => { try { res.json({ norms: await 
 // body { value: number } sets the dairy's own value, { value: null } goes back to the standard value
 router.put('/config/norms/:key', async (req, res) => {
   try {
-    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
+    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production team can change the setup.' }); return; }
     const w = who(req); res.json(await setNorm(w.unit, w.id, w.name, String(req.params.key), req.body && 'value' in req.body ? req.body.value : undefined));
   } catch (err) { fail(res, req, err); }
 });
@@ -92,7 +92,7 @@ router.get('/products/:id/capacity', async (req, res) => {
 });
 router.put('/products/:id/capacity', async (req, res) => {
   try {
-    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production head can change the setup.' }); return; }
+    if (!canConfigure(req.profile)) { res.status(403).json({ error: 'Only the admin or the production team can change the setup.' }); return; }
     const w = who(req); res.json(await saveCapacity(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {}));
   } catch (err) { fail(res, req, err); }
 });

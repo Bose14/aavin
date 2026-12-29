@@ -39,7 +39,7 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
   const [loading, setLoading] = useState(!isNew && product?.kind === 'milk_variant');
   const [busy, setBusy] = useState(false);
   const [capacity, setCapacity] = useState('');
-  const [capacityEdit, setCapacityEdit] = useState(true); // only the admin or the production head may change it
+  const [capacityEdit, setCapacityEdit] = useState(true); // only the admin or production may change it
   const [savedId, setSavedId] = useState<number | null>(null); // a new product already added, when a later part failed
   const [error, setError] = useState('');
   const locked = !isNew && product!.in_use; // stock has been posted: kind and unit stay as they are
