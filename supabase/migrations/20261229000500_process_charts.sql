@@ -1,24 +1,16 @@
 -- Process charts: one product split into other products by a template set on the product (Whole Milk -> Skim Milk + Cream,
--- Cream -> Butter + Butter Milk, any other). Additive only: three new tables, and mfg_post_doc replaced to accept the new
--- document type 'process' (the existing document types and the old mfg_separations entries are untouched).
+-- Cream -> Butter + Butter Milk, any other). Two new tables only (the products obtained are kept in the template row), the
+-- separations entered so far are copied into the new chart table, and mfg_post_doc accepts the document type 'process'.
+-- The old mfg_separations table is dropped by the next migration, once the app no longer reads it.
 create table if not exists public.mfg_process_templates (
   id bigint generated always as identity primary key,
   dairy_unit_id bigint not null references public.dairy_units (id),
   product_id bigint not null references public.production_products (id),
   is_active boolean not null default true,
+  outputs jsonb not null default '[]'::jsonb, -- [{product_id, role: typed|balancing, qty_uom: L|kg, snf_mode: entered|formula}]
   updated_at timestamptz not null default now(),
   unique (dairy_unit_id, product_id)
 );
-create table if not exists public.mfg_process_template_outputs (
-  id bigint generated always as identity primary key,
-  template_id bigint not null references public.mfg_process_templates (id) on delete cascade,
-  product_id bigint not null references public.production_products (id),
-  role text not null default 'typed' check (role in ('typed','balancing')),
-  qty_uom text not null default 'L' check (qty_uom in ('L','kg')),
-  snf_mode text not null default 'entered' check (snf_mode in ('entered','formula')),
-  sort_order integer not null default 0
-);
-create index if not exists mfg_process_template_outputs_idx on public.mfg_process_template_outputs (template_id);
 create table if not exists public.mfg_process_charts (
   id bigint generated always as identity primary key,
   dairy_unit_id bigint not null references public.dairy_units (id),
@@ -38,8 +30,39 @@ create table if not exists public.mfg_process_charts (
 );
 create index if not exists mfg_process_charts_unit_idx on public.mfg_process_charts (dairy_unit_id, entry_date);
 alter table public.mfg_process_templates enable row level security;
-alter table public.mfg_process_template_outputs enable row level security;
 alter table public.mfg_process_charts enable row level security;
+
+-- the Whole Milk template of every unit that has separations: Skim Milk (what is left) + Cream
+insert into public.mfg_process_templates (dairy_unit_id, product_id, is_active, outputs)
+select distinct s.dairy_unit_id, w.id, true, jsonb_build_array(
+  jsonb_build_object('product_id', k.id, 'role', 'balancing', 'qty_uom', 'L', 'snf_mode', 'entered'),
+  jsonb_build_object('product_id', c.id, 'role', 'typed', 'qty_uom', 'L', 'snf_mode', 'formula'))
+from public.mfg_separations s
+join public.production_products w on w.dairy_unit_id = s.dairy_unit_id and w.code = 'WHOLE_MILK'
+join public.production_products k on k.dairy_unit_id = s.dairy_unit_id and k.code = 'SKIM_MILK'
+join public.production_products c on c.dairy_unit_id = s.dairy_unit_id and c.code = 'CREAM'
+on conflict (dairy_unit_id, product_id) do nothing;
+
+-- every separation so far becomes a process chart with the figures it was posted with (the stock rows stay as they are)
+insert into public.mfg_process_charts (dairy_unit_id, entry_date, product_id, template_id, input, lines, result, remarks, status, created_by, confirmed_by, confirmed_at, created_at)
+select s.dairy_unit_id, s.entry_date, w.id, t.id,
+  jsonb_build_object('qty', s.milk_l, 'uom', 'L', 'fat_pct', s.milk_fat_pct, 'snf_pct', s.milk_snf_pct),
+  (select coalesce(jsonb_agg(jsonb_build_object('product_id', c.id, 'qty', (l ->> 'litres')::numeric, 'fat_pct', (l ->> 'fat_pct')::numeric, 'snf_pct', null)), '[]'::jsonb) from jsonb_array_elements(s.cream_lots) l),
+  jsonb_build_object('status', 'OK', 'errors', '[]'::jsonb, 'in_l', s.milk_l, 'in_kg', s.milk_kg, 'in_sg', case when s.milk_l > 0 then s.milk_kg / s.milk_l else 1 end, 'in_kg_fat', s.milk_kg_fat, 'in_kg_snf', s.milk_kg_snf,
+    'out_kg', s.cream_kg + s.skim_kg, 'out_kg_fat', s.cream_kg_fat + s.skim_kg_fat, 'out_kg_snf', s.cream_kg_snf + s.skim_kg_snf, 'loss_kg', 0, 'loss_kg_fat', 0, 'loss_kg_snf', 0,
+    'lines', jsonb_build_array(
+      jsonb_build_object('product_id', k.id, 'role', 'balancing', 'uom', 'L', 'qty_l', s.skim_l, 'qty_kg', s.skim_kg, 'fat_pct', case when s.skim_kg > 0 then s.skim_kg_fat / s.skim_kg * 100 else 0 end,
+        'snf_pct', case when s.skim_kg > 0 then s.skim_kg_snf / s.skim_kg * 100 else 0 end, 'sg', case when s.skim_l > 0 then s.skim_kg / s.skim_l else 1 end, 'kg_fat', s.skim_kg_fat, 'kg_snf', s.skim_kg_snf, 'from_balance', true, 'lots', '[]'::jsonb),
+      jsonb_build_object('product_id', c.id, 'role', 'typed', 'uom', 'L', 'qty_l', s.cream_l, 'qty_kg', s.cream_kg, 'fat_pct', case when s.cream_kg > 0 then s.cream_kg_fat / s.cream_kg * 100 else 0 end,
+        'snf_pct', case when s.cream_kg > 0 then s.cream_kg_snf / s.cream_kg * 100 else 0 end, 'sg', case when s.cream_l > 0 then s.cream_kg / s.cream_l else 1 end, 'kg_fat', s.cream_kg_fat, 'kg_snf', s.cream_kg_snf, 'from_balance', false,
+        'lots', (select coalesce(jsonb_agg(jsonb_build_object('qty_l', (l ->> 'litres')::numeric, 'fat_pct', (l ->> 'fat_pct')::numeric)), '[]'::jsonb) from jsonb_array_elements(s.cream_lots) l)))),
+  trim(coalesce(s.remarks || ' ', '') || 'Moved from ' || s.sep_no), s.status, s.created_by, s.confirmed_by, s.confirmed_at, s.created_at
+from public.mfg_separations s
+join public.production_products w on w.dairy_unit_id = s.dairy_unit_id and w.code = 'WHOLE_MILK'
+join public.production_products k on k.dairy_unit_id = s.dairy_unit_id and k.code = 'SKIM_MILK'
+join public.production_products c on c.dairy_unit_id = s.dairy_unit_id and c.code = 'CREAM'
+join public.mfg_process_templates t on t.dairy_unit_id = s.dairy_unit_id and t.product_id = w.id
+where not exists (select 1 from public.mfg_process_charts x where x.dairy_unit_id = s.dairy_unit_id and x.remarks like '%Moved from ' || s.sep_no);
 
 create or replace function public.mfg_post_doc(p jsonb) returns bigint
 language plpgsql security definer set search_path = public as $$

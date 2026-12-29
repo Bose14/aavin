@@ -1,7 +1,7 @@
 /**
  * Process charts of a dairy unit: templates (set on the product being split) and the charts made from them.
  * A chart is saved open, checked against its template, and confirmed to move the stock (document type 'process',
- * posted atomically by mfg_post_doc). The old separation entries (mfg_separations) stay as they are and are listed read-only.
+ * posted atomically by mfg_post_doc). Separation is the Whole Milk template of this same flow.
  */
 import { supabase } from '../supabase';
 import { postingError } from './stockMessage';
@@ -10,10 +10,10 @@ import { DATE_RE, num } from './common';
 import { getNorms } from './unitNorms';
 import { procCalc, procRows, type ProcInput, type ProcLineIn, type ProcOutputDef, type ProcUom } from './processChart';
 import { stockBalances } from './mfgBatchStore';
-import { listSeparations } from './mfgSepStore';
 import type { Row } from './json';
 
 const MAX_OUTPUTS = 8;
+const MAX_LOTS = 5; // lots of one product on a chart (Cream 1, 2, 3 ...)
 
 export interface ProcTemplate { id: number; product_id: number; is_active: boolean; outputs: Array<ProcOutputDef & { name: string; code: string; unit: string }> }
 
@@ -33,27 +33,23 @@ async function ensureDefault(unit: string, productId: number, prods: Awaited<Ret
   const by = new Map([...prods].map(([id, p]) => [p.code, id]));
   const skim = by.get('SKIM_MILK'); const cream = by.get('CREAM');
   if (!skim || !cream) return;
-  const { data: t, error } = await supabase.from('mfg_process_templates').insert({ dairy_unit_id: unit, product_id: productId, is_active: true }).select('id').single();
+  const { error } = await supabase.from('mfg_process_templates').insert({
+    dairy_unit_id: unit, product_id: productId, is_active: true,
+    outputs: [{ product_id: skim, role: 'balancing', qty_uom: 'L', snf_mode: 'entered' }, { product_id: cream, role: 'typed', qty_uom: 'L', snf_mode: 'formula' }],
+  });
   if (error) throw new Error(error.message);
-  const { error: oe } = await supabase.from('mfg_process_template_outputs').insert([
-    { template_id: t.id, product_id: skim, role: 'balancing', qty_uom: 'L', snf_mode: 'entered', sort_order: 1 },
-    { template_id: t.id, product_id: cream, role: 'typed', qty_uom: 'L', snf_mode: 'formula', sort_order: 2 },
-  ]);
-  if (oe) throw new Error(oe.message);
 }
 
 export async function getTemplate(unit: string, productId: number): Promise<ProcTemplate | null> {
   const prods = await productsOf(unit);
   if (!prods.has(productId)) throw new MfgError('Product not found', 404);
   await ensureDefault(unit, productId, prods);
-  const { data: t, error } = await supabase.from('mfg_process_templates').select('id, product_id, is_active').eq('dairy_unit_id', unit).eq('product_id', productId).maybeSingle();
+  const { data: t, error } = await supabase.from('mfg_process_templates').select('id, product_id, is_active, outputs').eq('dairy_unit_id', unit).eq('product_id', productId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!t) return null;
-  const { data: outs, error: oe } = await supabase.from('mfg_process_template_outputs').select('product_id, role, qty_uom, snf_mode, sort_order').eq('template_id', t.id).order('sort_order').order('id');
-  if (oe) throw new Error(oe.message);
   return {
     id: Number(t.id), product_id: Number(t.product_id), is_active: !!t.is_active,
-    outputs: (outs ?? []).map((o: Row) => {
+    outputs: (Array.isArray(t.outputs) ? t.outputs as Row[] : []).map((o) => {
       const p = prods.get(Number(o.product_id));
       return { product_id: Number(o.product_id), role: o.role === 'balancing' ? 'balancing' : 'typed', qty_uom: uomOf(o.qty_uom), snf_mode: o.snf_mode === 'formula' ? 'formula' : 'entered', name: p?.name ?? '', code: p?.code ?? '', unit: p?.unit ?? 'L' };
     }),
@@ -64,7 +60,7 @@ export async function getTemplate(unit: string, productId: number): Promise<Proc
 export async function listProcessProducts(unit: string) {
   const prods = await productsOf(unit);
   for (const [id, p] of prods) if (p.code === 'WHOLE_MILK') await ensureDefault(unit, id, prods);
-  const { data: ts, error } = await supabase.from('mfg_process_templates').select('id, product_id').eq('dairy_unit_id', unit).eq('is_active', true);
+  const { data: ts, error } = await supabase.from('mfg_process_templates').select('product_id').eq('dairy_unit_id', unit).eq('is_active', true);
   if (error) throw new Error(error.message);
   const out = [];
   for (const t of ts ?? []) {
@@ -90,28 +86,12 @@ export async function saveTemplate(unit: string, userId: string, userName: strin
     if (outs.filter((o) => o.role === 'balancing').length !== 1) throw new MfgError('Mark exactly one product as the balancing one (what is left).');
     if (outs.length < 2) throw new MfgError('Add at least one more product besides the balancing one.');
   }
-  const { data: cur, error: ce } = await supabase.from('mfg_process_templates').select('id').eq('dairy_unit_id', unit).eq('product_id', productId).maybeSingle();
-  if (ce) throw new Error(ce.message);
-  let id = cur ? Number(cur.id) : 0;
-  if (!cur) {
-    if (outs.length === 0) return { id: 0, active: false };
-    const { data, error } = await supabase.from('mfg_process_templates').insert({ dairy_unit_id: unit, product_id: productId, is_active: true }).select('id').single();
-    if (error) throw new Error(error.message);
-    id = Number(data.id);
-  } else {
-    const { error } = await supabase.from('mfg_process_templates').update({ is_active: outs.length > 0, updated_at: new Date().toISOString() }).eq('id', id);
-    if (error) throw new Error(error.message);
-  }
-  if (outs.length > 0 || cur) {
-    const { error: de } = await supabase.from('mfg_process_template_outputs').delete().eq('template_id', id);
-    if (de) throw new Error(de.message);
-    if (outs.length > 0) {
-      const { error } = await supabase.from('mfg_process_template_outputs').insert(outs.map((o) => ({ ...o, template_id: id })));
-      if (error) throw new Error(error.message);
-    }
-  }
-  await audit(unit, 'process_template', id, 'save', null, null, userId, userName, { product_id: productId, outputs: outs.length });
-  return { id, active: outs.length > 0 };
+  const { data: saved, error } = await supabase.from('mfg_process_templates')
+    .upsert({ dairy_unit_id: unit, product_id: productId, is_active: outs.length > 0, outputs: outs.map(({ sort_order: _s, ...o }) => o), updated_at: new Date().toISOString() }, { onConflict: 'dairy_unit_id,product_id' })
+    .select('id').single();
+  if (error) throw new Error(error.message);
+  await audit(unit, 'process_template', saved.id, 'save', null, null, userId, userName, { product_id: productId, outputs: outs.length });
+  return { id: Number(saved.id), active: outs.length > 0 };
 }
 
 /** What is in stock of the product being split: the quantity and its fat / SNF %, to fill the chart. */
@@ -125,7 +105,7 @@ export async function processDefaults(unit: string, productId: number) {
 }
 
 const inputOf = (b: Record<string, unknown>, uom: ProcUom): ProcInput => ({ qty: num(b.qty), uom, fat_pct: num(b.fat_pct), snf_pct: num(b.snf_pct) });
-const linesOf = (v: unknown): ProcLineIn[] => (Array.isArray(v) ? v : []).slice(0, MAX_OUTPUTS).map((x) => {
+const linesOf = (v: unknown): ProcLineIn[] => (Array.isArray(v) ? v : []).slice(0, MAX_OUTPUTS * MAX_LOTS).map((x) => {
   const o = (x ?? {}) as Record<string, unknown>;
   const blank = (k: string) => (o[k] == null || o[k] === '' ? null : num(o[k]));
   return { product_id: Number(o.product_id), qty: num(o.qty), fat_pct: blank('fat_pct'), snf_pct: blank('snf_pct') };
@@ -146,20 +126,15 @@ async function prepare(unit: string, body: Record<string, unknown>) {
 export async function previewProcess(unit: string, body: Record<string, unknown>) { return (await prepare(unit, body)).result; }
 
 export async function listProcessCharts(unit: string) {
-  const [{ data, error }, old, prods] = await Promise.all([
-    supabase.from('mfg_process_charts').select('id, chart_no, entry_date, product_id, status, input, result, remarks').eq('dairy_unit_id', unit).order('id', { ascending: false }).limit(300),
-    listSeparations(unit), productsOf(unit),
+  const [{ data, error }, prods] = await Promise.all([
+    supabase.from('mfg_process_charts').select('id, chart_no, entry_date, product_id, status, input, result, remarks').eq('dairy_unit_id', unit).order('entry_date', { ascending: false }).order('id', { ascending: false }).limit(300),
+    productsOf(unit),
   ]);
   if (error) throw new Error(error.message);
-  const rows = (data ?? []).map((r: Row) => ({
-    kind: 'process' as const, id: Number(r.id), no: String(r.chart_no), entry_date: String(r.entry_date), product_name: prods.get(Number(r.product_id))?.name ?? '', status: String(r.status),
+  return (data ?? []).map((r: Row) => ({
+    id: Number(r.id), no: String(r.chart_no), entry_date: String(r.entry_date), product_name: prods.get(Number(r.product_id))?.name ?? '', status: String(r.status),
     qty: num((r.input as Row | null)?.qty), uom: prods.get(Number(r.product_id))?.unit === 'L' ? 'Lit' : 'KG', result_status: String((r.result as Row | null)?.status ?? ''), remarks: (r.remarks as string | null) ?? null,
   }));
-  // separations entered before process charts: shown for reference, changed nowhere
-  const legacy = old.map((r: Row) => ({
-    kind: 'legacy' as const, id: Number(r.id), no: String(r.sep_no), entry_date: String(r.entry_date), product_name: 'Whole Milk', status: String(r.status), qty: num(r.milk_l), uom: 'Lit', result_status: '', remarks: (r.remarks as string | null) ?? null,
-  }));
-  return [...rows, ...legacy].sort((a, b) => (a.entry_date === b.entry_date ? b.id - a.id : a.entry_date < b.entry_date ? 1 : -1));
 }
 
 export async function getProcessChart(unit: string, id: number) {

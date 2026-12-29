@@ -7,11 +7,11 @@ import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import ProcessChartEditor from '../../components/ProcessChartEditor';
 
-interface ChartRow { kind: 'process' | 'legacy'; id: number; no: string; entry_date: string; product_name: string; status: string; qty: number; uom: string; result_status: string; remarks: string | null }
+interface ChartRow { id: number; no: string; entry_date: string; product_name: string; status: string; qty: number; uom: string; result_status: string; remarks: string | null }
 
 /**
  * Process charts: one product is split into other products by the template set on the product (Whole Milk into Skim Milk and Cream,
- * Cream into Butter and Butter Milk, ...). Separations entered before this screen are listed for reference and are not changed.
+ * Cream into Butter and Butter Milk, ...).
  */
 export default function MfgSeparation() {
   const [rows, setRows] = useState<ChartRow[]>([]);
@@ -29,7 +29,7 @@ export default function MfgSeparation() {
     { key: 'date', header: 'Date', sortValue: (r) => r.entry_date, render: (r) => formatDateDDMMYYYY(r.entry_date) },
     { key: 'product', header: 'Product used', sortValue: (r) => r.product_name, render: (r) => r.product_name },
     { key: 'qty', header: 'Quantity', align: 'right', render: (r) => `${n(r.qty, 1)} ${r.uom}` },
-    { key: 'check', header: 'Check', render: (r) => (r.kind === 'legacy' ? 'Old separation' : r.result_status === 'OK' ? <StatusBadge tone="green">OK</StatusBadge> : <StatusBadge tone="amber">Adjust</StatusBadge>) },
+    { key: 'check', header: 'Check', render: (r) => (r.result_status === 'OK' ? <StatusBadge tone="green">OK</StatusBadge> : <StatusBadge tone="amber">Adjust</StatusBadge>) },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={r.status === 'confirmed' ? 'green' : 'amber'}>{r.status}</StatusBadge> },
     { key: 'remarks', header: 'Remarks', render: (r) => r.remarks ?? '' },
   ];
@@ -44,8 +44,8 @@ export default function MfgSeparation() {
         loading={loading}
         rows={rows}
         columns={columns}
-        getRowKey={(r) => `${r.kind}-${r.id}`}
-        onRowClick={(r) => { if (r.kind === 'process') setDialog(r.id); }}
+        getRowKey={(r) => String(r.id)}
+        onRowClick={(r) => setDialog(r.id)}
         searchPlaceholder="Search chart or product"
         emptyMessage="No process charts yet."
       />

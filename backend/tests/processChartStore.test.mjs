@@ -16,7 +16,7 @@ const db = {
     { id: 5, dairy_unit_id: '6', code: 'BUTTER_MILK', name: 'Butter Milk', unit: 'L', kind: 'ingredient', sort_order: 5, is_active: true },
     { id: 9, dairy_unit_id: '7', code: 'WHOLE_MILK', name: 'Whole Milk', unit: 'L', kind: 'ingredient', sort_order: 1, is_active: true },
   ],
-  mfg_process_templates: [], mfg_process_template_outputs: [], mfg_process_charts: [], mfg_separations: [], mfg_audit_log: [],
+  mfg_process_templates: [], mfg_process_charts: [], mfg_audit_log: [],
 };
 const posted = [];
 let seq = 100;
@@ -65,12 +65,13 @@ const sp = fileURLToPath(new URL('../dist/supabase.js', import.meta.url));
 req.cache[sp] = { id: sp, filename: sp, loaded: true, exports: { supabase: { from: builder, rpc } } };
 const store = req('../dist/lib/processChartStore.js');
 
-const CREAM_LINE = { product_id: 3, qty: 1500, fat_pct: 35, snf_pct: null };
+const CREAM_LINE = { product_id: 3, qty: 1400, fat_pct: 35, snf_pct: null };
 
 test('Whole Milk starts with its separation template (Skim Milk left, Cream typed) and is listed as a product that can be split', async () => {
   const list = await store.listProcessProducts('6');
   assert.deepEqual(list.map((p) => p.name), ['Whole Milk']);
   assert.deepEqual(list[0].outputs.map((o) => [o.code, o.role, o.qty_uom, o.snf_mode]), [['SKIM_MILK', 'balancing', 'L', 'entered'], ['CREAM', 'typed', 'L', 'formula']]);
+  assert.equal(db.mfg_process_templates.length, 1); // one row per product: the products obtained are kept in it
   assert.equal((await store.listProcessProducts('7')).length, 0); // another unit has no Skim / Cream: nothing is made for it
 });
 
@@ -86,9 +87,8 @@ test('a template needs one balancing product and at least one more, and only thi
   assert.equal((await store.listProcessProducts('6')).length, 2);
 });
 
-test('a chart is saved open, then confirmed once: the stock rows are posted through mfg_post_doc and the old separations are listed read-only', async () => {
-  db.mfg_separations.push({ id: 1, dairy_unit_id: '6', sep_no: 'SP-00001', entry_date: '2026-12-01', milk_l: 16300, status: 'confirmed', remarks: null });
-  const body = { product_id: 1, entry_date: '2026-12-02', input: { qty: 16300, fat_pct: 3.87, snf_pct: 7.98 }, lines: [CREAM_LINE] };
+test('a chart is saved open, then confirmed once, with the cream in lots: the stock rows are posted through mfg_post_doc', async () => {
+  const body = { product_id: 1, entry_date: '2026-12-02', input: { qty: 16300, fat_pct: 3.87, snf_pct: 7.98 }, lines: [CREAM_LINE, { ...CREAM_LINE, qty: 100, fat_pct: 30 }] };
   await assert.rejects(store.saveProcessChart('6', '1', 'Bose', null, { ...body, entry_date: '' }), /Choose the date/);
   await assert.rejects(store.saveProcessChart('6', '1', 'Bose', null, { ...body, lines: [] }), /quantity of every product/);
   const saved = await store.saveProcessChart('6', '1', 'Bose', null, body);
@@ -100,12 +100,11 @@ test('a chart is saved open, then confirmed once: the stock rows are posted thro
   const call = posted[0].args.p;
   assert.equal(posted[0].name, 'mfg_post_doc'); assert.equal(call.doc_type, 'process'); assert.equal(call.date, '2026-12-02');
   assert.deepEqual(call.ledger.map((l) => [l.product_id, l.movement_type]), [[1, 'SEPARATION_MILK_OUT'], [2, 'SEPARATION_OUTPUT'], [3, 'SEPARATION_OUTPUT']]);
-  assert.equal(Math.round(call.ledger.reduce((a, l) => a + l.qty_kg, 0) * 100), 0);
+  assert.ok(Math.abs(call.ledger.reduce((a, l) => a + l.qty_kg, 0)) < 0.002);
   assert.equal((await store.confirmProcessChart('6', '1', 'Bose', saved.id)).already, true);
   await assert.rejects(store.saveProcessChart('6', '1', 'Bose', saved.id, body), /confirmed chart cannot be changed/);
   const list = await store.listProcessCharts('6');
-  assert.deepEqual(list.map((r) => r.kind), ['process', 'legacy']);
-  assert.equal(list[1].no, 'SP-00001');
+  assert.equal(list.length, 1); assert.equal(list[0].product_name, 'Whole Milk');
   // another unit cannot see or confirm it
   await assert.rejects(store.getProcessChart('7', saved.id), /not found/i);
 });

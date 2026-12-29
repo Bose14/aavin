@@ -33,7 +33,6 @@ import {
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
 import { listProcessProducts, getTemplate, saveTemplate, processDefaults, previewProcess, listProcessCharts, getProcessChart, saveProcessChart, confirmProcessChart } from '../lib/processChartStore';
-import { separationDefaults, previewSeparation, listSeparations, saveSeparation, confirmSeparation } from '../lib/mfgSepStore';
 import { listProducts, createProduct, updateProduct, deleteProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
 import { getNorms, listNormConfig, setNorm } from '../lib/unitNorms';
 import { REPORTS, assertReportOn, canConfigure, listReportConfig, setReportEnabled } from '../lib/unitConfig';
@@ -339,14 +338,6 @@ for (const [path, load, file] of [['/prep-report', getPrepReport, 'STD_CALCULATI
     } catch (err) { fail(res, req, err); }
   });
 }
-
-// ---- separation (whole milk -> skim milk and cream) ----
-router.get('/separation/defaults', async (req, res) => { try { res.json(await separationDefaults(who(req).unit)); } catch (err) { fail(res, req, err); } });
-router.post('/separation/preview', async (req, res) => { try { res.json(await previewSeparation(who(req).unit, req.body ?? {})); } catch (err) { fail(res, req, err); } });
-router.get('/separations', async (req, res) => { try { res.json(await listSeparations(who(req).unit)); } catch (err) { fail(res, req, err); } });
-router.post('/separations', async (req, res) => { try { const w = who(req); res.status(201).json(await saveSeparation(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
-router.put('/separations/:id', async (req, res) => { try { const w = who(req); res.json(await saveSeparation(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
-router.post('/separations/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmSeparation(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 
 // ---- process charts: one product split into others by the template set on the product (Whole Milk -> Skim Milk + Cream, ...) ----
 router.get('/products/:id/process-template', async (req, res) => { try { res.json(await getTemplate(who(req).unit, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
