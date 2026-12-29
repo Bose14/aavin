@@ -281,11 +281,12 @@ export async function addLab(unit: string, userId: string, userName: string, id:
   return data;
 }
 
-/** Post the batch: validates, works out the numbers, then one database call writes everything. */
-export async function confirmBatch(unit: string, userId: string, userName: string, id: number, date: string) {
-  if (!DATE_RE.test(date)) throw new MfgError('Choose the production date.');
-  await assertDayOpen(unit, date);
+/** Post the batch: validates, works out the numbers, then one database call writes everything. The stock is posted on the date of the preparation chart. */
+export async function confirmBatch(unit: string, userId: string, userName: string, id: number, _date?: string) {
   const b = await getBatch(unit, id);
+  const date = String(b.chart_date ?? '');
+  if (!DATE_RE.test(date)) throw new MfgError('The preparation chart has no date.');
+  await assertDayOpen(unit, date);
   if (b.status === 'confirmed') return { id, already: true };
   const settings = await getSettings(unit);
   const st = await batchSettings(unit);
