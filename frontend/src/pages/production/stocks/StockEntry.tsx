@@ -1,23 +1,43 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../../lib/api';
 import { ErrorBanner } from '../../../components/UiPrimitives';
 import OtherUnionStock from '../../../components/OtherUnionStock';
 import { Field } from '../../../components/FormKit';
 import { stockInputMode, UOM_LABEL, type StockUom } from '../../../lib/stockUnits';
-import type { DayProduct } from './types';
+import { getLocalTodayIso } from '../../../lib/format';
+import { TypedEntries, type TypedEntry } from './TypedEntries';
+
+interface EntryProduct { id: number; code: string; name: string; unit: string; kind: string | null }
 
 interface EntryType { code: string; label: string; direction: 'in' | 'out'; group: 'despatch' | 'other' | 'return' }
 const GROUPS = [['despatch', 'Despatch to other dairies'], ['other', 'Other disposal'], ['return', 'Returns']] as const;
 
 /** One form for every typed entry: opening, receipt, despatch, return or adjustment. The date is the page's date. */
-export function StockEntry({ date, products, onSaved }: { date: string; products: DayProduct[]; onSaved: () => Promise<void> }) {
+export function StockEntry({ date, onSaved }: { date: string; onSaved: () => Promise<void> }) {
   const [types, setTypes] = useState<EntryType[]>([]);
   const [whose, setWhose] = useState<'own' | 'other'>('own');
-  const [form, setForm] = useState({ product_id: '', movement_type: 'OPENING', direction: 'in', qty: '', uom: 'L', fat_pct: '', snf_pct: '', note: '' });
+  const [form, setForm] = useState({ product_id: '', movement_type: 'OPENING', direction: 'in', qty: '', uom: 'L', fat_pct: '', snf_pct: '', party: '', note: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   useEffect(() => { api.get<EntryType[]>('/mfg/stock-entry-types').then((r) => setTypes(r.data)).catch((err) => setError(getApiErrorMessage(err, 'Could not load the entry types.'))); }, []);
+  const [parties, setParties] = useState<string[]>([]);
+  useEffect(() => {
+    api.get<Array<{ name: string; is_active: boolean }>>('/production/parties').then((r) => setParties(r.data.filter((p) => p.is_active).map((p) => p.name))).catch(() => undefined);
+  }, []);
+  const [from, setFrom] = useState(`${date.slice(0, 8)}01`);
+  const [to, setTo] = useState(getLocalTodayIso());
+  const [list, setList] = useState<{ products: EntryProduct[]; entries: TypedEntry[] } | null>(null);
+  const loadList = useCallback(async () => {
+    try { setList((await api.get<{ products: EntryProduct[]; entries: TypedEntry[] }>('/mfg/stock/entries', { params: { from, to } })).data); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the entries.')); }
+  }, [from, to]);
+  useEffect(() => { void loadList(); }, [loadList]);
+  // every product of the dairy, so a first entry can be made for one not yet kept in stock
+  const products = list?.products ?? [];
+  const cancel = async (id: number) => {
+    setBusy(true); setSaved('');
+    try { await api.post(`/mfg/stock/entries/${id}/cancel`); setError(''); await Promise.all([loadList(), onSaved()]); } catch (err) { setError(getApiErrorMessage(err, 'Could not cancel the entry.')); } finally { setBusy(false); }
+  };
   const fixed = types.find((t) => t.code === form.movement_type);
   const product = products.find((p) => String(p.id) === form.product_id);
   const mode = stockInputMode(product);
@@ -27,7 +47,7 @@ export function StockEntry({ date, products, onSaved }: { date: string; products
     try {
       await api.post('/mfg/stock/entries', { ...form, uom, product_id: Number(form.product_id), entry_date: date });
       setSaved(`Saved: ${product?.name} ${form.qty} ${UOM_LABEL[uom]}.`);
-      setForm({ ...form, qty: '', fat_pct: '', snf_pct: '', note: '' }); setError(''); await onSaved();
+      setForm({ ...form, qty: '', fat_pct: '', snf_pct: '', party: '', note: '' }); setError(''); await Promise.all([loadList(), onSaved()]);
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save the entry.')); } finally { setBusy(false); }
   };
   const owner = (
@@ -42,6 +62,7 @@ export function StockEntry({ date, products, onSaved }: { date: string; products
     <Field label={label}><input className="field-input" inputMode={k === 'note' ? undefined : 'decimal'} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></Field>
   );
   return (
+    <>
     <div className="card" style={{ padding: 16, maxWidth: 760 }}>
       {error && <ErrorBanner message={error} />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, alignItems: 'end' }}>
@@ -66,10 +87,15 @@ export function StockEntry({ date, products, onSaved }: { date: string; products
         )}
         {mode.fatSnf && text('fat_pct', 'Fat %')}
         {mode.fatSnf && text('snf_pct', 'SNF %')}
+        <Field label="Sold to / received from"><input className="field-input" list="stock-parties" value={form.party} onChange={(e) => setForm({ ...form, party: e.target.value })} /></Field>
         {text('note', 'Note (optional)')}
         <button className="btn btn-primary" disabled={busy || !form.product_id || !form.qty} onClick={() => void add()}>Save</button>
       </div>
       {saved && <p role="status" style={{ margin: '10px 0 0', color: '#15803d' }}>{saved}</p>}
+      <datalist id="stock-parties">{parties.map((p) => <option key={p} value={p} />)}</datalist>
     </div>
+    <h3>Entries</h3>
+    <TypedEntries entries={list?.entries ?? []} types={types} loading={!list} busy={busy} from={from} to={to} onFrom={setFrom} onTo={setTo} onCancel={(id) => void cancel(id)} />
+    </>
   );
 }

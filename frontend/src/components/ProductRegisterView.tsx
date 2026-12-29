@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { ddmmyyyy, getLocalTodayIso, triggerBlobDownload, formatNumber as n } from '../lib/format';
 import { downloadTableAsPdf } from '../lib/pdfExport';
-import { LedgerEntries } from './LedgerEntries';
-import type { LedgerEntry } from './LedgerEntries';
 import { ErrorBanner } from './UiPrimitives';
 import { DataTable } from './DataTable';
 import SearchSelect from './SearchSelect';
@@ -13,9 +11,9 @@ import type { DataColumn } from './DataTable';
 interface Amount { qty: number; fat: number; snf: number }
 interface Head { key: string; label: string; side: 'receipt' | 'disposal' }
 interface Line { date: string; opening: Amount; values: Record<string, Amount>; received: Amount; disposed: Amount; gain: Amount; closing: Amount }
-interface Register { product: { id: number; code: string; name: string; unit: string; kind: string | null }; entries: LedgerEntry[]; products: Array<{ id: number; name: string }>; heads: Head[]; days: Line[]; total: Line }
+interface Register { product: { id: number; code: string; name: string; unit: string; kind: string | null }; products: Array<{ id: number; name: string }>; heads: Head[]; days: Line[]; total: Line }
 
-/** One product's ledger: a line per date, receipts by source and disposals by destination, with entries typed below. */
+/** One product's ledger: a line per date, receipts by source and disposals by destination, to read; entries are typed on the Stocks page. */
 export function ProductRegisterView() {
   const [from, setFrom] = useState(`${getLocalTodayIso().slice(0, 8)}01`);
   const [to, setTo] = useState(getLocalTodayIso());
@@ -25,7 +23,6 @@ export function ProductRegisterView() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const params = useCallback(() => ({ from, to, all: '1', ...(productId ? { product_id: productId } : {}) }), [from, to, productId]);
-  const [version, setVersion] = useState(0); // bumped after an entry is saved or cancelled
   useEffect(() => {
     let live = true;
     setError('');
@@ -33,7 +30,7 @@ export function ProductRegisterView() {
       .then((r) => { if (live) setData(r.data); })
       .catch((err) => { if (live) setError(getApiErrorMessage(err, 'Could not load the register.')); });
     return () => { live = false; };
-  }, [params, version]);
+  }, [params]);
   const download = async () => {
     setBusy(true); setError('');
     try { await triggerBlobDownload('/mfg/product-register/xlsx', params(), `Register_${data?.product.code}_${from}_${to}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); } finally { setBusy(false); }
@@ -99,7 +96,6 @@ export function ProductRegisterView() {
           <button className="btn-secondary" disabled={!data} onClick={downloadPdf}>Download PDF</button>
         </>}
       />
-      {data && <LedgerEntries key={data.product.id} product={data.product} entries={data.entries} onChanged={() => setVersion((v) => v + 1)} />}
     </>
   );
 }

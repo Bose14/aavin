@@ -1,7 +1,6 @@
 import { supabase } from '../supabase';
 import { MfgError, assertDayOpen, audit } from './mfgStore';
 import { addStockEntry, stockBalances } from './mfgBatchStore';
-import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
 import { trackedProducts } from './mfgCloseStore';
 import { syncWholeMilkStock } from './mfgAckStock';
 import { DATE_RE, MAX_RANGE_DAYS, addDays, todayIst } from './common';
@@ -86,40 +85,60 @@ export async function getRegister(unit: string, productId: number, fromRaw: stri
   if (!product) throw new MfgError('Choose a product.');
   const rows = await ledger(unit, to, product.id);
   const made = await batchProducts(unit, rows, from);
-  const entries = everyProduct ? await typedEntries(unit, product.id, from, to) : [];
-  return { from, to, product, products, entries, ...productRegister(rows, product.unit, from, to, made) };
+  return { from, to, product, products, ...productRegister(rows, product.unit, from, to, made) };
 }
 
-// ---- entries typed on the Product Ledgers page ---------------------------------------------------------------------
+// ---- entries typed on the Stocks page -------------------------------------------------------------------------------
 
-const ENTRY = 'product_ledger';
+/** `product_ledger` entries were typed on the Product Ledgers page before all typing moved to Stocks. */
+const TYPED = ['manual', 'product_ledger'];
 const CANCEL = 'product_ledger_cancel';
 
-async function typedEntries(unit: string, productId: number, from: string, to: string) {
-  const { data, error } = await supabase.from('mfg_stock_ledger').select('id, entry_date, movement_type, doc_type, doc_id, qty_kg, qty_l, qty_nos, note')
-    .eq('dairy_unit_id', unit).eq('product_id', productId).in('doc_type', [ENTRY, CANCEL]).gte('entry_date', from).lte('entry_date', to).order('id');
-  if (error) throw new Error(error.message);
-  const cancelled = new Set((data ?? []).filter((r) => r.doc_type === CANCEL).map((r) => Number(r.doc_id)));
-  return (data ?? []).filter((r) => r.doc_type === ENTRY).map((r) => ({
-    id: Number(r.id), date: String(r.entry_date), type: String(r.movement_type), qty_kg: Number(r.qty_kg), qty_l: r.qty_l == null ? null : Number(r.qty_l),
-    qty_nos: Number(r.qty_nos ?? 0), note: String(r.note ?? ''), cancelled: cancelled.has(Number(r.id)),
-  }));
+export interface TypedRow { id: number; entry_date: string; product_id: number; movement_type: string; doc_type: string; doc_id: number | null; qty_kg: number; qty_l: number | null; qty_nos: number | null; note: string | null }
+
+/** The typed entries, newest first, each marked when a later row reversed it. */
+export function typedList(rows: TypedRow[], products: Array<{ id: number; name: string; unit: string }>) {
+  const cancelled = new Set(rows.filter((r) => r.doc_type === CANCEL).map((r) => Number(r.doc_id)));
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return rows.filter((r) => TYPED.includes(r.doc_type)).map((r) => {
+    const p = byId.get(Number(r.product_id));
+    const u = (p?.unit ?? '').toLowerCase();
+    return {
+      id: Number(r.id), date: String(r.entry_date), product: p?.name ?? '', unit: p?.unit ?? '', type: String(r.movement_type),
+      qty: Math.abs(Number((u === 'l' ? r.qty_l : u === 'nos' ? r.qty_nos : r.qty_kg) ?? 0)), note: String(r.note ?? ''), cancelled: cancelled.has(Number(r.id)),
+    };
+  }).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 }
 
-export async function addLedgerEntry(unit: string, userId: string, userName: string, body: Record<string, unknown>) {
-  const type = String(body.movement_type ?? '');
-  if (!['OPENING', 'RECEIPT', 'PHYSICAL_ADJUSTMENT'].includes(type) && !STOCK_ENTRY_TYPES[type]) throw new MfgError('Choose the type of entry.');
+/** What the Stocks entry tab shows: the products that can be typed, and the entries of the period. */
+export async function getTypedEntries(unit: string, fromRaw: string, toRaw: string) {
+  const { from, to } = period(fromRaw, toRaw);
+  const rows: TypedRow[] = [];
+  for (let at = 0; ; at += 1000) {
+    const { data, error } = await supabase.from('mfg_stock_ledger').select('id, entry_date, product_id, movement_type, doc_type, doc_id, qty_kg, qty_l, qty_nos, note')
+      .eq('dairy_unit_id', unit).in('doc_type', [...TYPED, CANCEL]).gte('entry_date', from).lte('entry_date', to).order('id').range(at, at + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...((data ?? []) as unknown as TypedRow[]));
+    if (!data || data.length < 1000) break;
+  }
+  const { data: all, error: pe } = await supabase.from('production_products').select('id, name, unit').eq('dairy_unit_id', unit);
+  if (pe) throw new Error(pe.message);
+  const names = (all ?? []).map((p) => ({ id: Number(p.id), name: String(p.name), unit: String(p.unit) }));
+  return { products: await ledgerProducts(unit), entries: typedList(rows, names) };
+}
+
+export async function addTypedEntry(unit: string, userId: string, userName: string, body: Record<string, unknown>) {
   if (String(body.entry_date ?? '') > todayIst()) throw new MfgError('The date is in the future.');
   const product = (await ledgerProducts(unit)).find((p) => p.id === Number(body.product_id));
   if (!product) throw new MfgError('Choose the product.');
-  const note = [String(body.party ?? '').trim(), String(body.remarks ?? '').trim()].filter(Boolean).join(' - ');
-  return keepInStock(unit, product, () => addStockEntry(unit, userId, userName, { ...body, note }, ENTRY));
+  const note = [String(body.party ?? '').trim(), String(body.note ?? '').trim()].filter(Boolean).join(' - ');
+  return keepInStock(unit, product, () => addStockEntry(unit, userId, userName, { ...body, note }));
 }
 
 /** A wrong entry is reversed by a second row on the same date; both stay in the ledger. */
-export async function cancelLedgerEntry(unit: string, userId: string, userName: string, id: number) {
+export async function cancelTypedEntry(unit: string, userId: string, userName: string, id: number) {
   const { data: r, error } = await supabase.from('mfg_stock_ledger').select('entry_date, product_id, movement_type, qty_kg, kg_fat, kg_snf, qty_l, qty_nos, note')
-    .eq('dairy_unit_id', unit).eq('id', id).eq('doc_type', ENTRY).maybeSingle();
+    .eq('dairy_unit_id', unit).eq('id', id).in('doc_type', TYPED).maybeSingle();
   if (error) throw new Error(error.message);
   if (!r) throw new MfgError('Entry not found', 404);
   const { data: done, error: de } = await supabase.from('mfg_stock_ledger').select('id').eq('dairy_unit_id', unit).eq('doc_type', CANCEL).eq('doc_id', id).limit(1);

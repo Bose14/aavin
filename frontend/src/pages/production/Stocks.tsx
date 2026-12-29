@@ -42,7 +42,7 @@ export default function Stocks() {
           </div>
           {tab === 'dashboard' && <StockDashboard date={date} products={d.products} version={version} />}
           {tab === 'stock' && <StockList products={d.products} />}
-          {tab === 'entry' && <StockEntry date={date} products={d.products} onSaved={changed} />}
+          {tab === 'entry' && <StockEntry date={date} onSaved={changed} />}
           {tab === 'close' && <StockClose key={version} date={date} products={d.products} onSaved={changed} />}
         </>
       )}
