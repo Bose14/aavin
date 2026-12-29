@@ -45,7 +45,6 @@ import PrepChartEditor from './pages/production/PrepChartEditor';
 import ProductionOperations from './pages/production/ProductionOperations';
 import MfgSeparation from './pages/production/MfgSeparation';
 import MfgDailyLedger from './pages/production/MfgDailyLedger';
-import MfgDayClose from './pages/production/MfgDayClose';
 import AuditReports from './pages/production/AuditReports';
 import DailyConsumables from './pages/production/DailyConsumables';
 import DailyRegister from './pages/production/DailyRegister';
@@ -55,7 +54,7 @@ import StgReport from './pages/production/StgReport';
 import TsReport from './pages/production/TsReport';
 import { PrepReport, SepActReport } from './pages/production/DaySheets';
 import StmtReport from './pages/production/StmtReport';
-import MfgStock from './pages/production/MfgStock';
+import Stocks from './pages/production/Stocks';
 import ProductionProducts from './pages/production/ProductionProducts';
 import ProductionChain from './pages/production/ProductionChain';
 import VehicleReport from './pages/production/VehicleReport';
@@ -125,7 +124,7 @@ export default function App() {
             <Route path="/production/ts" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/ts"><TsReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/prep-report" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/prep-report"><PrepReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/sep-act" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/sep-act"><SepActReport /></ReportGate></Layout></ProtectedRoute>} />
-            <Route path="/production/day-close" element={<ProtectedRoute role="production"><Layout><MfgDayClose /></Layout></ProtectedRoute>} />
+            <Route path="/production/day-close" element={<Navigate to="/production/stocks?tab=close" replace />} />
             <Route path="/production/vehicles/report" element={<ProtectedRoute role="production"><Layout><ReportGate path="/production/vehicles/report"><VehicleReport /></ReportGate></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles" element={<ProtectedRoute role="production"><Layout><VehicleTrips /></Layout></ProtectedRoute>} />
             <Route path="/production/vehicles/entry" element={<ProtectedRoute role="production"><Layout><VehicleTrips view="entry" /></Layout></ProtectedRoute>} />
@@ -140,7 +139,8 @@ export default function App() {
             <Route path="/production/unit-setup" element={<ProtectedRoute role={['production', 'admin']}><Layout><UnitSetup /></Layout></ProtectedRoute>} />
             <Route path="/production/chain" element={<ProtectedRoute role="production"><Layout><ProductionChain /></Layout></ProtectedRoute>} />
             <Route path="/production/products" element={<ProtectedRoute role="production"><Layout><ProductionProducts /></Layout></ProtectedRoute>} />
-            <Route path="/production/stock" element={<ProtectedRoute role="production"><Layout><MfgStock /></Layout></ProtectedRoute>} />
+            <Route path="/production/stock" element={<Navigate to="/production/stocks" replace />} />
+            <Route path="/production/stocks" element={<ProtectedRoute role="production"><Layout><Stocks /></Layout></ProtectedRoute>} />
             <Route path="/production/batches" element={<Navigate to="/production/chain" replace />} />
             <Route path="/production/batches/:id" element={<ProtectedRoute role="production"><Layout><ProductionBatch /></Layout></ProtectedRoute>} />
             <Route path="/production/charts/:id" element={<ProtectedRoute role="production"><Layout><PrepChartEditor /></Layout></ProtectedRoute>} />
