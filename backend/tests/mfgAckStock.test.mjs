@@ -5,7 +5,7 @@ process.env.SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'sb_secret_dummy';
 
 const { specificGravity } = await import('../dist/lib/prepChart.js');
-const { receiptsByDate, sentByDate, missingRows, postingDate, sourceNote } = await import('../dist/lib/mfgAckStock.js');
+const { receiptsByDate, sentByDate, missingRows, postingDate, sourceNote, wholeMilkStart } = await import('../dist/lib/mfgAckStock.js');
 
 const ack = (over) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'TN1', qty: 1000, kg: 1028, kg_fat: 44, kg_snf: 85, ack_qty: 1, ack_kg: 1, ack_kg_fat: 1, ack_kg_snf: 1, ...over });
 
@@ -53,4 +53,10 @@ test('a closed source day is corrected on the first open day', () => {
 test('source note carries the source day so each day is matched to what was posted for it', () => {
   assert.equal(sourceNote('BMC_RECEIPT', '2026-12-01'), 'ACK 2026-12-01');
   assert.equal(sourceNote('DAIRY_TRANSFER', '2026-12-03'), 'TRANSFER 2026-12-03');
+});
+
+test('whole milk counts from the first tanker when there is no opening; an opening, if any, moves the start (earliest wins)', () => {
+  assert.equal(wholeMilkStart([undefined, null], '2026-11-23'), '2026-11-23');
+  assert.equal(wholeMilkStart(['2026-12-10', '2026-12-01'], '2026-11-23'), '2026-12-01');
+  assert.equal(wholeMilkStart([], null), null, 'no tanker and no opening: nothing to count');
 });

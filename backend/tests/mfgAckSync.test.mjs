@@ -11,7 +11,7 @@ const req = createRequire(import.meta.url);
 const sp = fileURLToPath(new URL('../dist/supabase.js', import.meta.url));
 const db = {
   production_products: [{ dairy_unit_id: '6', id: '161', code: 'WHOLE_MILK', name: 'Whole Milk', unit: 'L', kind: 'ingredient', sort_order: 1 }],
-  mfg_stock_ledger: [], production_ledger_openings: [], mfg_day_close: [], dairy_transfers: [], v_mfg_stock: [],
+  mfg_stock_ledger: [], production_ledger_openings: [], mfg_day_close: [], dairy_transfers: [], v_mfg_stock: [], tanker_trips: [],
 };
 let seq = 0;
 function table(name) {
@@ -19,6 +19,7 @@ function table(name) {
   const filters = []; let op = 'select'; let payload; let one = false;
   const o = {
     select: () => o, not: () => o, limit: () => o, order: () => o,
+    neq: (k, v) => { filters.push((r) => String(r[k]) !== String(v)); return o; },
     eq: (k, v) => { filters.push((r) => String(r[k]) === String(v)); return o; },
     in: (k, vs) => { filters.push((r) => vs.map(String).includes(String(r[k]))); return o; },
     gte: (k, v) => { filters.push((r) => String(r[k]) >= String(v)); return o; },
@@ -44,10 +45,18 @@ const { syncWholeMilkStock } = req('../dist/lib/mfgAckStock.js');
 const ack = (over) => ({ date: '2026-12-01', kind: 'BMC', is_total: false, acked: true, tanker: 'TN1', qty: 1000, kg: 1028, kg_fat: 44, kg_snf: 85, ack_qty: 1, ack_kg: 1, ack_kg_fat: 1, ack_kg_snf: 1, ...over });
 const balance = () => db.mfg_stock_ledger.reduce((s, r) => s + Number(r.qty_kg), 0);
 
-test('nothing is added until Whole Milk has an opening', async () => {
+test('nothing is added until the dairy has a tanker or an opening', async () => {
   ackRows = [ack({})];
   assert.equal(await syncWholeMilkStock('6', true), 0);
   assert.equal(db.mfg_stock_ledger.length, 0);
+});
+
+test('with no opening, acknowledged milk counts from the first tanker', async () => {
+  ackRows = [ack({})];
+  db.tanker_trips.push({ dairy_unit_id: '6', trip_date: '2026-12-01', status: 'exited' }, { dairy_unit_id: '6', trip_date: '2026-11-20', status: 'cancelled' });
+  assert.equal(await syncWholeMilkStock('6', true), 1);
+  assert.equal(balance(), 1028);
+  db.mfg_stock_ledger.length = 0; db.tanker_trips.length = 0;
 });
 
 test('the opening set in Product Ledgers starts the count too', async () => {

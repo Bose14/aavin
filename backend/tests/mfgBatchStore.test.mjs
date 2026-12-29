@@ -65,7 +65,7 @@ const store = req('../dist/lib/mfgBatchStore.js');
 const base = req('../dist/lib/mfgStore.js');
 
 test('stock entries keep quantity, fat and SNF; selling more than is there is refused', async () => {
-  await store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 200052, uom: 'L', fat_pct: 4.1046, snf_pct: 7.9984, direction: 'in' });
+  await store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'RECEIPT', entry_date: '2026-12-07', qty: 200052, uom: 'L', fat_pct: 4.1046, snf_pct: 7.9984, direction: 'in' });
   const row = db.mfg_stock_ledger[0];
   assert.ok(row.qty_kg > 200052 && Math.abs(row.kg_fat - (row.qty_kg * 4.1046) / 100) < 1e-6);
   await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 173, movement_type: 'PHYSICAL_ADJUSTMENT', entry_date: '2026-12-07', qty: 5, uom: 'kg', fat_pct: 1, snf_pct: 96, direction: 'out' }), /Not enough/);
@@ -77,7 +77,8 @@ test('counted items (crates) are entered in Nos: no kg, litres, fat or SNF', asy
   const row = db.mfg_stock_ledger.find((r) => r.product_id === 218);
   assert.equal(row.qty_nos, 50); assert.equal(row.qty_kg, 0); assert.equal(row.kg_fat, 0); assert.equal(row.qty_l, null);
   await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 218, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 2.5, uom: 'nos', direction: 'in' }), /whole number/);
-  await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 5, uom: 'nos', direction: 'in' }), /not counted in Nos/);
+  await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'RECEIPT', entry_date: '2026-12-07', qty: 5, uom: 'nos', direction: 'in' }), /not counted in Nos/);
+  await assert.rejects(store.addStockEntry('6', '1', 'Bose', { product_id: 161, movement_type: 'OPENING', entry_date: '2026-12-07', qty: 0, direction: 'in' }), /needs no opening/);
 });
 
 test('the unit of a stock entry follows the product: film in KG only, Kg products default to KG, board counts in Nos', async () => {
