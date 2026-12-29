@@ -103,3 +103,16 @@ test('an entry is saved open, listed apart from the separation charts, and confi
   assert.equal((await sep.listProcessCharts('6')).length, 0); // the separation list does not show sachet entries
   await assert.rejects(store.getSachetRun('7', saved.id), /not found/i);
 });
+
+test('a draft can be deleted by its own unit; an entry added to stock cannot', async () => {
+  const body = { entry_date: '2026-12-03', milk_l: 500, lines: [{ size_g: 100, nos: 1000, film_kg: 1.2 }] };
+  const a = await store.saveSachetRun('6', '1', 'Bose', null, body);
+  const b = await store.saveSachetRun('6', '1', 'Bose', null, body);
+  assert.notEqual(a.id, b.id);
+  db.mfg_process_charts.filter((c) => c.id === a.id || c.id === b.id).forEach((c) => { c.status = 'open'; }); // the database default
+  await assert.rejects(store.deleteSachetRun('7', '1', 'Bose', a.id), /not found/i);
+  await store.deleteSachetRun('6', '1', 'Bose', a.id);
+  await assert.rejects(store.getSachetRun('6', a.id), /not found/i);
+  db.mfg_process_charts.find((c) => c.id === b.id).status = 'confirmed';
+  await assert.rejects(store.deleteSachetRun('6', '1', 'Bose', b.id), /cannot be deleted/);
+});

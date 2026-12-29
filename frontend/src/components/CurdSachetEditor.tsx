@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { getLocalTodayIso, formatNumber as n } from '../lib/format';
-import { ErrorBanner, StatusBadge } from './UiPrimitives';
+import { ConfirmDialog, ErrorBanner, StatusBadge } from './UiPrimitives';
 import { PageLoader } from './LoadingSpinner';
 
 interface Size { size_g: number; sachet_name: string; film_name: string; film_g: number }
@@ -31,6 +31,11 @@ export default function CurdSachetEditor({ entryId, onClose, onSaved }: { entryI
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // the id of the draft once it is saved: saving again changes that draft, it never makes another one
+  const [savedId, setSavedId] = useState<number | null>(null);
+  const [note, setNote] = useState('');
+  const [removing, setRemoving] = useState(false);
+  const inFlight = useRef(false);
   const readOnly = loaded?.status === 'confirmed';
 
   useEffect(() => {
@@ -63,13 +68,22 @@ export default function CurdSachetEditor({ entryId, onClose, onSaved }: { entryI
   const canSave = !busy && !!result && result.errors.length === 0;
 
   const save = async (post: boolean) => {
-    setBusy(true); setError('');
+    if (inFlight.current) return;
+    inFlight.current = true; setBusy(true); setError(''); setNote('');
     try {
-      const id = loaded?.id ?? entryId;
+      const id = savedId ?? loaded?.id ?? entryId;
       const r = id ? await api.put<{ id: number }>(`/mfg/curd-sachets/${id}`, body()) : await api.post<{ id: number }>('/mfg/curd-sachets', body());
-      if (post) await api.post(`/mfg/curd-sachets/${r.data.id}/confirm`);
-      onSaved(); onClose();
-    } catch (err) { setError(getApiErrorMessage(err, post ? 'Could not add to stock.' : 'Could not save.')); } finally { setBusy(false); }
+      setSavedId(r.data.id);
+      if (post) { await api.post(`/mfg/curd-sachets/${r.data.id}/confirm`); onSaved(); onClose(); return; }
+      onSaved(); setNote('Draft saved. Saving again changes the same entry.');
+    } catch (err) { setError(getApiErrorMessage(err, post ? 'Could not add to stock.' : 'Could not save.')); } finally { inFlight.current = false; setBusy(false); }
+  };
+
+  const remove = async () => {
+    const id = savedId ?? loaded?.id ?? entryId;
+    if (!id) return;
+    setBusy(true); setError('');
+    try { await api.delete(`/mfg/curd-sachets/${id}`); onSaved(); onClose(); } catch (err) { setError(getApiErrorMessage(err, 'Could not delete the entry.')); setRemoving(false); } finally { setBusy(false); }
   };
 
   const tone = (v: number | null) => (v == null ? undefined : v < 0 || v > 3 ? '#b91c1c' : '#15803d');
@@ -78,13 +92,14 @@ export default function CurdSachetEditor({ entryId, onClose, onSaved }: { entryI
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', display: 'flex', zIndex: 9999, padding: '1rem', overflowY: 'auto' }} onClick={onClose}>
       <div style={{ width: '100%', maxWidth: 900, margin: 'auto', background: '#f8fafc', borderRadius: 10, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', padding: '1.25rem', maxHeight: '92dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{loaded ? `Curd sachets ${loaded.no}` : 'New curd sachet entry'}</h2>
+          <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{loaded ? `Curd sachets ${loaded.no}` : savedId ? 'Curd sachet entry (draft)' : 'New curd sachet entry'}</h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {loaded && <StatusBadge tone={loaded.status === 'confirmed' ? 'green' : 'amber'}>{loaded.status}</StatusBadge>}
             <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} aria-label="Close">✕</button>
           </div>
         </div>
         {error && <ErrorBanner message={error} />}
+        {note && <div role="status" style={{ marginBottom: 10, color: '#15803d', fontSize: '0.9rem' }}>{note}</div>}
         {loading || !setup ? (error ? null : <PageLoader />) : (
           <>
             <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: 16, marginBottom: 12 }}>
@@ -140,8 +155,10 @@ export default function CurdSachetEditor({ entryId, onClose, onSaved }: { entryI
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {!readOnly && <button className="btn btn-secondary" disabled={!canSave} onClick={() => void save(false)}>Save draft</button>}
               {!readOnly && <button className="btn btn-primary" disabled={!canSave} onClick={() => void save(true)}>Save and add to stock</button>}
+              {!readOnly && (savedId ?? loaded?.id ?? entryId) != null && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setRemoving(true)}>Delete draft</button>}
               <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
             </div>
+            <ConfirmDialog open={removing} title="Delete draft" message="Delete this draft? It has not been added to stock." confirmLabel="Delete" cancelLabel="Keep" danger loading={busy} onConfirm={() => void remove()} onCancel={() => setRemoving(false)} />
           </>
         )}
       </div>
