@@ -11,7 +11,8 @@ export interface JobLineQty { kind: JobKind; qty: number; cancelled: boolean }
 
 /** The kinds of entry this dairy may make on a job: the owner sends and takes back, the converter does the rest. */
 export function kindsFor(job: JobSides, unit: number): JobKind[] {
-  if (job.owner_unit_id === unit) return ['sent', 'accepted'];
+  // what the owner sends comes from the tanker dispatch, so it is never typed
+  if (job.owner_unit_id === unit) return ['accepted'];
   if (job.converter_unit_id === unit) return ['received', 'used', 'made', 'returned'];
   return [];
 }
@@ -41,3 +42,11 @@ export function entryProblem(job: JobSides, unit: number, kind: JobKind, qty: nu
   if (kind === 'accepted' && job.converter_unit_id != null && qty > b.back_on_the_way + 0.0005) return `Only ${show(Math.max(0, b.back_on_the_way))} has been sent back to you.`;
   return null;
 }
+
+export interface Dispatch { ref: string; date: string; destination: string; material: string; vehicle: string; dc_number: string; litres: number; fat_pct: number; snf_pct: number }
+
+/** A tanker dispatch sent for conversion, as the material-sent entry of its job. */
+export const dispatchLine = (d: Dispatch) => ({
+  id: 0, kind: 'sent' as const, entry_date: d.date, product_name: d.material, unit: 'L', qty: r3(d.litres), fat_pct: d.fat_pct, snf_pct: d.snf_pct,
+  remarks: [d.vehicle, d.dc_number && `DC ${d.dc_number}`].filter(Boolean).join(', '), cancelled: false, mine: false,
+});

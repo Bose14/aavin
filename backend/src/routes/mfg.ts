@@ -23,7 +23,7 @@ import { financialYear } from '../lib/auditReports';
 import { addRegisterRows, cancelRegisterEntry, getRegisterPage, registerEntries } from '../lib/registerStore';
 import { buildRegisterWorkbook } from '../lib/registers';
 import { getStg } from '../lib/stgStore';
-import { addJobEntry, cancelJobEntry, createJob, jobOptions, listJobs, setJobStatus } from '../lib/jobWorkStore';
+import { addDispatchEntry, addJobEntry, cancelJobEntry, createJob, jobOptions, listJobs, setJobStatus } from '../lib/jobWorkStore';
 import { buildStgWorkbook } from '../lib/stg';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
 import { setTolerance, listDispatches, saveDispatch, confirmDispatch } from '../lib/mfgPackStore';
@@ -204,6 +204,7 @@ router.post('/day-close/:date/confirm', async (req, res) => { try { const w = wh
 router.get('/jobs', async (req, res) => { try { res.json(await listJobs(who(req).unit)); } catch (err) { fail(res, req, err); } });
 router.get('/jobs/options', async (req, res) => { try { res.json(await jobOptions(who(req).unit)); } catch (err) { fail(res, req, err); } });
 router.post('/jobs', async (req, res) => { try { const w = who(req); res.status(201).json(await createJob(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/jobs/dispatch-entries', async (req, res) => { try { const w = who(req); res.status(201).json(await addDispatchEntry(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/jobs/:id/entries', async (req, res) => { try { const w = who(req); res.status(201).json(await addJobEntry(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/jobs/:id/entries/:lineId/cancel', async (req, res) => { try { const w = who(req); res.json(await cancelJobEntry(w.unit, w.id, w.name, Number(req.params.id), Number(req.params.lineId))); } catch (err) { fail(res, req, err); } });
 router.put('/jobs/:id/status', async (req, res) => { try { const w = who(req); res.json(await setJobStatus(w.unit, w.id, w.name, Number(req.params.id), req.body?.status)); } catch (err) { fail(res, req, err); } });
