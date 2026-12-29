@@ -2,7 +2,7 @@
 import { supabase } from '../supabase';
 import { getClose, getDaily } from './mfgCloseStore';
 import { countedQty, type DailyRow, type Qty } from './mfgClose';
-import { STMT_TITLE, buildStmt, type StmtMove } from './stmt';
+import { STMT_COLUMNS, STMT_TITLE, buildStmt, type StmtMove } from './stmt';
 
 type Product = DailyRow & { id: number; code: string; unit: string };
 interface Issue { product_id: number; doc_id: number; qty_kg: number; qty_l: number | null }
@@ -60,7 +60,7 @@ export async function getStmt(unit: string, date: string) {
   const skim = sum('SKIM_MILK', 'SEPARATION_OUTPUT');
 
   return {
-    date, closed: daily.closed, title: STMT_TITLE,
+    date, closed: daily.closed, title: STMT_TITLE, columns: STMT_COLUMNS.map((c) => c.label), // the screen takes its headings from here, so they always line up with the values
     ...buildStmt({
       opening, moves, physical,
       sep: {
