@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
+import { queryClient } from '../lib/queryClient';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { clearViewedDairy, getViewedDairy } from '../lib/viewDairy';
 import api from '../lib/api';
@@ -236,10 +237,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (nextSession?.user) {
         // Token refreshes and the initial event do not change who the user is
         if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
+        if (event === 'SIGNED_IN') queryClient.clear();
         await loadProfile(nextSession.user, event === 'USER_UPDATED');
       } else {
         loadedForRef.current = null;
         clearViewedDairy();
+        queryClient.clear();
         setProfile(null);
       }
     });
@@ -250,6 +253,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     await supabase.auth.signOut();
     loadedForRef.current = null;
+    clearViewedDairy();
+    queryClient.clear();
     setProfile(null);
   };
 

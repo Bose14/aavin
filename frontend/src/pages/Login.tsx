@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { useAuth } from '../context/AuthContext';
+import { useSuperAdmin } from '../lib/useSuperAdmin';
 import { useTranslation } from '../context/LanguageContext';
 import { roleHome } from '../components/ProtectedRoute';
 import Captcha from '../components/Captcha';
@@ -18,6 +19,7 @@ const Icon = ({ children }: { children: React.ReactNode }) => (
 export default function Login() {
   const navigate = useNavigate();
   const { profile, loading: authLoading, authError, clearAuthError } = useAuth();
+  const { me: superAdmin, loading: superLoading } = useSuperAdmin(!authLoading && profile?.role === 'admin');
   const { lang } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,14 +46,14 @@ export default function Login() {
     return () => window.removeEventListener('resize', fit);
   }, []);
   useEffect(() => {
-    if (!authLoading && profile) {
+    if (!authLoading && profile && !superLoading) {
       if (profile.must_change_password) {
         navigate('/change-password', { replace: true });
         return;
       }
-      navigate(roleHome(profile.role), { replace: true });
+      navigate(superAdmin ? '/admin/super/dashboard' : roleHome(profile.role), { replace: true });
     }
-  }, [profile, authLoading, navigate]);
+  }, [profile, authLoading, superAdmin, superLoading, navigate]);
 
   const handleVerify = useCallback((valid: boolean) => setCaptchaValid(valid), []);
 

@@ -8,6 +8,7 @@ import { scale } from '../lib/scale';
 import { useTranslation } from '../context/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
 import { useSuperAdmin } from '../lib/useSuperAdmin';
+import { LoadingSpinner } from './LoadingSpinner';
 import { getViewedDairy, openDairy } from '../lib/viewDairy';
 import { isScreenOff } from '../lib/unitFeatures';
 import aavinLogo from '../assets/aavin-logo.png';
@@ -227,7 +228,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     : userRole === 'unloading' ? unloadingNav
     : userRole === 'production' ? productionNav
     : unitNav;
-  const { me: superAdmin } = useSuperAdmin(userRole === 'admin');
+  const { me: superAdmin, loading: superLoading } = useSuperAdmin(userRole === 'admin');
   const viewed = userRole === 'admin' ? getViewedDairy() : null;
   // a super admin runs no dairy: its own menu is the overview and its log; a dairy's menus appear only while one is open
   const superNavs: NavItem[] = [
@@ -256,6 +257,14 @@ export default function Layout({ children }: { children: ReactNode }) {
 
 
   const unitLabel = profile?.bmcs ? `${profile.bmcs.name} · ${profile.bmcs.bmc_code}` : null;
+
+  if (superLoading) {
+    return (
+      <div className="loading full-page">
+        <LoadingSpinner size="lg" label="Loading…" />
+      </div>
+    );
+  }
 
   return (
     <div className="layout">
