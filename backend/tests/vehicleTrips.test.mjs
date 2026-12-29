@@ -87,7 +87,7 @@ test('the first weighment follows the direction: tare first for goods out, gross
   assert.equal(rules.firstWeight('purchase'), 'gross');
   assert.equal(rules.secondWeight('purchase'), 'tare');
   assert.deepEqual(rules.nextStep('at_gate'), { step: 'first_weight', team: 'gate' });
-  assert.deepEqual(rules.nextStep('first_weighed'), { step: 'production', team: 'production' });
+  assert.deepEqual(rules.nextStep('first_weighed'), { step: 'production', team: 'gate' });
   assert.equal(rules.nextStep('out'), null);
   assert.throws(() => rules.netWeight(1000, 1200), /more than the tare/);
 });

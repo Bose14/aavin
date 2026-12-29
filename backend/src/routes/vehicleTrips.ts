@@ -27,7 +27,7 @@ router.get('/routes', gate, async (req, res) => {
   try { res.json(await listRoutes(who(req).unit, req.query.direction === 'purchase' ? 'purchase' : 'dispatch')); } catch (err) { fail(res, req, err); }
 });
 // products a vehicle can carry, for the loading screen: by tray count (pouches, milk) or by quantity (?direction=purchase for bought products)
-router.get('/products', production, async (req, res) => {
+router.get('/products', gate, async (req, res) => {
   try { res.json(await loadableProducts(who(req).unit, req.query.direction === 'purchase' ? 'purchase' : 'dispatch')); } catch (err) { fail(res, req, err); }
 });
 // weighment report of a day: marketing (sachet) vehicles by shift and the raw milk tankers weighed in; Production only
@@ -45,7 +45,7 @@ router.get('/report/xlsx', production, async (req, res) => {
 });
 router.post('/', gate, async (req, res) => { try { const w = who(req); res.status(201).json(await enterVehicle(w.unit, w.id, w.name, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/:id/weight', gate, async (req, res) => { try { const w = who(req); res.json(await recordWeight(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
-router.post('/:id/production', production, async (req, res) => {
+router.post('/:id/production', gate, async (req, res) => {
   try { const w = who(req); res.json(await completeProduction(w.unit, w.id, w.name, Number(req.params.id), { items: (req.body?.items ?? []) as ItemBody[], date: req.body?.date, crates: req.body?.crates })); } catch (err) { fail(res, req, err); }
 });
 router.post('/:id/gate-pass', gate, async (req, res) => { try { const w = who(req); res.json(await issueGatePass(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
