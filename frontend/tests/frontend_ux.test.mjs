@@ -284,7 +284,7 @@ test('production login has Production Requests and Preparation Charts, calculate
   assert.match(app, /\/production\/charts\/:id/);
   // every Delite step is reached from one Delite Operations list, and each step is its own route
   assert.match(nav, /\/production\/delite/);
-  for (const r of ['requests', 'charts', 'batches', 'packing', 'dispatch', 'stock', 'delite-ledger', 'day-close']) assert.match(app, new RegExp(`/production/${r}`));
+  for (const r of ['requests', 'charts', 'batches', 'dispatch', 'stock', 'delite-ledger', 'day-close']) assert.match(app, new RegExp(`/production/${r}`));
   // the chart numbers come from the server calculation, not from client formulas
   assert.match(ed, /\/mfg\/charts\/calc/);
   assert.doesNotMatch(ed, /\/ 250|0\.36/);

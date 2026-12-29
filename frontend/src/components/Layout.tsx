@@ -142,11 +142,10 @@ const productionNav: NavItem[] = [
   {
     to: 'register:batch',
     labelKey: 'navRegBatch',
-    fallbackLabel: '3. Batch Preparation Chart',
+    fallbackLabel: '3. Production and Preparation',
     children: [
       { to: '/production/chain', labelKey: 'navProductionChain', fallbackLabel: 'Production Chain' },
       { to: '/production/separation', labelKey: 'navSeparation', fallbackLabel: 'Separation' },
-      { to: '/production/packing', labelKey: 'navPacking', fallbackLabel: 'Packing' },
     ],
   },
   {
