@@ -15,8 +15,8 @@ interface Head { key: string; label: string; side: 'receipt' | 'disposal' }
 interface Line { date: string; opening: Amount; values: Record<string, Amount>; received: Amount; disposed: Amount; gain: Amount; closing: Amount }
 interface Register { product: { id: number; code: string; name: string; unit: string; kind: string | null }; entries: LedgerEntry[]; products: Array<{ id: number; name: string }>; heads: Head[]; days: Line[]; total: Line }
 
-/** One product's ledger: a line per date, receipts by source and disposals by destination. `entry` lets entries be typed. */
-export function ProductRegisterView({ entry = false }: { entry?: boolean } = {}) {
+/** One product's ledger: a line per date, receipts by source and disposals by destination, with entries typed below. */
+export function ProductRegisterView() {
   const [from, setFrom] = useState(`${getLocalTodayIso().slice(0, 8)}01`);
   const [to, setTo] = useState(getLocalTodayIso());
   const [productId, setProductId] = useState('');
@@ -24,7 +24,7 @@ export function ProductRegisterView({ entry = false }: { entry?: boolean } = {})
   const [data, setData] = useState<Register | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const params = useCallback(() => ({ from, to, ...(entry ? { all: '1' } : {}), ...(productId ? { product_id: productId } : {}) }), [from, to, productId, entry]);
+  const params = useCallback(() => ({ from, to, all: '1', ...(productId ? { product_id: productId } : {}) }), [from, to, productId]);
   const [version, setVersion] = useState(0); // bumped after an entry is saved or cancelled
   useEffect(() => {
     let live = true;
@@ -79,20 +79,17 @@ export function ProductRegisterView({ entry = false }: { entry?: boolean } = {})
     <>
       {error && <ErrorBanner message={error} />}
       {/* every product of the dairy is a long list, so it is picked by typing */}
-      {entry && (
-        <FormBar onSubmit={(e) => e.preventDefault()}>
-          <Field label="Product">
-            <SearchSelect style={{ width: 280 }} value={productId || String(data?.product.id ?? '')} onChange={(v) => v && choose(setProductId)(v)}
-              options={(data?.products ?? []).map((p) => ({ value: String(p.id), label: p.name }))} />
-          </Field>
-        </FormBar>
-      )}
+      <FormBar onSubmit={(e) => e.preventDefault()}>
+        <Field label="Product">
+          <SearchSelect style={{ width: 280 }} value={productId || String(data?.product.id ?? '')} onChange={(v) => v && choose(setProductId)(v)}
+            options={(data?.products ?? []).map((p) => ({ value: String(p.id), label: p.name }))} />
+        </Field>
+      </FormBar>
       <DataTable
         rows={data?.days ?? []} columns={columns} getRowKey={(l) => l.date} loading={!data && !error}
         searchable={false} paginate={false} dense showTotalsRow
         headerGroups={[{ label: '', span: 2 }, { label: 'Receipts', span: receipts.length + 1 }, { label: 'Disposals', span: disposals.length + 1 }, { label: '', span: 2 }]}
         filters={[
-          ...(entry ? [] : [{ key: 'product', label: 'Product', type: 'select', value: productId || String(data?.product.id ?? ''), onChange: choose(setProductId), options: (data?.products ?? []).map((p) => ({ value: String(p.id), label: p.name })) } as const]),
           { key: 'from', label: 'From', type: 'date', value: from, onChange: (v) => v && choose(setFrom)(v) },
           { key: 'to', label: 'To', type: 'date', value: to, onChange: (v) => v && choose(setTo)(v) },
           { key: 'show', label: 'Show', type: 'select', value: measure, onChange: (v) => setMeasure(v as keyof Amount), options: [{ value: 'qty', label: 'Quantity' }, { value: 'fat', label: 'Fat KG' }, { value: 'snf', label: 'SNF KG' }] },
@@ -102,7 +99,7 @@ export function ProductRegisterView({ entry = false }: { entry?: boolean } = {})
           <button className="btn-secondary" disabled={!data} onClick={downloadPdf}>Download PDF</button>
         </>}
       />
-      {entry && data && <LedgerEntries key={data.product.id} product={data.product} entries={data.entries} onChanged={() => setVersion((v) => v + 1)} />}
+      {data && <LedgerEntries key={data.product.id} product={data.product} entries={data.entries} onChanged={() => setVersion((v) => v + 1)} />}
     </>
   );
 }

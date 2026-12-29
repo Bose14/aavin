@@ -5,10 +5,9 @@ import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
-import { ProductRegisterView } from '../../components/ProductRegisterView';
 import { PeriodStatementView } from '../../components/PeriodStatementView';
 
-const VIEWS = [['day', 'Day'], ['register', 'Product register'], ['statement', 'Period statement']] as const;
+const VIEWS = [['day', 'Day'], ['statement', 'Period statement']] as const;
 
 interface Q { kg: number; fat: number; snf: number; l: number; nos: number }
 interface P { id: number; name: string; unit: string; opening: Q; moves: Record<string, Q>; in_kg: number; out_kg: number; in_l: number; out_l: number; in_nos: number; out_nos: number; closing: Q }
@@ -19,7 +18,7 @@ const UNIT = (p: { unit: string }) => (isL(p) ? 'Lit' : isNos(p) ? 'Nos' : 'KG')
 const own = (p: P, q: Q) => (isL(p) ? q.l : isNos(p) ? q.nos : q.kg);
 const pct = (a: number, kg: number) => (kg > 0 ? (a / kg) * 100 : 0);
 
-/** Step 10: the daily ledger, opening + movements = closing, with quantity, fat and SNF; the same ledger as a product register and a period statement. */
+/** Step 10: the daily ledger, opening + movements = closing, with quantity, fat and SNF, and the period statement. */
 export default function MfgDailyLedger() {
   const [view, setView] = useState<typeof VIEWS[number][0]>('day');
   const [date, setDate] = useState(getLocalTodayIso());
@@ -58,14 +57,13 @@ export default function MfgDailyLedger() {
   ];
   return (
     <Page>
-      <PageHeader title="Ledger" subtitle="Daily ledger, product register and period statement of the stock.">
+      <PageHeader title="Ledger" subtitle="Daily ledger and period statement of the stock.">
         {view === 'day' && data && <StatusBadge tone={data.closed ? 'green' : 'amber'}>{data.closed ? 'day closed' : 'day open'}</StatusBadge>}
         <button className="btn btn-secondary" onClick={() => window.print()}>Print</button>
       </PageHeader>
       <div className="tab-bar">
         {VIEWS.map(([key, label]) => <button key={key} type="button" className={`tab${view === key ? ' active' : ''}`} onClick={() => setView(key)}>{label}</button>)}
       </div>
-      {view === 'register' && <ProductRegisterView />}
       {view === 'statement' && <PeriodStatementView />}
       {view === 'day' && error && <ErrorBanner message={error} />}
       {view === 'day' && <DataTable
