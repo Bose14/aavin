@@ -1140,7 +1140,6 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 }
 
 /* super admin: dairy picker in the menu, and the reminder while looking into another dairy */
-.sidebar-dairy { margin: 0.5rem 1rem 0; }
 .view-banner { margin: 0 1.5rem 0.75rem !important; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; }
 
 /* Super admin: health alerts grouped by problem */

@@ -16,7 +16,6 @@ interface Bmc {
 
 export default function AdminSuperBmcs() {
   const [rows, setRows] = useState<Bmc[]>([]);
-  const [dairy, setDairy] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -33,8 +32,8 @@ export default function AdminSuperBmcs() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const dairies = [...new Map(rows.map((r) => [String(r.dairy_unit_id), r.dairy_units?.name ?? String(r.dairy_unit_id)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  const shown = rows.filter((r) => !dairy || String(r.dairy_unit_id) === dairy);
+  const dairies = new Set(rows.map((r) => String(r.dairy_unit_id)));
+  const shown = rows;
   const active = shown.filter((r) => r.is_active !== false);
   const columns: DataColumn<Bmc>[] = [
     { key: 'dairy', header: 'Dairy', sortValue: (r) => r.dairy_units?.name ?? '', searchValue: (r) => r.dairy_units?.name ?? '', render: (r) => r.dairy_units?.name ?? '—' },
@@ -56,22 +55,16 @@ export default function AdminSuperBmcs() {
   return (
     <Page>
       <PageHeader title="BMCs" subtitle="Every BMC and collection centre of every dairy. Open a dairy to see or change its own BMCs." />
-      <div className="rf-bar">
-        <select value={dairy} onChange={(e) => setDairy(e.target.value)} aria-label="Dairy">
-          <option value="">All dairies</option>
-          {dairies.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </div>
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
       {loading && <PageLoader />}
       {!loading && !error && (
         <>
           <div className="stats-grid stats-grid-row">
             <StatCard label="BMCs listed" value={formatNumber(shown.length, 0)} sub={`${formatNumber(active.length, 0)} active`} />
-            <StatCard label="Dairies" value={formatNumber(dairy ? 1 : dairies.length, 0)} />
+            <StatCard label="Dairies" value={formatNumber(dairies.size, 0)} />
             <StatCard label="Capacity" value={`${formatNumber(active.reduce((t, r) => t + Number(r.capacity_litres ?? 0), 0), 0)} L`} sub="active BMCs" />
           </div>
-          <DataTable rows={shown} columns={columns} getRowKey={(r) => String(r.id)} paginate={false} dense searchPlaceholder="Search BMC, code, team…" />
+          <DataTable rows={shown} columns={columns} getRowKey={(r) => String(r.id)} paginate={false} dense searchPlaceholder="Search dairy, BMC, code, team…" />
         </>
       )}
     </Page>
