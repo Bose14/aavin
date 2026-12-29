@@ -32,6 +32,7 @@ import {
   acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
+import { listProcessProducts, getTemplate, saveTemplate, processDefaults, previewProcess, listProcessCharts, getProcessChart, saveProcessChart, confirmProcessChart } from '../lib/processChartStore';
 import { separationDefaults, previewSeparation, listSeparations, saveSeparation, confirmSeparation } from '../lib/mfgSepStore';
 import { listProducts, createProduct, updateProduct, deleteProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
 import { getNorms, listNormConfig, setNorm } from '../lib/unitNorms';
@@ -346,5 +347,17 @@ router.get('/separations', async (req, res) => { try { res.json(await listSepara
 router.post('/separations', async (req, res) => { try { const w = who(req); res.status(201).json(await saveSeparation(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.put('/separations/:id', async (req, res) => { try { const w = who(req); res.json(await saveSeparation(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/separations/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmSeparation(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+
+// ---- process charts: one product split into others by the template set on the product (Whole Milk -> Skim Milk + Cream, ...) ----
+router.get('/products/:id/process-template', async (req, res) => { try { res.json(await getTemplate(who(req).unit, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.put('/products/:id/process-template', async (req, res) => { try { const w = who(req); res.json(await saveTemplate(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.get('/process/products', async (req, res) => { try { res.json(await listProcessProducts(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.get('/process/defaults', async (req, res) => { try { res.json(await processDefaults(who(req).unit, Number(req.query.product_id))); } catch (err) { fail(res, req, err); } });
+router.post('/process/preview', async (req, res) => { try { res.json(await previewProcess(who(req).unit, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.get('/process-charts', async (req, res) => { try { res.json(await listProcessCharts(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.get('/process-charts/:id', async (req, res) => { try { res.json(await getProcessChart(who(req).unit, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.post('/process-charts', async (req, res) => { try { const w = who(req); res.status(201).json(await saveProcessChart(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.put('/process-charts/:id', async (req, res) => { try { const w = who(req); res.json(await saveProcessChart(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/process-charts/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmProcessChart(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 
 export default router;

@@ -61,3 +61,9 @@ test('every page starts from <Page> and <PageHeader>', () => {
 test('confirmations are asked inside the application (ConfirmDialog), never with the browser alert box', () => {
   assert.deepEqual(offenders(/window\.confirm\(|\balert\(|window\.prompt\(/), []);
 });
+
+test('Separation is the process chart screen: it reads /mfg/process-charts and no longer posts old-style separations', () => {
+  const sep = files.find((f) => f.rel === 'pages/production/MfgSeparation.tsx');
+  assert.ok(sep && /\/mfg\/process-charts/.test(sep.text) && /ProcessChartEditor/.test(sep.text));
+  assert.ok(!/\/mfg\/separations/.test(sep.text));
+});

@@ -1,3 +1,5 @@
+import ProcessTemplateEditor from './ProcessTemplateEditor';
+import type { ProcOutForm } from './ProcessTemplateEditor';
 import { useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../lib/api';
 import { ErrorBanner } from './UiPrimitives';
@@ -44,6 +46,8 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
   const [ings, setIngs] = useState<IngredientForm[]>([]);
   const [loading, setLoading] = useState(!isNew && product?.kind === 'milk_variant');
   const [busy, setBusy] = useState(false);
+  const [procOuts, setProcOuts] = useState<ProcOutForm[]>([]); // the separation template; sent on save only when it was touched
+  const [procTouched, setProcTouched] = useState(false);
   const [capacity, setCapacity] = useState('');
   const [capacityEdit, setCapacityEdit] = useState(true); // only the admin or production may change it
   const [savedId, setSavedId] = useState<number | null>(null); // a new product already added, when a later part failed
@@ -85,6 +89,14 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
     })();
   }, [isNew, product]);
 
+  // the separation template the product has now (Whole Milk starts with Skim Milk and Cream)
+  useEffect(() => {
+    if (isNew) return;
+    api.get<{ is_active: boolean; outputs: Array<{ product_id: number; role: 'typed' | 'balancing'; qty_uom: 'L' | 'kg'; snf_mode: 'entered' | 'formula' }> } | null>(`/mfg/products/${product!.id}/process-template`).then((r) => {
+      if (r.data?.is_active) setProcOuts(r.data.outputs.map((o) => ({ product_id: String(o.product_id), role: o.role, qty_uom: o.qty_uom, snf_mode: o.snf_mode })));
+    }).catch(() => undefined);
+  }, [isNew, product]);
+
   const setIng = (n: number, patch: Partial<IngredientForm>) => setIngs((l) => l.map((x, i) => (i === n ? { ...x, ...patch } : x)));
   const makeBalancing = (n: number) => setIngs((l) => l.map((x, i) => ({ ...x, role: i === n ? 'balancing' : 'free' })));
 
@@ -103,6 +115,10 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
           batch_sg: Number(tpl.batch_sg), target_fat_pct: Number(tpl.target_fat_pct), target_snf_pct: Number(tpl.target_snf_pct), allowance_factor: Number(tpl.allowance_factor),
           ingredients: ings.map((i) => ({ ...i, product_id: Number(i.product_id), fixed_sg: i.sg_mode === 'fixed' ? Number(i.fixed_sg) : null, default_fat_pct: i.default_fat_pct === '' ? null : Number(i.default_fat_pct), default_snf_pct: i.default_snf_pct === '' ? null : Number(i.default_snf_pct) })),
         });
+      }
+      if (procTouched && id != null) {
+        await api.put(`/mfg/products/${id}/process-template`, { outputs: procOuts.filter((o) => o.product_id !== '').map((o) => ({ ...o, product_id: Number(o.product_id) })) });
+        setProcTouched(false);
       }
       if (capacityEdit && kind !== 'consumable' && kind !== '' && id != null && (!isNew || capacity !== '')) {
         await api.put(`/mfg/products/${id}/capacity`, { per_day: capacity });
@@ -182,6 +198,10 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
             <button type="button" className="btn btn-secondary" style={{ marginTop: 8 }} onClick={() => setIngs((l) => [...l, blankIngredient()])}>+ Add ingredient</button>
           </div>
         ))}
+
+        {kind !== '' && kind !== 'consumable' && (
+          <ProcessTemplateEditor outputs={procOuts} onChange={(next) => { setProcOuts(next); setProcTouched(true); }} candidates={products.filter((p) => p.id !== product?.id && p.kind != null)} />
+        )}
 
         {kind !== 'consumable' && kind !== '' && (
           <div className="card" style={{ padding: 16, marginBottom: 12, display: 'flex' }}>
