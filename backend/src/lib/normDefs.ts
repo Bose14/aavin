@@ -9,6 +9,8 @@ export const NORMS = [
   { key: 'vehicle_crate_kg', group: 'Marketing vehicles', label: 'Empty tray weight (report CRT.WT)', unit: 'kg', def: 1.5, min: 0, max: 50 },
   { key: 'vehicle_gross_tolerance_kg', group: 'Marketing vehicles', label: 'Gross weight difference allowed (green up to)', unit: 'kg', def: 10, min: 0, max: 1000 },
   { key: 'vehicle_day_shift_end_hour', group: 'Marketing vehicles', label: 'Day shift ends at (hour, 24-hour clock)', unit: 'hour', def: 12, min: 1, max: 23 },
+  { key: 'sep_fat_loss_pct', group: 'Separation', label: 'Fat loss of the separation (% of the cream fat)', unit: '%', def: 0.25, min: 0, max: 10 },
+  { key: 'sep_milk_density', group: 'Separation', label: 'Whole milk density for the fat check (kg/L)', unit: 'kg/L', def: 1.0275, min: 1, max: 1.1 },
   { key: 'stg_bmc_density', group: 'STG / TS report', label: "BMC milk density used for the BMC's fat and SNF %", unit: 'kg/L', def: 1.0275, min: 1, max: 1.1 },
   { key: 'stg_sep_adj_fat_kg', group: 'STG / TS report', label: 'Separation: fat added to the whole milk used', unit: 'kg', def: 8.5, min: 0, max: 1000 },
   { key: 'stg_sep_adj_snf_kg', group: 'STG / TS report', label: 'Separation: SNF added to the whole milk used', unit: 'kg', def: 3, min: 0, max: 1000 },

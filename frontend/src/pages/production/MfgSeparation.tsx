@@ -11,7 +11,8 @@ import { Page, PageHeader } from '../../components/PageLayout';
 interface Lot { litres: string; fat_pct: string; snf_pct: string }
 interface Calc {
   milk_kg: number; milk_kg_fat: number; cream_l: number; cream_kg: number; cream_kg_fat: number; cream_kg_snf: number;
-  skim_l: number; skim_kg: number; skim_kg_fat: number; skim_kg_snf: number; skim_fat_pct: number; skim_snf_pct: number; fat_loss_kg: number; errors: string[];
+  skim_l: number; skim_kg: number; skim_kg_fat: number; skim_kg_snf: number; skim_fat_pct: number; skim_snf_pct: number; fat_loss_kg: number;
+  check_milk_l: number; check_skim_l: number; norm_fat_loss_kg: number; check_milk_with_loss_l: number; errors: string[];
 }
 interface Sep {
   id: number; sep_no: string; entry_date: string; milk_l: number; milk_fat_pct: number; milk_snf_pct: number; cream_lots: { litres: number; fat_pct: number; snf_pct: number | null }[];
@@ -119,6 +120,7 @@ export default function MfgSeparation() {
                   {' · '}Cream <strong>{n(calc.cream_l, 1)} Lit</strong> ({n(calc.cream_kg_fat, 2)} KG fat, {n(calc.cream_kg_snf, 2)} KG SNF)
                   {' · '}Whole milk fat <strong>{n(calc.milk_kg_fat, 2)} KG</strong>
                   {' · '}Fat loss (left in skim) <strong>{n(calc.fat_loss_kg, 2)} KG</strong>
+                  <br />Fat check (as the act chart): the cream's fat points to <strong>{n(calc.check_milk_l, 0)} Lit</strong> whole milk (skim {n(calc.check_skim_l, 0)} Lit); with the fat loss norm ({n(calc.norm_fat_loss_kg, 2)} KG) <strong>{n(calc.check_milk_with_loss_l, 0)} Lit</strong>. Whole milk entered: {n(Number(f.milk_l) || 0, 0)} Lit, difference {n((Number(f.milk_l) || 0) - calc.check_milk_with_loss_l, 0)} Lit.
                 </span>
               )}
             </div>
