@@ -24,6 +24,11 @@ const KIND_HINT: Record<string, string> = {
   consumable: 'Used up by packing: film, crates, cup boards.',
 };
 
+/** Batch SG from the targets, the same formula the preparation chart uses: 1 + (SNF - 0.2 x fat - 0.36) / 250. */
+const formulaSg = (fat: string, snf: string): string => {
+  if (fat === '' || snf === '' || !Number.isFinite(Number(fat)) || !Number.isFinite(Number(snf))) return '';
+  return (1 + (Number(snf) - 0.2 * Number(fat) - 0.36) / 250).toFixed(4);
+};
 const blankIngredient = (): IngredientForm => ({ product_id: '', role: 'free', qty_uom: 'L', sg_mode: 'formula', fixed_sg: '', snf_mode: 'entered', default_fat_pct: '', default_snf_pct: '' });
 
 /** Add a product to this production unit, or change one of its own: name, on/off, and for a milk product its preparation template. */
@@ -35,6 +40,7 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
   const [unit, setUnit] = useState(product?.unit ?? 'L');
   const [active, setActive] = useState(product?.is_active ?? true);
   const [tpl, setTpl] = useState({ batch_sg: '', target_fat_pct: '', target_snf_pct: '', allowance_factor: '' });
+  const [sgTyped, setSgTyped] = useState(false); // true once the Batch SG is typed by hand (or loaded from a saved template): it is then not recalculated
   const [ings, setIngs] = useState<IngredientForm[]>([]);
   const [loading, setLoading] = useState(!isNew && product?.kind === 'milk_variant');
   const [busy, setBusy] = useState(false);
@@ -57,6 +63,7 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
       try {
         const t = (await api.get<TemplateData | null>(`/mfg/products/${product!.id}/template`)).data;
         if (t) {
+          setSgTyped(true);
           setTpl({ batch_sg: String(t.batch_sg), target_fat_pct: String(t.target_fat_pct), target_snf_pct: String(t.target_snf_pct), allowance_factor: String(t.allowance_factor) });
           setIngs(t.ingredients.map((i) => ({
             product_id: String(i.product_id), role: i.role === 'balancing' ? 'balancing' : 'free', qty_uom: i.qty_uom === 'kg' ? 'kg' : 'L', sg_mode: i.sg_mode === 'fixed' ? 'fixed' : 'formula', fixed_sg: i.fixed_sg != null ? String(i.fixed_sg) : '',
@@ -136,9 +143,12 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
             <strong>Preparation template</strong>
             <div style={{ fontSize: '0.82rem', color: '#64748b', margin: '4px 0 10px' }}>Used by the preparation chart. The balancing line (whole milk) is worked out by the chart; the others are typed in each chart. Leave the ingredients empty to add the template later (the product cannot be requested until it has one).</div>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
-              <Field label="Target fat %" size="sm"><input type="number" step="0.01" className="field-input" value={tpl.target_fat_pct} onChange={(e) => setTpl({ ...tpl, target_fat_pct: e.target.value })} required={ings.length > 0} /></Field>
-              <Field label="Target SNF %" size="sm"><input type="number" step="0.01" className="field-input" value={tpl.target_snf_pct} onChange={(e) => setTpl({ ...tpl, target_snf_pct: e.target.value })} required={ings.length > 0} /></Field>
-              <Field label="Batch SG" size="sm"><input type="number" step="0.0001" className="field-input" value={tpl.batch_sg} onChange={(e) => setTpl({ ...tpl, batch_sg: e.target.value })} required={ings.length > 0} /></Field>
+              <Field label="Target fat %" size="sm"><input type="number" step="0.01" className="field-input" value={tpl.target_fat_pct} onChange={(e) => setTpl({ ...tpl, target_fat_pct: e.target.value, ...(sgTyped ? {} : { batch_sg: formulaSg(e.target.value, tpl.target_snf_pct) }) })} required={ings.length > 0} /></Field>
+              <Field label="Target SNF %" size="sm"><input type="number" step="0.01" className="field-input" value={tpl.target_snf_pct} onChange={(e) => setTpl({ ...tpl, target_snf_pct: e.target.value, ...(sgTyped ? {} : { batch_sg: formulaSg(tpl.target_fat_pct, e.target.value) }) })} required={ings.length > 0} /></Field>
+              <Field label={sgTyped ? 'Batch SG (typed)' : 'Batch SG (calculated)'} size="sm">
+                <input type="number" step="0.0001" className="field-input" value={tpl.batch_sg} onChange={(e) => { setSgTyped(true); setTpl({ ...tpl, batch_sg: e.target.value }); }} required={ings.length > 0} />
+                {sgTyped && formulaSg(tpl.target_fat_pct, tpl.target_snf_pct) !== '' && <button type="button" className="btn-secondary btn-sm" onClick={() => { setSgTyped(false); setTpl({ ...tpl, batch_sg: formulaSg(tpl.target_fat_pct, tpl.target_snf_pct) }); }}>Use formula ({formulaSg(tpl.target_fat_pct, tpl.target_snf_pct)})</button>}
+              </Field>
               <Field label="Allowance %" size="sm"><input type="number" step="0.1" className="field-input" value={tpl.allowance_factor} onChange={(e) => setTpl({ ...tpl, allowance_factor: e.target.value })} required={ings.length > 0} /></Field>
             </div>
             <div style={{ overflowX: 'auto' }}>
