@@ -52,17 +52,6 @@ export function stockSections(moves: Move[], sent: Sent[], products: SectionProd
   return { conversion: byDate(conversion), receipts: byDate(receipts) };
 }
 
-/** Products of the "Products Stock Statement" sections, picked by code or name from the dairy's own product list. */
-export const PRODUCT_SECTIONS: Record<string, (p: SectionProduct) => boolean> = {
-  curd: (p) => p.kind !== 'consumable' && /curd/i.test(p.name) && !/cup/i.test(p.name),
-  cup_curd: (p) => p.kind !== 'consumable' && (p.code === 'TONED_MILK' || /cup curd/i.test(p.name)),
-  curd_packing: (p) => p.kind === 'consumable' && /curd|cup/i.test(p.name),
-  khoa: (p) => p.kind !== 'consumable' && /kho[av]a/i.test(p.name),
-  khoa_packing: (p) => p.kind === 'consumable' && /kho[av]a/i.test(p.name),
-  butter: (p) => p.kind !== 'consumable' && /butter/i.test(p.name) && !/milk/i.test(p.name),
-  butter_packing: (p) => p.kind === 'consumable' && /butter/i.test(p.name),
-};
-
 export async function buildSectionsWorkbook(s: Sections): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const sheet = (name: string, head: string[], rows: Array<Array<string | number>>) => {

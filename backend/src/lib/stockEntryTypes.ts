@@ -16,6 +16,7 @@ export const STOCK_ENTRY_TYPES: Record<string, StockEntryType> = {
   DESPATCH_CBE: despatch('Coimbatore'),
   DESPATCH_MADURAI: despatch('Madurai'),
   DESPATCH_TVM: despatch('TVM'),
+  SALE_OTHER: other('Sale'),
   LOCAL_SALE: other('Local sale'),
   TO_KHOA: other('To khoa'),
   LAB_SAMPLE_OUT: other('Lab sample'),
