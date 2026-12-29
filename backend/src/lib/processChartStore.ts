@@ -127,7 +127,7 @@ export async function previewProcess(unit: string, body: Record<string, unknown>
 
 export async function listProcessCharts(unit: string) {
   const [{ data, error }, prods] = await Promise.all([
-    supabase.from('mfg_process_charts').select('id, chart_no, entry_date, product_id, status, input, result, remarks').eq('dairy_unit_id', unit).order('entry_date', { ascending: false }).order('id', { ascending: false }).limit(300),
+    supabase.from('mfg_process_charts').select('id, chart_no, entry_date, product_id, status, input, result, remarks').eq('dairy_unit_id', unit).not('template_id', 'is', null).order('entry_date', { ascending: false }).order('id', { ascending: false }).limit(300),
     productsOf(unit),
   ]);
   if (error) throw new Error(error.message);

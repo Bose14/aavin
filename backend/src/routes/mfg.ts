@@ -31,6 +31,7 @@ import {
   acknowledgeIssue, addLab, addStockEntry, availability, confirmBatch, getBatch, getIssue, issueChart, listBatches, saveBatch, startBatch,
   stockBalances, stockLedger, type BatchBody,
 } from '../lib/mfgBatchStore';
+import { curdSetup, previewSachets, listSachetRuns, getSachetRun, saveSachetRun, confirmSachetRun } from '../lib/curdSachetStore';
 import { listProcessProducts, getTemplate, saveTemplate, processDefaults, previewProcess, listProcessCharts, getProcessChart, saveProcessChart, confirmProcessChart } from '../lib/processChartStore';
 import { listProducts, createProduct, updateProduct, deleteProduct, getProductTemplate, saveProductTemplate, type TemplateBody } from '../lib/mfgProductStore';
 import { getNorms, listNormConfig, setNorm } from '../lib/unitNorms';
@@ -340,5 +341,14 @@ router.get('/process-charts/:id', async (req, res) => { try { res.json(await get
 router.post('/process-charts', async (req, res) => { try { const w = who(req); res.status(201).json(await saveProcessChart(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.put('/process-charts/:id', async (req, res) => { try { const w = who(req); res.json(await saveProcessChart(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
 router.post('/process-charts/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmProcessChart(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+
+// ---- curd sachets: sachets of 100 g, 120 g and 500 g made from the curd milk issued, with the film used (docs/curd-sachet-flow.md) ----
+router.get('/curd-sachets/setup', async (req, res) => { try { const w = who(req); res.json(await curdSetup(w.unit, w.id, w.name)); } catch (err) { fail(res, req, err); } });
+router.post('/curd-sachets/preview', async (req, res) => { try { res.json(await previewSachets(who(req).unit, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.get('/curd-sachets', async (req, res) => { try { res.json(await listSachetRuns(who(req).unit)); } catch (err) { fail(res, req, err); } });
+router.get('/curd-sachets/:id', async (req, res) => { try { res.json(await getSachetRun(who(req).unit, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
+router.post('/curd-sachets', async (req, res) => { try { const w = who(req); res.status(201).json(await saveSachetRun(w.unit, w.id, w.name, null, req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.put('/curd-sachets/:id', async (req, res) => { try { const w = who(req); res.json(await saveSachetRun(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {})); } catch (err) { fail(res, req, err); } });
+router.post('/curd-sachets/:id/confirm', async (req, res) => { try { const w = who(req); res.json(await confirmSachetRun(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); } });
 
 export default router;

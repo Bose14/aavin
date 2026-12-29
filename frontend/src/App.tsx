@@ -44,6 +44,7 @@ import ProductionReceiptRegister from './pages/production/ProductionReceiptRegis
 import PrepChartEditor from './pages/production/PrepChartEditor';
 import ProductionOperations from './pages/production/ProductionOperations';
 import MfgSeparation from './pages/production/MfgSeparation';
+import CurdSachets from './pages/production/CurdSachets';
 import MfgDailyLedger from './pages/production/MfgDailyLedger';
 import AuditReports from './pages/production/AuditReports';
 import DailyConsumables from './pages/production/DailyConsumables';
@@ -112,6 +113,7 @@ export default function App() {
             <Route path="/production/charts" element={<Navigate to="/production/chain" replace />} />
             <Route path="/production/delite" element={<ProtectedRoute role="production"><Layout><ProductionOperations /></Layout></ProtectedRoute>} />
             <Route path="/production/separation" element={<ProtectedRoute role="production"><Layout><MfgSeparation /></Layout></ProtectedRoute>} />
+            <Route path="/production/curd-sachets" element={<ProtectedRoute role="production"><Layout><CurdSachets /></Layout></ProtectedRoute>} />
             <Route path="/production/dispatch" element={<Navigate to="/production/vehicles" replace />} />
             <Route path="/production/delite-ledger" element={<ProtectedRoute role="production"><Layout><MfgDailyLedger /></Layout></ProtectedRoute>} />
             <Route path="/production/registers/consumables" element={<ProtectedRoute role="production"><Layout><DailyConsumables /></Layout></ProtectedRoute>} />
