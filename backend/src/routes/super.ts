@@ -12,6 +12,8 @@ import loginsRouter from './superLogins';
 import { normalizeUnitFeatures, unionCode, unitControlPatch, isPaused, liveAnnouncement, type UnitState } from '../lib/unitFeatures';
 import { unitRows } from '../lib/unitRows';
 import { diagnostics } from '../lib/superDetail';
+import { fetchAllPages } from '../lib/paging';
+import type { Row } from '../lib/json';
 
 const router = Router();
 numericParams(router, 'id');
@@ -42,6 +44,19 @@ router.get('/dairies', async (req, res) => {
   const bad = validateRange(from, to, MAX_DOWNLOAD_DAYS);
   if (bad) { res.status(400).json({ error: bad }); return; }
   try { res.json({ dairies: await loadOverview(from!, to!) }); } catch (err) { fail(res, req, err); }
+});
+
+// GET /super/bmcs — every BMC and collection centre of every dairy (read only; a dairy's own BMC screen edits them)
+router.get('/bmcs', async (req, res) => {
+  try {
+    const { data, error } = await fetchAllPages<Row>((a, b) => supabase
+      .from('bmcs')
+      .select('id, dairy_unit_id, name, bmc_code, kind, team_name, route_name, milk_type, capacity_litres, is_active, dairy_units(name)')
+      .order('id')
+      .range(a, b) as never);
+    if (error) throw new Error(`bmcs: ${error.message}`);
+    res.json({ bmcs: data ?? [] });
+  } catch (err) { fail(res, req, err); }
 });
 
 async function saveDairy(req: import('express').Request, res: import('express').Response, id: string | null) {
