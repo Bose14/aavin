@@ -2,7 +2,7 @@ import { WeighmentSlipButton } from '../../../components/WeighmentSlipButton';
 import { useState } from 'react';
 import { ConfirmDialog } from '../../../components/UiPrimitives';
 import api, { getApiErrorMessage } from '../../../lib/api';
-import { formatLitres, formatTime12 } from '../../../lib/format';
+import { formatLitres, formatTime12, slipNumber } from '../../../lib/format';
 import type { GateOperationsState } from './useGateOperations';
 
 /** The GateOperations list — markup moved as it was; all state and handlers come from useGateOperations. */
@@ -298,7 +298,7 @@ export function MainSection({ s }: { s: GateOperationsState }) {
                         const dc = t.dc_number || t.stage_data?.dc_number || t.stage_data?.gross_weight?.dc_number || '—';
                         const gw = t.stage_data?.gross_weight?.gross_weight_kg || t.gross_weight_kg || '—';
                         const op = t.stage_data?.gross_weight?.operator_name || '—';
-                        const slip = t.weighment_slip_no || '—';
+                        const slip = t.weighment_slip_no ? slipNumber(t.weighment_slip_no) : '—';
                         return (
                           <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                             <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
