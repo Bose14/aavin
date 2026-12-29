@@ -3,7 +3,7 @@
  * The product list is common to every dairy unit: a product added by one unit is ON for that unit and listed but OFF
  * for all the others, which can turn it on for themselves. Each unit keeps its own row (its own stock, templates and
  * requests), and every query is filtered by the caller's own dairy unit (taken from the login, never from the request).
- * Nothing is deleted: a product is switched off, not removed.
+ * A product that was never used can be deleted (deleteProduct); a used one is switched off, never removed.
  */
 import { supabase } from '../supabase';
 import { audit, MfgError } from './mfgStore';
@@ -183,6 +183,64 @@ export async function updateProduct(unit: string, userId: string, userName: stri
   await audit(unit, 'product', id, 'update', null, null, userId, userName, patch);
   const copied = patch.is_active === true && !cur.is_active ? await copyTemplateFromOtherUnit(unit, userId, userName, { ...cur, id, ...patch }) : false;
   return { id, template_copied: copied };
+}
+
+/** Tables that hold a product id, as [table, column]. A product with a row in any of them has been used and is not deleted. */
+const PRODUCT_USES: Array<[string, string]> = [
+  ['mfg_stock_ledger', 'product_id'], ['production_stock_lines', 'product_id'], ['dairy_transfers', 'product_id'], ['production_requests', 'product_id'],
+  ['prep_charts', 'product_id'], ['prep_chart_lines', 'product_id'], ['production_batches', 'product_id'], ['production_batch_lines', 'product_id'],
+  ['lab_tests', 'product_id'], ['mfg_day_close_lines', 'product_id'], ['mfg_vehicle_trip_items', 'product_id'], ['mfg_party_entries', 'product_id'],
+  ['mfg_process_types', 'product_id'], ['mfg_pack_templates', 'milk_product_id'], ['mfg_pack_templates', 'pack_product_id'], ['mfg_pack_templates', 'film_product_id'],
+  ['mfg_pack_templates', 'crate_product_id'], ['product_template_ingredients', 'product_id'], ['product_templates', 'balancing_product_id'],
+];
+
+/**
+ * Deletes a product that was never used. The list is common to all units (each unit has its own row per code), so the
+ * rows of the same code in the other units go with it, and only when they are all unused and switched off there.
+ * Anything with stock, charts, batches, packing, trips, ledger entries or an opening quantity is refused: switch it off instead.
+ */
+export async function deleteProduct(unit: string, userId: string, userName: string, id: number) {
+  const cur = await ownProduct(unit, id);
+  const { data: copies, error: ce } = await supabase.from('production_products').select('id, dairy_unit_id, is_active').eq('code', cur.code);
+  if (ce) throw new Error(ce.message);
+  const ids = (copies ?? []).map((c) => Number(c.id));
+  if ((copies ?? []).some((c) => String(c.dairy_unit_id) !== unit && c.is_active)) throw new MfgError('Another dairy unit has this product switched on, so it cannot be deleted. Switch it off here instead.');
+  const own = ids.filter((i) => i !== id);
+  // a template of the product itself does not count as use; it goes with the product when nothing else holds it
+  const usedBy = async (table: string, col: string) => {
+    const { count, error } = await supabase.from(table).select('id', { count: 'exact', head: true }).in(col, ids);
+    if (error) throw new Error(error.message);
+    return (count ?? 0) > 0;
+  };
+  for (const [table, col] of PRODUCT_USES) {
+    if (await usedBy(table, col)) throw new MfgError('This product has been used (stock, charts, batches, packing or templates refer to it), so it cannot be deleted. Switch it off instead.');
+  }
+  const { data: heads, error: he } = await supabase.from('production_ledger_heads').select('id').in('product_id', ids);
+  if (he) throw new Error(he.message);
+  if ((heads ?? []).length > 0) {
+    const { count, error } = await supabase.from('production_ledger_entries').select('id', { count: 'exact', head: true }).in('head_id', (heads ?? []).map((h) => Number(h.id)));
+    if (error) throw new Error(error.message);
+    if ((count ?? 0) > 0) throw new MfgError('This product has ledger entries, so it cannot be deleted. Switch it off instead.');
+  }
+  const { data: opens, error: oe } = await supabase.from('production_ledger_openings').select('qty').in('product_id', ids);
+  if (oe) throw new Error(oe.message);
+  if ((opens ?? []).some((o) => Number(o.qty) !== 0)) throw new MfgError('This product has an opening quantity, so it cannot be deleted. Switch it off instead.');
+  // nothing refers to it: remove its own template and set-up rows, then the product
+  const { data: tpls, error: te } = await supabase.from('product_templates').select('id').in('product_id', ids);
+  if (te) throw new Error(te.message);
+  const tplIds = (tpls ?? []).map((t) => Number(t.id));
+  if (tplIds.length > 0) {
+    const r1 = await supabase.from('product_template_ingredients').delete().in('template_id', tplIds);
+    if (r1.error) throw new Error(r1.error.message);
+    const r2 = await supabase.from('product_templates').delete().in('id', tplIds);
+    if (r2.error) throw new Error(r2.error.message);
+  }
+  const r3 = await supabase.from('mfg_capacities').delete().in('product_id', ids);
+  if (r3.error) throw new Error(r3.error.message);
+  const r4 = await supabase.from('production_products').delete().in('id', ids);
+  if (r4.error) throw new MfgError(`The product could not be deleted (${r4.error.message}). Switch it off instead.`);
+  await audit(unit, 'product', id, 'delete', null, null, userId, userName, { name: cur.name, code: cur.code, removed_rows: ids.length, other_unit_rows: own.length });
+  return { id, deleted: true };
 }
 
 export interface TemplateBody {
