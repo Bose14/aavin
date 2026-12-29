@@ -18,8 +18,8 @@ test('DMR rolls the Milk Ack rows up per BMC and applies the sheet rules', async
     { code: 2, name: 'A', qty: 1000, lit_fat: 40, lit_snf: 80 },
   ];
   const r = buildDmr(buildAckDays(inputs), collected);
-  assert.deepEqual(r.rows.map((x) => x.name), ['A', 'B']); // CC left out, sorted by name
-  const b = r.rows[1];
+  assert.deepEqual(r.rows.map((x) => x.name), ['B', 'A']); // CC left out, sorted by code
+  const b = r.rows[0];
   assert.equal(b.qty, 1600); // collected at the BMC, not what was loaded
   assert.equal(b.pending_qty, 500); // loaded, not yet acknowledged
   // DMR at the DC fat of the tankers, whatever the shifts read
@@ -33,7 +33,7 @@ test('DMR rolls the Milk Ack rows up per BMC and applies the sheet rules', async
   near(b.excess_fat, b.diff_fat + b.total_fat);
   near(b.excess_snf, b.diff_snf + b.total_snf);
   near(r.total.qty, 2600);
-  near(r.total.excess_fat, r.rows[0].excess_fat + b.excess_fat);
+  near(r.total.excess_fat, r.rows[1].excess_fat + b.excess_fat);
 });
 
 test('a BMC with no acknowledged tanker shows its DMR but no difference', async () => {
@@ -82,4 +82,11 @@ test('DMR takes every AM and PM of the chosen dates from receipts, not the eveni
   assert.equal(c.qty, 1000); // 100 + 200 + 300 + 400
   near(c.lit_fat, 47.5); // 4.75% litre-weighted
   near(c.lit_snf, 80);
+});
+
+test('BMCs are listed in code order, not by name', async () => {
+  const { buildDmr } = await import('../dist/lib/bmcDmr.js');
+  const at = (code, name) => ({ code, name, qty: 100, lit_fat: 4, lit_snf: 8 });
+  const { rows } = buildDmr([], [at(30, 'Alpha'), at(4, 'Zulu'), at(12, 'Mike')]);
+  assert.deepEqual(rows.map((r) => r.name), ['Zulu', 'Mike', 'Alpha']);
 });
