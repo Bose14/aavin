@@ -1,6 +1,7 @@
 /**
  * Year-end audit abstracts of one dairy unit, month by month, from what is already recorded: the milk receipt abstract
- * (Milk ACK), milk to cream (Separation) and despatch against acknowledgement (Transfer to Other Dairy). Nothing is typed
+ * (Milk ACK), BMC-wise loss (audit formats 8 and 9), milk to cream (Separation) and despatch against acknowledgement
+ * (Transfer to Other Dairy). Nothing is typed
  * for them. Pure functions; `auditStore.ts` reads the rows.
  */
 import ExcelJS from 'exceljs';
@@ -40,6 +41,43 @@ export function receiptAbstract(rows: ReceiptIn[]): { rows: ReceiptRow[]; total:
     rows: list.map((d) => ({ month: d.month, source: d.source, kg: r3(d.kg), ...round(d) })),
     total: { kg: r3(list.reduce((a, d) => a + d.kg, 0)), ...sum(list) },
   };
+}
+
+export interface LossIn extends ReceiptIn { code: number | null; dest?: string; ack_qty: number | null; ack_kg_fat: number | null; ack_kg_snf: number | null }
+export interface LossSide { qty: number; kg_fat: number; kg_snf: number }
+export interface LossRow {
+  code: number | null; name: string; loads: number; sent: LossSide; received: LossSide; difference: LossSide;
+  /** difference as % of what was sent, over the acknowledged loads */
+  pct: { qty: number | null; kg_fat: number | null; kg_snf: number | null };
+}
+
+/** One line per BMC/CC for the year: milk sent on its invoices against milk acknowledged, on acknowledged loads only. */
+export function lossAbstract(rows: LossIn[]): { rows: LossRow[]; total: LossRow } {
+  interface Acc { code: number | null; name: string; loads: number; sent: LossSide; received: LossSide }
+  const side = (): LossSide => ({ qty: 0, kg_fat: 0, kg_snf: 0 });
+  const by = new Map<string, Acc>();
+  const total: Acc = { code: null, name: 'TOTAL', loads: 0, sent: side(), received: side() };
+  for (const r of rows) {
+    if (r.is_total || !r.acked || r.ack_qty == null) continue;
+    const name = r.name || (r.kind === 'CC' ? `DAIRY TO DAIRY - ${r.dest ?? ''}` : '');
+    const key = `${r.code ?? ''}|${name}`;
+    const a = by.get(key) ?? { code: r.code, name, loads: 0, sent: side(), received: side() };
+    by.set(key, a);
+    for (const t of [a, total]) {
+      t.loads += 1;
+      t.sent.qty += r.qty; t.sent.kg_fat += r.kg_fat; t.sent.kg_snf += r.kg_snf;
+      t.received.qty += r.ack_qty; t.received.kg_fat += r.ack_kg_fat ?? 0; t.received.kg_snf += r.ack_kg_snf ?? 0;
+    }
+  }
+  const done = (a: Acc): LossRow => {
+    const each = <T>(of: (k: keyof LossSide) => T) => ({ qty: of('qty'), kg_fat: of('kg_fat'), kg_snf: of('kg_snf') });
+    return {
+      code: a.code, name: a.name, loads: a.loads, sent: each((k) => r3(a.sent[k])), received: each((k) => r3(a.received[k])),
+      difference: each((k) => r3(a.received[k] - a.sent[k])), pct: each((k) => (a.sent[k] > 0 ? r2(((a.received[k] - a.sent[k]) / a.sent[k]) * 100) : null)),
+    };
+  };
+  const list = [...by.values()].sort((a, b) => (a.code ?? 1e9) - (b.code ?? 1e9) || a.name.localeCompare(b.name));
+  return { rows: list.map(done), total: done(total) };
 }
 
 export interface SeparationIn {
@@ -110,7 +148,7 @@ export function despatchAbstract(transfers: TransferIn[]): { rows: DespatchRow[]
 
 export interface Audit {
   from: string; to: string;
-  receipts: ReturnType<typeof receiptAbstract>; separation: ReturnType<typeof separationAbstract>; despatch: ReturnType<typeof despatchAbstract>;
+  receipts: ReturnType<typeof receiptAbstract>; bmc_loss: ReturnType<typeof lossAbstract>; separation: ReturnType<typeof separationAbstract>; despatch: ReturnType<typeof despatchAbstract>;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -130,9 +168,14 @@ export async function buildAuditWorkbook(a: Audit, statement: StatementRow[]): P
   };
   const v = (m: Milk) => [m.l, m.kg_fat, m.kg_snf];
   const three = (p: string) => [`${p} Lit`, `${p} Fat KG`, `${p} SNF KG`];
+  const side = (s: LossSide) => [s.qty, s.kg_fat, s.kg_snf];
+  const loss = (r: LossRow) => [r.name, r.loads, ...side(r.sent), ...side(r.received), ...side(r.difference), r.pct.qty ?? '', r.pct.kg_fat ?? '', r.pct.kg_snf ?? ''];
   sheet('Milk receipt', ['Month', 'BMC', 'Lit', 'KG', 'Fat KG', 'SNF KG'],
     a.receipts.rows.map((r) => [monthLabel(r.month), r.source, r.l, r.kg, r.kg_fat, r.kg_snf]),
     ['Total', '', a.receipts.total.l, a.receipts.total.kg, a.receipts.total.kg_fat, a.receipts.total.kg_snf]);
+  sheet('BMC-wise receipt and loss', ['Code', 'BMC / CC', 'Loads', ...three('Sent'), ...three('Received'), ...three('Difference'), 'Qty %', 'Fat %', 'SNF %'],
+    a.bmc_loss.rows.map((r) => [r.code ?? '', ...loss(r)]),
+    ['', ...loss(a.bmc_loss.total)]);
   sheet('Milk to cream', ['Month', ...three('Milk'), ...three('Cream'), ...three('Skim'), 'Fat left in skim %'],
     a.separation.rows.map((r) => [monthLabel(r.month), ...v(r.milk), ...v(r.cream), ...v(r.skim), r.fat_in_skim_pct]),
     ['Total', ...v(a.separation.total.milk), ...v(a.separation.total.cream), ...v(a.separation.total.skim), a.separation.total.fat_in_skim_pct]);

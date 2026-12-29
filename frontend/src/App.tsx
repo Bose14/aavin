@@ -42,7 +42,6 @@ import ProductionLedger from './pages/production/ProductionLedger';
 import BmcAbstractReport from './pages/unit/BmcAbstractReport';
 import BmcDetailReport from './pages/unit/BmcDetailReport';
 import ProductionReceiptRegister from './pages/production/ProductionReceiptRegister';
-import ProductionBmcLoss from './pages/production/ProductionBmcLoss';
 import PrepChartEditor from './pages/production/PrepChartEditor';
 import ProductionOperations from './pages/production/ProductionOperations';
 import MfgPacking from './pages/production/MfgPacking';
@@ -114,7 +113,6 @@ export default function App() {
             <Route path="/production/ledger" element={<ProtectedRoute role={['production', 'admin']}><Layout><ProductionLedger /></Layout></ProtectedRoute>} />
             {/* Production team only (not admin) */}
             <Route path="/production/receipt-register" element={<ProtectedRoute role="production"><Layout><ProductionReceiptRegister /></Layout></ProtectedRoute>} />
-            <Route path="/production/bmc-loss" element={<ProtectedRoute role="production"><Layout><ProductionBmcLoss /></Layout></ProtectedRoute>} />
             <Route path="/production/requests" element={<Navigate to="/production/chain" replace />} />
             <Route path="/production/charts" element={<Navigate to="/production/chain" replace />} />
             <Route path="/production/delite" element={<ProtectedRoute role="production"><Layout><ProductionOperations /></Layout></ProtectedRoute>} />

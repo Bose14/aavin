@@ -11,17 +11,20 @@ import { PeriodStatementView } from '../../components/PeriodStatementView';
 
 interface Milk { l: number; kg_fat: number; kg_snf: number }
 interface Receipt extends Milk { month: string; source: string; kg: number }
+interface LossSide { qty: number; kg_fat: number; kg_snf: number }
+interface Loss { code: number | null; name: string; loads: number; sent: LossSide; received: LossSide; difference: LossSide; pct: { qty: number | null; kg_fat: number | null; kg_snf: number | null } }
 interface Separation { month: string; milk: Milk; cream: Milk; skim: Milk; fat_in_skim_pct: number }
 interface Despatch { loads: number; sent: Milk; acked_loads: number; received: Milk; difference: Milk; pending_loads: number; rejected_loads: number }
 interface DespatchRow extends Despatch { month: string; destination: string; product: string }
 interface Audit {
   from: string; to: string;
   receipts: { rows: Receipt[]; total: Milk & { kg: number } };
+  bmc_loss: { rows: Loss[]; total: Loss };
   separation: { rows: Separation[]; total: Omit<Separation, 'month'> };
   despatch: { rows: DespatchRow[]; total: Despatch };
 }
 
-const VIEWS = [['receipts', 'Milk receipt abstract'], ['separation', 'Milk to cream'], ['despatch', 'Despatch and acknowledgement'], ['statement', 'Receipt and disposal statement'], ['loss', 'Process loss'], ['capacity', 'Capacity use'], ['parties', 'Other union stock']] as const;
+const VIEWS = [['receipts', 'Milk receipt abstract'], ['bmc_loss', 'BMC-wise receipt and loss'], ['separation', 'Milk to cream'], ['despatch', 'Despatch and acknowledgement'], ['statement', 'Receipt and disposal statement'], ['loss', 'Process loss'], ['capacity', 'Capacity use'], ['parties', 'Other union stock']] as const;
 const PROCESS_VIEWS: readonly string[] = ['loss', 'capacity', 'parties'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
@@ -60,6 +63,21 @@ export default function AuditReports() {
     num<Receipt, Milk & { kg: number }>('l', 'Lit', rt, (r) => r.l), num<Receipt, Milk & { kg: number }>('kg', 'KG', rt, (r) => r.kg),
     num<Receipt, Milk & { kg: number }>('fat', 'Fat KG', rt, (r) => r.kg_fat), num<Receipt, Milk & { kg: number }>('snf', 'SNF KG', rt, (r) => r.kg_snf),
   ];
+  const lt = data?.bmc_loss.total;
+  const sides = (key: 'sent' | 'received' | 'difference') => [
+    num<Loss, Loss>(`${key}-l`, 'Lit', lt, (r) => r[key].qty), num<Loss, Loss>(`${key}-fat`, 'Fat KG', lt, (r) => r[key].kg_fat), num<Loss, Loss>(`${key}-snf`, 'SNF KG', lt, (r) => r[key].kg_snf),
+  ];
+  const percent = (key: 'qty' | 'kg_fat' | 'kg_snf', header: string): DataColumn<Loss> => ({
+    key: `pct-${key}`, header, align: 'right', render: (r) => (r.pct[key] == null ? '' : n(r.pct[key]!, 2)),
+    footerCell: lt?.pct[key] != null ? <strong>{n(lt.pct[key]!, 2)}</strong> : undefined,
+  });
+  const lossColumns: DataColumn<Loss>[] = [
+    { key: 'code', header: 'Code', render: (r) => r.code ?? '', footerCell: <strong>Total</strong> },
+    { key: 'name', header: 'BMC / CC', render: (r) => r.name },
+    num<Loss, Loss>('loads', 'Loads', lt, (r) => r.loads, 0),
+    ...sides('sent'), ...sides('received'), ...sides('difference'),
+    percent('qty', 'Qty'), percent('kg_fat', 'Fat'), percent('kg_snf', 'SNF'),
+  ];
   type Sep = Omit<Separation, 'month'>;
   const st = data?.separation.total;
   const part = (p: 'milk' | 'cream' | 'skim') => [
@@ -97,6 +115,10 @@ export default function AuditReports() {
         {VIEWS.map(([key, label]) => <button key={key} type="button" className={`tab${view === key ? ' active' : ''}`} onClick={() => setView(key)}>{label}</button>)}
       </div>
       {view === 'receipts' && <DataTable {...common} rows={data?.receipts.rows ?? []} columns={receiptColumns} getRowKey={(r) => `${r.month}-${r.source}`} />}
+      {view === 'bmc_loss' && (
+        <DataTable {...common} rows={data?.bmc_loss.rows ?? []} columns={lossColumns} getRowKey={(r) => `${r.code}-${r.name}`}
+          headerGroups={[{ label: '', span: 3 }, { label: 'Sent (invoice)', span: 3 }, { label: 'Acknowledged', span: 3 }, { label: 'Difference', span: 3 }, { label: 'Difference %', span: 3 }]} />
+      )}
       {view === 'separation' && (
         <DataTable {...common} rows={data?.separation.rows ?? []} columns={separationColumns} getRowKey={(r) => r.month}
           headerGroups={[{ label: '', span: 1 }, { label: 'Whole milk used', span: 3 }, { label: 'Cream', span: 3 }, { label: 'Skim milk', span: 3 }, { label: '', span: 1 }]} />
