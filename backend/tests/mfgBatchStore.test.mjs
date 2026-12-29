@@ -113,7 +113,7 @@ test('the unit of a stock entry follows the product: film in KG only, Kg product
 });
 
 test('a batch cannot start before the chart is issued; the batch takes the chart as its starting point', async () => {
-  db.prep_charts.push({ id: '1', dairy_unit_id: '6', status: 'draft', version: 1, product_id: '162', template_id: '8', request_id: null });
+  db.prep_charts.push({ id: '1', dairy_unit_id: '6', status: 'draft', version: 1, product_id: '162', template_id: '8', request_id: null, chart_date: '2026-12-07' });
   await assert.rejects(store.startBatch('6', '1', 'Bose', 1), /Issue the chart/);
   await assert.rejects(store.issueChart('6', '1', 'Bose', 1, ''), /approved chart/);
   db.prep_charts[0].status = 'approved';
@@ -125,6 +125,7 @@ test('a batch cannot start before the chart is issued; the batch takes the chart
     { chart_id: '1', product_id: '173', qty_entered: 78, qty_uom: 'kg', fat_pct: 0.65, snf_pct: 96.21, qty_kg: 78, qty_l: 56, is_balancing: false, sort_order: 2 },
   );
   const { id } = await store.startBatch('6', '1', 'Bose', 1);
+  db.production_batches[0].prep_charts = { chart_no: 'PC-1', chart_date: '2026-12-07', result: null }; // what the database join would give
   assert.equal(db.prep_charts[0].status, 'in_production');
   const b = await store.getBatch('6', id);
   assert.equal(b.lines.length, 3);
@@ -139,9 +140,10 @@ test('confirming needs the reason for any difference, the produced milk fat/SNF,
   await store.saveBatch('6', '1', 'Bose', id, { lines: [{ product_id: 161, actual: 17198.898, reason: 'Tank reading higher' }] });
   // the lab result: 3.51 / 8.52 with a 5 litre sample
   await store.addLab('6', '1', 'Bose', id, { stage: 'post', fat_pct: 3.51, snf_pct: 8.52, sample_qty_l: 5 });
-  await store.confirmBatch('6', '1', 'Bose', id, '2026-12-07');
+  await store.confirmBatch('6', '1', 'Bose', id, '2026-12-29'); // a date sent by an old screen is not used: the stock is posted on the chart date
   const call = rpcCalls.at(-1);
   assert.equal(call.fn, 'mfg_post_batch');
+  assert.equal(call.args.p.date, '2026-12-07');
   const types = call.args.p.ledger.map((r) => r.movement_type);
   assert.deepEqual(types, ['ISSUE_TO_PRODUCTION', 'ISSUE_TO_PRODUCTION', 'ISSUE_TO_PRODUCTION', 'PRODUCTION_OUTPUT', 'LAB_SAMPLE']);
   assert.equal(call.args.p.batch.out_source, 'lab');

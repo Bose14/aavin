@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { getLocalTodayIso, formatNumber as n } from '../../lib/format';
+import { formatDateDDMMYYYY, formatNumber as n } from '../../lib/format';
 import { ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import { PageLoader } from '../../components/LoadingSpinner';
 import { Page, PageHeader } from '../../components/PageLayout';
@@ -9,7 +9,7 @@ import { Page, PageHeader } from '../../components/PageLayout';
 interface Line { product_id: number; name: string; qty_uom: string; is_balancing: boolean; chart_kg: number; actual_entered: number; fat_pct: number; snf_pct: number; actual_kg: number; actual_l: number; kg_fat: number; kg_snf: number; deviation_kg: number; reason: string | null }
 interface Lab { id: number; stage: string; fat_pct: number; snf_pct: number; sample_qty_l: number }
 interface Batch {
-  id: number; batch_no: string; chart_no: string; product_name: string; status: string; team: string | null; remarks: string | null;
+  id: number; batch_no: string; chart_no: string; chart_date: string | null; product_name: string; status: string; team: string | null; remarks: string | null;
   tolerance_kg: number; norm_pct: number; lines: Line[]; lab: Lab[];
   in_kg: number | null; out_kg: number | null; out_l: number | null; out_fat_pct: number | null; out_snf_pct: number | null; out_source: string | null;
   loss_fat: number | null; loss_snf: number | null; loss_fat_pct: number | null; loss_snf_pct: number | null; sample_l: number | null;
@@ -34,7 +34,6 @@ export default function ProductionBatch(props: ProductionBatchProps = {}) {
   const [b, setB] = useState<Batch | null>(null);
   const [edit, setEdit] = useState<Record<number, Edit>>({});
   const [lab, setLab] = useState({ fat_pct: '', snf_pct: '', sample_qty_l: '' });
-  const [date, setDate] = useState(getLocalTodayIso());
   const [team, setTeam] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,7 +77,7 @@ export default function ProductionBatch(props: ProductionBatchProps = {}) {
   const confirm = async () => {
     if (!(await save())) return;
     setBusy(true);
-    try { await api.post(`/mfg/batches/${b.id}/confirm`, { date }); await load(); setError(''); onSaved?.(); } catch (err) { setError(getApiErrorMessage(err, 'Could not post the batch.')); } finally { setBusy(false); }
+    try { await api.post(`/mfg/batches/${b.id}/confirm`); await load(); setError(''); onSaved?.(); } catch (err) { setError(getApiErrorMessage(err, 'Could not post the batch.')); } finally { setBusy(false); }
   };
   const tol = b.tolerance_kg;
   const content = (
@@ -144,7 +143,7 @@ export default function ProductionBatch(props: ProductionBatchProps = {}) {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input className="cell-input l" style={{ width: 180 }} placeholder="Team" value={team} onChange={(e) => setTeam(e.target.value)} />
           <button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>Save</button>
-          <input className="cell-input" style={{ width: 140 }} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <span style={{ fontSize: '0.85rem', color: 'var(--muted, #64748b)' }}>Posts to stock on the chart date {b.chart_date ? formatDateDDMMYYYY(b.chart_date) : ''}</span>
           <button className="btn btn-primary" disabled={busy} onClick={() => void confirm()}>Confirm and add to stock</button>
           {isModal && !embedded && <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>}
         </div>

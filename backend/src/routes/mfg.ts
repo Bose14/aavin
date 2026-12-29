@@ -181,7 +181,7 @@ router.post('/batches/:id/lab', async (req, res) => {
   try { const w = who(req); await addLab(w.unit, w.id, w.name, Number(req.params.id), req.body ?? {}); res.status(201).json(await getBatch(w.unit, Number(req.params.id))); } catch (err) { fail(res, req, err); }
 });
 router.post('/batches/:id/confirm', async (req, res) => {
-  try { const w = who(req); res.json(await confirmBatch(w.unit, w.id, w.name, Number(req.params.id), String(req.body?.date ?? ''))); } catch (err) { fail(res, req, err); }
+  try { const w = who(req); res.json(await confirmBatch(w.unit, w.id, w.name, Number(req.params.id))); } catch (err) { fail(res, req, err); }
 });
 
 // ---- packing and dispatch ----
