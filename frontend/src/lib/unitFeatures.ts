@@ -3,7 +3,7 @@ export const UNIT_FEATURES = [
   { key: 'bmc_portal', label: 'BMC reports & portal sync', description: 'BMC receipts, abstract, detailed, DMR loss, utilisation, portal sync' },
   { key: 'milk_ack_reports', label: 'Union reports', description: 'Milk Ack, DMR, Q & Q, procurement, reconciliation (screens only)' },
   { key: 'cc_transfers', label: 'Transfers to other dairies', description: 'Dispatch and acknowledgement' },
-  { key: 'production', label: 'Production', description: 'Production chain, packing, stock, registers, day close' },
+  { key: 'production', label: 'Production', description: 'Production chain, stock, registers, day close' },
   { key: 'vehicle_trips', label: 'Marketing vehicles', description: 'Vehicle entry, weighment, loading, out, report' },
   { key: 'rs232_scale', label: 'RS232 weighbridge', description: 'Weighbridge connection' },
   { key: 'plant_agent', label: 'Plant agent & analyzer', description: 'Plant agent and analyzer files' },
