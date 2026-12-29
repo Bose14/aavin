@@ -307,7 +307,7 @@ export default function AdminTankerRecords() {
   const ta = lang === 'ta';
   const unionName = profile?.dairy_units?.name || 'Namakkal';
   const serialById = useMemo(() => new Map<string, number>(tableRows.map((r, i) => [r.id, i + 1])), [tableRows]);
-  const columns = useMemo(() => buildTankerColumns({ unionName, serialById, onOpen: handleOpenDrawer, lang }), [unionName, serialById, lang]);
+  const columns = useMemo(() => buildTankerColumns({ unionName, serialById, onOpen: handleOpenDrawer, lang, slip: true }), [unionName, serialById, lang]);
 
   return (
     <Page>

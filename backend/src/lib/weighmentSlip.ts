@@ -27,13 +27,13 @@ export function shiftOf(at: string): number {
   return hour >= 6 && hour < 14 ? 1 : hour >= 14 && hour < 22 ? 2 : 3;
 }
 
-/** The slip is dated and signed by the first weighment; the net weight shows once both are taken. */
+/** The slip is dated and signed by the first weighment (before that, dated by the arrival); values fill in as they are recorded. */
 export function weighmentSlip(s: SlipSource): Slip {
   const { first, ...rest } = s;
   const one = (first === 'tare' ? s.tare : s.gross) ?? s.tare ?? s.gross;
   return {
     ...rest,
-    date: one?.at ?? null, shift: one?.at ? shiftOf(one.at) : null, shift_incharge: one?.by ?? null,
+    date: one?.at ?? s.arrival_at, shift: one?.at ? shiftOf(one.at) : null, shift_incharge: one?.by ?? null,
     net_kg: s.gross && s.tare ? Math.round((s.gross.kg - s.tare.kg) * 1000) / 1000 : null,
   };
 }
