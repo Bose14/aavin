@@ -7,7 +7,7 @@ import { vehiclePackRows } from './mfgPack';
 import { DATE_RE, num, r3, todayIst } from './common';
 import { getNextGatePassNo } from './gatePassStore';
 import { getNorms, type Norms } from './unitNorms';
-import { firstWeight, netWeight, nextStep, secondWeight, stageAfter, stageBefore, trayWeightKg, type Direction, type Stage, type Step } from './vehicleTrip';
+import { crateAccount, firstWeight, netWeight, nextStep, secondWeight, stageAfter, stageBefore, trayWeightKg, type Direction, type Stage, type Step } from './vehicleTrip';
 import type { Row } from './json';
 
 const DIRECTIONS: Direction[] = ['dispatch', 'purchase'];
@@ -28,6 +28,8 @@ const shape = (t: Row, items: TripItem[], norms: Norms) => ({
   loaded_kg: String(t.direction) === 'dispatch' ? loadedKg(items, norms.vehicle_tray_kg) : null, tolerance_kg: norms.vehicle_gross_tolerance_kg, trays_total: items.reduce((a, i) => a + (i.trays ?? 0), 0), net_kg: t.net_kg == null ? null : num(t.net_kg), expected_kg: t.expected_kg == null ? null : num(t.expected_kg), diff_kg: t.diff_kg == null ? null : num(t.diff_kg), reason: (t.reason as string) ?? null,
   production_at: (t.production_at as string) ?? null, out_at: (t.out_at as string) ?? null, remarks: (t.remarks as string) ?? null,
   first_weight: firstWeight(String(t.direction) as Direction), next: nextStep(String(t.stage) as Stage, tripCtx(t)), gate_pass_no: (t.gate_pass_no as string) ?? null, gate_pass_at: (t.gate_pass_at as string) ?? null, gate_pass_by: (t.gate_pass_by as string) ?? null, items,
+  crates_returned: t.crates_returned == null ? null : Number(t.crates_returned), crates_returned_at: (t.crates_returned_at as string) ?? null, crates_returned_by: (t.crates_returned_by as string) ?? null,
+  crate_account: crateAccount({ direction: String(t.direction), stage: String(t.stage), crates: t.crates == null ? null : Number(t.crates), returned: t.crates_returned == null ? null : Number(t.crates_returned), savedRate: t.crate_penalty_rs == null ? null : num(t.crate_penalty_rs) }, norms.vehicle_crate_penalty_rs),
 });
 
 async function itemsOf(ids: number[]): Promise<Map<number, TripItem[]>> {
@@ -305,6 +307,20 @@ export async function issueGatePass(unit: string, userId: string, userName: stri
   if (!data || data.length === 0) throw new MfgError('A gate pass was just issued for this vehicle. Refresh the list.');
   await audit(unit, 'vehicle_trip', id, 'gate_pass', stage, stage, userId, userName, { gate_pass_no: no });
   return { id, gate_pass_no: no };
+}
+
+/** The crates the vehicle brought back. It can be entered again to correct it, or when more come back later. */
+export async function returnCrates(unit: string, userId: string, userName: string, id: number, body: Record<string, unknown>) {
+  const t = await own(unit, id);
+  const account = crateAccount({ direction: String(t.direction), stage: String(t.stage), crates: t.crates == null ? null : Number(t.crates), returned: null, savedRate: null }, (await getNorms(unit)).vehicle_crate_penalty_rs);
+  if (!account) throw new MfgError('This trip did not take any crates out.');
+  const returned = String(body.returned ?? '').trim() === '' ? NaN : Number(body.returned);
+  if (!Number.isInteger(returned) || returned < 0 || returned > account.crates_sent) throw new MfgError(`Enter the crates returned, from 0 to ${account.crates_sent}.`);
+  const rate = t.crate_penalty_rs == null || num(t.crate_penalty_rs) === 0 ? account.crate_rate : num(t.crate_penalty_rs);
+  const { error } = await supabase.from('mfg_vehicle_trips').update({ crates_returned: returned, crates_returned_at: new Date().toISOString(), crates_returned_by: userName, crate_penalty_rs: rate > 0 ? rate : null }).eq('dairy_unit_id', unit).eq('id', id);
+  if (error) throw new Error(error.message);
+  await audit(unit, 'vehicle_trip', id, 'crates_returned', String(t.crates_returned ?? ''), String(returned), userId, userName, { sent: account.crates_sent, rate });
+  return { id };
 }
 
 /** Only a vehicle that has not been loaded / unloaded yet can be cancelled (nothing is posted before that). */

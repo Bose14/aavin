@@ -85,8 +85,8 @@ The Total Solids Summary and Solid Balance reports were removed (TS Report is th
 - Stock of another union kept here is entered on the **Stocks** page (Add opening / entry → Whose stock: Another union); Close the day shows its closing and Audit Reports its account (`mfg_party_entries`, separate from the plant stock). Entries on closed days are refused.
 - The former Process Entry screen was removed; its tables (`mfg_process_types`, `mfg_conversions`) and the `mfg_post_conversion` function are unused and empty.
 
-## Daily registers (`/production/registers/:kind`)
-Consumables used and curd crate account with the vehicle penalty (typed amount). One page and one table (`mfg_register_entries`); fields are defined in `backend/src/lib/registers.ts`. They are records only and never move stock. A wrong line is cancelled, not edited.
+## Vehicle crates
+The crates a dispatch vehicle took are on its trip (the trays loaded, or the number typed at loading). Production or Gate enters how many came back on **Vehicle Trips** (`POST /vehicle-trips/:id/crates`); until then all are missing. Penalty = missing crates x the Unit Setup rate (the rate at the time of the return is kept). The earlier typed crate register page was removed.
 
 ## Stock statement and product statement sections
 **Job work** (`mfg_jobs`, `mfg_job_lines`, `lib/jobWork*.ts`): the Conversion page has "We convert for others" and "We send to others". A job has an owner and a converter (a dairy of the app, or an outside name such as a BMC), one material and what is to be made. What the owner *sent* is not typed: it is read from the tanker dispatches with mode of milk Conversion (dairy transfers and BMC direct dispatches, `mfg_jobs.source_ref`). The owner enters only *received back*, which moves stock in as `RECEIPT`, `doc_type` `job_work` (Whole Milk is not posted because tankers count it). The converter enters *received*, *used*, *made* and *sent back*; the owner's material never enters the converter's stock. Each dairy sees only the jobs where it is one of the two sides.
