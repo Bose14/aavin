@@ -31,7 +31,7 @@ router.get('/routes', gate, async (req, res) => {
 router.get('/products', gate, async (req, res) => {
   try { res.json(await loadableProducts(who(req).unit, req.query.direction === 'purchase' ? 'purchase' : 'dispatch')); } catch (err) { fail(res, req, err); }
 });
-// weighment report of a day: marketing (sachet) vehicles by shift and the raw milk tankers weighed in; Production only
+// weighment report of a day: marketing (sachet) vehicles by shift; Production only
 const reportDate = (req: import('express').Request) => { const d = String(req.query.date ?? ''); if (!DATE_RE.test(d)) throw new MfgError('Choose the date.'); return d; };
 router.get('/report', production, async (req, res) => { try { await assertReportOn(who(req).unit, 'vehicle_report'); res.json(await loadVehicleReport(who(req).unit, reportDate(req))); } catch (err) { fail(res, req, err); } });
 router.get('/report/xlsx', production, async (req, res) => {
@@ -40,7 +40,7 @@ router.get('/report/xlsx', production, async (req, res) => {
     const date = reportDate(req);
     const file = await buildVehicleReportWorkbook(await loadVehicleReport(who(req).unit, date));
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="MKT_TANKER_VEHICLE_${date}.xlsx"`);
+    res.setHeader('Content-Disposition', `attachment; filename="MKT_VEHICLE_${date}.xlsx"`);
     res.send(file);
   } catch (err) { fail(res, req, err); }
 });

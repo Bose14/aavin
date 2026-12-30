@@ -176,12 +176,10 @@ test('the report lines follow the marketing sheet: crate weight, nett, milk quan
   const own = rep.marketingRow({ shift: 'DAY', vehicle_no: 'X', route: 'R', crates: 10, empty_kg: 100, load_kg: 260, ticket_no: 'VT-1', signed_by: 'S' }, { vehicle_crate_kg: 2, vehicle_tray_kg: 14, vehicle_day_shift_end_hour: 12 });
   assert.deepEqual([own.crate_kg, own.milk_kg, own.diff_kg], [20, 140, 20], 'tray weights come from the dairy norms');
   assert.equal(rep.shiftOf('2026-12-14T05:29:00+05:30'), 'DAY'); assert.equal(rep.shiftOf('2026-12-14T11:59:00+05:30'), 'DAY'); assert.equal(rep.shiftOf('2026-12-14T12:01:00+05:30'), 'NIGHT');
-  assert.equal(rep.clock('2026-12-14T14:35:00+05:30'), '02.35PM'); assert.equal(rep.clock('2026-12-14T09:05:00+05:30'), '09.05AM');
-  const book = await rep.buildVehicleReportWorkbook({ date: '2026-12-14', title: 'NDCMPU LTD-NAMAKKAL', marketing: [m], tankers: [{ time: '02.35PM', tanker_no: 'TN33BM0642', direction: 'REC', milk_type: 'RAW MILK', bmc: 'THIMMANAIKENPATTY', invoice_no: '12302', invoice_qty: 7081, load_kg: 15835, empty_kg: 8565, nett_kg: 7270, ticket_no: '6368', signed_by: 'NATHIYA' }] });
+  const book = await rep.buildVehicleReportWorkbook({ date: '2026-12-14', title: 'NDCMPU LTD-NAMAKKAL', marketing: [m] });
   const ExcelJS = req('exceljs'); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(book);
-  assert.deepEqual(wb.worksheets.map((w) => w.name), ['MKT SHEETS 14-12-2026', '14-12-2026 TANKER']);
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['MKT SHEETS 14-12-2026']);
   const mk = wb.worksheets[0]; assert.equal(mk.getCell('C4').value, 'TN19AQ9160'); assert.equal(mk.getCell('J4').value.formula, 'E4*13.872');
-  const tk = wb.worksheets[1]; assert.equal(tk.getCell('G5').value, 'THIMMANAIKENPATTY'); assert.equal(tk.getCell('L5').value.formula, 'J5-K5');
 });
 
 test('weighment time: the slip date and time (Indian time) are used, never a future time', () => {
