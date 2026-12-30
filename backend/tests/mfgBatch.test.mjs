@@ -62,3 +62,11 @@ test('balancing milk kept in KG on the template still starts the batch in litres
   const skim = startLine({ is_balancing: false, qty_uom: 'kg', qty_l: 530, qty_entered: 546.82 }, i);
   assert.deepEqual([skim.qty_uom, skim.entered, skim.kg], ['kg', 546.82, 546.82]);
 });
+
+test('output litres follow the chart batch SG: 971.1 L planned stays 971.1 L in stock', () => {
+  const lines = [{ sg: 1.0297, snf_pct: 11.5, kg: 999.94167, l: 971.1, kg_fat: 15.013, kg_snf: 115.0704 }];
+  const t = batchTotals(lines, 1.5014, 11.5077, 0, undefined, 1.0297);
+  assert.equal(Math.round(t.out_l * 10) / 10, 971.1);
+  assert.equal(Math.round(t.out_kg * 1000) / 1000, 999.942);
+  assert.equal(Math.round(batchTotals(lines, 1.5014, 11.5077, 0).out_l * 10) / 10, 958.4);
+});

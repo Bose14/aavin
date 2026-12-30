@@ -44,12 +44,14 @@ export interface BatchTotals {
 /**
  * Output is the mass that went in. Its fat and SNF come from the post-production lab test, or from the chart result
  * when no test was entered. The lab sample is taken out of the bulk. Loss/gain = output solids - input solids.
+ * Litres use the preparation chart's batch SG, so the litres planned are the litres that reach stock (curd: 971.1 L x 1.0297 =
+ * 999.9 KG stays 971.1 L); without it the SG is worked out from the output fat and SNF.
  */
-export function batchTotals(lines: ActualLine[], outFatPct: number, outSnfPct: number, sampleL: number, s: ChartSettings = DEFAULT_CHART_SETTINGS): BatchTotals {
+export function batchTotals(lines: ActualLine[], outFatPct: number, outSnfPct: number, sampleL: number, s: ChartSettings = DEFAULT_CHART_SETTINGS, batchSg?: number | null): BatchTotals {
   const inKg = lines.reduce((a, l) => a + l.kg, 0);
   const inFat = lines.reduce((a, l) => a + l.kg_fat, 0);
   const inSnf = lines.reduce((a, l) => a + l.kg_snf, 0);
-  const sg = specificGravity(outFatPct, outSnfPct, s);
+  const sg = batchSg && batchSg > 0 ? batchSg : specificGravity(outFatPct, outSnfPct, s);
   const outKgFat = (inKg * outFatPct) / 100;
   const outKgSnf = (inKg * outSnfPct) / 100;
   const sampleKg = Math.max(0, sampleL) * sg;

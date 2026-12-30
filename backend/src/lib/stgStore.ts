@@ -5,10 +5,11 @@ import { getSettings } from './mfgStore';
 import { getNorms } from './unitNorms';
 import type { DailyRow, Qty } from './mfgClose';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
+import { isCurdMilk } from './curdSachet';
 import { SOLIDS, buildStg, type MilkIn, type Named, type Quality, type Sale, type Solid, type SolidCode, type SolidStock, type StgInput } from './stg';
 import { unionName } from './procurementReport';
 
-type Product = DailyRow & { id: number; code: string; name: string };
+type Product = DailyRow & { id: number; code: string; name: string; kind: string | null };
 interface Issue { product_id: number; doc_id: number; qty_kg: number; qty_l: number | null; kg_fat: number; kg_snf: number }
 
 const NONE: Qty = { kg: 0, fat: 0, snf: 0, l: 0, nos: 0 };
@@ -91,7 +92,10 @@ export async function getStg(unit: string, date: string) {
     };
   };
 
-  const CURDS = ['SACHET_CURD', 'TONED_MILK'];
+  // pouch curd is Sachet Curd Milk and any other curd the dairy prepares (for example "CURD")
+  const POUCH = ['SACHET_CURD', ...products.filter((p) => p.code !== 'SACHET_CURD' && isCurdMilk(p)).map((p) => p.code)];
+  const CURDS = [...POUCH, 'TONED_MILK'];
+  const pouchUsed = (ingredient: string) => POUCH.reduce((a, c) => plus(a, used(c, ingredient)), NONE);
   const curdMilk = CURDS.reduce((a, c) => plus(a, used(c, 'DELITE', ...WHOLE)), NONE);
 
   const skimOut = move('SKIM_MILK', 'SEPARATION_OUTPUT');
@@ -116,14 +120,14 @@ export async function getStg(unit: string, date: string) {
     curd: {
       ob_l: opening(...CURDS).l, milk_l: curdMilk.l, wm_l: CURDS.reduce((a, c) => a + used(c, ...WHOLE).l, 0), milk_fat: pct(curdMilk.fat, curdMilk.kg), milk_snf: pct(curdMilk.snf, curdMilk.kg),
       skim_l: CURDS.reduce((a, c) => a + used(c, 'SKIM_MILK').l, 0),
-      smp_kg: used('SACHET_CURD', 'SMP').kg,
+      smp_kg: pouchUsed('SMP').kg,
       cup_smp_kg: used('TONED_MILK', 'SMP').kg,
       water_l: CURDS.reduce((a, c) => a + waterIn(c), 0),
     },
     churn_l: used('BUTTER', 'CREAM').l,
     solids: Object.fromEntries(SOLIDS.map((x) => [x.code, solidStock(x.code)])),
     delite_curd: [
-      { label: 'DT.MILK(POUCH CURD)', l: used('SACHET_CURD', 'DELITE').l },
+      { label: 'DT.MILK(POUCH CURD)', l: pouchUsed('DELITE').l },
       { label: 'DT.MILK(CUP CURD)', l: used('TONED_MILK', 'DELITE').l },
     ],
     smp: { ob_kg: opening('SMP').kg, received_kg: move('SMP', 'RECEIPT').kg + move('SMP', 'CONVERSION_IN').kg, process_kg: -move('SMP', 'CONVERSION_OUT').kg },
