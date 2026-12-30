@@ -1,6 +1,6 @@
 /**
  * Curd sachet production entries of a dairy unit (docs/curd-sachet-flow.md). An entry is a row of `mfg_process_charts` without a template:
- * it uses the curd milk issued (Sachet Curd Milk), makes sachets of 100 g, 120 g and 500 g and uses film of each size. It is saved open,
+ * it uses the curd milk issued (Sachet Curd Milk or another curd in stock), makes sachets of 100 g, 120 g and 500 g and uses film of each size. It is saved open,
  * checked (milk worked back from the sachets, film against the standard) and confirmed to move the stock (document type 'process',
  * posted atomically by mfg_post_doc). Sachets and film are ordinary products; the ones missing are added on first use.
  */
@@ -11,29 +11,35 @@ import { createProduct } from './mfgProductStore';
 import { stockBalances } from './mfgBatchStore';
 import { getNorms, type Norms } from './unitNorms';
 import { DATE_RE, num } from './common';
-import { SACHET_SIZES, sachetCalc, sachetRows, type SachetIds, type SachetLineIn, type SachetNorms } from './curdSachet';
+import { SACHET_SIZES, curdMilkSources, sachetCalc, sachetRows, type MilkProduct, type SachetIds, type SachetLineIn, type SachetNorms } from './curdSachet';
 import type { Row } from './json';
 
-const MILK_CODE = 'SACHET_CURD';
 const sachetSpec = (g: number) => ({ code: `CURD_SACHET_${g}`, name: `Curd Sachet ${g} g`, kind: 'finished', unit: 'Nos' });
 const filmSpec = (g: number) => ({ code: `CURD_FILM_${g}`, name: `Curd Film ${g} g`, kind: 'consumable', unit: 'Kg' });
 
 export const normsOf = (n: Norms): SachetNorms => ({ sg: n.curd_sg, loss_pct: n.curd_process_loss_pct, film_g: { 100: n.curd_film_g_100, 120: n.curd_film_g_120, 500: n.curd_film_g_500 } });
 
-async function productIds(unit: string): Promise<Map<string, { id: number; name: string }>> {
-  const { data, error } = await supabase.from('production_products').select('id, code, name').eq('dairy_unit_id', unit);
+async function productsOf(unit: string): Promise<MilkProduct[]> {
+  const { data, error } = await supabase.from('production_products').select('id, code, name, kind, is_active').eq('dairy_unit_id', unit);
   if (error) throw new Error(error.message);
-  return new Map((data ?? []).map((p: Row) => [String(p.code), { id: Number(p.id), name: String(p.name) }]));
+  return (data ?? []).map((p: Row) => ({ id: Number(p.id), code: String(p.code), name: String(p.name), kind: (p.kind as string | null) ?? null, is_active: p.is_active !== false }));
 }
+const byCode = (list: MilkProduct[]) => new Map(list.map((p) => [p.code, p]));
 
-/** The products the screen needs: the sachets and film of each size are added when missing; the curd milk must already be a product. */
-async function ensureProducts(unit: string, userId: string, userName: string) {
-  let have = await productIds(unit);
-  const missing = SACHET_SIZES.flatMap((g) => [sachetSpec(g), filmSpec(g)]).filter((s) => !have.has(s.code));
+/**
+ * The products the screen needs: the sachets and film of each size are added when missing; the curd must already be a product.
+ * `milkId` is the curd the entry packs from; without it the Sachet Curd Milk (or the first curd) is used.
+ */
+async function ensureProducts(unit: string, userId: string, userName: string, milkId?: unknown) {
+  let list = await productsOf(unit);
+  const missing = SACHET_SIZES.flatMap((g) => [sachetSpec(g), filmSpec(g)]).filter((s) => !byCode(list).has(s.code));
   for (const s of missing) await createProduct(unit, userId, userName, s);
-  if (missing.length > 0) have = await productIds(unit);
-  const milk = have.get(MILK_CODE);
-  if (!milk) throw new MfgError('Add the Sachet Curd Milk product in Products first.');
+  if (missing.length > 0) list = await productsOf(unit);
+  const have = byCode(list);
+  const milks = curdMilkSources(list);
+  if (milks.length === 0) throw new MfgError('Add the Sachet Curd Milk product in Products first.');
+  const milk = milkId == null || milkId === '' ? milks[0] : milks.find((m) => m.id === Number(milkId));
+  if (!milk) throw new MfgError('Choose the curd to pack from.');
   const ids: SachetIds = { milk: milk.id, sachet: {}, film: {} };
   const names: Record<number, { sachet: string; film: string }> = {};
   for (const g of SACHET_SIZES) {
@@ -41,15 +47,15 @@ async function ensureProducts(unit: string, userId: string, userName: string) {
     if (!s || !f) throw new MfgError('The sachet and film products could not be set up.');
     ids.sachet[g] = s.id; ids.film[g] = f.id; names[g] = { sachet: s.name, film: f.name };
   }
-  return { ids, names, milkName: milk.name };
+  return { ids, names, milks };
 }
 
 export async function curdSetup(unit: string, userId: string, userName: string) {
-  const { ids, names, milkName } = await ensureProducts(unit, userId, userName);
+  const { ids, names, milks } = await ensureProducts(unit, userId, userName);
   const norms = normsOf(await getNorms(unit));
-  const bal = (await stockBalances(unit)).find((b) => b.product_id === ids.milk);
+  const bal = await stockBalances(unit);
   return {
-    milk: { id: ids.milk, name: milkName, stock_l: bal?.qty_l ?? 0 },
+    milks: milks.map((m) => ({ id: m.id, name: m.name, stock_l: bal.find((b) => b.product_id === m.id)?.qty_l ?? 0 })),
     sizes: SACHET_SIZES.map((g) => ({ size_g: g, sachet_id: ids.sachet[g], sachet_name: names[g].sachet, film_id: ids.film[g], film_name: names[g].film, film_g: norms.film_g[g] })),
     loss_pct: norms.loss_pct,
   };
@@ -87,12 +93,12 @@ export async function getSachetRun(unit: string, id: number) {
   const { data: c, error } = await supabase.from('mfg_process_charts').select('*').eq('dairy_unit_id', unit).eq('id', id).is('template_id', null).maybeSingle();
   if (error) throw new Error(error.message);
   if (!c) throw new MfgError('Entry not found', 404);
-  return { id: Number(c.id), no: String(c.chart_no), entry_date: String(c.entry_date), status: String(c.status), milk_l: num((c.input as Row | null)?.milk_l), lines: c.lines, result: c.result, remarks: c.remarks ?? '' };
+  return { id: Number(c.id), no: String(c.chart_no), entry_date: String(c.entry_date), status: String(c.status), milk_id: Number(c.product_id), milk_l: num((c.input as Row | null)?.milk_l), lines: c.lines, result: c.result, remarks: c.remarks ?? '' };
 }
 
 export async function saveSachetRun(unit: string, userId: string, userName: string, id: number | null, body: Record<string, unknown>) {
   if (!DATE_RE.test(String(body.entry_date ?? ''))) throw new MfgError('Choose the date.');
-  const { ids } = await ensureProducts(unit, userId, userName);
+  const { ids } = await ensureProducts(unit, userId, userName, body.milk_id);
   const p = await prepare(unit, body);
   if (p.result.errors.length > 0) throw new MfgError(p.result.errors[0]);
   const row = {
@@ -120,7 +126,7 @@ export async function confirmSachetRun(unit: string, userId: string, userName: s
   if (!c) throw new MfgError('Entry not found', 404);
   if (c.status === 'confirmed') return { id, already: true };
   await assertDayOpen(unit, String(c.entry_date));
-  const { ids } = await ensureProducts(unit, userId, userName);
+  const { ids } = await ensureProducts(unit, userId, userName, c.product_id);
   const p = await prepare(unit, { milk_l: (c.input as Row | null)?.milk_l, lines: c.lines });
   if (p.result.errors.length > 0) throw new MfgError(p.result.errors[0]);
   const bal = (await stockBalances(unit)).find((b) => b.product_id === ids.milk);

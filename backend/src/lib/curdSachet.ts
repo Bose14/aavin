@@ -49,6 +49,15 @@ export function sachetCalc(issuedL: number, input: SachetLineIn[], norms: Sachet
   };
 }
 
+export interface MilkProduct { id: number; code: string; name: string; kind: string | null; is_active: boolean }
+/**
+ * The products sachet curd can be packed from: Sachet Curd Milk and any other curd a dairy makes through its own preparation chart
+ * (for example "CURD"). Cup curd milk (Toned Milk) is not one of them.
+ */
+export const curdMilkSources = (products: MilkProduct[]): MilkProduct[] => products
+  .filter((p) => p.is_active && p.kind === 'milk_variant' && p.code !== 'TONED_MILK' && /curd/i.test(`${p.code} ${p.name}`))
+  .sort((a, b) => Number(b.code === 'SACHET_CURD') - Number(a.code === 'SACHET_CURD') || a.id - b.id);
+
 export interface SachetIds { milk: number; sachet: Record<number, number>; film: Record<number, number> }
 
 /**
@@ -56,7 +65,7 @@ export interface SachetIds { milk: number; sachet: Record<number, number>; film:
  * (Nos and its weight, with its share of the milk's fat and SNF by weight) and the film used of each size is taken from its own film stock.
  */
 export function sachetRows(no: string, ids: SachetIds, r: SachetResult, milk: StockAvg): Row[] {
-  if (!(milk.qty_l > 0)) throw new Error('There is no stock of Sachet Curd Milk to pack. Make the curd milk first.');
+  if (!(milk.qty_l > 0)) throw new Error('There is no stock of this curd to pack. Make the curd first, or choose the curd that is in stock.');
   const share = r.issued_l / milk.qty_l;
   const milkKg = milk.qty_kg * share; const fat = milk.kg_fat * share; const snf = milk.kg_snf * share;
   const rows: Row[] = [{ product_id: ids.milk, movement_type: 'PACKING_MILK_OUT', qty_kg: -r3(milkKg), kg_fat: -r3(fat), kg_snf: -r3(snf), qty_l: -r3(r.issued_l), qty_nos: 0, note: no }];

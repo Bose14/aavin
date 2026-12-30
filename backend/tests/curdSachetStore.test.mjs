@@ -90,7 +90,7 @@ test('an entry is saved open, listed apart from the separation charts, and confi
   const row = db.mfg_process_charts.find((c) => c.id === saved.id);
   assert.equal(row.template_id, null); assert.equal(row.input.kind, 'sachet'); row.status = 'open';
   // no curd milk in stock yet: the posting is refused with a clear message
-  await assert.rejects(store.confirmSachetRun('6', '1', 'Bose', saved.id), /no stock of Sachet Curd Milk/);
+  await assert.rejects(store.confirmSachetRun('6', '1', 'Bose', saved.id), /no stock of this curd/);
   db.v_mfg_stock.push({ dairy_unit_id: '6', product_id: 6, qty_kg: 30000, kg_fat: 450, kg_snf: 3450, qty_l: 28750, qty_nos: 0 });
   assert.equal((await store.confirmSachetRun('6', '1', 'Bose', saved.id)).id, saved.id);
   const call = posted[0].args.p;
@@ -115,4 +115,18 @@ test('a draft can be deleted by its own unit; an entry added to stock cannot', a
   await assert.rejects(store.getSachetRun('6', a.id), /not found/i);
   db.mfg_process_charts.find((c) => c.id === b.id).status = 'confirmed';
   await assert.rejects(store.deleteSachetRun('6', '1', 'Bose', b.id), /cannot be deleted/);
+});
+
+test('curd made as another curd product can be chosen, and the stock is taken from it', async () => {
+  db.production_products.push({ id: 7, dairy_unit_id: '6', code: 'CURD', name: 'CURD', unit: 'Kg', kind: 'milk_variant', sort_order: 7, is_active: true });
+  db.v_mfg_stock.push({ dairy_unit_id: '6', product_id: 7, qty_kg: 999.94, kg_fat: 30, kg_snf: 85, qty_l: 958.36, qty_nos: 0 });
+  const s = await store.curdSetup('6', '1', 'Bose');
+  assert.deepEqual(s.milks.map((m) => m.name), ['Sachet Curd Milk', 'CURD']);
+  assert.equal(s.milks[1].stock_l, 958.36);
+  const r = await store.saveSachetRun('6', '1', 'Bose', null, { entry_date: '2026-12-30', milk_id: 7, milk_l: 500, lines: [{ size_g: 500, nos: 1000, film_kg: 0 }] });
+  assert.equal((await store.getSachetRun('6', r.id)).milk_id, 7);
+  await store.confirmSachetRun('6', '1', 'Bose', r.id);
+  const out = posted.at(-1).args.p.ledger.find((x) => x.movement_type === 'PACKING_MILK_OUT');
+  assert.deepEqual([out.product_id, out.qty_l], [7, -500]);
+  await assert.rejects(store.saveSachetRun('6', '1', 'Bose', null, { entry_date: '2026-12-30', milk_id: 4, milk_l: 5, lines: [{ size_g: 100, nos: 1, film_kg: 0 }] }), /Choose the curd to pack from/);
 });
