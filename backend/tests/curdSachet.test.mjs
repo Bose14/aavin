@@ -52,7 +52,7 @@ test('ledger rows: milk out at the stock average, sachets in with their share, f
   near(by(11, 'PACKING_OUTPUT').kg_fat + by(13, 'PACKING_OUTPUT').kg_fat, 15, 0.002);
   near(by(21, 'CONSUMABLE_USED').qty_kg, -4.7, 0.001); near(by(23, 'CONSUMABLE_USED').qty_kg, -3, 0.001);
   assert.equal(by(22, 'CONSUMABLE_USED'), undefined);
-  assert.throws(() => sachetRows('PS-2', ids, r, { ...milk, qty_l: 0 }), /no stock of Sachet Curd Milk/);
+  assert.throws(() => sachetRows('PS-2', ids, r, { ...milk, qty_l: 0 }), /no stock of this curd/);
 });
 
 test('the curd norms are listed with the standard values of the sheet', () => {
@@ -68,4 +68,11 @@ test('1 Aug sheet row, figure for figure: 5,360 x 120 g + 3,072 x 500 g, milk is
   near(r.lines[0].film_std_kg, 6.57, 0.005); near(r.lines[0].film_loss_pct, 1.92, 0.005);
   near(r.lines[1].film_std_kg, 7.31, 0.005); near(r.lines[1].film_loss_pct, 1.86, 0.005);
   near(r.film_std_kg, 13.88, 0.005); near(r.film_loss_pct, 1.89, 0.005);
+});
+
+test('sachets can be packed from Sachet Curd Milk or another curd the dairy makes, not from cup curd', () => {
+  const { curdMilkSources } = req('../dist/lib/curdSachet.js');
+  const p = (id, code, name, extra = {}) => ({ id, code, name, kind: 'milk_variant', is_active: true, ...extra });
+  const list = [p(336, 'CURD', 'CURD'), p(167, 'TONED_MILK', 'Toned Milk (Cup Curd)'), p(228, 'SACHET_CURD', 'Sachet Curd Milk'), p(1, 'FCM', 'FCM'), p(2, 'GOOD_CURD', 'Good Curd', { kind: null }), p(3, 'OLD_CURD', 'Old curd', { is_active: false })];
+  assert.deepEqual(curdMilkSources(list).map((x) => x.code), ['SACHET_CURD', 'CURD']);
 });

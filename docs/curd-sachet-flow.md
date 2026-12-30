@@ -30,6 +30,7 @@ Daily sheets per month and a yearly summary that links each month's total row. O
 
 ## How it is built
 - **Page** *Curd Sachets* (Production and Preparation menu): a list of entries and a dialog. One entry = one day: the curd milk issued (litres) and, for each size, the sachets made and the film used (KG).
+- **Curd from:** the entry packs from Sachet Curd Milk or any other active curd product made by a preparation chart (for example CURD), chosen on the screen with its stock; cup curd (Toned Milk) is excluded.
 - **Calculated on the screen** (`lib/curdSachet.ts`): sachet weight (0.1 / 0.12 / 0.5 kg each), milk worked back = sachet kg / (1 - loss) / SG, difference = issued - worked back, yield %, film standard = sachets x grams / 1000 and film loss % = (used - standard) / used.
 - **Norms** (Unit Setup, group *Curd sachets*): SG 1.043, process loss 2 %, film grams per sachet 1.16 / 1.226 / 2.38.
 - **Products**: on first use the six products are added (Curd Sachet 100 / 120 / 500 g: packed, Nos; Curd Film 100 / 120 / 500 g: consumable, Kg), on for the unit and off for the others. Sachet Curd Milk must already be a product.
