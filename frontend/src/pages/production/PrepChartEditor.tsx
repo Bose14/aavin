@@ -17,12 +17,12 @@ interface Template { id: number; product_id: number; product_name: string; batch
 interface LineResult { item_id: number | string; sg: number | null; snf_pct: number; qty_kg: number; qty_l: number | null; kg_fat: number; kg_snf: number; is_balancing: boolean }
 interface Result {
   target_kg: number; target_kg_fat: number; target_kg_snf: number; reference_kg_fat: number; reference_kg_snf: number; lines: LineResult[];
-  balancing_litres: number; total_kg: number; total_kg_fat: number; total_kg_snf: number; result_fat_pct: number; result_snf_pct: number;
+  balancing_litres: number; required_litres: number; total_kg: number; total_kg_fat: number; total_kg_snf: number; result_fat_pct: number; result_snf_pct: number;
   diff_fat: number; diff_snf: number; status: 'OK' | 'ADJUST'; errors: string[]; availability?: Avail[];
 }
 interface Avail { product_id: number; name: string; unit: 'Lit' | 'KG'; required: number; available: number; short: boolean }
 interface Typed { qty: string; fat: string; snf: string }
-interface Loaded { id: number; chart_no: string; status: string; version: number; request_id: number | null; product_id: number; chart_date: string; batch_litres: number; batch_sg: number; target_fat_pct: number; target_snf_pct: number; remarks: string | null; issue?: { slip_no: string; acknowledged_at: string | null } | null; lines: Array<{ product_id: number; qty_entered: number | null; fat_pct: number; snf_pct: number }> }
+interface Loaded { id: number; chart_no: string; status: string; version: number; request_id: number | null; product_id: number; chart_date: string; batch_litres: number; batch_sg: number; target_fat_pct: number; target_snf_pct: number; remarks: string | null; issue?: { slip_no: string; acknowledged_at: string | null } | null; lines: Array<{ product_id: number; qty_entered: number | null; qty_l: number | null; is_balancing: boolean; fat_pct: number; snf_pct: number }> }
 
 const f = (v: number | null | undefined, dp = 2) => (v == null || Number.isNaN(v) ? '' : v.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
 
@@ -83,7 +83,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
           const c = (await api.get<Loaded>(`/mfg/charts/${id}`)).data;
           setLoaded(c); setProductId(Number(c.product_id)); setDate(c.chart_date); setLitres(String(c.batch_litres)); setSg(String(c.batch_sg));
           setTFat(String(c.target_fat_pct)); setTSnf(String(c.target_snf_pct)); setRemarks(c.remarks ?? ''); setRequestId(c.request_id != null ? Number(c.request_id) : null);
-          setTyped(Object.fromEntries(c.lines.map((l) => [l.product_id, { qty: l.qty_entered != null ? String(l.qty_entered) : '', fat: String(l.fat_pct), snf: String(l.snf_pct) }])));
+          setTyped(Object.fromEntries(c.lines.map((l) => [l.product_id, { qty: l.qty_entered != null ? String(l.qty_entered) : l.is_balancing && l.qty_l != null ? String(Math.round(Number(l.qty_l) * 1000) / 1000) : '', fat: String(l.fat_pct), snf: String(l.snf_pct) }])));
         } else if (t[0]) {
           let pid = t[0].product_id; let qty = '';
           const rq = requestIdParam ?? Number(search.get('request'));
@@ -102,7 +102,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
   const body = useCallback(() => ({
     product_id: productId, chart_date: date, request_id: requestId, batch_litres: Number(litres), batch_sg: Number(sg), target_fat_pct: Number(tFat), target_snf_pct: Number(tSnf), remarks,
     version: loaded?.version,
-    lines: (template?.ingredients ?? []).map((i) => ({ product_id: i.product_id, qty_entered: i.role === 'balancing' ? null : Number(typed[i.product_id]?.qty || 0), fat_pct: Number(typed[i.product_id]?.fat || i.default_fat_pct || 0), snf_pct: i.snf_mode === 'cream_formula' ? null : Number(typed[i.product_id]?.snf || i.default_snf_pct || 0) })),
+    lines: (template?.ingredients ?? []).map((i) => ({ product_id: i.product_id, qty_entered: Number(typed[i.product_id]?.qty || 0), fat_pct: Number(typed[i.product_id]?.fat || i.default_fat_pct || 0), snf_pct: i.snf_mode === 'cream_formula' ? null : Number(typed[i.product_id]?.snf || i.default_snf_pct || 0) })),
   }), [productId, date, requestId, litres, sg, tFat, tSnf, remarks, loaded, template, typed]);
 
   // live calculation on the server (single source of truth)
@@ -223,7 +223,8 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
 
       {result && (
         <div className="card" style={{ padding: 16, marginBottom: 12, display: 'flex', gap: 28, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{template?.ingredients.find((i) => i.role === 'balancing')?.name ?? 'Whole milk'} required</div><div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--primary)' }}>{f(result.balancing_litres, 0)} Lit</div></div>
+          <div><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{template?.ingredients.find((i) => i.role === 'balancing')?.name ?? 'Whole milk'} required</div><div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--primary)' }}>{f(result.required_litres, 0)} Lit</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Entered {f(result.balancing_litres, 0)} Lit{Math.round(result.required_litres - result.balancing_litres) !== 0 ? ` · ${f(Math.abs(result.required_litres - result.balancing_litres), 0)} Lit ${result.required_litres > result.balancing_litres ? 'less' : 'more'} than required` : ''}</div></div>
           <div><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Target weight</div><strong>{f(result.target_kg, 1)} KG</strong></div>
           <div><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Result fat / SNF</div><strong>{f(result.result_fat_pct, 3)}% / {f(result.result_snf_pct, 3)}%</strong></div>
           <StatusBadge tone={result.status === 'OK' ? 'green' : 'amber'}>{result.status === 'OK' ? 'OK' : 'Adjust'}</StatusBadge>
@@ -243,7 +244,7 @@ export default function PrepChartEditor(props: PrepChartEditorProps = {}) {
               return (
                 <tr key={ing.product_id} style={bal ? { background: '#f0f9ff' } : undefined}>
                   <td className="l">{ing.name}{bal ? ' (balancing)' : ''}</td>
-                  <td>{bal ? <em style={{ color: 'var(--text-muted)' }}>calculated</em> : <><input type="number" step="any" min="0" className="cell-input" disabled={dis} value={t?.qty ?? ''} onChange={(e) => setT(ing.product_id, 'qty', e.target.value)} /> {ing.qty_uom === 'kg' ? 'KG' : 'Lit'}</>}</td>
+                  <td><input type="number" step="any" min="0" className="cell-input" aria-label={`${ing.name} quantity`} disabled={dis} value={t?.qty ?? ''} onChange={(e) => setT(ing.product_id, 'qty', e.target.value)} /> {ing.qty_uom === 'kg' ? 'KG' : 'Lit'}</td>
                   <td><input type="number" step="any" className="cell-input" disabled={dis} value={t?.fat ?? (ing.default_fat_pct ?? '')} onChange={(e) => setT(ing.product_id, 'fat', e.target.value)} /></td>
                   <td>{ing.snf_mode === 'cream_formula' ? f(r?.snf_pct, 3) : <input type="number" step="any" className="cell-input" disabled={dis} value={t?.snf ?? (ing.default_snf_pct ?? '')} onChange={(e) => setT(ing.product_id, 'snf', e.target.value)} />}</td>
                   <td>{f(r?.sg, 5)}</td><td>{f(r?.qty_kg, 2)}</td><td style={{ fontWeight: bal ? 700 : 400 }}>{f(r?.qty_l, 2)}</td><td>{f(r?.kg_fat, 3)}</td><td>{f(r?.kg_snf, 3)}</td>

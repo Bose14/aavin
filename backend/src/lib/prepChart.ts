@@ -26,7 +26,7 @@ export interface ChartHeader {
 export interface ChartLineInput {
   item_id: number | string;
   code?: string;
-  qty_entered?: number | null;       // ignored for the balancing line
+  qty_entered?: number | null;       // balancing line: null = take what the batch needs
   qty_uom: 'L' | 'kg';
   fat_pct: number;
   snf_pct?: number | null;           // ignored when snf_mode is cream_formula
@@ -56,8 +56,10 @@ export interface ChartResult {
   reference_kg_fat: number;
   reference_kg_snf: number;
   lines: ChartLineResult[];
-  /** Whole milk (balancing ingredient) required, litres */
+  /** Balancing ingredient on the chart, litres: what the planner typed, or what is needed when nothing is given */
   balancing_litres: number;
+  /** What the batch needs of the balancing ingredient, litres (shown as the suggestion) */
+  required_litres: number;
   total_kg: number;
   total_kg_fat: number;
   total_kg_snf: number;
@@ -129,13 +131,19 @@ export function calculateChart(h: ChartHeader, input: ChartLineInput[], s: Chart
   const others = lines.filter((l) => !l.is_balancing).reduce((a, l) => a + l.qty_kg, 0);
   const bal = lines.find((l) => l.is_balancing);
   let balancingLitres = 0;
+  let requiredLitres = 0;
   if (bal) {
-    bal.qty_kg = T - others;
-    const sg = prepared.find((p) => p.l.is_balancing)!.sg;
+    const { sg, l } = prepared.find((p) => p.l.is_balancing)!;
+    const needKg = T - others;
+    requiredLitres = sg > 0 ? needKg / sg : 0;
+    // the planner may split the milk between batches, so a typed quantity is kept as it is
+    const typed = l.qty_entered == null ? null : num(l.qty_entered);
     bal.sg = sg;
+    bal.qty_kg = typed == null ? needKg : l.qty_uom === 'kg' ? typed : typed * sg;
     bal.qty_l = sg > 0 ? bal.qty_kg / sg : 0;
-    balancingLitres = bal.qty_l ?? 0;
-    if (bal.qty_kg <= 0) errors.push('The other ingredients already weigh more than the batch; the balancing milk would be 0 or less');
+    balancingLitres = bal.qty_l;
+    if (needKg <= 0) errors.push('The other ingredients already weigh more than the batch; the balancing milk would be 0 or less');
+    if (typed != null && typed < 0) errors.push(`${l.code ?? l.item_id}: quantity cannot be negative`);
   }
   for (const l of lines) { l.kg_fat = (l.qty_kg * l.fat_pct) / 100; l.kg_snf = (l.qty_kg * l.snf_pct) / 100; }
 
@@ -152,7 +160,7 @@ export function calculateChart(h: ChartHeader, input: ChartLineInput[], s: Chart
   return {
     target_kg: T, target_kg_fat: targetKgFat, target_kg_snf: targetKgSnf,
     reference_kg_fat: referenceFat, reference_kg_snf: referenceSnf,
-    lines, balancing_litres: balancingLitres,
+    lines, balancing_litres: balancingLitres, required_litres: requiredLitres,
     total_kg: totalKg, total_kg_fat: totalKgFat, total_kg_snf: totalKgSnf,
     result_fat_pct: totalKg ? (totalKgFat / totalKg) * 100 : 0,
     result_snf_pct: totalKg ? (totalKgSnf / totalKg) * 100 : 0,
