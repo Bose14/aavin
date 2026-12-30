@@ -45,10 +45,15 @@ export default function CurdSachetEditor({ entryId, onClose, onSaved }: { entryI
         const s = (await api.get<Setup>('/mfg/curd-sachets/setup')).data;
         setSetup(s);
         // the curd with the most stock is offered first
-        if (entryId == null) setMilkId([...s.milks].sort((a, b) => b.stock_l - a.stock_l)[0]?.id ?? null);
+        const fullest = [...s.milks].sort((a, b) => b.stock_l - a.stock_l)[0];
+        if (entryId == null) setMilkId(fullest?.id ?? null);
         if (entryId != null) {
           const c = (await api.get<Loaded>(`/mfg/curd-sachets/${entryId}`)).data;
-          setLoaded(c); setDate(c.entry_date); setMilkId(c.milk_id); setMilk(txt(c.milk_l)); setRemarks(c.remarks ?? '');
+          setLoaded(c);
+          // a draft saved against a curd that has nothing in stock moves to the curd that has
+          const emptyDraft = c.status === 'open' && !((s.milks.find((m) => m.id === c.milk_id)?.stock_l ?? 0) > 0) && (fullest?.stock_l ?? 0) > 0;
+          setMilkId(emptyDraft ? fullest.id : c.milk_id);
+          if (emptyDraft) setNote(`There is no stock in the curd this draft was saved with, so ${fullest.name} is chosen now.`); setDate(c.entry_date); setMilk(txt(c.milk_l)); setRemarks(c.remarks ?? '');
           setTyped(Object.fromEntries(c.lines.map((l) => [l.size_g, { nos: txt(l.nos), film: txt(l.film_kg) }])));
         }
       } catch (err) { setError(getApiErrorMessage(err, 'Could not load the sachet entry.')); } finally { setLoading(false); }

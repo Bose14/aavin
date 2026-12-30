@@ -76,3 +76,13 @@ test('sachets can be packed from Sachet Curd Milk or another curd the dairy make
   const list = [p(336, 'CURD', 'CURD'), p(167, 'TONED_MILK', 'Toned Milk (Cup Curd)'), p(228, 'SACHET_CURD', 'Sachet Curd Milk'), p(1, 'FCM', 'FCM'), p(2, 'GOOD_CURD', 'Good Curd', { kind: null }), p(3, 'OLD_CURD', 'Old curd', { is_active: false })];
   assert.deepEqual(curdMilkSources(list).map((x) => x.code), ['SACHET_CURD', 'CURD']);
 });
+
+test('typing the rounded stock figure packs all of it, anything more is still asked from stock', () => {
+  const r = sachetCalc(958.4, [{ size_g: 100, nos: 9796, film_kg: 11.51 }], { sg: 1.043, loss_pct: 2, film_g: { 100: 1.16 } });
+  const ids = { milk: 1, sachet: { 100: 11 }, film: { 100: 21 } };
+  const stock = { qty_kg: 999.9416, qty_l: 958.3587, qty_nos: 0, kg_fat: 15.013, kg_snf: 115.0704 };
+  const out = sachetRows('PS-4', ids, r, stock)[0];
+  assert.deepEqual([out.qty_l, out.qty_kg], [-958.359, -999.942]);
+  const more = sachetRows('PS-5', ids, { ...r, issued_l: 971 }, stock)[0];
+  assert.equal(more.qty_l, -971);
+});
