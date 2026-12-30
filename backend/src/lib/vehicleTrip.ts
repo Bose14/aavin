@@ -32,3 +32,16 @@ export function netWeight(gross: number, tare: number): number {
 /** A marketing vehicle is loaded in trays (crates). Tray size, weights, tolerance and shift end are norms a dairy sets in Unit Setup (lib/unitNorms.ts). */
 /** What the loaded trays weigh: the milk and the trays themselves (`trayKg` = one full tray, nett = trays x that, as in the weighment sheet). */
 export const trayWeightKg = (trays: number, trayKg: number): number => Math.round(trays * trayKg * 1000) / 1000;
+
+export interface CrateAccount { crates_sent: number; crates_missing: number; crate_penalty: number; crate_rate: number }
+/**
+ * The crates a vehicle took out. Until the return is entered all of them are missing; the penalty is missing crates x rate.
+ * The rate saved with the return is kept, so a later change of the rate does not alter it. Null for trips that took no crates.
+ */
+export function crateAccount(t: { direction: string; stage: string; crates: number | null; returned: number | null; savedRate: number | null }, unitRate: number): CrateAccount | null {
+  const sent = t.crates ?? 0;
+  if (t.direction !== 'dispatch' || sent <= 0 || !['production_done', 'second_weighed', 'out'].includes(t.stage)) return null;
+  const rate = t.returned == null ? unitRate : t.savedRate ?? unitRate;
+  const missing = Math.max(sent - (t.returned ?? 0), 0);
+  return { crates_sent: sent, crates_missing: missing, crate_penalty: Math.round(missing * rate * 100) / 100, crate_rate: rate };
+}

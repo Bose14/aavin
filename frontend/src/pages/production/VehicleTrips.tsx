@@ -19,7 +19,7 @@ const STAGE: Record<string, { label: string; tone: BadgeTone }> = {
 
 export type VehicleView = 'records' | 'entry' | 'weighment' | 'loading' | 'out';
 const VIEW: Record<VehicleView, { title: string; subtitle: string; stages: string[] | null }> = {
-  records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is. Dispatch: entry, tare, loading, gross, gate pass, out. Purchase: entry, gross, receiving, tare, gate pass, out.', stages: null },
+  records: { title: 'Vehicle Trips', subtitle: 'Every vehicle with where it is, and the crates it took out. Crates not returned carry a penalty (rate in Loss Norms & Unit Setup).', stages: null },
   entry: { title: 'Marketing Vehicle Entry', subtitle: 'Enter a vehicle that arrives at the gate. This list is the day\'s entries; the weighment is done under Weighment.', stages: null },
   weighment: { title: 'Weighment', subtitle: 'Vehicles waiting for the weighbridge. A vehicle taking products out is weighed empty first (tare); one bringing bought products is weighed full first (gross).', stages: ['at_gate', 'production_done'] },
   loading: { title: 'Loading / Receiving', subtitle: 'Vehicles that have had their first weighment. Enter what is loaded (stock goes out) or received (stock comes in).', stages: ['first_weighed'] },
@@ -73,6 +73,21 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     return <div style={{ display: 'flex', gap: 6 }}>{btns}<WeighmentSlipButton kind="vehicle" id={t.id} slipNo={t.weighment_slip_no} /></div>;
   };
 
+  const listed = v.stages ? rows.filter((r) => v.stages!.includes(r.stage)) : view === 'records' && (status === 'out' || status === 'cancelled') ? rows.filter((r) => r.stage === status) : view === 'records' && status === 'crates' ? rows.filter((r) => (r.crate_account?.crates_missing ?? 0) > 0) : rows;
+  const total = (pick: (a: NonNullable<Trip['crate_account']>) => number) => <strong>{n(listed.reduce((s, r) => s + (r.crate_account ? pick(r.crate_account) : 0), 0))}</strong>;
+  const crateReturn = (r: Trip) => {
+    const a = r.crate_account;
+    if (!a) return '-';
+    return (
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        {r.crates_returned == null ? <StatusBadge tone="amber">Not returned</StatusBadge>
+          : a.crates_missing === 0 ? <StatusBadge tone="green">Returned</StatusBadge>
+            : <StatusBadge tone="red">{`${n(r.crates_returned)} returned, ${n(a.crates_missing)} short`}</StatusBadge>}
+        {canGateSteps && <button className="btn btn-secondary btn-sm" onClick={() => setDialog({ kind: 'crates', trip: r })}>{r.crates_returned == null ? 'Return' : 'Edit'}</button>}
+      </div>
+    );
+  };
+
   const columns: DataColumn<Trip>[] = [
     { key: 'trip', header: 'Trip', render: (r) => r.trip_no, sortValue: (r) => r.id, searchValue: (r) => `${r.trip_no} ${r.vehicle_no} ${r.driver ?? ''} ${r.party ?? ''}` },
     { key: 'date', header: 'Date', render: (r) => formatDateDDMMYYYY(r.entry_date), sortValue: (r) => r.entry_date },
@@ -81,7 +96,11 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     { key: 'type', header: 'Type', render: (r) => (r.direction === 'dispatch' ? 'Dispatch (out)' : 'Purchase (in)') },
     { key: 'party', header: 'Party', render: (r) => r.party ?? '-' },
     { key: 'items', header: 'Products', render: (r) => (r.items.length ? r.items.map((i) => `${i.product} ${n(i.qty, i.uom === 'nos' ? 0 : 1)} ${i.uom === 'nos' ? 'Nos' : 'KG'}`).join(', ') : '-') },
-    { key: 'crates', header: 'Trays', align: 'right', render: (r) => ((r.trays_total || r.crates) ? n(r.trays_total || r.crates || 0) : '-') },
+    { key: 'crates', header: 'Crates', align: 'right', render: (r) => ((r.crates || r.trays_total) ? n(r.crates || r.trays_total) : '-'), footerCell: view === 'records' ? total((a) => a.crates_sent) : undefined },
+    ...(view === 'records' ? [
+      { key: 'returned', header: 'Crates return', render: crateReturn },
+      { key: 'penalty', header: 'Penalty Rs', align: 'right' as const, render: (r: Trip) => (r.crate_account ? n(r.crate_account.crate_penalty) : '-'), sortValue: (r: Trip) => r.crate_account?.crate_penalty ?? 0, footerCell: total((a) => a.crate_penalty) },
+    ] : []),
     { key: 'gp', header: 'Gate pass', render: (r) => r.gate_pass_no ?? '-' },
     { key: 'tare', header: 'Tare KG', render: (r) => (r.tare_kg == null ? '-' : n(r.tare_kg, 1)), align: 'right' },
     { key: 'gross', header: 'Gross KG', render: (r) => (r.gross_kg == null ? '-' : n(r.gross_kg, 1)), align: 'right' },
@@ -100,11 +119,11 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
         filters={view === 'records' ? [
           { key: 'from', label: 'From', type: 'date', value: from, onChange: setFrom },
           { key: 'to', label: 'To', type: 'date', value: to, onChange: setTo },
-          { key: 'status', label: 'Show', type: 'select', value: status, onChange: setStatus, options: [{ value: 'all', label: 'All trips' }, { value: 'inside', label: 'Vehicles inside' }, { value: 'out', label: 'Gone out' }, { value: 'cancelled', label: 'Cancelled' }] },
+          { key: 'status', label: 'Show', type: 'select', value: status, onChange: setStatus, options: [{ value: 'all', label: 'All trips' }, { value: 'inside', label: 'Vehicles inside' }, { value: 'out', label: 'Gone out' }, { value: 'crates', label: 'Crates not returned' }, { value: 'cancelled', label: 'Cancelled' }] },
         ] : undefined}
         onClearFilters={view === 'records' ? () => { setFrom(''); setTo(''); setStatus('all'); } : undefined}
         filtersActive={view === 'records' && (from !== '' || to !== '' || status !== 'all')}
-        loading={loading} rows={v.stages ? rows.filter((r) => v.stages!.includes(r.stage)) : view === 'records' && (status === 'out' || status === 'cancelled') ? rows.filter((r) => r.stage === status) : rows} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage={view === 'records' ? 'No vehicles.' : 'No vehicle is waiting here.'} />
+        showTotalsRow={view === 'records'} loading={loading} rows={listed} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage={view === 'records' ? 'No vehicles.' : 'No vehicle is waiting here.'} />
       <ConfirmDialog open={ask != null} title={ask?.title ?? ''} message={ask?.text ?? ''} confirmLabel={ask?.label} danger={ask?.danger} onConfirm={() => void run()} onCancel={() => setAsk(null)} />
       {dialog && <VehicleStepDialog mode={dialog} onClose={() => setDialog(null)} onDone={() => void load()} />}
     </Page>

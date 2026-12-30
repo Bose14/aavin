@@ -275,3 +275,13 @@ test('packing from the loading: pouches loaded take their milk from the milk sto
     db.mfg_unit_norms.length = 0;
   }
 });
+
+test('crates not returned carry the penalty; a returned crate does not', async () => {
+  const { crateAccount } = await import('../dist/lib/vehicleTrip.js');
+  const t = { direction: 'dispatch', stage: 'out', crates: 40, returned: null, savedRate: null };
+  assert.deepEqual(crateAccount(t, 50), { crates_sent: 40, crates_missing: 40, crate_penalty: 2000, crate_rate: 50 });
+  assert.equal(crateAccount({ ...t, returned: 40, savedRate: 50 }, 50).crate_penalty, 0);
+  assert.equal(crateAccount({ ...t, returned: 38, savedRate: 50 }, 80).crate_penalty, 100);
+  assert.equal(crateAccount({ ...t, direction: 'purchase' }, 50), null);
+  assert.equal(crateAccount({ ...t, stage: 'first_weighed' }, 50), null);
+});

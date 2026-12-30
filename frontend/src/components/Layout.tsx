@@ -183,8 +183,7 @@ const productionNav: NavItem[] = [
   },
   { to: '/production/registers/consumables', labelKey: 'navRegConsumables', fallbackLabel: '7. Daily Consumables' },
   { to: '/production/unit-setup', labelKey: 'navRegNorms', fallbackLabel: '8. Loss Norms & Unit Setup' },
-  { to: '/production/registers/crates', labelKey: 'navRegCrates', fallbackLabel: '9. Curd Crate Account & Penalty' },
-  { to: '/production/audit', labelKey: 'navRegFinalAudit', fallbackLabel: '10. Final Audit Report' },
+  { to: '/production/audit', labelKey: 'navRegFinalAudit', fallbackLabel: '9. Final Audit Report' },
 ];
 
 const unloadingNav: NavItem[] = [

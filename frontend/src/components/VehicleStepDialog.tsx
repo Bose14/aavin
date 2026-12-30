@@ -9,6 +9,7 @@ import { serialApi } from '../lib/serialPort';
 
 export interface TripItem { product_id: number; product: string; qty: number; uom: string; trays: number | null }
 export interface Trip {
+  crates_returned: number | null; crates_returned_at: string | null; crates_returned_by: string | null; crate_account: { crates_sent: number; crates_missing: number; crate_penalty: number; crate_rate: number } | null;
   id: number; trip_no: string; direction: 'dispatch' | 'purchase'; entry_date: string; vehicle_no: string; driver: string | null; driver_phone: string | null; party: string | null; purpose: string | null;
   stage: 'at_gate' | 'first_weighed' | 'production_done' | 'second_weighed' | 'out' | 'cancelled'; tare_kg: number | null; gross_kg: number | null; net_kg: number | null; expected_kg: number | null; diff_kg: number | null;
   reason: string | null; crates: number | null; loaded_kg: number | null; tolerance_kg: number; trays_total: number; ticket_no: string | null; weighment_slip_no?: number | null; gate_pass_no: string | null; gate_pass_at: string | null; gate_pass_by: string | null; first_weight: 'tare' | 'gross'; next: { step: string; team: 'gate' | 'production' } | null; items: TripItem[];
@@ -16,9 +17,9 @@ export interface Trip {
 /** A product a vehicle can carry: by tray count (pouches, milk) or by quantity. */
 interface Prod { id: number; name: string; unit: string; mode: 'tray' | 'qty'; per_tray: number | null; per_tray_unit: 'pouches' | 'L' | null; tray_kg: number | null }
 
-export type StepMode = { kind: 'entry' } | { kind: 'weight'; trip: Trip } | { kind: 'production'; trip: Trip };
+export type StepMode = { kind: 'entry' } | { kind: 'weight'; trip: Trip } | { kind: 'production'; trip: Trip } | { kind: 'crates'; trip: Trip };
 
-/** One small dialog for the three typed steps of a vehicle trip: gate entry, a weighbridge reading, and production loading / receiving. */
+/** One small dialog for the typed steps of a vehicle trip: gate entry, a weighbridge reading, loading / receiving and the crates returned. */
 export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: StepMode; onClose: () => void; onDone: () => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,6 +34,9 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
   const isProduction = String(profile?.role ?? '').toLowerCase() === 'production';
   const [lines, setLines] = useState<Array<{ product_id: string; qty: string; trays: string }>>([{ product_id: '', qty: '', trays: '' }]);
   const [date, setDate] = useState(getLocalTodayIso());
+  // crates sent follows the trays until it is typed (curd sachets loaded by quantity have crates but no trays)
+  const [cratesSent, setCratesSent] = useState<string | null>(null);
+  const [returned, setReturned] = useState(() => (mode.kind === 'crates' ? String(mode.trip.crates_returned ?? mode.trip.crate_account?.crates_sent ?? '') : ''));
   useEffect(() => {
     if (mode.kind !== 'entry') return;
     api.get<string[]>('/vehicle-trips/routes', { params: { direction: f.direction } }).then((r) => setRoutes(r.data)).catch(() => setRoutes([]));
@@ -45,7 +49,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
   const trip = mode.kind === 'entry' ? null : mode.trip;
   const second = trip != null && trip.stage === 'production_done';
   const weightName = trip == null ? '' : second ? (trip.first_weight === 'tare' ? 'gross' : 'tare') : trip.first_weight;
-  const title = mode.kind === 'entry' ? 'Marketing Vehicle Entry' : mode.kind === 'weight' ? `${weightName === 'tare' ? 'Tare' : 'Gross'} weight - ${trip!.vehicle_no}` : `${trip!.direction === 'dispatch' ? 'Loading' : 'Receiving'} - ${trip!.vehicle_no}`;
+  const title = mode.kind === 'entry' ? 'Marketing Vehicle Entry' : mode.kind === 'crates' ? `Crates returned - ${trip!.vehicle_no}` : mode.kind === 'weight' ? `${weightName === 'tare' ? 'Tare' : 'Gross'} weight - ${trip!.vehicle_no}` : `${trip!.direction === 'dispatch' ? 'Loading' : 'Receiving'} - ${trip!.vehicle_no}`;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +62,8 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
         if (!(Number(kg) > 0)) { setError(isProduction ? 'Enter the weight, or click Get weight.' : 'Click Get weight to read the weight from the weighbridge.'); setBusy(false); return; }
         await api.post(`/vehicle-trips/${mode.trip.id}/weight`, { kg: Number(kg), reason, date: wDate, time });
       }
-      else await api.post(`/vehicle-trips/${mode.trip.id}/production`, { date, items: lines.filter((l) => l.product_id).map((l) => (prods.find((x) => String(x.id) === l.product_id)?.mode === 'tray' ? { product_id: Number(l.product_id), trays: Number(l.trays) } : { product_id: Number(l.product_id), qty: Number(l.qty) })) });
+      else if (mode.kind === 'crates') await api.post(`/vehicle-trips/${mode.trip.id}/crates`, { returned });
+      else await api.post(`/vehicle-trips/${mode.trip.id}/production`, { date, crates: cratesSent ?? undefined, items: lines.filter((l) => l.product_id).map((l) => (prods.find((x) => String(x.id) === l.product_id)?.mode === 'tray' ? { product_id: Number(l.product_id), trays: Number(l.trays) } : { product_id: Number(l.product_id), qty: Number(l.qty) })) });
       onDone(); onClose();
     } catch (err) { setError(getApiErrorMessage(err, 'Could not save.')); } finally { setBusy(false); }
   };
@@ -132,6 +137,14 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
             </div>
           );
         })()}
+        {mode.kind === 'crates' && (
+          <div className="card" style={{ padding: 16 }}>
+            <FormRow label="Trip ID"><input className="field-input" style={{ width: 170 }} value={trip!.trip_no} readOnly /></FormRow>
+            <FormRow label="Going to :"><input className="field-input" style={{ width: 260 }} value={trip!.party ?? ''} readOnly /></FormRow>
+            <FormRow label="Crates sent"><input className="field-input" style={{ width: 170 }} value={trip!.crate_account?.crates_sent ?? ''} readOnly /></FormRow>
+            <FormRow label="Crates returned" required><input className="field-input" style={{ width: 170, fontWeight: 700 }} inputMode="numeric" value={returned} onChange={(e) => setReturned(e.target.value.replace(/\D/g, ''))} required autoFocus /></FormRow>
+          </div>
+        )}
         {mode.kind === 'production' && (() => {
           const dispatch = trip!.direction === 'dispatch';
           const rowInfo = (l: { product_id: string; qty: string; trays: string }) => {
@@ -168,6 +181,7 @@ export default function VehicleStepDialog({ mode, onClose, onDone }: { mode: Ste
               </table>
               <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={() => setLines((x) => [...x, { product_id: '', qty: '', trays: '' }])}>+ Add product</button>
               {dispatch && totalTrays > 0 && <div style={{ marginTop: 10, fontWeight: 700 }}>Total {totalTrays} trays · product weight {totalKg.toFixed(1)} kg (each tray with its milk is {(prods.find((x) => x.tray_kg != null)?.tray_kg ?? 0).toFixed(3)} kg)</div>}
+              {dispatch && <Field label="Crates sent (to be returned)" size="sm"><input className="field-input" inputMode="numeric" value={cratesSent ?? (totalTrays || '')} onChange={(e) => setCratesSent(e.target.value.replace(/\D/g, ''))} /></Field>}
               <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 8 }}>{dispatch ? 'Saving takes these out of stock: pouches by the pouches in a tray (pack template), milk by the litres in a tray (Unit Setup). The Loads column shows the result.' : 'Saving adds these to stock.'} Milk in litres for another dairy goes through Transfer to Other Dairy.</div>
             </div>
           );
