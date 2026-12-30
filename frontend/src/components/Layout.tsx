@@ -236,18 +236,19 @@ export default function Layout({ children }: { children: ReactNode }) {
     { to: '/admin/super/users', fallbackLabel: 'Users' },
     { to: '/admin/super/bmcs', fallbackLabel: 'BMCs' },
   ];
-  const fullNav: NavItem[] = superAdmin ? [...superNavs, ...(viewed ? baseNav : [])] : baseNav;
   const atHome = !!superAdmin && !viewed;
   useEffect(() => {
     if (atHome && !location.pathname.startsWith('/admin/super')) navigate('/admin/super/dashboard', { replace: true });
   }, [atHome, location.pathname, navigate]);
   // screens the dairy may not use: reports off in Unit Setup, and modules the super admin switched off
   const moduleOff = (to: string) => !superAdmin && isScreenOff(to, profile?.unit_features);
-  const nav = fullNav.flatMap((item) => {
+  const filterNav = (items: NavItem[]) => items.flatMap((item) => {
     if (!item.children) return offReports.has(item.to) || moduleOff(item.to) ? [] : [item];
     const children = item.children.filter((c) => !offReports.has(c.to) && !moduleOff(c.to));
     return children.length ? [{ ...item, children }] : [];
   });
+  const topNav = superAdmin ? (viewed ? [] : superNavs) : filterNav(baseNav);
+  const dairyNav = superAdmin && viewed ? filterNav(baseNav) : [];
 
   const handleSignOut = async () => {
     await signOut();
@@ -264,6 +265,59 @@ export default function Layout({ children }: { children: ReactNode }) {
       </div>
     );
   }
+
+  const renderNavItem = (item: NavItem, exitDairyOnClick = false) => {
+    const label = item.labelKey ? t(item.labelKey) : item.fallbackLabel;
+    if (!item.children) {
+      return (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end
+          onClick={(e) => {
+            setDrawerOpen(false);
+            if (exitDairyOnClick) {
+              e.preventDefault();
+              openDairy(null, item.to);
+            }
+          }}
+          className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}${item.desktopOnly ? ' nav-desktop-only' : ''}`}
+        >
+          {label}
+        </NavLink>
+      );
+    }
+    const childActive = item.children.some(c => location.pathname === c.to);
+    const open = openGroups[item.to] ?? childActive;
+    return (
+      <div key={item.to} className="nav-group">
+        <button
+          type="button"
+          className={`nav-item nav-group-head ${childActive ? 'active-parent' : ''}`}
+          aria-expanded={open}
+          onClick={() => setOpenGroups(g => ({ ...g, [item.to]: !open }))}
+        >
+          <span>{label}</span>
+          <span className={`nav-chevron ${open ? 'open' : ''}`} aria-hidden="true">⌃</span>
+        </button>
+        {open && (
+          <div className="nav-sub">
+            {item.children.map(c => (
+              <NavLink
+                key={c.to}
+                to={c.to}
+                end
+                onClick={() => setDrawerOpen(false)}
+                className={({ isActive }) => `nav-item nav-sub-item ${isActive ? 'active' : ''}`}
+              >
+                {c.labelKey ? t(c.labelKey) : c.fallbackLabel}
+              </NavLink>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="layout">
@@ -317,52 +371,24 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="sidebar-nav">
-          {nav.map(item => {
-            const label = item.labelKey ? t(item.labelKey) : item.fallbackLabel;
-            if (!item.children) {
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end
-                  onClick={() => setDrawerOpen(false)}
-                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}${item.desktopOnly ? ' nav-desktop-only' : ''}`}
-                >
-                  {label}
-                </NavLink>
-              );
-            }
-            const childActive = item.children.some(c => location.pathname === c.to);
-            const open = openGroups[item.to] ?? childActive;
-            return (
-              <div key={item.to} className="nav-group">
-                <button
-                  type="button"
-                  className={`nav-item nav-group-head ${childActive ? 'active-parent' : ''}`}
-                  aria-expanded={open}
-                  onClick={() => setOpenGroups(g => ({ ...g, [item.to]: !open }))}
-                >
-                  <span>{label}</span>
-                  <span className={`nav-chevron ${open ? 'open' : ''}`} aria-hidden="true">⌃</span>
-                </button>
-                {open && (
-                  <div className="nav-sub">
-                    {item.children.map(c => (
-                      <NavLink
-                        key={c.to}
-                        to={c.to}
-                        end
-                        onClick={() => setDrawerOpen(false)}
-                        className={({ isActive }) => `nav-item nav-sub-item ${isActive ? 'active' : ''}`}
-                      >
-                        {c.labelKey ? t(c.labelKey) : c.fallbackLabel}
-                      </NavLink>
-                    ))}
-                  </div>
-                )}
+          {superAdmin && viewed && (
+            <div className="sidebar-focus-card" role="region" aria-label="Viewing dairy">
+              <button
+                type="button"
+                className="sidebar-back-btn"
+                onClick={() => { setDrawerOpen(false); openDairy(null, '/admin/super/dashboard'); }}
+              >
+                ← Back to Super Admin
+              </button>
+              <div className="sidebar-focus-meta">
+                <span className="sidebar-view-divider-tag">Viewing Dairy · Read-only</span>
+                <span className="sidebar-view-divider-name" title={viewed.name}>{viewed.name}</span>
               </div>
-            );
-          })}
+            </div>
+          )}
+
+          {topNav.map(item => renderNavItem(item))}
+          {dairyNav.map(item => renderNavItem(item))}
         </nav>
 
         <div className="sidebar-footer">
@@ -396,12 +422,6 @@ export default function Layout({ children }: { children: ReactNode }) {
         {profile?.unit_announcement && (
           <div className="alert view-banner" role="status">
             <span><strong>Announcement:</strong> {profile.unit_announcement}</span>
-          </div>
-        )}
-        {viewed && (
-          <div className="alert view-banner" role="status">
-            <span>Viewing <strong>{viewed.name}</strong> — view only, except user logins.</span>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => openDairy(null, '/admin/super/dashboard')}>Dairy Union</button>
           </div>
         )}
         <div className="main-content-body"><Fragment key={refreshCount}>

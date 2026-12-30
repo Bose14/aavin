@@ -1140,7 +1140,13 @@ tr.tk-row-grey > td { background: #f1f5f9 !important; }
 }
 
 /* super admin: dairy picker in the menu, and the reminder while looking into another dairy */
-.view-banner { margin: 0 1.5rem 0.75rem !important; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; }
+.view-banner { margin: 0.5rem 1.5rem 0.75rem !important; padding: 0.55rem 0.9rem; border-radius: 8px; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; }
+.sidebar-focus-card { margin: 0 0 0.6rem; padding: 0.6rem; border-radius: 8px; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; display: flex; flex-direction: column; gap: 0.45rem; }
+.sidebar-back-btn { width: 100%; padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid #d97706; background: #ffffff; color: #92400e; font-size: 0.8rem; font-weight: 700; text-align: left; cursor: pointer; transition: background 0.15s ease; }
+.sidebar-back-btn:hover { background: #fffbeb; }
+.sidebar-focus-meta { display: flex; flex-direction: column; padding: 0 0.15rem; min-width: 0; }
+.sidebar-view-divider-tag { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.85; }
+.sidebar-view-divider-name { font-size: 0.86rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Super admin: health alerts grouped by problem */
 .card.attention { padding: 0; margin-bottom: 12px; overflow: hidden; }
