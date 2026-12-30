@@ -338,7 +338,7 @@ test('production Products page: add and edit a product of your own unit, never s
 
 test('stock entry units follow the product: Nos, weighed consumables, Kg products and litre milks', () => {
   const { stockInputMode } = loadTsModule('lib/stockUnits.ts');
-  assert.deepEqual(stockInputMode({ unit: 'Nos', kind: 'consumable' }), { uoms: ['nos'], defaultUom: 'nos', fatSnf: false }); // crates, cup boards
+  assert.deepEqual(stockInputMode({ unit: 'Nos', kind: 'consumable' }), { uoms: ['nos'], defaultUom: 'nos', fatSnf: false }); // counted consumables
   assert.deepEqual(stockInputMode({ unit: 'Nos', kind: 'finished' }), { uoms: ['nos'], defaultUom: 'nos', fatSnf: false }); // pouches
   assert.deepEqual(stockInputMode({ unit: 'Kg', kind: 'consumable' }), { uoms: ['kg'], defaultUom: 'kg', fatSnf: false }); // film
   assert.deepEqual(stockInputMode({ unit: 'Kg', kind: 'ingredient' }), { uoms: ['kg', 'L'], defaultUom: 'kg', fatSnf: true }); // SMP
