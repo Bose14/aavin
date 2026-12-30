@@ -210,7 +210,7 @@ export async function listBatches(unit: string) {
 }
 
 export async function getBatch(unit: string, id: number) {
-  const { data: b, error } = await supabase.from('production_batches').select('*, production_products(name), prep_charts(chart_no, chart_date, batch_sg, result)').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
+  const { data: b, error } = await supabase.from('production_batches').select('*, production_products(name), prep_charts(chart_no, chart_date, result)').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!b) throw new MfgError('Batch not found', 404);
   const [{ data: lines }, { data: labs }, st] = await Promise.all([
@@ -220,7 +220,7 @@ export async function getBatch(unit: string, id: number) {
   ]);
   const chart = one(b.prep_charts);
   return {
-    ...b, id: Number(b.id), chart_id: Number(b.chart_id), product_name: one(b.production_products)?.name ?? '', chart_no: chart?.chart_no ?? '', chart_date: chart?.chart_date ?? null, batch_sg: chart?.batch_sg == null ? null : num(chart.batch_sg),
+    ...b, id: Number(b.id), chart_id: Number(b.chart_id), product_name: one(b.production_products)?.name ?? '', chart_no: chart?.chart_no ?? '', chart_date: chart?.chart_date ?? null,
     chart_result: chart?.result ? { result_fat_pct: at(chart.result, 'result_fat_pct'), result_snf_pct: at(chart.result, 'result_snf_pct'), total_kg: at(chart.result, 'total_kg') } : null,
     tolerance_kg: st.tolerance, norm_pct: st.norm, prep_charts: undefined, production_products: undefined,
     lines: (lines ?? []).map((l: Row) => ({ ...l, id: Number(l.id), product_id: Number(l.product_id), code: one(l.production_products)?.code ?? '', name: one(l.production_products)?.name ?? '', production_products: undefined })),
@@ -299,7 +299,7 @@ export async function confirmBatch(unit: string, userId: string, userName: strin
   if (!(outFat > 0) || !(outSnf > 0)) throw new MfgError('There is no fat and SNF for the produced milk. Enter the post-production lab test.');
   const sampleL = (b.lab as Row[]).filter((x) => x.stage === 'post').reduce((a, x) => a + num(x.sample_qty_l), 0);
   const actual = lines.map((l) => ({ sg: num(l.sg), snf_pct: num(l.snf_pct), kg: num(l.actual_kg), l: num(l.actual_l), kg_fat: num(l.kg_fat), kg_snf: num(l.kg_snf) }));
-  const t = batchTotals(actual, outFat, outSnf, sampleL, settings, b.batch_sg);
+  const t = batchTotals(actual, outFat, outSnf, sampleL, settings);
   const { ledger, old_lines } = postingRows(b.batch_no, Number(b.product_id), lines.map((l) => ({ product_id: Number(l.product_id), unit: l.qty_uom === 'L' ? 'L' : 'Kg', kg: num(l.actual_kg), l: num(l.actual_l), kg_fat: num(l.kg_fat), kg_snf: num(l.kg_snf) })), t);
   // the old Daily Statement ledgers use each product's own unit
   const { data: prods } = await supabase.from('production_products').select('id, unit').in('id', [...new Set([...ledger.map((r) => r.product_id)])]);
