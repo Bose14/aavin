@@ -85,6 +85,8 @@ The Total Solids Summary and Solid Balance reports were removed (TS Report is th
 - Stock of another union kept here is entered on the **Stocks** page (Add opening / entry → Whose stock: Another union); Close the day shows its closing and Audit Reports its account (`mfg_party_entries`, separate from the plant stock). Entries on closed days are refused.
 - The former Process Entry screen was removed; its tables (`mfg_process_types`, `mfg_conversions`) and the `mfg_post_conversion` function are unused and empty.
 
+**Edit and history:** on All Vehicle Trips and Vehicle Entry a done step can be corrected (entry, weighment, loading, out time; API `PUT /vehicle-trips/:id/{entry,weights,loading,out}`, weights by Production only). A changed loading reverses the earlier stock rows and posts new ones on the same date, and is refused on a closed day. **History** shows each step and each change with the old and new value (`mfg_audit_log`).
+
 ## Vehicle crates
 The crates a dispatch vehicle took are on its trip (the trays loaded, or the number typed at loading). Production or Gate enters how many came back on **Vehicle Trips** (`POST /vehicle-trips/:id/crates`); until then all are missing. Penalty = missing crates x the Unit Setup rate (the rate at the time of the return is kept). The earlier typed crate register page was removed.
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { formatDateDDMMYYYY, formatNumber as n, getLocalTodayIso } from '../../lib/format';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY, formatNumber as n, getLocalTodayIso } from '../../lib/format';
 import { ConfirmDialog, ErrorBanner, StatusBadge } from '../../components/UiPrimitives';
 import type { BadgeTone } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
@@ -11,6 +11,7 @@ import { WeighmentSlipButton } from '../../components/WeighmentSlipButton';
 import { printVehicleGatePass } from '../../lib/vehicleGatePass';
 import VehicleStepDialog from '../../components/VehicleStepDialog';
 import type { StepMode, Trip } from '../../components/VehicleStepDialog';
+import VehicleEditDialog, { VehicleHistoryDialog } from '../../components/VehicleEditDialog';
 
 const STAGE: Record<string, { label: string; tone: BadgeTone }> = {
   at_gate: { label: 'At gate - first weight', tone: 'amber' }, first_weighed: { label: 'Waiting for loading', tone: 'indigo' }, production_done: { label: 'Waiting for second weight', tone: 'amber' },
@@ -43,6 +44,8 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
   const [to, setTo] = useState('');
   const [status, setStatus] = useState('all');
   const [dialog, setDialog] = useState<StepMode | null>(null);
+  const [edit, setEdit] = useState<Trip | null>(null);
+  const [history, setHistory] = useState<Trip | null>(null);
   const load = useCallback(async () => {
     try { setRows((await api.get<Trip[]>('/vehicle-trips', { params: { open: (view !== 'records' && view !== 'entry') || status === 'inside' ? 1 : undefined, from: view === 'entry' ? getLocalTodayIso() : view === 'records' && from ? from : undefined, to: view === 'entry' ? getLocalTodayIso() : view === 'records' && to ? to : undefined } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the vehicles.')); } finally { setLoading(false); }
   }, [status, from, to, view]);
@@ -70,6 +73,10 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     }
     if (view !== 'entry' && view !== 'weighment' && view !== 'out' && nx && nx.step === 'production' && canGateSteps) btns.push(<button key="p" className="btn btn-primary btn-sm" onClick={() => setDialog({ kind: 'production', trip: t })}>{t.direction === 'dispatch' ? 'Load' : 'Receive'}</button>);
     if ((t.stage === 'at_gate' || t.stage === 'first_weighed') && canGateSteps && (view === 'records' || view === 'entry')) btns.push(<button key="c" className="btn btn-secondary btn-sm" onClick={() => setAsk({ path: `/vehicle-trips/${t.id}/cancel`, msg: 'Could not cancel.', title: 'Cancel trip', text: `Cancel the trip of ${t.vehicle_no}?`, label: 'Yes, cancel trip', danger: true })}>Cancel</button>);
+    if (view === 'records' || view === 'entry') {
+      if (t.stage !== 'cancelled' && canGateSteps) btns.push(<button key="e" className="btn btn-secondary btn-sm" onClick={() => setEdit(t)}>Edit</button>);
+      btns.push(<button key="h" className="btn btn-secondary btn-sm" onClick={() => setHistory(t)}>History</button>);
+    }
     return <div style={{ display: 'flex', gap: 6 }}>{btns}<WeighmentSlipButton kind="vehicle" id={t.id} slipNo={t.weighment_slip_no} /></div>;
   };
 
@@ -106,6 +113,7 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
     { key: 'gross', header: 'Gross KG', render: (r) => (r.gross_kg == null ? '-' : n(r.gross_kg, 1)), align: 'right' },
     { key: 'net', header: 'Net KG', render: (r) => (r.net_kg == null ? '-' : n(r.net_kg, 1)), align: 'right' },
     { key: 'stage', header: 'Status', render: (r) => <StatusBadge tone={STAGE[r.stage].tone}>{STAGE[r.stage].label}</StatusBadge>, sortValue: (r) => r.stage },
+    ...(view === 'records' || view === 'entry' ? [{ key: 'modified', header: 'Modified', render: (r: Trip) => (r.edited_at ? `${formatDateTimeDDMMYYYY(r.edited_at)} · ${r.edited_by ?? ''}` : '-'), sortValue: (r: Trip) => r.edited_at ?? '' }] : []),
     { key: 'action', header: '', render: action },
   ];
 
@@ -125,6 +133,8 @@ export default function VehicleTrips({ view = 'records' }: { view?: VehicleView 
         filtersActive={view === 'records' && (from !== '' || to !== '' || status !== 'all')}
         showTotalsRow={view === 'records'} loading={loading} rows={listed} columns={columns} getRowKey={(r) => String(r.id)} searchPlaceholder="Search vehicle, driver or party" emptyMessage={view === 'records' ? 'No vehicles.' : 'No vehicle is waiting here.'} />
       <ConfirmDialog open={ask != null} title={ask?.title ?? ''} message={ask?.text ?? ''} confirmLabel={ask?.label} danger={ask?.danger} onConfirm={() => void run()} onCancel={() => setAsk(null)} />
+      {edit && <VehicleEditDialog trip={edit} canEditWeights={role === 'production'} onClose={() => setEdit(null)} onDone={() => void load()} onEditLoading={() => { setDialog({ kind: 'production', trip: edit, edit: true }); setEdit(null); }} />}
+      {history && <VehicleHistoryDialog trip={history} onClose={() => setHistory(null)} />}
       {dialog && <VehicleStepDialog mode={dialog} onClose={() => setDialog(null)} onDone={() => void load()} />}
     </Page>
   );
