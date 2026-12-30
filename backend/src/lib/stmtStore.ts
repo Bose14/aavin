@@ -2,9 +2,10 @@
 import { supabase } from '../supabase';
 import { getClose, getDaily } from './mfgCloseStore';
 import { countedQty, type DailyRow, type Qty } from './mfgClose';
+import { isCurdMilk } from './curdSachet';
 import { STMT_COLUMNS, STMT_TITLE, buildStmt, type StmtMove } from './stmt';
 
-type Product = DailyRow & { id: number; code: string; unit: string };
+type Product = DailyRow & { id: number; code: string; name: string; kind: string | null; unit: string };
 interface Issue { product_id: number; doc_id: number; qty_kg: number; qty_l: number | null }
 
 const pct = (part: number, kg: number) => (kg ? Math.round((part / kg) * 10000) / 100 : 0);
@@ -14,11 +15,17 @@ export async function getStmt(unit: string, date: string) {
   const products = daily.products as unknown as Product[];
   const byId = new Map(products.map((p) => [p.id, p]));
 
+  // every curd the dairy prepares for sachets (for example "CURD") is in the CURD MILK column, in litres
+  const curds = new Set(products.filter(isCurdMilk).map((p) => p.id));
+  const codeOfProduct = (p: Product) => (curds.has(p.id) ? 'SACHET_CURD' : p.code);
+  const qtyOf = (p: Product, q: Qty) => countedQty(curds.has(p.id) ? 'L' : p.unit, q);
+
   const opening: Record<string, number> = {};
   const moves: StmtMove[] = [];
   for (const p of products) {
-    opening[p.code] = countedQty(p.unit, p.opening);
-    for (const [type, q] of Object.entries(p.moves)) if (type !== 'ISSUE_TO_PRODUCTION') moves.push({ code: p.code, type, qty: countedQty(p.unit, q) });
+    const code = codeOfProduct(p);
+    opening[code] = (opening[code] ?? 0) + qtyOf(p, p.opening);
+    for (const [type, q] of Object.entries(p.moves)) if (type !== 'ISSUE_TO_PRODUCTION') moves.push({ code, type, qty: qtyOf(p, q) });
   }
 
   // issues are read one by one: each goes to the row of the product its batch made
@@ -29,10 +36,10 @@ export async function getStmt(unit: string, date: string) {
   const batchIds = [...new Set(issues.map((r) => Number(r.doc_id)))];
   const { data: batches, error: be } = await supabase.from('production_batches').select('id, product_id').eq('dairy_unit_id', unit).in('id', batchIds);
   if (be) throw new Error(be.message);
-  const made = new Map((batches ?? []).map((b) => [Number(b.id), byId.get(Number(b.product_id))?.code ?? '']));
+  const made = new Map((batches ?? []).map((b) => [Number(b.id), (byId.has(Number(b.product_id)) ? codeOfProduct(byId.get(Number(b.product_id))!) : '')]));
   for (const r of issues) {
     const p = byId.get(Number(r.product_id));
-    if (p) moves.push({ code: p.code, type: 'ISSUE_TO_PRODUCTION', made: made.get(Number(r.doc_id)), qty: countedQty(p.unit, { kg: Number(r.qty_kg), l: Number(r.qty_l ?? 0), fat: 0, snf: 0, nos: 0 }) });
+    if (p) moves.push({ code: codeOfProduct(p), type: 'ISSUE_TO_PRODUCTION', made: made.get(Number(r.doc_id)), qty: qtyOf(p, { kg: Number(r.qty_kg), l: Number(r.qty_l ?? 0), fat: 0, snf: 0, nos: 0 }) });
   }
 
   // water is not stocked: what the batches used is shown as received and used the same day
@@ -51,7 +58,8 @@ export async function getStmt(unit: string, date: string) {
   const physical: Record<string, number> = {};
   for (const l of close.lines) {
     const p = byId.get(l.product_id);
-    if (p && l.physical_qty !== null) physical[p.code] = l.physical_qty;
+    // a count of a curd kept in KG cannot be added to litres, so only litre counts reach the column
+    if (p && l.physical_qty !== null && (!curds.has(p.id) || p.unit.toLowerCase() === 'l')) physical[codeOfProduct(p)] = (physical[codeOfProduct(p)] ?? 0) + l.physical_qty;
   }
 
   const sum = (code: string, type: string): Qty => products.find((p) => p.code === code)?.moves[type] ?? { kg: 0, fat: 0, snf: 0, l: 0, nos: 0 };

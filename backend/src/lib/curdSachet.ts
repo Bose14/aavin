@@ -54,8 +54,9 @@ export interface MilkProduct { id: number; code: string; name: string; kind: str
  * The products sachet curd can be packed from: Sachet Curd Milk and any other curd a dairy makes through its own preparation chart
  * (for example "CURD"). Cup curd milk (Toned Milk) is not one of them.
  */
+export const isCurdMilk = (p: { code: string; name: string; kind: string | null }) => p.kind === 'milk_variant' && p.code !== 'TONED_MILK' && /curd/i.test(`${p.code} ${p.name}`);
 export const curdMilkSources = (products: MilkProduct[]): MilkProduct[] => products
-  .filter((p) => p.is_active && p.kind === 'milk_variant' && p.code !== 'TONED_MILK' && /curd/i.test(`${p.code} ${p.name}`))
+  .filter((p) => p.is_active && isCurdMilk(p))
   .sort((a, b) => Number(b.code === 'SACHET_CURD') - Number(a.code === 'SACHET_CURD') || a.id - b.id);
 
 export interface SachetIds { milk: number; sachet: Record<number, number>; film: Record<number, number> }
