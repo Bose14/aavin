@@ -7,12 +7,11 @@ import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 
 interface MarketingRow { shift: 'DAY' | 'NIGHT'; vehicle_no: string; route: string; crates: number; crate_kg: number; empty_kg: number; load_kg: number; nett_kg: number; milk_kg: number; diff_kg: number; ticket_no: string; signed_by: string }
-interface TankerRow { time: string; tanker_no: string; direction: string; milk_type: string; bmc: string; invoice_no: string; invoice_qty: number; load_kg: number; empty_kg: number; nett_kg: number; ticket_no: string; signed_by: string }
-interface Report { date: string; title: string; marketing: MarketingRow[]; tankers: TankerRow[] }
+interface Report { date: string; title: string; marketing: MarketingRow[] }
 
 const sum = <T,>(rows: ReadonlyArray<T>, f: (r: T) => number) => rows.reduce((a, r) => a + f(r), 0);
 
-/** Day report of vehicle weighments: marketing (sachet) vehicles by shift and the raw milk tankers weighed in, as the plant's weighment workbook. */
+/** Day report of the marketing (sachet) vehicle weighments by shift, as the plant's weighment sheet. Tankers are in Plant Operations. */
 export default function VehicleReport() {
   const [date, setDate] = useState(getLocalTodayIso());
   const [rep, setRep] = useState<Report | null>(null);
@@ -25,7 +24,7 @@ export default function VehicleReport() {
   useEffect(() => { void load(); }, [load]);
   const download = async () => {
     setBusy(true); setError('');
-    try { await triggerBlobDownload('/vehicle-trips/report/xlsx', { date }, `MKT_TANKER_VEHICLE_${date}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); } finally { setBusy(false); }
+    try { await triggerBlobDownload('/vehicle-trips/report/xlsx', { date }, `MKT_VEHICLE_${date}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); } finally { setBusy(false); }
   };
 
   const mk = (shift: 'DAY' | 'NIGHT'): DataColumn<MarketingRow>[] => {
@@ -39,21 +38,11 @@ export default function VehicleReport() {
       { key: 'tkt', header: 'Trip ID', render: (m) => m.ticket_no || '-' }, { key: 'sign', header: 'Name & sign', render: (m) => m.signed_by },
     ];
   };
-  const tankerCols: DataColumn<TankerRow>[] = [
-    { key: 'time', header: 'Time', render: (t) => t.time, sortValue: (t) => t.time },
-    { key: 'tanker', header: 'Tanker no', render: (t) => t.tanker_no, sortValue: (t) => t.tanker_no, footerCell: <strong>Total</strong> },
-    { key: 'rd', header: 'Rec/Dis', render: (t) => t.direction }, { key: 'type', header: 'Type of milk', render: (t) => t.milk_type },
-    { key: 'bmc', header: 'BMC/CC', render: (t) => t.bmc, sortValue: (t) => t.bmc }, { key: 'inv', header: 'Invoice no', render: (t) => t.invoice_no },
-    { key: 'iq', header: 'Invoice qty', align: 'right', render: (t) => n(t.invoice_qty), footerCell: <strong>{n(sum(rep?.tankers ?? [], (t) => t.invoice_qty))}</strong> },
-    { key: 'load', header: 'Load wt', align: 'right', render: (t) => n(t.load_kg) }, { key: 'empty', header: 'Empty wt', align: 'right', render: (t) => (t.empty_kg ? n(t.empty_kg) : '-') },
-    { key: 'nett', header: 'Nett wt', align: 'right', render: (t) => (t.nett_kg ? n(t.nett_kg) : '-'), footerCell: <strong>{n(sum(rep?.tankers ?? [], (t) => t.nett_kg))}</strong> },
-    { key: 'tkt', header: 'Tkt no', render: (t) => t.ticket_no || '-' }, { key: 'sign', header: 'Name & sign', render: (t) => t.signed_by },
-  ];
   const table = (title: string, node: React.ReactNode) => (<><h3 style={{ margin: '16px 0 6px', fontSize: '1rem' }}>{title}</h3>{node}</>);
 
   return (
     <Page>
-      <PageHeader title="Vehicle Weighment Report" subtitle="The day's marketing (sachet) vehicles by shift and the raw milk tankers weighed in, as the plant's weighment workbook. Download gives the same two sheets in Excel.">
+      <PageHeader title="Vehicle Weighment Report" subtitle="The day's marketing (sachet) vehicles by shift, as the plant's weighment sheet. Download gives the same sheet in Excel.">
         <button className="btn btn-primary" disabled={busy || !rep} onClick={() => void download()}>{busy ? 'Preparing...' : 'Download Excel'}</button>
       </PageHeader>
       {error && <ErrorBanner message={error} />}
@@ -65,9 +54,6 @@ export default function VehicleReport() {
           searchable={false} paginate={false} dense showTotalsRow emptyMessage="No vehicle weighed in this shift."
         />
       )))}
-      {table('Raw milk tankers weighed in', (
-        <DataTable loading={!rep && !error} rows={rep?.tankers ?? []} columns={tankerCols} getRowKey={(t) => `${t.tanker_no}-${t.time}`} searchable={false} paginate={false} dense showTotalsRow emptyMessage="No tanker weighed in on this date." />
-      ))}
     </Page>
   );
 }
