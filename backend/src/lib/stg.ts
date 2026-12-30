@@ -140,10 +140,12 @@ export function buildStg(i: StgInput, normPct = 0.5, k: StgNorms = DEFAULT_NORMS
     water('WATER', i.curd.water_l),
   ];
   const curdKg = sum(curdRec, 'kg');
-  const curdL = round(sum(curdRec, 'l'), 0);
+  // as in the other product blocks, total litres are worked back from the kg with the curd's own SG (1.5 / 11.5 gives 1.0434)
+  const curdSg = sg(k.stg_curd_fat, k.stg_curd_snf);
+  const curdL = round(curdKg / curdSg, 0);
   const curd = section('curd', 'CURD', curdRec, milk('OB', i.curd.ob_l, k.stg_curd_fat, k.stg_curd_snf), [
-    { ...totals('SACHET FILLING/SALE', curdL, curdKg, sum(curdRec, 'kg_fat'), sum(curdRec, 'kg_snf')), fat: k.stg_curd_fat, snf: k.stg_curd_snf, sg: sg(k.stg_curd_fat, k.stg_curd_snf) },
-  ], { cb: (l) => milk('CB', l, k.stg_curd_fat, k.stg_curd_snf), norm: normPct });
+    { ...totals('SACHET FILLING/SALE', curdL, curdKg, sum(curdRec, 'kg_fat'), sum(curdRec, 'kg_snf')), fat: k.stg_curd_fat, snf: k.stg_curd_snf, sg: curdSg },
+  ], { cb: (l) => milk('CB', l, k.stg_curd_fat, k.stg_curd_snf), stdSg: curdSg, norm: normPct });
 
   // set curd: the sheet keeps the block; the app has no set curd product yet, so it is nil
   const setCurd = section('setcurd', 'SET CURD', [

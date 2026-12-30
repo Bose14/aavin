@@ -27,8 +27,8 @@ export const NORMS = [
   { key: 'stg_fcm_snf', group: 'STG / TS report', label: 'FCM standard SNF', unit: '%', def: 9, min: 0, max: 100 },
   { key: 'stg_std_fat', group: 'STG / TS report', label: 'STD standard fat', unit: '%', def: 4.5, min: 0, max: 100 },
   { key: 'stg_std_snf', group: 'STG / TS report', label: 'STD standard SNF', unit: '%', def: 8.5, min: 0, max: 100 },
-  { key: 'stg_curd_fat', group: 'STG / TS report', label: 'Curd milk fat', unit: '%', def: 4.1, min: 0, max: 100 },
-  { key: 'stg_curd_snf', group: 'STG / TS report', label: 'Curd milk SNF', unit: '%', def: 8.1, min: 0, max: 100 },
+  { key: 'stg_curd_fat', group: 'STG / TS report', label: 'Curd milk fat', unit: '%', def: 1.5, min: 0, max: 100 },
+  { key: 'stg_curd_snf', group: 'STG / TS report', label: 'Curd milk SNF', unit: '%', def: 11.5, min: 0, max: 100 },
   { key: 'stg_smp_fat', group: 'STG / TS report', label: 'SMP fat', unit: '%', def: 0.65, min: 0, max: 100 },
   { key: 'stg_smp_snf', group: 'STG / TS report', label: 'SMP SNF', unit: '%', def: 96.15, min: 0, max: 100 },
 ] as const;

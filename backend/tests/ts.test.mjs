@@ -83,3 +83,11 @@ test('Separation ACT sheet: actual whole milk and SSM', () => {
   near(value('Actual Whole Milk (Lit)'), 28890.133, 'milk', 0.05);
   near(value('SSM (Lit)'), 25790.133, 'SSM', 0.05);
 });
+
+test('STG curd block uses the curd made (1.5 / 11.5, SG 1.0434) and works its litres back from the kg', () => {
+  const s = buildStg({ ...input, curd: { ...input.curd, ob_l: 0, milk_l: 406, milk_fat: 3.5, milk_snf: 8.5, skim_l: 530, smp_kg: 36, water_l: 0 } }).find((x) => x.key === 'curd');
+  const sale = s.disposals[0];
+  assert.equal(sale.sg, 1.0434);
+  assert.equal(sale.l, Math.round(sale.kg / 1.0434));
+  assert.equal(s.receipts.find((r) => r.label === 'Total').l, sale.l);
+});
