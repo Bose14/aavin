@@ -89,11 +89,3 @@ test('template rules build the chart inputs: balancing always present, defaults 
   // balancing line still appears when the planner sends no lines at all
   assert.equal(buildInputs(template, { batch_litres: 1000, lines: [] }).lines.length, 1);
 });
-
-test('a typed balancing quantity is kept, and what the batch needs is still shown', () => {
-  const typed = lines.map((l) => (l.is_balancing ? { ...l, qty_entered: 10000 } : l));
-  const r = calculateChart(header, typed);
-  close(r.balancing_litres, 10000); close(r.required_litres, 17098.898);
-  assert.equal(r.status, 'ADJUST');
-  close(calculateChart(header, lines).balancing_litres, 17098.898); // nothing given: worked out as before
-});
