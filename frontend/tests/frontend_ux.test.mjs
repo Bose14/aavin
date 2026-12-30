@@ -608,3 +608,13 @@ test('production chain: a job in production opens on step 2 (actuals, lab test, 
   assert.match(chain, /chartStatusHint=/);
   assert.match(dialog, /Go to step 2/);
 });
+
+test('curd film is entered in KG with its film count, packed curd is not offered for opening or receipt', () => {
+  const { filmCount, offeredForEntry, stockInputMode } = loadTsModule('lib/stockUnits.ts');
+  assert.deepEqual(stockInputMode({ unit: 'Kg', kind: 'consumable' }).uoms, ['kg']);
+  assert.equal(filmCount(11.6, 1.16), 10000);
+  assert.equal(filmCount(5, null), null);
+  assert.equal(offeredForEntry('CURD_SACHET_100', 'OPENING'), false);
+  assert.equal(offeredForEntry('CURD_SACHET_100', 'DESPATCH_SALEM'), true);
+  assert.equal(offeredForEntry('CURD_FILM_100', 'OPENING'), true);
+});

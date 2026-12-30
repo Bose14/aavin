@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { getNorms } from './unitNorms';
 import { MfgError, assertDayOpen, audit } from './mfgStore';
 import { addStockEntry, stockBalances } from './mfgBatchStore';
 import { trackedProducts } from './mfgCloseStore';
@@ -124,7 +125,13 @@ export async function getTypedEntries(unit: string, fromRaw: string, toRaw: stri
   const { data: all, error: pe } = await supabase.from('production_products').select('id, name, unit').eq('dairy_unit_id', unit);
   if (pe) throw new Error(pe.message);
   const names = (all ?? []).map((p) => ({ id: Number(p.id), name: String(p.name), unit: String(p.unit) }));
-  return { products: await ledgerProducts(unit), entries: typedList(rows, names) };
+  // curd film is weighed in KG; its grams per sachet (Unit Setup) tell the screen how many films that is
+  const norms = await getNorms(unit) as unknown as Record<string, number>;
+  const products = (await ledgerProducts(unit)).map((p) => {
+    const size = /^CURD_FILM_(\d+)$/.exec(String((p as { code?: string }).code ?? ''))?.[1];
+    return size ? { ...p, film_g: norms[`curd_film_g_${size}`] ?? null } : p;
+  });
+  return { products, entries: typedList(rows, names) };
 }
 
 export async function addTypedEntry(unit: string, userId: string, userName: string, body: Record<string, unknown>) {
