@@ -157,7 +157,7 @@ export default function ProductDialog({ product, products, onClose, onSaved }: {
         {kind === 'milk_variant' && (loading ? <PageLoader /> : (
           <div className="card" style={{ padding: 16, marginBottom: 12 }}>
             <strong>Preparation template</strong>
-            <div style={{ fontSize: '0.82rem', color: '#64748b', margin: '4px 0 10px' }}>Used by the preparation chart. The balancing line (whole milk) is worked out by the chart; the others are typed in each chart. Leave the ingredients empty to add the template later (the product cannot be requested until it has one).</div>
+            <div style={{ fontSize: '0.82rem', color: '#64748b', margin: '4px 0 10px' }}>Used by the preparation chart. Every quantity is typed in each chart; for the balancing line (whole milk) the chart shows how much the batch needs. Leave the ingredients empty to add the template later (the product cannot be requested until it has one).</div>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
               <Field label="Target fat %" size="sm"><input type="number" step="0.01" className="field-input" value={tpl.target_fat_pct} onChange={(e) => setTpl({ ...tpl, target_fat_pct: e.target.value, ...(sgTyped ? {} : { batch_sg: formulaSg(e.target.value, tpl.target_snf_pct) }) })} required={ings.length > 0} /></Field>
               <Field label="Target SNF %" size="sm"><input type="number" step="0.01" className="field-input" value={tpl.target_snf_pct} onChange={(e) => setTpl({ ...tpl, target_snf_pct: e.target.value, ...(sgTyped ? {} : { batch_sg: formulaSg(tpl.target_fat_pct, e.target.value) }) })} required={ings.length > 0} /></Field>
