@@ -2,7 +2,7 @@ import { supabase } from '../supabase';
 import { postingError } from './stockMessage';
 import { MfgError, assertDayOpen, audit, getSettings, listTemplates, type Template } from './mfgStore';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
-import { actualLine, batchTotals, postingRows, stockEntry } from './mfgBatch';
+import { actualLine, batchTotals, postingRows, startLine, stockEntry } from './mfgBatch';
 import { DATE_RE, num } from './common';
 import { syncWholeMilkStock } from './mfgAckStock';
 import { at } from './json';
@@ -186,11 +186,10 @@ export async function startBatch(unit: string, userId: string, userName: string,
   if (error) throw new Error(error.message);
   const rows = (lines ?? []).filter((l) => num(l.qty_kg) > 0 || l.is_balancing).map((l, i) => {
     const ing = ingredientOf(t, Number(l.product_id));
-    const entered = l.is_balancing ? num(l.qty_l) : num(l.qty_entered);
-    const a = actualLine({ qty_uom: l.qty_uom, qty: entered, fat_pct: num(l.fat_pct), snf_pct: num(l.snf_pct), sg_mode: ing?.sg_mode ?? 'formula', fixed_sg: ing?.fixed_sg, snf_mode: ing?.snf_mode ?? 'entered' }, settings);
+    const a = startLine({ is_balancing: l.is_balancing, qty_uom: l.qty_uom, qty_l: num(l.qty_l), qty_entered: num(l.qty_entered) }, { fat_pct: num(l.fat_pct), snf_pct: num(l.snf_pct), sg_mode: ing?.sg_mode ?? 'formula', fixed_sg: ing?.fixed_sg, snf_mode: ing?.snf_mode ?? 'entered' }, settings);
     return {
-      batch_id: b.id, product_id: Number(l.product_id), qty_uom: l.is_balancing ? 'L' : l.qty_uom, is_balancing: l.is_balancing, chart_kg: num(l.qty_kg), chart_l: num(l.qty_l),
-      actual_entered: entered, fat_pct: num(l.fat_pct), snf_pct: a.snf_pct, sg: a.sg, actual_kg: a.kg, actual_l: a.l, kg_fat: a.kg_fat, kg_snf: a.kg_snf, deviation_kg: a.kg - num(l.qty_kg), sort_order: i,
+      batch_id: b.id, product_id: Number(l.product_id), qty_uom: a.qty_uom, is_balancing: l.is_balancing, chart_kg: num(l.qty_kg), chart_l: num(l.qty_l),
+      actual_entered: a.entered, fat_pct: num(l.fat_pct), snf_pct: a.snf_pct, sg: a.sg, actual_kg: a.kg, actual_l: a.l, kg_fat: a.kg_fat, kg_snf: a.kg_snf, deviation_kg: a.kg - num(l.qty_kg), sort_order: i,
     };
   });
   const { error: le } = await supabase.from('production_batch_lines').insert(rows);
