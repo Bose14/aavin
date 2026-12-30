@@ -67,9 +67,12 @@ export interface SachetIds { milk: number; sachet: Record<number, number>; film:
  */
 export function sachetRows(no: string, ids: SachetIds, r: SachetResult, milk: StockAvg): Row[] {
   if (!(milk.qty_l > 0)) throw new Error('There is no stock of this curd to pack. Make the curd first, or choose the curd that is in stock.');
-  const share = r.issued_l / milk.qty_l;
+  // the screen shows stock to one decimal: typing that figure (958.4 for 958.359 L) means "all of it", not more than there is
+  const over = r.issued_l - milk.qty_l;
+  const issuedL = over > 0 && over <= 0.05 ? milk.qty_l : r.issued_l;
+  const share = issuedL / milk.qty_l;
   const milkKg = milk.qty_kg * share; const fat = milk.kg_fat * share; const snf = milk.kg_snf * share;
-  const rows: Row[] = [{ product_id: ids.milk, movement_type: 'PACKING_MILK_OUT', qty_kg: -r3(milkKg), kg_fat: -r3(fat), kg_snf: -r3(snf), qty_l: -r3(r.issued_l), qty_nos: 0, note: no }];
+  const rows: Row[] = [{ product_id: ids.milk, movement_type: 'PACKING_MILK_OUT', qty_kg: -r3(milkKg), kg_fat: -r3(fat), kg_snf: -r3(snf), qty_l: -r3(issuedL), qty_nos: 0, note: no }];
   for (const l of r.lines) {
     const f = r.total_kg > 0 ? l.kg / r.total_kg : 0;
     if (l.nos > 0) rows.push({ product_id: ids.sachet[l.size_g], movement_type: 'PACKING_OUTPUT', qty_kg: l.kg, kg_fat: r3(fat * f), kg_snf: r3(snf * f), qty_l: null, qty_nos: l.nos, note: no });
