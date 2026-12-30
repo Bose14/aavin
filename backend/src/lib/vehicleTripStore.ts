@@ -28,11 +28,12 @@ const shape = (t: Row, items: TripItem[], norms: Norms) => ({
   loaded_kg: String(t.direction) === 'dispatch' ? loadedKg(items, norms.vehicle_tray_kg) : null, tolerance_kg: norms.vehicle_gross_tolerance_kg, trays_total: items.reduce((a, i) => a + (i.trays ?? 0), 0), net_kg: t.net_kg == null ? null : num(t.net_kg), expected_kg: t.expected_kg == null ? null : num(t.expected_kg), diff_kg: t.diff_kg == null ? null : num(t.diff_kg), reason: (t.reason as string) ?? null,
   production_at: (t.production_at as string) ?? null, out_at: (t.out_at as string) ?? null, remarks: (t.remarks as string) ?? null,
   first_weight: firstWeight(String(t.direction) as Direction), next: nextStep(String(t.stage) as Stage, tripCtx(t)), gate_pass_no: (t.gate_pass_no as string) ?? null, gate_pass_at: (t.gate_pass_at as string) ?? null, gate_pass_by: (t.gate_pass_by as string) ?? null, items,
+  edited_at: (t.edited_at as string) ?? null, edited_by: (t.edited_by as string) ?? null,
   crates_returned: t.crates_returned == null ? null : Number(t.crates_returned), crates_returned_at: (t.crates_returned_at as string) ?? null, crates_returned_by: (t.crates_returned_by as string) ?? null,
   crate_account: crateAccount({ direction: String(t.direction), stage: String(t.stage), crates: t.crates == null ? null : Number(t.crates), returned: t.crates_returned == null ? null : Number(t.crates_returned), savedRate: t.crate_penalty_rs == null ? null : num(t.crate_penalty_rs) }, norms.vehicle_crate_penalty_rs),
 });
 
-async function itemsOf(ids: number[]): Promise<Map<number, TripItem[]>> {
+export async function itemsOf(ids: number[]): Promise<Map<number, TripItem[]>> {
   const by = new Map<number, TripItem[]>();
   if (ids.length === 0) return by;
   const { data, error } = await supabase.from('mfg_vehicle_trip_items').select('trip_id, product_id, qty, uom, trays').in('trip_id', ids);
@@ -56,7 +57,7 @@ export async function listTrips(unit: string, q: { from?: string; to?: string; o
   return (data ?? []).map((t) => shape(t, items.get(Number(t.id)) ?? [], norms));
 }
 
-async function own(unit: string, id: number): Promise<Row> {
+export async function own(unit: string, id: number): Promise<Row> {
   const { data, error } = await supabase.from('mfg_vehicle_trips').select('*').eq('dairy_unit_id', unit).eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new MfgError('Vehicle trip not found', 404);
@@ -175,16 +176,18 @@ export async function loadableProducts(unit: string, direction: Direction): Prom
   return out;
 }
 
-/** Production step: what was loaded (dispatch) or received (purchase). Stock is posted here, out for dispatch and in for purchase. */
-export async function completeProduction(unit: string, userId: string, userName: string, id: number, body: { items?: ItemBody[]; date?: string; crates?: unknown }) {
-  const t = await own(unit, id);
-  need(t, 'production');
-  const direction = String(t.direction) as Direction;
-  const date = DATE_RE.test(String(body.date ?? '')) ? String(body.date) : todayIst();
-  await assertDayOpen(unit, date);
-  const raw = body.items ?? [];
-  let crates = body.crates == null || body.crates === '' ? null : Number(body.crates);
+const readCrates = (v: unknown) => {
+  const crates = v == null || v === '' ? null : Number(v);
   if (crates != null && (!Number.isInteger(crates) || crates < 0)) throw new MfgError('The number of crates must be a whole number.');
+  return crates;
+};
+
+/** Checks what is loaded / received against the stock in `bal` and works out the stock rows it posts. Writes nothing. */
+export async function planLoading(unit: string, userId: string, t: Row, body: { items?: ItemBody[]; crates?: unknown }, date: string, bal: Awaited<ReturnType<typeof stockBalances>>) {
+  const id = Number(t.id);
+  const direction = String(t.direction) as Direction;
+  const raw = body.items ?? [];
+  let crates = readCrates(body.crates);
   if (raw.length === 0 && !(crates != null && crates > 0)) throw new MfgError(direction === 'dispatch' ? 'Add what was loaded, or the number of crates.' : 'Add what was received.');
   const ids = raw.map((i) => Number(i.product_id));
   if (new Set(ids).size !== ids.length) throw new MfgError('A product is listed twice.');
@@ -224,8 +227,6 @@ export async function completeProduction(unit: string, userId: string, userName:
   const isPacked = (i: { product_id: number; uom: string }) => packNorm && i.uom === 'nos' && packTpl.has(i.product_id);
   const { data: st } = await supabase.from('mfg_settings').select('allow_negative_stock').eq('dairy_unit_id', unit).maybeSingle();
   const check = direction === 'dispatch' && !st?.allow_negative_stock;
-  // the stock is read only when it is needed: to check the quantity, or for the fat and SNF milk leaves with
-  const bal = check || items.some((i) => i.uom === 'l' || isPacked(i)) ? await stockBalances(unit) : [];
   const settings = await getSettings(unit);
   if (direction === 'dispatch') {
     if (check) {
@@ -244,6 +245,33 @@ export async function completeProduction(unit: string, userId: string, userName:
       }
     }
   }
+  const ledger = items.flatMap((i) => {
+    if (isPacked(i)) {
+      const t2 = packTpl.get(i.product_id)!;
+      const m = bal.find((r) => r.product_id === t2.milk_product_id);
+      const avg = { qty_kg: m?.qty_kg ?? 0, qty_l: m?.qty_l ?? 0, qty_nos: m?.qty_nos ?? 0, kg_fat: m?.kg_fat ?? 0, kg_snf: m?.kg_snf ?? 0 };
+      return vehiclePackRows(`${t.trip_no}`, { pack_product_id: i.product_id, milk_product_id: t2.milk_product_id, pack_ml: t2.pack_ml, pouches: i.qty, pouches_per_crate: t2.pouches_per_crate }, avg)
+        .map((r) => ({ dairy_unit_id: unit, entry_date: date, doc_type: 'vehicle_trip', doc_id: id, created_by: Number(userId), ...r, note: `${t.trip_no} ${t.vehicle_no}` }));
+    }
+    const base = { dairy_unit_id: unit, entry_date: date, product_id: i.product_id, movement_type: direction === 'dispatch' ? 'DISPATCH' : 'RECEIPT', doc_type: 'vehicle_trip', doc_id: id, note: `${t.trip_no} ${t.vehicle_no}`, created_by: Number(userId) };
+    if (i.uom === 'l') {
+      // milk leaves at the fat and SNF of what is in stock, so the percentages of the rest do not change
+      const b = bal.find((r) => r.product_id === i.product_id);
+      const e = stockEntry('L', i.qty, b?.fat_pct ?? 0, b?.snf_pct ?? 0, direction === 'dispatch' ? 'out' : 'in', settings);
+      return [{ ...base, qty_kg: e.qty_kg, kg_fat: e.kg_fat, kg_snf: e.kg_snf, qty_l: e.qty_l, qty_nos: 0 }];
+    }
+    return [{ ...base, qty_kg: i.uom === 'kg' ? sign * i.qty : 0, kg_fat: 0, kg_snf: 0, qty_l: null, qty_nos: i.uom === 'nos' ? sign * i.qty : 0 }];
+  });
+  return { items, crates, ledger };
+}
+
+/** Production step: what was loaded (dispatch) or received (purchase). Stock is posted here, out for dispatch and in for purchase. */
+export async function completeProduction(unit: string, userId: string, userName: string, id: number, body: { items?: ItemBody[]; date?: string; crates?: unknown }) {
+  const t = await own(unit, id);
+  need(t, 'production');
+  const date = DATE_RE.test(String(body.date ?? '')) ? String(body.date) : todayIst();
+  await assertDayOpen(unit, date);
+  const { items, crates, ledger } = await planLoading(unit, userId, t, body, date, await stockBalances(unit));
   // claim the stage first so a double click cannot post twice
   const { data: claimed, error: ce } = await supabase.from('mfg_vehicle_trips').update({ stage: 'production_done', production_at: new Date().toISOString(), production_by: Number(userId), crates }).eq('dairy_unit_id', unit).eq('id', id).eq('stage', 'first_weighed').select('id');
   if (ce) throw new Error(ce.message);
@@ -252,23 +280,6 @@ export async function completeProduction(unit: string, userId: string, userName:
     if (items.length > 0) {
       const { error: ie } = await supabase.from('mfg_vehicle_trip_items').insert(items.map((i) => ({ trip_id: id, product_id: i.product_id, qty: i.qty, uom: i.uom, trays: i.trays })));
       if (ie) throw new Error(ie.message);
-      const ledger = items.flatMap((i) => {
-        if (isPacked(i)) {
-          const t2 = packTpl.get(i.product_id)!;
-          const m = bal.find((r) => r.product_id === t2.milk_product_id);
-          const avg = { qty_kg: m?.qty_kg ?? 0, qty_l: m?.qty_l ?? 0, qty_nos: m?.qty_nos ?? 0, kg_fat: m?.kg_fat ?? 0, kg_snf: m?.kg_snf ?? 0 };
-          return vehiclePackRows(`${t.trip_no}`, { pack_product_id: i.product_id, milk_product_id: t2.milk_product_id, pack_ml: t2.pack_ml, pouches: i.qty, pouches_per_crate: t2.pouches_per_crate }, avg)
-            .map((r) => ({ dairy_unit_id: unit, entry_date: date, doc_type: 'vehicle_trip', doc_id: id, created_by: Number(userId), ...r, note: `${t.trip_no} ${t.vehicle_no}` }));
-        }
-        const base = { dairy_unit_id: unit, entry_date: date, product_id: i.product_id, movement_type: direction === 'dispatch' ? 'DISPATCH' : 'RECEIPT', doc_type: 'vehicle_trip', doc_id: id, note: `${t.trip_no} ${t.vehicle_no}`, created_by: Number(userId) };
-        if (i.uom === 'l') {
-          // milk leaves at the fat and SNF of what is in stock, so the percentages of the rest do not change
-          const b = bal.find((r) => r.product_id === i.product_id);
-          const e = stockEntry('L', i.qty, b?.fat_pct ?? 0, b?.snf_pct ?? 0, direction === 'dispatch' ? 'out' : 'in', settings);
-          return [{ ...base, qty_kg: e.qty_kg, kg_fat: e.kg_fat, kg_snf: e.kg_snf, qty_l: e.qty_l, qty_nos: 0 }];
-        }
-        return [{ ...base, qty_kg: i.uom === 'kg' ? sign * i.qty : 0, kg_fat: 0, kg_snf: 0, qty_l: null, qty_nos: i.uom === 'nos' ? sign * i.qty : 0 }];
-      });
       const { error: le } = await supabase.from('mfg_stock_ledger').insert(ledger);
       if (le) throw new Error(le.message);
     }
@@ -319,7 +330,7 @@ export async function returnCrates(unit: string, userId: string, userName: strin
   const rate = t.crate_penalty_rs == null || num(t.crate_penalty_rs) === 0 ? account.crate_rate : num(t.crate_penalty_rs);
   const { error } = await supabase.from('mfg_vehicle_trips').update({ crates_returned: returned, crates_returned_at: new Date().toISOString(), crates_returned_by: userName, crate_penalty_rs: rate > 0 ? rate : null }).eq('dairy_unit_id', unit).eq('id', id);
   if (error) throw new Error(error.message);
-  await audit(unit, 'vehicle_trip', id, 'crates_returned', String(t.crates_returned ?? ''), String(returned), userId, userName, { sent: account.crates_sent, rate });
+  await audit(unit, 'vehicle_trip', id, 'crates_returned', String(t.crates_returned ?? ''), String(returned), userId, userName, { sent: account.crates_sent, rate, changes: [{ field: 'crates_returned', from: String(t.crates_returned ?? '-'), to: String(returned) }] });
   return { id };
 }
 

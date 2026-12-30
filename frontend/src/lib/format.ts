@@ -215,8 +215,7 @@ export function normalizeIndianPhone(raw: string): string | null {
 }
 
 /** Today's calendar date in local timezone (YYYY-MM-DD). */
-export function getLocalTodayIso(): string {
-  const d = new Date();
+export function getLocalTodayIso(d: Date = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
