@@ -116,6 +116,3 @@ BMCs → BMC Profit & Loss (`backend/src/lib/bmcProfitLoss.ts`) compares each BM
 
 ## Packing from the vehicle loading (Unit Setup: `vehicle_packs_milk` = 1)
 Pouches loaded on a marketing vehicle (trays x pouches per tray, from the pack template) are packed milk: at the loading step the milk of the pouches (pouches x pack ml) leaves the milk stock at the stock's fat/SNF (`PACKING_MILK_OUT`), the pouches are made (`PACKING_OUTPUT`) and go out on the vehicle (`DISPATCH`) in one posting, so the pouch stock does not change and the made pouches are the packets made.
-
-## Preparation chart: the balancing milk
-The chart shows what the batch needs of the balancing ingredient, but its quantity is typed like the others (a dairy splits the same milk between batches). Blank counts as 0 and the chart reads *Adjust*.

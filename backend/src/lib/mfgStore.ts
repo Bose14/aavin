@@ -154,7 +154,7 @@ export function buildInputs(template: Template, body: ChartBody): { header: Char
     if (!t && ing.role !== 'balancing') continue;
     lines.push({
       item_id: ing.product_id, code: ing.code, qty_uom: ing.qty_uom,
-      qty_entered: ing.role === 'balancing' && t?.qty_entered == null ? null : num(t?.qty_entered),
+      qty_entered: ing.role === 'balancing' ? null : num(t?.qty_entered),
       fat_pct: num(t?.fat_pct ?? ing.default_fat_pct),
       snf_pct: ing.snf_mode === 'cream_formula' ? null : num(t?.snf_pct ?? ing.default_snf_pct),
       sg_mode: ing.sg_mode, fixed_sg: ing.fixed_sg, snf_mode: ing.snf_mode, is_balancing: ing.role === 'balancing',
@@ -248,7 +248,7 @@ export async function saveChart(dairyUnitId: string, userId: string, userName: s
     const t = (body.lines ?? []).find((x) => Number(x.product_id) === Number(l.item_id));
     const ing = template.ingredients.find((x) => x.product_id === Number(l.item_id))!;
     return {
-      chart_id: chartId, product_id: Number(l.item_id), qty_entered: l.is_balancing && t?.qty_entered == null ? null : num(t?.qty_entered), qty_uom: ing.qty_uom,
+      chart_id: chartId, product_id: Number(l.item_id), qty_entered: l.is_balancing ? null : num(t?.qty_entered), qty_uom: ing.qty_uom,
       fat_pct: l.fat_pct, snf_pct: l.snf_pct, sg: l.sg, qty_kg: l.qty_kg, qty_l: l.qty_l, kg_fat: l.kg_fat, kg_snf: l.kg_snf,
       is_balancing: l.is_balancing, remarks: String(t?.remarks ?? '').slice(0, 200) || null, sort_order: i,
     };
