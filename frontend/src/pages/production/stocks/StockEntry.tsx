@@ -3,11 +3,11 @@ import api, { getApiErrorMessage } from '../../../lib/api';
 import { ErrorBanner } from '../../../components/UiPrimitives';
 import OtherUnionStock from '../../../components/OtherUnionStock';
 import { Field } from '../../../components/FormKit';
-import { stockInputMode, UOM_LABEL, type StockUom } from '../../../lib/stockUnits';
-import { getLocalTodayIso } from '../../../lib/format';
+import { filmCount, offeredForEntry, stockInputMode, UOM_LABEL, type StockUom } from '../../../lib/stockUnits';
+import { formatNumber as n, getLocalTodayIso } from '../../../lib/format';
 import { TypedEntries, type TypedEntry } from './TypedEntries';
 
-interface EntryProduct { id: number; code: string; name: string; unit: string; kind: string | null }
+interface EntryProduct { id: number; code: string; name: string; unit: string; kind: string | null; film_g?: number | null }
 
 interface EntryType { code: string; label: string; direction: 'in' | 'out'; group: 'despatch' | 'other' | 'return' }
 const GROUPS = [['despatch', 'Despatch to other dairies'], ['other', 'Other disposal'], ['return', 'Returns']] as const;
@@ -39,7 +39,9 @@ export function StockEntry({ date, onSaved }: { date: string; onSaved: () => Pro
     try { await api.post(`/mfg/stock/entries/${id}/cancel`); setError(''); await Promise.all([loadList(), onSaved()]); } catch (err) { setError(getApiErrorMessage(err, 'Could not cancel the entry.')); } finally { setBusy(false); }
   };
   const fixed = types.find((t) => t.code === form.movement_type);
-  const product = products.find((p) => String(p.id) === form.product_id);
+  const choices = products.filter((p) => offeredForEntry(p.code, form.movement_type));
+  const product = choices.find((p) => String(p.id) === form.product_id);
+  const films = filmCount(Number(form.qty), product?.film_g);
   const mode = stockInputMode(product);
   const uom: StockUom = mode.uoms.includes(form.uom as StockUom) ? (form.uom as StockUom) : mode.defaultUom;
   const add = async () => {
@@ -78,7 +80,7 @@ export function StockEntry({ date, onSaved }: { date: string; onSaved: () => Pro
         )}
         <Field label="Product">
           <select className="field-input" value={form.product_id} onChange={(e) => { const m = stockInputMode(products.find((x) => String(x.id) === e.target.value)); setForm({ ...form, product_id: e.target.value, uom: m.defaultUom, fat_pct: '', snf_pct: '' }); }}>
-            <option value="">Choose</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <option value="">Choose</option>{choices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
         {text('qty', `Quantity (${UOM_LABEL[uom]})`)}
@@ -89,8 +91,9 @@ export function StockEntry({ date, onSaved }: { date: string; onSaved: () => Pro
         {mode.fatSnf && text('snf_pct', 'SNF %')}
         <Field label="Sold to / received from"><input className="field-input" list="stock-parties" value={form.party} onChange={(e) => setForm({ ...form, party: e.target.value })} /></Field>
         {text('note', 'Note (optional)')}
-        <button className="btn btn-primary" disabled={busy || !form.product_id || !form.qty} onClick={() => void add()}>Save</button>
+        <button className="btn btn-primary" disabled={busy || !product || !form.qty} onClick={() => void add()}>Save</button>
       </div>
+      {product?.film_g ? <p style={{ margin: '10px 0 0', color: 'var(--text-muted)' }}>{films == null ? 'Enter the total weight in KG.' : <>About <strong>{n(films, 0)}</strong> films</>} (one film = {n(product.film_g, 3)} g)</p> : null}
       {saved && <p role="status" style={{ margin: '10px 0 0', color: '#15803d' }}>{saved}</p>}
       <datalist id="stock-parties">{parties.map((p) => <option key={p} value={p} />)}</datalist>
     </div>

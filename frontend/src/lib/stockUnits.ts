@@ -17,3 +17,9 @@ export function stockInputMode(p: StockProduct | undefined): StockInputMode {
 }
 
 export const UOM_LABEL: Record<StockUom, string> = { L: 'Lit', kg: 'KG', nos: 'Nos' };
+
+/** Film is weighed: the number of films in a weight, from the grams of one film (null when that is not known). */
+export const filmCount = (kg: number, gramsEach: number | null | undefined): number | null => (gramsEach && gramsEach > 0 && kg > 0 ? Math.floor((kg * 1000) / gramsEach + 1e-6) : null);
+
+/** Packed curd comes into stock from the Curd Sachets page, so it is not offered for Opening, Receipt or Adjustment (despatch and returns still are). */
+export const offeredForEntry = (code: string, entry: string): boolean => !(code.startsWith('CURD_SACHET_') && ['OPENING', 'RECEIPT', 'PHYSICAL_ADJUSTMENT'].includes(entry));
