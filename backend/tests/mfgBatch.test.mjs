@@ -51,3 +51,14 @@ test('no sample: no lab-sample row; stock entry converts litres with SG', () => 
   close(e.kg_fat, (e.qty_kg * 4.1046) / 100);
   assert.ok(stockEntry('kg', 10, 1, 2, 'out').qty_kg < 0);
 });
+
+test('balancing milk kept in KG on the template still starts the batch in litres: KG matches the chart', async () => {
+  const { startLine } = await import('../dist/lib/mfgBatch.js');
+  const i = { fat_pct: 3.5, snf_pct: 8.5, sg_mode: 'fixed', fixed_sg: 1.02976, snf_mode: 'entered' };
+  const bal = startLine({ is_balancing: true, qty_uom: 'kg', qty_l: 405.5524, qty_entered: 0 }, i);
+  assert.equal(bal.qty_uom, 'L');
+  assert.equal(bal.l, 405.5524);
+  assert.ok(Math.abs(bal.kg - 417.6217) < 0.001);
+  const skim = startLine({ is_balancing: false, qty_uom: 'kg', qty_l: 530, qty_entered: 546.82 }, i);
+  assert.deepEqual([skim.qty_uom, skim.entered, skim.kg], ['kg', 546.82, 546.82]);
+});

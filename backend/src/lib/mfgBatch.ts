@@ -24,6 +24,16 @@ export function actualLine(i: ActualInput, s: ChartSettings = DEFAULT_CHART_SETT
   return { sg, snf_pct: snf, kg, l, kg_fat: (kg * i.fat_pct) / 100, kg_snf: (kg * snf) / 100 };
 }
 
+/**
+ * The line a batch starts with: what the chart asked for. The balancing milk is always carried in litres (the chart's
+ * litres), also when its template ingredient is in KG; the other lines keep the unit and quantity typed on the chart.
+ */
+export function startLine(c: { is_balancing: boolean; qty_uom: 'L' | 'kg'; qty_l: number; qty_entered: number }, i: Omit<ActualInput, 'qty_uom' | 'qty'>, s: ChartSettings = DEFAULT_CHART_SETTINGS) {
+  const qty_uom: 'L' | 'kg' = c.is_balancing ? 'L' : c.qty_uom;
+  const entered = c.is_balancing ? c.qty_l : c.qty_entered;
+  return { qty_uom, entered, ...actualLine({ ...i, qty_uom, qty: entered }, s) };
+}
+
 export interface BatchTotals {
   in_kg: number; in_kg_fat: number; in_kg_snf: number;
   out_kg: number; out_l: number; out_fat_pct: number; out_snf_pct: number; out_kg_fat: number; out_kg_snf: number; out_sg: number;
