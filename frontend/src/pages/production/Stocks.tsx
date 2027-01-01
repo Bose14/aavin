@@ -40,7 +40,7 @@ export default function Stocks() {
           <div className="tab-bar" role="tablist" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
             {TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`btn ${tab === k ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setParams({ tab: k }, { replace: true })}>{label}</button>)}
           </div>
-          {tab === 'dashboard' && <StockDashboard date={date} products={d.products} version={version} />}
+          {tab === 'dashboard' && <StockDashboard key={date} date={date} version={version} />}
           {tab === 'stock' && <StockList products={d.products} />}
           {tab === 'entry' && <StockEntry date={date} onSaved={changed} />}
           {tab === 'close' && <StockClose key={version} date={date} products={d.products} onSaved={changed} />}
