@@ -59,9 +59,9 @@ test('unknown reports and non-boolean values are refused; admin and production m
 test('norms: the standard value until a dairy sets its own; each dairy has its own; reset goes back; bad values are refused', async () => {
   assert.equal((await norms.getNorms('6')).vehicle_tray_kg, 13.872);
   await norms.setNorm('6', '1', 'Head', 'vehicle_tray_kg', '14.1');
-  await norms.setNorm('6', '1', 'Head', 'vehicle_day_shift_end_hour', 13);
+  await norms.setNorm('6', '1', 'Head', 'vehicle_gross_tolerance_kg', 13);
   const six = await norms.getNorms('6');
-  assert.equal(six.vehicle_tray_kg, 14.1); assert.equal(six.vehicle_day_shift_end_hour, 13); assert.equal(six.vehicle_tray_litres, 12);
+  assert.equal(six.vehicle_tray_kg, 14.1); assert.equal(six.vehicle_gross_tolerance_kg, 13); assert.equal(six.vehicle_tray_litres, 12);
   assert.equal((await norms.getNorms('3')).vehicle_tray_kg, 13.872, 'another dairy keeps the standard');
   const row = (await norms.listNormConfig('6')).find((n) => n.key === 'vehicle_tray_kg');
   assert.deepEqual([row.value, row.standard, row.changed], [14.1, 13.872, true]);
@@ -71,5 +71,4 @@ test('norms: the standard value until a dairy sets its own; each dairy has its o
   await assert.rejects(norms.setNorm('6', '1', 'Head', 'vehicle_tray_kg', 'abc'), /Enter a number/);
   await assert.rejects(norms.setNorm('6', '1', 'Head', 'vehicle_tray_kg', undefined), /Enter a number/);
   await assert.rejects(norms.setNorm('6', '1', 'Head', 'vehicle_tray_kg', 0), /between/);
-  await assert.rejects(norms.setNorm('6', '1', 'Head', 'vehicle_day_shift_end_hour', 12.5), /whole hour/);
 });

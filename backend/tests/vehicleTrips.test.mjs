@@ -168,14 +168,13 @@ test('crates and who weighed are kept; crates alone are enough for a marketing v
   assert.equal(trip(id).signed_by, 'Gate'); assert.equal(trip(id).net_kg, 2940);
 });
 
-test('the report lines follow the marketing sheet: crate weight, nett, milk quantity and difference; shifts split at noon', async () => {
+test('the report lines follow the marketing sheet: crate weight, nett, milk quantity and difference; one shift 6 AM to 6 AM', async () => {
   const rep = req('../dist/lib/vehicleReport.js');
-  const m = rep.marketingRow({ shift: 'DAY', vehicle_no: 'TN19AQ9160', route: 'NAMAKKAL DAY', crates: 211, empty_kg: 3895, load_kg: 6835, ticket_no: '6361', signed_by: 'DHIVAKARAN. R' });
+  const m = rep.marketingRow({ vehicle_no: 'TN19AQ9160', route: 'NAMAKKAL DAY', crates: 211, empty_kg: 3895, load_kg: 6835, ticket_no: '6361', signed_by: 'DHIVAKARAN. R' });
   assert.equal(m.crate_kg, 316.5); assert.equal(m.nett_kg, 2940); assert.equal(m.milk_kg, 2926.992); assert.equal(m.diff_kg, 13.008);
-  assert.equal(rep.shiftOf('2026-12-14T12:30:00+05:30', 13), 'DAY', 'the day shift end is a norm');
-  const own = rep.marketingRow({ shift: 'DAY', vehicle_no: 'X', route: 'R', crates: 10, empty_kg: 100, load_kg: 260, ticket_no: 'VT-1', signed_by: 'S' }, { vehicle_crate_kg: 2, vehicle_tray_kg: 14, vehicle_day_shift_end_hour: 12 });
+  const own = rep.marketingRow({ vehicle_no: 'X', route: 'R', crates: 10, empty_kg: 100, load_kg: 260, ticket_no: 'VT-1', signed_by: 'S' }, { vehicle_crate_kg: 2, vehicle_tray_kg: 14 });
   assert.deepEqual([own.crate_kg, own.milk_kg, own.diff_kg], [20, 140, 20], 'tray weights come from the dairy norms');
-  assert.equal(rep.shiftOf('2026-12-14T05:29:00+05:30'), 'DAY'); assert.equal(rep.shiftOf('2026-12-14T11:59:00+05:30'), 'DAY'); assert.equal(rep.shiftOf('2026-12-14T12:01:00+05:30'), 'NIGHT');
+  assert.deepEqual(rep.shiftWindow('2026-12-14'), { from: '2026-12-14T00:30:00.000Z', to: '2026-12-15T00:29:59.999Z' });
   const book = await rep.buildVehicleReportWorkbook({ date: '2026-12-14', title: 'NDCMPU LTD-NAMAKKAL', marketing: [m] });
   const ExcelJS = req('exceljs'); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(book);
   assert.deepEqual(wb.worksheets.map((w) => w.name), ['MKT SHEETS 14-12-2026']);

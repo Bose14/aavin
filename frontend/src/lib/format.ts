@@ -215,6 +215,10 @@ export function normalizeIndianPhone(raw: string): string | null {
 }
 
 /** Today's calendar date in local timezone (YYYY-MM-DD). */
+export function getShiftDateIso(d: Date = new Date()): string {
+  return getLocalTodayIso(new Date(d.getTime() - 6 * 3600 * 1000)); // one shift a day, 6 AM to 6 AM
+}
+
 export function getLocalTodayIso(d: Date = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
