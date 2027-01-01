@@ -1,7 +1,8 @@
 import { postingError } from './stockMessage';
 import { supabase } from '../supabase';
 import { MfgError, audit } from './mfgStore';
-import { adjustmentRow, countedQty, dailyLedger, stockTrend, type LedgerRaw, type Qty } from './mfgClose';
+import { buildDashboard } from './stockDashboard';
+import { adjustmentRow, countedQty, dailyLedger, type LedgerRaw, type Qty } from './mfgClose';
 import { DATE_RE, num } from './common';
 import { syncWholeMilkStock } from './mfgAckStock';
 import type { Row } from './json';
@@ -40,14 +41,18 @@ export async function getDaily(unit: string, date: string) {
   return { date, closed: close?.status === 'confirmed', products: prods.map((p) => ({ ...p, ...rows.find((r) => r.product_id === p.id)! })) };
 }
 
-/** The last 14 days up to `date`, for the stock dashboard. */
-export async function getTrend(unit: string, date: string) {
-  if (!DATE_RE.test(date)) throw new MfgError('Choose the date.');
-  const day = Date.parse(`${date}T00:00:00Z`);
-  const dates = Array.from({ length: 14 }, (_, i) => new Date(day - (13 - i) * 86_400_000).toISOString().slice(0, 10));
-  // milk and products only: water has no stock, and film and boards are not milk
-  const milk = new Set((await trackedProducts(unit)).filter((x) => x.kind !== 'consumable' && x.code !== 'WATER').map((x) => x.id));
-  return stockTrend((await ledgerUpTo(unit, date)).filter((r) => milk.has(Number(r.product_id))), dates);
+const MAX_DAYS = 92;
+
+/** The product dashboard of the period `from` - `to` (water is left out: it has no stock). */
+export async function getDashboard(unit: string, from: string, to: string) {
+  if (!DATE_RE.test(from) || !DATE_RE.test(to) || from > to) throw new MfgError('Choose the dates.');
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const length = Math.round((Date.parse(`${to}T00:00:00Z`) - start) / 86_400_000) + 1;
+  if (!(length <= MAX_DAYS)) throw new MfgError(`Choose at most ${MAX_DAYS} days.`);
+  const dates = Array.from({ length }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10));
+  await syncWholeMilkStock(unit);
+  const products = (await trackedProducts(unit)).filter((p) => p.code !== 'WATER');
+  return { from, to, ...buildDashboard(await ledgerUpTo(unit, to), products, dates) };
 }
 
 /** Day-close sheet: the system's closing figure for each product, with any physical count already entered. */
