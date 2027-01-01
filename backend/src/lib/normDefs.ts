@@ -9,7 +9,6 @@ export const NORMS = [
   { key: 'vehicle_tray_kg', group: 'Marketing vehicles', label: 'Full tray weight (milk + tray)', unit: 'kg', def: 13.872, min: 1, max: 200 },
   { key: 'vehicle_crate_kg', group: 'Marketing vehicles', label: 'Empty tray weight (report CRT.WT)', unit: 'kg', def: 1.5, min: 0, max: 50 },
   { key: 'vehicle_gross_tolerance_kg', group: 'Marketing vehicles', label: 'Gross weight difference allowed (green up to)', unit: 'kg', def: 10, min: 0, max: 1000 },
-  { key: 'vehicle_day_shift_end_hour', group: 'Marketing vehicles', label: 'Day shift ends at (hour, 24-hour clock)', unit: 'hour', def: 12, min: 1, max: 23 },
   { key: 'vehicle_crate_penalty_rs', group: 'Marketing vehicles', label: 'Penalty for one crate not returned', unit: 'Rs', def: 0, min: 0, max: 10000 },
   { key: 'process_loss_tolerance_pct', group: 'Process charts', label: 'Loss allowed between what is used and what is obtained (% of the fat / SNF used) before the chart says Adjust', unit: '%', def: 1, min: 0, max: 100 },
   { key: 'curd_sg', group: 'Curd sachets', label: 'Specific gravity of curd milk (fat 1.5 / SNF 11.5 gives 1.0434)', unit: 'kg/L', def: 1.043, min: 1, max: 1.2 },

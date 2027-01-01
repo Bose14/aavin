@@ -33,7 +33,6 @@ export async function setNorm(unit: string, userId: string, userName: string, ke
   const v = typeof value === 'number' ? value : Number(String(value ?? '').trim());
   if (!Number.isFinite(v) || String(value ?? '').trim() === '') throw new MfgError(`Enter a number for ${def.label}.`);
   if (v < def.min || v > def.max) throw new MfgError(`${def.label} must be between ${def.min} and ${def.max} ${def.unit}.`);
-  if (key === 'vehicle_day_shift_end_hour' && !Number.isInteger(v)) throw new MfgError('The shift end is a whole hour.');
   const { error } = await supabase.from('mfg_unit_norms').upsert({ dairy_unit_id: unit, norm_key: key, value: v, updated_by: userName, updated_at: new Date().toISOString() }, { onConflict: 'dairy_unit_id,norm_key' });
   if (error) throw new Error(error.message);
   await audit(unit, 'unit_setup', 0, 'norm_set', null, String(v), userId, userName, { norm: key });
