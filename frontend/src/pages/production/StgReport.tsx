@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
 import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload, isShort } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
@@ -7,10 +8,11 @@ import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { Field, FormBar } from '../../components/FormKit';
+import { LINE_FIELDS, SolidsStg, lineText, type SolidBlock, type SolidLine } from './stg/SolidsStg';
 
 interface Line { label: string; l: number | null; kg: number | null; fat: number | null; snf: number | null; sg: number | null; kg_fat: number | null; kg_snf: number | null }
 interface Section { key: string; title: string; receipts: Line[]; disposals: Line[] }
-interface Report { union_name: string; sections: Section[] }
+interface Report { union_name: string; sections: Section[]; solids: SolidBlock[] }
 interface Pair { n: number; r?: Line; d?: Line }
 
 const FIELDS: Array<[keyof Line, string, number]> = [
@@ -26,24 +28,58 @@ const side = (prefix: 'r' | 'd', header: string): DataColumn<Pair>[] => [
 ];
 const COLUMNS = [...side('r', 'Receipt'), ...side('d', 'Disposal')];
 
-/** The plant's STG sheet for one day: each product's receipt against its disposal. */
+const TABS = [['statement', 'STG statement'], ['solids', 'Solids STG']] as const;
+/** How often the open report is read again, so entries made elsewhere show up. */
+const REFRESH_MS = 30_000;
+
+/** The plant's STG sheet for one day: each product's receipt against its disposal, in full or as fat and SNF only. */
 export default function StgReport() {
   const [date, setDate] = useState(getLocalTodayIso());
   const [rep, setRep] = useState<Report | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    setRep(null);
-    try { setRep((await api.get<Report>('/mfg/stg', { params: { date } })).data); setError(''); } catch (err) { setError(getApiErrorMessage(err, 'Could not load the report.')); }
+  const [updated, setUpdated] = useState('');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'solids' ? 'solids' : 'statement';
+  const asked = useRef(0);
+  const load = useCallback(async (quiet = false) => {
+    const mine = ++asked.current;
+    if (!quiet) setRep(null);
+    try {
+      const { data } = await api.get<Report>('/mfg/stg', { params: { date } });
+      if (mine !== asked.current) return;
+      setRep(data); setError(''); setUpdated(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    } catch (err) { if (mine === asked.current) setError(getApiErrorMessage(err, 'Could not load the report.')); }
   }, [date]);
   useEffect(() => { const t = setTimeout(() => void load(), 300); return () => clearTimeout(t); }, [load]);
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible') void load(true); };
+    const timer = setInterval(again, REFRESH_MS);
+    window.addEventListener('focus', again);
+    return () => { clearInterval(timer); window.removeEventListener('focus', again); };
+  }, [load]);
 
   const excel = async () => {
     setBusy(true); setError('');
-    try { await triggerBlobDownload('/mfg/stg/xlsx', { date }, `STG_${date}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); } finally { setBusy(false); }
+    const solids = tab === 'solids';
+    try { await triggerBlobDownload(solids ? '/mfg/stg/solids/xlsx' : '/mfg/stg/xlsx', { date }, `${solids ? 'STG_solids' : 'STG'}_${date}.xlsx`); } catch (err) { setError(getApiErrorMessage(err, 'Could not download the file.')); } finally { setBusy(false); }
+  };
+  const solidsPdf = (r: Report) => {
+    const headers = ['', ...LINE_FIELDS.map((f) => f[1])];
+    const blank = (label: string) => [label, ...LINE_FIELDS.map(() => '')];
+    const cells = (x: SolidLine) => [x.label, ...LINE_FIELDS.map(([key, , dp]) => lineText(x, key, dp))];
+    downloadTableAsPdf({
+      isRed: (row, c) => row[0] === 'Loss / gain' && String(row[c]).startsWith('-'),
+      title: `Solids STG ${formatDateDDMMYYYY(date)}`,
+      heading: [r.union_name, `SOLIDS STG - ${formatDateDDMMYYYY(date)}`],
+      headers,
+      rows: r.solids.flatMap((b) => [blank(b.title), blank('Receipt'), ...b.receipts.map(cells), blank('Disposal'), ...b.disposals.map(cells)]),
+      filename: `STG_solids_${date}.pdf`,
+    });
   };
   const pdf = () => {
     if (!rep) return;
+    if (tab === 'solids') { solidsPdf(rep); return; }
     const headers = ['Receipt', ...FIELDS.map((f) => f[1]), 'Disposal', ...FIELDS.map((f) => f[1])];
     const cells = (x: Line | undefined) => [x?.label ?? '', ...FIELDS.map(([key, , dp]) => text(x, key, dp))];
     const red = (row: Array<string | number | null | undefined>, c: number) => {
@@ -73,8 +109,15 @@ export default function StgReport() {
       <FormBar onSubmit={(e) => { e.preventDefault(); void load(); }}>
         <Field label="Date" size="sm"><input type="date" className="field-input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
       </FormBar>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+        <div className="tab-bar" role="tablist" style={{ margin: 0 }}>
+          {TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`btn ${tab === k ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setParams({ tab: k }, { replace: true })}>{label}</button>)}
+        </div>
+        {updated && <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Live · updated {updated}</span>}
+      </div>
       {rep && <div style={{ textAlign: 'center', fontWeight: 700, margin: '14px 0 0' }}>{rep.union_name}</div>}
-      {rep?.sections.map((s) => (
+      {rep && tab === 'solids' && <SolidsStg key={date} blocks={rep.solids} />}
+      {tab === 'statement' && rep?.sections.map((s) => (
         <div key={s.key}>
           <h3 style={{ margin: '16px 0 6px', fontSize: '1rem' }}>{s.title} - Receipt and Disposal</h3>
           <DataTable rows={pairs(s)} columns={COLUMNS} getRowKey={(p) => String(p.n)} searchable={false} paginate={false} dense />
