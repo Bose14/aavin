@@ -29,8 +29,7 @@ export function StockClose({ date, products, onSaved }: { date: string; products
   if (!d || d.date !== date) return error ? <ErrorBanner message={error} /> : <PageLoader />;
   const closed = d.status === 'confirmed';
   const moved = new Map(products.map((p) => [p.id, p]));
-  // water has no stock, so there is nothing to count unless the person asks for every product
-  const shown = d.lines.filter((l) => { const p = moved.get(l.product_id); return all || (counts[l.product_id]?.q ?? '') !== '' || (!!p && p.code !== 'WATER' && active(p)); });
+  const shown = d.lines.filter((l) => { const p = moved.get(l.product_id); return all || (counts[l.product_id]?.q ?? '') !== '' || (!!p && active(p)); });
   const diffOf = (l: Line) => { const q = counts[l.product_id]?.q ?? ''; return q === '' ? null : Math.round((Number(q) - l.system_qty) * 1000) / 1000; };
   const counted = d.lines.filter((l) => (counts[l.product_id]?.q ?? '') !== '').length;
   const differ = d.lines.filter((l) => Math.abs(diffOf(l) ?? 0) > 0.0005).length;

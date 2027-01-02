@@ -16,8 +16,9 @@ export async function trackedProducts(unit: string) {
   if (error) throw new Error(error.message);
   if (ue) throw new Error(ue.message);
   const hasStock = new Set((used ?? []).map((r) => Number(r.product_id)));
+  // water is an open supply with no stock: no opening, closing or count, only what each batch used (read from the batch lines)
   // a product that is switched off and never had stock is not listed
-  return (data ?? []).filter((p: Row) => p.is_active || hasStock.has(Number(p.id))).map((p: Row) => ({ id: Number(p.id), code: p.code as string, name: p.name as string, unit: p.unit as string, kind: p.kind as string }));
+  return (data ?? []).filter((p: Row) => p.code !== 'WATER').filter((p: Row) => p.is_active || hasStock.has(Number(p.id))).map((p: Row) => ({ id: Number(p.id), code: p.code as string, name: p.name as string, unit: p.unit as string, kind: p.kind as string }));
 }
 
 async function ledgerUpTo(unit: string, date: string): Promise<LedgerRaw[]> {
@@ -43,7 +44,7 @@ export async function getDaily(unit: string, date: string) {
 
 const MAX_DAYS = 92;
 
-/** The product dashboard of the period `from` - `to` (water is left out: it has no stock). */
+/** The product dashboard of the period `from` - `to`. */
 export async function getDashboard(unit: string, from: string, to: string) {
   if (!DATE_RE.test(from) || !DATE_RE.test(to) || from > to) throw new MfgError('Choose the dates.');
   const start = Date.parse(`${from}T00:00:00Z`);
@@ -51,7 +52,7 @@ export async function getDashboard(unit: string, from: string, to: string) {
   if (!(length <= MAX_DAYS)) throw new MfgError(`Choose at most ${MAX_DAYS} days.`);
   const dates = Array.from({ length }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10));
   await syncWholeMilkStock(unit);
-  const products = (await trackedProducts(unit)).filter((p) => p.code !== 'WATER');
+  const products = await trackedProducts(unit);
   return { from, to, ...buildDashboard(await ledgerUpTo(unit, to), products, dates) };
 }
 
