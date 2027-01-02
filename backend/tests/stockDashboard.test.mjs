@@ -22,4 +22,5 @@ test('a period: opening, the columns and the closing agree, with solids, and eac
   assert.equal(f.opening.qty + f.received.qty + f.made.qty + f.returned.qty - f.sales.qty - f.despatch.qty - f.used.qty + f.other.qty, f.closing.qty);
   assert.deepEqual([f.sales.fat, f.sales.snf, f.closing.fat, f.closing.snf], [10.5, 25.5, 21, 51]);
   assert.deepEqual(r.days.map((d) => [d.stock, d.sales]), [[1000, 0], [600, 300], [645, 0]]);
+  assert.deepEqual(r.days.map((d) => d.sold_ts), [0, 36, 0]);
 });
