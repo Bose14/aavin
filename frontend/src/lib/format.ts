@@ -308,8 +308,9 @@ export function formatTime12(at: Date | string): string {
   return new Date(at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
 }
 
-/** True for a figure that is below zero once rounded to three decimals: a loss on the reports. */
-export const isShort = (v: unknown) => typeof v === 'number' && v < -0.0005;
+/** True when a loss is more than the norm: `loss` as a percentage of `base`, read to two decimals, is below -`normPct`. Give base 100 for a figure that already is a percentage. */
+export const beyondNorm = (loss: unknown, base: unknown, normPct: number) =>
+  typeof loss === 'number' && typeof base === 'number' && base > 0 && Math.round((loss / base) * 10000) / 100 < -normPct;
 
 /** Text of a CSV file; cells that a spreadsheet would read as a formula are kept as text. */
 export function toCsv(rows: Array<Array<string | number>>): string {

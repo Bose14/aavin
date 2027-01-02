@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload, isShort } from '../../lib/format';
+import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload, beyondNorm } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
 import type { DataColumn } from '../../components/DataTable';
 import { Page, PageHeader } from '../../components/PageLayout';
 import { Field, FormBar } from '../../components/FormKit';
-import { LINE_FIELDS, SolidsStg, lineText, type SolidBlock, type SolidLine } from './stg/SolidsStg';
+import { LINE_FIELDS, SolidsStg, lineText, lossRed, type SolidBlock, type SolidLine } from './stg/SolidsStg';
 
 interface Line { label: string; l: number | null; kg: number | null; fat: number | null; snf: number | null; sg: number | null; kg_fat: number | null; kg_snf: number | null }
 interface Section { key: string; title: string; receipts: Line[]; disposals: Line[] }
@@ -19,14 +19,19 @@ const FIELDS: Array<[keyof Line, string, number]> = [
   ['l', 'Lit', 0], ['kg', 'Kg', 0], ['fat', 'Fat %', 2], ['snf', 'SNF %', 2], ['sg', 'SP.G', 4], ['kg_fat', 'Kg Fat', 3], ['kg_snf', 'Kg SNF', 3],
 ];
 const text = (x: Line | undefined, key: keyof Line, dp: number) => (x?.[key] == null ? '' : formatNumber(Number(x[key]), dp));
-const short = (x: Line | undefined, key: keyof Line) => !!x && x.label.startsWith('Loss/Gain') && isShort(x[key]);
+/** Red only for a loss past the block's norm, in the quantity, kg fat or kg SNF of its Loss/Gain lines. */
+const short = (s: Section, x: Line | undefined, key: keyof Line) => {
+  if (!x || !x.label.startsWith('Loss/Gain') || !(['l', 'kg', 'kg_fat', 'kg_snf'] as Array<keyof Line>).includes(key)) return false;
+  const norm = s.disposals.find((r) => r.label === 'CMPDD Norms %')?.kg_fat ?? 0;
+  return beyondNorm(x[key], x.label === 'Loss/Gain %' ? 100 : s.receipts.find((r) => r.label === 'Grand Total')?.[key], norm);
+};
 const pairs = (s: Section): Pair[] => Array.from({ length: Math.max(s.receipts.length, s.disposals.length) }, (_, n) => ({ n, r: s.receipts[n], d: s.disposals[n] }));
 
-const side = (prefix: 'r' | 'd', header: string): DataColumn<Pair>[] => [
+const side = (s: Section, prefix: 'r' | 'd', header: string): DataColumn<Pair>[] => [
   { key: `${prefix}-label`, header, render: (p) => p[prefix]?.label ?? '' },
-  ...FIELDS.map(([key, title, dp]): DataColumn<Pair> => ({ key: `${prefix}-${key}`, header: title, align: 'right', render: (p) => <Loss on={short(p[prefix], key)}>{text(p[prefix], key, dp)}</Loss> })),
+  ...FIELDS.map(([key, title, dp]): DataColumn<Pair> => ({ key: `${prefix}-${key}`, header: title, align: 'right', render: (p) => <Loss on={short(s, p[prefix], key)}>{text(p[prefix], key, dp)}</Loss> })),
 ];
-const COLUMNS = [...side('r', 'Receipt'), ...side('d', 'Disposal')];
+const columnsOf = (s: Section) => [...side(s, 'r', 'Receipt'), ...side(s, 'd', 'Disposal')];
 
 const TABS = [['statement', 'STG statement'], ['solids', 'Solids STG']] as const;
 /** How often the open report is read again, so entries made elsewhere show up. */
@@ -67,13 +72,19 @@ export default function StgReport() {
   const solidsPdf = (r: Report) => {
     const headers = ['', ...LINE_FIELDS.map((f) => f[1])];
     const blank = (label: string) => [label, ...LINE_FIELDS.map(() => '')];
+    const red = new Map<unknown, number[]>();
     const cells = (x: SolidLine) => [x.label, ...LINE_FIELDS.map(([key, , dp]) => lineText(x, key, dp))];
+    const line = (b: SolidBlock, x: SolidLine) => {
+      const row = cells(x);
+      red.set(row, LINE_FIELDS.flatMap(([key], i) => (lossRed(b, x, key) ? [i + 1] : [])));
+      return row;
+    };
     downloadTableAsPdf({
-      isRed: (row, c) => row[0] === 'Loss / gain' && String(row[c]).startsWith('-'),
+      isRed: (row, c) => !!red.get(row)?.includes(c),
       title: `Solids STG ${formatDateDDMMYYYY(date)}`,
       heading: [r.union_name, `SOLIDS STG - ${formatDateDDMMYYYY(date)}`],
       headers,
-      rows: r.solids.flatMap((b) => [blank(b.title), blank('Receipt'), ...b.receipts.map(cells), blank('Disposal'), ...b.disposals.map(cells)]),
+      rows: r.solids.flatMap((b) => [blank(b.title), blank('Receipt'), ...b.receipts.map((x) => line(b, x)), blank('Disposal'), ...b.disposals.map((x) => line(b, x))]),
       filename: `STG_solids_${date}.pdf`,
     });
   };
@@ -82,19 +93,21 @@ export default function StgReport() {
     if (tab === 'solids') { solidsPdf(rep); return; }
     const headers = ['Receipt', ...FIELDS.map((f) => f[1]), 'Disposal', ...FIELDS.map((f) => f[1])];
     const cells = (x: Line | undefined) => [x?.label ?? '', ...FIELDS.map(([key, , dp]) => text(x, key, dp))];
-    const red = (row: Array<string | number | null | undefined>, c: number) => {
-      const label = String(row[c > FIELDS.length ? FIELDS.length + 1 : 0]);
-      return label.startsWith('Loss/Gain') && String(row[c]).startsWith('-');
-    };
+    const red = new Map<unknown, number[]>(); // row of the file -> its columns to print red
+    const body = rep.sections.flatMap((sec) => [
+      [sec.title, ...Array(headers.length - 1).fill('')],
+      ...pairs(sec).map((p) => {
+        const row = [...cells(p.r), ...cells(p.d)];
+        red.set(row, [p.r, p.d].flatMap((x, half) => FIELDS.flatMap(([key], i) => (short(sec, x, key) ? [half * (FIELDS.length + 1) + 1 + i] : []))));
+        return row;
+      }),
+    ]);
     downloadTableAsPdf({
-      isRed: red,
+      isRed: (row, c) => !!red.get(row)?.includes(c),
       title: `STG ${formatDateDDMMYYYY(date)}`,
       heading: [rep.union_name, `SOLID BALANCE DETAILS - ${formatDateDDMMYYYY(date)}`],
       headers,
-      rows: rep.sections.flatMap((s) => [
-        [s.title, ...Array(headers.length - 1).fill('')],
-        ...pairs(s).map((p) => [...cells(p.r), ...cells(p.d)]),
-      ]),
+      rows: body,
       filename: `STG_${date}.pdf`,
     });
   };
@@ -120,7 +133,7 @@ export default function StgReport() {
       {tab === 'statement' && rep?.sections.map((s) => (
         <div key={s.key}>
           <h3 style={{ margin: '16px 0 6px', fontSize: '1rem' }}>{s.title} - Receipt and Disposal</h3>
-          <DataTable rows={pairs(s)} columns={COLUMNS} getRowKey={(p) => String(p.n)} searchable={false} paginate={false} dense />
+          <DataTable rows={pairs(s)} columns={columnsOf(s)} getRowKey={(p) => String(p.n)} searchable={false} paginate={false} dense />
         </div>
       ))}
     </Page>

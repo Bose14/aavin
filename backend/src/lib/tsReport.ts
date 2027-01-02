@@ -3,7 +3,7 @@
  * from the STG blocks; the sales lines are worked again at their fixed fat and SNF with the unrounded SP.G.
  * The sheet left the curd lines empty, which showed the curd as loss: here they take the curd that was made. Pure functions.
  */
-import { isShort, redFont } from './excelRed';
+import { beyondNorm, redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { ddmmyyyy, r3 } from './common';
 import { STOCK_ENTRY_TYPES } from './stockEntryTypes';
@@ -147,6 +147,8 @@ export async function buildTsWorkbook(rows: TsRow[], date: string, unionName: st
     cell.border = { top: thin, bottom: thin, left: thin, right: thin };
     cell.font = { name: 'Cambria', size, bold };
   };
+  const arrived = rows.find((r) => r.left.kind === 'grand')?.left;
+  const normPct = rows.find((r) => r.right.kind === 'norm')?.right.kg_fat ?? 0;
   ws.mergeCells('A1:R1');
   ws.getCell('A1').value = unionName;
   ws.mergeCells('A2:P2');
@@ -166,7 +168,9 @@ export async function buildTsWorkbook(rows: TsRow[], date: string, unionName: st
         cell.value = v;
         box(cell, bold);
         if (c >= 2) cell.numFmt = FORMATS[c - 2];
-        if ((x.kind === 'loss' || x.kind === 'pct') && isShort(v)) redFont(cell);
+        const key = KEYS[c - 2];
+        if ((x.kind === 'loss' || x.kind === 'pct') && (key === 'kg_fat' || key === 'kg_snf')
+          && beyondNorm(v, x.kind === 'pct' ? 100 : arrived?.[key], normPct)) redFont(cell);
       });
     });
   });

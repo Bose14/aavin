@@ -169,7 +169,7 @@ export function getSourceBmcList(t: any): string[] {
   }
 
   if (list.length === 0) {
-    list.push('MALLUR VADAKADU BMC [17226]');
+    list.push('—'); // no BMC on the tanker: never guess one
   }
 
   return list;
