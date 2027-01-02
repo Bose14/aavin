@@ -88,7 +88,8 @@ export function buildTs(sections: StgSection[], normPct: number, k: StgNorms = D
   const rest = out.filter((o) => !isSale(o));
   const labelled = (label: string) => add(rest.filter((o) => o.x.label === label).map((o) => o.x));
   const listed = new Set([...DESPATCH.map(([k]) => k), ...OTHER.map(([k]) => k)]);
-  const made = find('curd', 'disposals', 'SACHET FILLING/SALE');
+  // the TS sheet has no curd stock: its curd lines are what was made
+  const made = find('curd', 'receipts', 'Total');
   const pouch: CurdPart = { l: (made?.l ?? 0) - cup.l, kg: (made?.kg ?? 0) - cup.kg, kg_fat: (made?.kg_fat ?? 0) - cup.kg_fat, kg_snf: (made?.kg_snf ?? 0) - cup.kg_snf };
   const extra = [...new Set(rest.filter((o) => !listed.has(o.x.label) && o.x.l).map((o) => o.x.label))];
   const isDespatch = (label: string) => label !== 'LOCAL SALE';

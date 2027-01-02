@@ -38,7 +38,9 @@ export interface StgInput {
   /** The separation of the day: whole milk used, and the cream and skim milk that came out. */
   sep: { milk_l: number; cream_l: number; cream_fat: number; skim_l: number; skim_fat: number; skim_snf: number };
   delite: MilkIn; fcm: MilkIn; std: MilkIn;
-  curd: { ob_l: number; milk_l: number; /** whole milk (not Delite) inside milk_l */ wm_l?: number; milk_fat: number; milk_snf: number; skim_l: number; smp_kg: number; cup_smp_kg?: number; water_l: number };
+  curd: { ob_l: number; milk_l: number; /** whole milk (not Delite) inside milk_l */ wm_l?: number; milk_fat: number; milk_snf: number; skim_l: number; smp_kg: number; cup_smp_kg?: number; water_l: number;
+    /** Curd milk packed into sachets (litres), other disposals of curd, and curd that came in other than by making it. */
+    filled_l?: number; others?: Sale[]; receipts?: Named[] };
   /** Cream churned into butter. */
   churn_l?: number;
   solids?: Partial<Record<SolidCode, SolidStock>>;
@@ -82,11 +84,11 @@ function average(lots: Quality[]): { fat: number; snf: number } {
 
 /** Adds the total, opening/closing balance, grand total and loss/gain rows the way every block of the sheet does. */
 function section(key: string, title: string, receipts: StgLine[], ob: StgLine, disposals: StgLine[], opts: {
-  cb: (litres: number) => StgLine; adjust?: number; stdSg?: number; norm?: number;
+  cb: (litres: number) => StgLine; adjust?: number; stdSg?: number; /** decimals of the litres worked back from the kg */ dp?: number; norm?: number;
 }): StgSection {
   const rKg = sum(receipts, 'kg') + (opts.adjust ?? 0);
   // product blocks work the total litres back from the total kg
-  const rL = opts.stdSg ? round(rKg / opts.stdSg, 0) : sum(receipts, 'l');
+  const rL = opts.stdSg ? round(rKg / opts.stdSg, opts.dp ?? 0) : sum(receipts, 'l');
   const total = totals('Total', rL, rKg, sum(receipts, 'kg_fat'), sum(receipts, 'kg_snf'));
   const grand = totals('Grand Total', rL + (ob.l ?? 0), rKg + (ob.kg ?? 0), total.kg_fat! + (ob.kg_fat ?? 0), total.kg_snf! + (ob.kg_snf ?? 0));
   const used = totals('Total', sum(disposals, 'l'), sum(disposals, 'kg'), sum(disposals, 'kg_fat'), sum(disposals, 'kg_snf'));
@@ -138,14 +140,15 @@ export function buildStg(i: StgInput, normPct = 0.5, k: StgNorms = DEFAULT_NORMS
     skimAsReceived('SKIMMED MILK', i.curd.skim_l),
     powder('SMP', i.curd.smp_kg),
     water('WATER', i.curd.water_l),
+    ...(i.curd.receipts ?? []).map((x) => milk(x.label, x.l, x.fat, x.snf)),
   ];
-  const curdKg = sum(curdRec, 'kg');
   // as in the other product blocks, total litres are worked back from the kg with the curd's own SG (1.5 / 11.5 gives 1.0434)
   const curdSg = sg(k.stg_curd_fat, k.stg_curd_snf);
-  const curdL = round(curdKg / curdSg, 0);
-  const curd = section('curd', 'CURD', curdRec, milk('OB', i.curd.ob_l, k.stg_curd_fat, k.stg_curd_snf), [
-    { ...totals('SACHET FILLING/SALE', curdL, curdKg, sum(curdRec, 'kg_fat'), sum(curdRec, 'kg_snf')), fat: k.stg_curd_fat, snf: k.stg_curd_snf, sg: curdSg },
-  ], { cb: (l) => milk('CB', l, k.stg_curd_fat, k.stg_curd_snf), stdSg: curdSg, norm: normPct });
+  const curdAt = (label: string, l: number) => milk(label, l, k.stg_curd_fat, k.stg_curd_snf);
+  // what left the curd stock is what was packed or sold, not what was made: the rest is the closing balance
+  const curd = section('curd', 'CURD', curdRec, curdAt('OB', i.curd.ob_l), [
+    curdAt('SACHET FILLING/SALE', i.curd.filled_l ?? 0), ...(i.curd.others ?? []).filter((o) => o.l).map((o) => curdAt(o.label, o.l)),
+  ], { cb: (l) => curdAt('CB', l), stdSg: curdSg, dp: 2, norm: normPct });
 
   // set curd: the sheet keeps the block; the app has no set curd product yet, so it is nil
   const setCurd = section('setcurd', 'SET CURD', [

@@ -31,7 +31,7 @@ const pick = (half, label, nth = 0) => rows.map((r) => r[half]).filter((x) => x.
 const near = (actual, expected, what, within = 0.5) => assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual} != ${expected}`);
 
 // the sheet left the curd lines empty: its totals are matched without them
-const curd = buildStg(input).find((s) => s.key === 'curd').disposals[0];
+const curd = buildStg(input).find((s) => s.key === 'curd').receipts.find((r) => r.label === 'Total');
 
 test('TS totals and loss/gain match the sheet of 01-09-2026, plus the curd the sheet left out', () => {
   near(pick('left', 'G.TOTAL').l, 377634.5, 'arrival litres');
@@ -84,10 +84,24 @@ test('Separation ACT sheet: actual whole milk and SSM', () => {
   near(value('SSM (Lit)'), 25790.133, 'SSM', 0.05);
 });
 
-test('STG curd block uses the curd made (1.5 / 11.5, SG 1.0434) and works its litres back from the kg', () => {
-  const s = buildStg({ ...input, curd: { ...input.curd, ob_l: 0, milk_l: 406, milk_fat: 3.5, milk_snf: 8.5, skim_l: 530, smp_kg: 36, water_l: 0 } }).find((x) => x.key === 'curd');
-  const sale = s.disposals[0];
-  assert.equal(sale.sg, 1.0434);
-  assert.equal(sale.l, Math.round(sale.kg / 1.0434));
-  assert.equal(s.receipts.find((r) => r.label === 'Total').l, sale.l);
+const madeCurd = { ...input.curd, ob_l: 0, milk_l: 406, milk_fat: 3.5, milk_snf: 8.5, skim_l: 530, smp_kg: 36, water_l: 0 };
+const curdBlock = (curd) => buildStg({ ...input, curd }).find((x) => x.key === 'curd');
+const line = (s, label) => s.disposals.find((x) => x.label === label);
+
+test('STG curd block works the litres of the curd made back from its kg (1.5 / 11.5, SG 1.0434)', () => {
+  const total = curdBlock(madeCurd).receipts.find((r) => r.label === 'Total');
+  assert.equal(total.l, Math.round((total.kg / 1.0434) * 100) / 100);
+});
+
+test('STG curd closing balance is what was not packed or sold: opening + made - disposed', () => {
+  const unpacked = curdBlock(madeCurd);
+  const made = unpacked.receipts.find((r) => r.label === 'Total').l;
+  assert.equal(line(unpacked, 'SACHET FILLING/SALE').l, 0);
+  assert.ok(Math.abs(line(unpacked, 'CB').l - made) < 0.001);
+  // opening stock packed the same day leaves nothing behind
+  const packed = curdBlock({ ...madeCurd, ob_l: 2130, milk_l: 0, skim_l: 0, smp_kg: 0, filled_l: 2130 });
+  assert.equal(line(packed, 'CB').l, 0);
+  assert.equal(line(packed, 'Loss/Gain').kg_fat, 0);
+  const sold = curdBlock({ ...madeCurd, ob_l: 100, filled_l: made, others: [{ label: 'LOCAL SALE', l: 40 }] });
+  assert.ok(Math.abs(line(sold, 'CB').l - 60) < 0.001);
 });
