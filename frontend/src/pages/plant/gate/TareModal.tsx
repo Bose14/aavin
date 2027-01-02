@@ -3,10 +3,17 @@ import { getSourceBmcList } from './useGateOperations';
 import { GetWeight } from '../../../components/GetWeight';
 import type { GateOperationsState } from './useGateOperations';
 import TripDestination from '../../../components/TripDestination';
+import { checkNetWeight } from '../../../lib/weighCheck';
 
 /** One step of the GateOperations screen — markup moved as it was; all state and handlers come from useGateOperations. */
 export function TareModal({ s }: { s: GateOperationsState }) {
   const { setError, isEditingStage, editReason, setEditReason, showTareModal, setShowTareModal, submitting, grossWeightKg, tareVehicleNo, setTareVehicleNo, tareDcNo, setTareDcNo, tareDispatchWeightKg, setTareDispatchWeightKg, tareDate, setTareDate, tareTime, setTareTime, tareAmPm, setTareAmPm, tareWeightKg, setTareWeightKg, tareSlip, tareRemarks, setShowTareReportModal, activeTanker, handleRecordStage } = s;
+  const gross = Number(grossWeightKg) || 0;
+  const tare = Number(tareWeightKg) || 0;
+  const netKg = gross > 0 && tare > 0 ? gross - tare : 0;
+  const litres = Number(activeTanker?.quantity_dispatched) || 0;
+  const warn = checkNetWeight(netKg, litres);
+  const kgText = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
   return (
     <>
       {showTareModal && activeTanker && (
@@ -323,14 +330,7 @@ export function TareModal({ s }: { s: GateOperationsState }) {
                   <input
                     type="text"
                     readOnly
-                    value={(() => {
-                      const g = Number(grossWeightKg) || 0;
-                      const t = Number(tareWeightKg) || 0;
-                      if (g > 0 && t > 0) {
-                        return (g - t).toFixed(2);
-                      }
-                      return '0';
-                    })()}
+                    value={netKg ? netKg.toFixed(2) : '0'}
                     style={{
                       width: 140,
                       height: 28,
@@ -344,6 +344,20 @@ export function TareModal({ s }: { s: GateOperationsState }) {
                   {/* Keep test-compatible identifier */}
                   <span style={{ display: 'none' }}>Net Milk Weight Tare Slip No</span>
                 </div>
+
+                {warn && (
+                  <div role="alert" style={{ background: '#fffbeb', border: '1px solid #f59e0b', borderRadius: 6, padding: '10px 12px', color: '#78350f', fontSize: '0.85rem', lineHeight: 1.5 }}>
+                    <strong>
+                      {warn.kind === 'litres_as_kg'
+                        ? 'Net weight is the same figure as the litres loaded'
+                        : `Net weight is ${Math.abs(warn.diffPct).toFixed(1)}% ${warn.kind === 'short' ? 'less' : 'more'} than expected`}
+                    </strong>
+                    <div>
+                      {kgText(litres)} L of milk should weigh about {kgText(warn.expectedKg)} kg. This shows {kgText(netKg)} kg ({warn.diffKg > 0 ? '+' : '−'}{kgText(Math.abs(warn.diffKg))} kg).
+                      Check the gross and tare weights before you update.
+                    </div>
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0' }}>
                   <button
