@@ -1,14 +1,14 @@
 /** The solids view of the STG sheet: the same receipt and disposal lines, as fat and SNF only. Pure functions. */
 import ExcelJS from 'exceljs';
 import { ddmmyyyy } from './common';
-import { isShort, redFont } from './excelRed';
+import { beyondNorm, redFont } from './excelRed';
 import type { StgLine, StgSection } from './stg';
 
 export interface Solids { ltr_fat: number | null; ltr_snf: number | null; kg_fat: number; kg_snf: number }
 export interface SolidLine extends Solids { label: string; kind: 'line' | 'total' | 'stock' | 'grand' | 'loss'; l: number | null; fat: number | null; snf: number | null }
 export interface SolidBlock {
   key: string; title: string; receipts: SolidLine[]; disposals: SolidLine[];
-  ob: Solids; received: Solids; disposed: Solids; cb: Solids; loss: Solids; loss_fat_pct: number; loss_snf_pct: number;
+  ob: Solids; received: Solids; disposed: Solids; cb: Solids; loss: Solids; loss_fat_pct: number; loss_snf_pct: number; norm_pct: number;
 }
 
 /** "Litre fat" of the dairy: litres x fat %. Powders are weighed in kg and have none. */
@@ -52,6 +52,7 @@ export function solidStg(sections: StgSection[]): SolidBlock[] {
       disposals: [...outLines, disposed, ...closing, outAll, { label: 'Loss / gain', kind: 'loss' as const, l: null, fat: null, snf: null, ...loss }],
       ob: addUp(opening), received: addUp(inLines), disposed: addUp(outLines), cb: addUp(closing), loss,
       loss_fat_pct: pct?.kg_fat ?? 0, loss_snf_pct: pct?.kg_snf ?? 0,
+      norm_pct: s.disposals.find((x) => x.label === 'CMPDD Norms %')?.kg_fat ?? 0,
     };
   });
 }
@@ -83,7 +84,10 @@ export async function buildSolidStgWorkbook(blocks: SolidBlock[], date: string, 
         const row = ws.addRow([x.label, ...KEYS.map((k) => x[k])]);
         FORMATS.forEach((f, c) => { row.getCell(2 + c).numFmt = f; });
         if (x.kind !== 'line') row.font = { bold: true };
-        if (x.kind === 'loss') KEYS.forEach((k, c) => { if (isShort(x[k])) redFont(row.getCell(2 + c)); });
+        if (x.kind === 'loss') {
+          if (beyondNorm(b.loss_fat_pct, 100, b.norm_pct)) redFont(row.getCell(2 + KEYS.indexOf('kg_fat')));
+          if (beyondNorm(b.loss_snf_pct, 100, b.norm_pct)) redFont(row.getCell(2 + KEYS.indexOf('kg_snf')));
+        }
         added.push(row);
       }
       for (const row of added) for (let c = 1; c <= 8; c += 1) row.getCell(c).border = { top: thin, bottom: thin, left: thin, right: thin };

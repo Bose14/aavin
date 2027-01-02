@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getApiErrorMessage } from '../../lib/api';
-import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload, isShort } from '../../lib/format';
+import { formatDateDDMMYYYY, formatNumber, getLocalTodayIso, triggerBlobDownload, beyondNorm } from '../../lib/format';
 import { downloadTableAsPdf } from '../../lib/pdfExport';
 import { ErrorBanner, Loss } from '../../components/UiPrimitives';
 import { DataTable } from '../../components/DataTable';
@@ -19,13 +19,20 @@ const FIELDS: Array<[keyof Side, string, number]> = [
 const text = (x: Side, key: keyof Side, dp: number) => (x[key] == null ? '' : formatNumber(Number(x[key]), dp));
 const show = (x: Side, value: string) => (x.kind === 'line' ? value : <strong>{value}</strong>);
 
-const short = (x: Side, key: keyof Side) => (x.kind === 'loss' || x.kind === 'pct') && isShort(x[key]);
-const columns = (half: 'left' | 'right', header: string): DataColumn<Line>[] => [
+/** Red only for a fat or SNF loss past the norm. The norm and the arrival total are rows of the sheet itself. */
+const redRule = (rows: Row[]) => {
+  const arrived = rows.find((r) => r.left.kind === 'grand')?.left;
+  const norm = rows.find((r) => r.right.kind === 'norm')?.right.kg_fat ?? 0;
+  return (x: Side, key: keyof Side) => (x.kind === 'loss' || x.kind === 'pct') && (key === 'kg_fat' || key === 'kg_snf')
+    && beyondNorm(x[key], x.kind === 'pct' ? 100 : arrived?.[key], norm);
+};
+type Short = ReturnType<typeof redRule>;
+const columns = (short: Short, half: 'left' | 'right', header: string): DataColumn<Line>[] => [
   { key: `${half}-sno`, header: 'S.no', render: (r) => r[half].sno ?? '' },
   { key: `${half}-label`, header, render: (r) => show(r[half], r[half].label) },
   ...FIELDS.map(([key, title, dp]): DataColumn<Line> => ({ key: `${half}-${key}`, header: title, align: 'right', render: (r) => <Loss on={short(r[half], key)}>{show(r[half], text(r[half], key, dp))}</Loss> })),
 ];
-const COLUMNS = [...columns('left', 'Arrival'), ...columns('right', 'Disposal')];
+const columnsOf = (short: Short) => [...columns(short, 'left', 'Arrival'), ...columns(short, 'right', 'Disposal')];
 
 const TITLE = 'DAILY-MILK SOLID BALANCE';
 
@@ -49,13 +56,19 @@ export default function TsReport() {
     if (!rep) return;
     const heads = FIELDS.map((f) => f[1]);
     const cells = (x: Side) => [x.sno ?? '', x.label, ...FIELDS.map(([key, , dp]) => text(x, key, dp))];
-    const width = FIELDS.length + 2;
+    const short = redRule(rep.rows);
+    const red = new Map<unknown, number[]>(); // row of the file -> its columns to print red
+    const body = rep.rows.map((r) => {
+      const row = [...cells(r.left), ...cells(r.right)];
+      red.set(row, [r.left, r.right].flatMap((x, half) => FIELDS.flatMap(([key], i) => (short(x, key) ? [half * (FIELDS.length + 2) + 2 + i] : []))));
+      return row;
+    });
     downloadTableAsPdf({
-      isRed: (row, c) => String(row[c >= width ? width + 1 : 1]).startsWith('LOSS/GAIN') && String(row[c]).startsWith('-'),
+      isRed: (row, c) => !!red.get(row)?.includes(c),
       title: `TS ${formatDateDDMMYYYY(date)}`,
       heading: [rep.union_name, `${TITLE} - ${formatDateDDMMYYYY(date)}`],
       headers: ['S.no', 'Arrival', ...heads, 'S.no', 'Disposal', ...heads],
-      rows: rep.rows.map((r) => [...cells(r.left), ...cells(r.right)]),
+      rows: body,
       filename: `TS_${date}.pdf`,
     });
   };
@@ -71,7 +84,7 @@ export default function TsReport() {
         <Field label="Date" size="sm"><input type="date" className="field-input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
       </FormBar>
       {rep && <div style={{ textAlign: 'center', fontWeight: 700, margin: '14px 0 6px' }}>{rep.union_name}<br />{TITLE}</div>}
-      {rep && <DataTable rows={rep.rows.map((r, n) => ({ ...r, n }))} columns={COLUMNS} getRowKey={(r) => String(r.n)} searchable={false} paginate={false} dense />}
+      {rep && <DataTable rows={rep.rows.map((r, n) => ({ ...r, n }))} columns={columnsOf(redRule(rep.rows))} getRowKey={(r) => String(r.n)} searchable={false} paginate={false} dense />}
     </Page>
   );
 }

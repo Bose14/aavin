@@ -6,7 +6,7 @@
  * total, a different SMP fat on the STD row) the right figure is used. The sheet's fixed 0.05 / 8 for the skim closing
  * balance is not used either: it shows a loss that did not happen, so the day's average stays. Pure functions; figures come from `stgStore.ts`.
  */
-import { isShort, redFont } from './excelRed';
+import { beyondNorm, redFont } from './excelRed';
 import ExcelJS from 'exceljs';
 import { ddmmyyyy } from './common';
 import { DEFAULT_NORMS, type StgNorms } from './normDefs';
@@ -244,6 +244,14 @@ export const STG_HEADS = ['Lit', 'Kg', 'Fat %', 'SNF %', 'SP.G', 'Kg Fat', 'Kg S
 const KEYS = ['l', 'kg', 'fat', 'snf', 'sg', 'kg_fat', 'kg_snf'] as const;
 const FORMATS = ['0', '0', '0.00', '0.00', '0.0000', '0.000', '0.000'];
 
+/** A Loss/Gain figure (quantity, kg fat or kg SNF) that is past the block's norm: the only ones printed in red. */
+export function overNorm(s: StgSection, x: StgLine, k: keyof StgLine): boolean {
+  if (k !== 'l' && k !== 'kg' && k !== 'kg_fat' && k !== 'kg_snf') return false;
+  const norm = s.disposals.find((r) => r.label === 'CMPDD Norms %')?.kg_fat ?? 0;
+  const base = x.label === 'Loss/Gain %' ? 100 : s.receipts.find((r) => r.label === 'Grand Total')?.[k];
+  return beyondNorm(x[k], base, norm);
+}
+
 export async function buildStgWorkbook(sections: StgSection[], date: string, unionName: string): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('STG', { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
@@ -267,7 +275,7 @@ export async function buildStgWorkbook(sections: StgSection[], date: string, uni
       const row = ws.addRow([...side(s.receipts[n]), null, ...side(s.disposals[n])]);
       FORMATS.forEach((f, c) => { row.getCell(2 + c).numFmt = f; row.getCell(11 + c).numFmt = f; });
       for (const [x, first] of [[s.receipts[n], 2], [s.disposals[n], 11]] as const) {
-        if (x?.label.startsWith('Loss/Gain')) KEYS.forEach((k, c) => { if (isShort(x[k])) redFont(row.getCell(first + c)); });
+        if (x?.label.startsWith('Loss/Gain')) KEYS.forEach((k, c) => { if (overNorm(s, x, k)) redFont(row.getCell(first + c)); });
       }
       rows.push(row.number);
     }
