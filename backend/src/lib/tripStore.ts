@@ -13,7 +13,7 @@ import { supabase } from '../supabase';
 import { idLookup } from './ids';
 import type { PlantTeam, StageRecordItem, TankerStageKey } from './tankerJourney';
 import { at } from './json';
-import { DateRangeError, isIsoDate, type MilkMode } from './common';
+import { DateRangeError, isIsoDate, todayIst, type MilkMode } from './common';
 import type { Row } from './json';
 
 // ---------------------------------------------------------------------------
@@ -1417,18 +1417,50 @@ export async function listTankerAvailability(dairyUnitId: string, vehicleNumber?
 // BMC stock
 // ---------------------------------------------------------------------------
 
-export async function computeStock(dairyUnitId: string, bmcId?: string | null) {
-  let q = supabase.from('v_bmc_stock').select('collected_litres, dispatched_litres').eq('dairy_unit_id', dairyUnitId);
-  if (bmcId) q = q.eq('bmc_id', bmcId);
-  const { data, error } = await q;
-  if (error) throw new Error(error.message);
-  const collected = (data ?? []).reduce((s, r) => s + Number(r.collected_litres ?? 0), 0);
-  const dispatched = (data ?? []).reduce((s, r) => s + Number(r.dispatched_litres ?? 0), 0);
-  const available = Math.max(0, round2(collected - dispatched));
+/**
+ * Milk standing at the BMCs on `date`, as the BMC receipts sheet counts it: the previous evening's milk plus that
+ * day's collections, minus what was loaded on tankers that day. A guide for the screens only; nothing is blocked on it.
+ */
+export function bmcAvailable(
+  shifts: Array<{ bmc_id: unknown; collection_date: string; shift: string; litres: unknown }>,
+  loadings: Array<{ bmc_id: unknown; quantity_litres: unknown }>,
+  date: string,
+) {
+  const by = new Map<string, { collected: number; dispatched: number }>();
+  const at = (id: unknown) => {
+    const k = String(id);
+    const v = by.get(k) ?? { collected: 0, dispatched: 0 };
+    by.set(k, v);
+    return v;
+  };
+  for (const s of shifts) if (s.collection_date === date || s.shift === 'E') at(s.bmc_id).collected += Number(s.litres ?? 0);
+  for (const l of loadings) at(l.bmc_id).dispatched += Number(l.quantity_litres ?? 0);
+  const all = [...by.values()];
+  return {
+    collected: round2(all.reduce((t, v) => t + v.collected, 0)),
+    dispatched: round2(all.reduce((t, v) => t + v.dispatched, 0)),
+    available: round2(all.reduce((t, v) => t + Math.max(0, v.collected - v.dispatched), 0)),
+  };
+}
+
+export async function computeStock(dairyUnitId: string, bmcId?: string | null, date: string = todayIst()) {
+  const previous = new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  let milk = supabase.from('portal_milk_shifts').select('bmc_id, collection_date, shift, litres')
+    .eq('dairy_unit_id', dairyUnitId).not('bmc_id', 'is', null).gte('collection_date', previous).lte('collection_date', date);
+  let sent = supabase.from('trip_loadings').select('bmc_id, quantity_litres, tanker_trips!inner(trip_date, dairy_unit_id, status)')
+    .eq('tanker_trips.dairy_unit_id', dairyUnitId).neq('tanker_trips.status', 'cancelled').eq('tanker_trips.trip_date', date);
+  if (bmcId) {
+    milk = milk.eq('bmc_id', bmcId);
+    sent = sent.eq('bmc_id', bmcId);
+  }
+  const [m, l] = await Promise.all([milk, sent]);
+  if (m.error) throw new Error(m.error.message);
+  if (l.error) throw new Error(l.error.message);
+  const { collected, dispatched, available } = bmcAvailable(m.data ?? [], l.data ?? [], date);
   const quality = bmcId && available > 0 ? await availableQuality(bmcId, available) : { fat: null, snf: null };
   return {
-    collected_net_qty: round2(collected),
-    dispatched_qty: round2(dispatched),
+    collected_net_qty: collected,
+    dispatched_qty: dispatched,
     available_stock_qty: available,
     raw_balance_qty: round2(collected - dispatched),
     available_fat_pct: quality.fat,

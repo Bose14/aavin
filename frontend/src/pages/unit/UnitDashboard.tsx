@@ -201,7 +201,7 @@ export default function UnitDashboard() {
               label="Available to Dispatch"
               value={formatLitres(stock?.available_stock_qty ?? 0, 1)}
               positive={(stock?.available_stock_qty ?? 0) > 0}
-              sub="Collected minus dispatched (all time)"
+              sub="Last evening and today's milk, minus loaded today"
               onClick={() => navigate('/bmc/dispatch')}
             />
             <StatCard
