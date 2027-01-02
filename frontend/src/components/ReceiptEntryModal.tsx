@@ -130,6 +130,17 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
   const [delayReason, setDelayReason] = useState('');
   const [lines, setLines] = useState<LineForm[]>(() => [{ ...blankLine(), bmc_id: isBmc ? (profile?.bmc_id ?? '') : '' }]);
 
+  // A BMC is warned, not stopped, when it enters more than the milk it should be holding.
+  const [atBmc, setAtBmc] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isBmc || !dispatchDate) return;
+    let alive = true;
+    api.get<{ available_stock_qty: number }>('/tanker/stock', { params: { date: dispatchDate } })
+      .then((res) => { if (alive) setAtBmc(res.data.available_stock_qty); })
+      .catch(() => { if (alive) setAtBmc(null); });
+    return () => { alive = false; };
+  }, [isBmc, dispatchDate]);
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -454,6 +465,9 @@ export default function ReceiptEntryModal({ onClose, onSuccess, mode = 'gate', e
                 <span><strong>Fat:</strong> {totals.fat != null ? totals.fat.toFixed(2) : '—'} %</span>
                 <span><strong>SNF:</strong> {totals.snf != null ? totals.snf.toFixed(2) : '—'} %</span>
                 {overCapacity && <span style={{ color: '#991b1b', fontWeight: 700 }}>More than the tanker can carry</span>}
+                {isBmc && atBmc != null && totals.litres > atBmc && (
+                  <span role="status" style={{ color: '#92400e', fontWeight: 700 }}>More than the milk recorded at your BMC ({atBmc.toLocaleString('en-IN')} L). Check the quantity; you can still send.</span>
+                )}
               </div>
 
               <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>

@@ -60,7 +60,7 @@ import { bmcFilter } from '../middleware/scope';
 import { at } from '../lib/json';
 import { fail } from '../lib/http';
 import { autoCompleteQcForTrip } from '../lib/autoQc';
-import { DateRangeError, dateRange, milkMode } from '../lib/common';
+import { DateRangeError, dateRange, milkMode, isIsoDate } from '../lib/common';
 
 const router = Router();
 router.use(authMiddleware);
@@ -294,7 +294,8 @@ export function slimTankerForClient<T extends Record<string, any>>(row: T): T {
 router.get('/stock', async (req, res) => {
   try {
     const bmcId = bmcFilter(req, req.query.bmc_id as string | undefined);
-    res.json(await computeStock(req.profile.dairy_unit_id, bmcId));
+    const date = isIsoDate(req.query.date) ? String(req.query.date) : undefined;
+    res.json(await computeStock(req.profile.dairy_unit_id, bmcId, date));
   } catch (err) {
     sendError(res, err);
   }
