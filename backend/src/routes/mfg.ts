@@ -25,6 +25,7 @@ import { buildRegisterWorkbook } from '../lib/registers';
 import { getStg } from '../lib/stgStore';
 import { addDispatchEntry, addJobEntry, cancelJobEntry, createJob, jobOptions, listJobs, setJobStatus } from '../lib/jobWorkStore';
 import { buildStgWorkbook } from '../lib/stg';
+import { buildSolidStgWorkbook, solidStg } from '../lib/stgSolids';
 import { STOCK_ENTRY_TYPES } from '../lib/stockEntryTypes';
 import { setTolerance, listDispatches, saveDispatch, confirmDispatch } from '../lib/mfgPackStore';
 import {
@@ -278,13 +279,23 @@ router.get('/audit/xlsx', async (req, res) => {
 
 // ---- STG sheet (receipt and disposal statement of each product) ----
 const stgFor = (req: import('express').Request) => getStg(who(req).unit, String(req.query.date ?? ''));
-router.get('/stg', async (req, res) => { try { res.json(await stgFor(req)); } catch (err) { fail(res, req, err); } });
+router.get('/stg', async (req, res) => { try { const r = await stgFor(req); res.json({ ...r, solids: solidStg(r.sections) }); } catch (err) { fail(res, req, err); } });
 router.get('/stg/xlsx', async (req, res) => {
   try {
     const r = await stgFor(req);
     const buf = await buildStgWorkbook(r.sections, r.date, r.union_name);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="STG_${r.date}.xlsx"`);
+    res.send(buf);
+  } catch (err) { fail(res, req, err); }
+});
+
+router.get('/stg/solids/xlsx', async (req, res) => {
+  try {
+    const r = await stgFor(req);
+    const buf = await buildSolidStgWorkbook(solidStg(r.sections), r.date, r.union_name);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="STG_solids_${r.date}.xlsx"`);
     res.send(buf);
   } catch (err) { fail(res, req, err); }
 });
