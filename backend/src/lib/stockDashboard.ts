@@ -33,7 +33,8 @@ const LEAVES = new Set<Bucket>(['sales', 'despatch', 'used']);
 export interface Figure { qty: number; fat: number; snf: number }
 export interface DashProduct { id: number; code: string; name: string; unit: string; kind: string }
 export interface DashRow extends DashProduct { figures: Record<Bucket, Figure> }
-export interface DashDay { date: string; product_id: number; stock: number; sales: number; fat: number; snf: number }
+/** One product on one day: its stock and solids at the end of it, and what came in (own unit) and what left as sales / to unions. */
+export interface DashDay { date: string; product_id: number; stock: number; sales: number; received: number; sold_ts: number; sent_ts: number; fat: number; snf: number }
 
 const zero = (): Qty => ({ kg: 0, fat: 0, snf: 0, l: 0, nos: 0 });
 const add = (a: Qty, r: LedgerRaw) => {
@@ -50,13 +51,16 @@ export function buildDashboard(rows: LedgerRaw[], products: DashProduct[], dates
     let i = 0;
     for (; i < own.length && own[i].entry_date < from; i++) { add(sums.opening, own[i]); add(held, own[i]); }
     for (const date of dates) {
-      const sold = zero();
+      const sold = zero(); const got = zero(); const sent = zero();
       for (; i < own.length && own[i].entry_date === date; i++) {
         const r = own[i]; const b = bucketOf(r.movement_type, Number(r.qty_kg), Number(r.qty_nos ?? 0));
         add(sums[b], r); add(held, r);
         if (b === 'sales') add(sold, r);
+        if (b === 'received') add(got, r);
+        if (b === 'despatch') add(sent, r);
       }
-      days.push({ date, product_id: p.id, stock: countedQty(p.unit, held), sales: r3(0 - countedQty(p.unit, sold)), fat: r3(held.fat), snf: r3(held.snf) });
+      days.push({ date, product_id: p.id, stock: countedQty(p.unit, held), sales: r3(0 - countedQty(p.unit, sold)),
+        received: countedQty(p.unit, got), sold_ts: r3(0 - sold.fat - sold.snf), sent_ts: r3(0 - sent.fat - sent.snf), fat: r3(held.fat), snf: r3(held.snf) });
     }
     sums.closing = held;
     const figures = Object.fromEntries(BUCKETS.map((b) => {
