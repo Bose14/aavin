@@ -118,7 +118,9 @@ export async function availability(unit: string, needs: Array<{ product_id: numb
       reservedKg.set(k, (reservedKg.get(k) ?? 0) + num(l.qty_kg)); reservedL.set(k, (reservedL.get(k) ?? 0) + num(l.qty_l));
     }
   }
-  return needs.filter((n) => n.qty_kg > 0 || num(n.qty_l) > 0).map((n) => {
+  // water is never short: it has no stock
+  const water = bal.find((x) => x.code === 'WATER')?.product_id;
+  return needs.filter((n) => n.product_id !== water && (n.qty_kg > 0 || num(n.qty_l) > 0)).map((n) => {
     const b = bal.find((x) => x.product_id === n.product_id);
     const inLitres = String(b?.unit ?? '').toLowerCase() === 'l' && n.qty_l != null;
     const required = inLitres ? num(n.qty_l) : n.qty_kg;
