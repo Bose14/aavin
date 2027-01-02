@@ -107,7 +107,7 @@ export default function AdminDashboard() {
     void fetchData();
   }, [fetchData]);
 
-  // Milk held in the dairy right now (all received, minus sent to other dairies). Not tied to the period.
+  // Milk held in the dairy right now (from the dairy stock ledger). Not tied to the period.
   useEffect(() => {
     cachedGet<{ rows: Array<{ code: string; in_stock: number | null; in_transit: number }> }>('/transfers/stock-now')
       .then((res) => setAvailable(res.data.rows.find((r) => r.code === 'WHOLE_MILK') ?? null))
@@ -214,7 +214,7 @@ export default function AdminDashboard() {
               <StatCard
                 label={ta ? 'பண்ணையில் உள்ள பால் இருப்பு' : 'Milk Available in Dairy'}
                 value={formatLitres(available.in_stock ?? 0, 1)}
-                sub={available.in_transit > 0 ? (ta ? `${formatLitres(available.in_transit, 1)} அனுப்பப்பட்டது, ஒப்புதல் நிலுவை` : `${formatLitres(available.in_transit, 1)} sent out, not yet acknowledged`) : (ta ? 'பெறப்பட்ட பால் கழித்தல் பிற பண்ணைக்கு அனுப்பியது' : 'Received milk minus sent to other dairies')}
+                sub={available.in_transit > 0 ? (ta ? `${formatLitres(available.in_transit, 1)} அனுப்பப்பட்டது, ஒப்புதல் நிலுவை` : `${formatLitres(available.in_transit, 1)} sent out, not yet acknowledged`) : (ta ? 'இருப்புப் பதிவேட்டின்படி' : 'As in the Stocks ledger')}
                 valueTone={(available.in_stock ?? 0) < 0 ? 'negative' : undefined}
                 onClick={() => navigate('/admin/transfers')}
               />
