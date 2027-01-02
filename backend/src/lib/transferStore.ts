@@ -1,7 +1,8 @@
 import { supabase } from '../supabase';
 import { fetchAllPages } from './paging';
 import { transferVariance, type ReceiptInput, type TransferInput } from './transfers';
-import { listProducts, loadLedger } from './productionData';
+import { listProducts } from './productionData';
+import { syncWholeMilkStock } from './mfgAckStock';
 
 const SELECT = '*, production_products(name, code, unit), dairy_destinations(code, name)';
 
@@ -120,29 +121,24 @@ export async function loadSentByDate(dairyUnitId: string, productId: number, to:
 
 export interface StockNowRow {
   product_id: number; code: string; name: string; unit: string;
-  in_stock: number | null; opening_set: boolean; in_transit: number; as_of: string;
+  in_stock: number; in_transit: number; as_of: string;
 }
 
-/** What the dairy holds of each product today (from its ledger) and what has left but is not yet acknowledged. */
-const STOCK_FROM = '2020-01-01';
+/** Whole milk in the dairy now (the same stock ledger the Stocks page shows) and what has left but is not yet acknowledged. */
 export async function loadStockNow(dairyUnitId: string, today: string): Promise<StockNowRow[]> {
-  const products = await listProducts(dairyUnitId);
-  const { data, error } = await supabase.from('dairy_transfers').select('product_id, sent_qty')
-    .eq('dairy_unit_id', dairyUnitId).eq('status', 'in_transit');
-  if (error) throw new Error(error.message);
-  const transit = new Map<number, number>();
-  for (const r of data ?? []) transit.set(r.product_id, (transit.get(r.product_id) ?? 0) + Number(r.sent_qty));
-  // Only the milk held in the dairy is shown for now. With no opening balance set, the stock counts from zero:
-  // accepted BMC receipts minus what was sent to other dairies and what was entered as disposals.
-  const rows: StockNowRow[] = [];
-  for (const p of products.filter((x) => x.code === 'WHOLE_MILK')) {
-    const ledger = await loadLedger(dairyUnitId, p, STOCK_FROM, today);
-    const last = ledger.days[ledger.days.length - 1];
-    rows.push({
-      product_id: p.id, code: p.code, name: p.name, unit: p.unit,
-      in_stock: last ? last.cb : 0, opening_set: !!ledger.opening,
-      in_transit: Math.round((transit.get(p.id) ?? 0) * 1000) / 1000, as_of: today,
-    });
-  }
-  return rows;
+  const p = (await listProducts(dairyUnitId)).find((x) => x.code === 'WHOLE_MILK');
+  if (!p) return [];
+  await syncWholeMilkStock(dairyUnitId);
+  const [bal, sent] = await Promise.all([
+    supabase.from('v_mfg_stock').select('qty_l').eq('dairy_unit_id', dairyUnitId).eq('product_id', p.id),
+    supabase.from('dairy_transfers').select('sent_qty').eq('dairy_unit_id', dairyUnitId).eq('product_id', p.id).eq('status', 'in_transit'),
+  ]);
+  if (bal.error) throw new Error(bal.error.message);
+  if (sent.error) throw new Error(sent.error.message);
+  const total = (values: unknown[]) => Math.round(values.reduce<number>((s, v) => s + Number(v ?? 0), 0) * 1000) / 1000;
+  return [{
+    product_id: p.id, code: p.code, name: p.name, unit: p.unit,
+    in_stock: total((bal.data ?? []).map((r) => r.qty_l)),
+    in_transit: total((sent.data ?? []).map((r) => r.sent_qty)), as_of: today,
+  }];
 }
